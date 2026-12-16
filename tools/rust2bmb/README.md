@@ -2,7 +2,7 @@
 
 Rewrites Rust source into the shape of BMB source, and reports every construct it does not rewrite.
 
-BMB's surface is a subset of Rust with mandatory contracts. Porting a Rust crate is therefore mostly rewriting what falls outside the subset. This tool does the rewrites that are mechanical and, for everything else, prints a report line with the position, the kind of construct and the reason. It does not guess: a construct it cannot rewrite is left as written and reported. It never writes contracts, and it does not choose effects: every function gets `#[effects(TODO)]`, which the compiler rejects until a person (or an agent) writes the real set.
+BMB's surface is a subset of Rust with mandatory contracts. Porting a Rust crate is therefore mostly rewriting what falls outside the subset. This tool does the rewrites that are mechanical and, for everything else, prints a report line with the position, the kind of construct and the reason. It does not guess: a construct it cannot rewrite is left as written and reported. It never writes contracts. By default it does not choose effects either: every function gets `#[effects(TODO)]`, which the compiler rejects until a person (or an agent) writes the real set. With `--checkable` it writes the effects it can read off the text and leaves out what it reported (below).
 
 The tool reads syntax only (`syn`). What needs type information to judge, such as which method a call resolves to, is passed through, and `bmb check` is the judge for it.
 
@@ -10,18 +10,19 @@ The tool reads syntax only (`syn`). What needs type information to judge, such a
 
 ```
 cargo build --release
-target/release/rust2bmb [-o DIR] FILE.rs[=UNIT]..
+target/release/rust2bmb [--checkable] [-o DIR] FILE.rs[=UNIT]..
 ```
 
-Each file becomes one unit, named `UNIT` or after the file. The units are written to `DIR/UNIT.bmb`, or one after another to standard output. Standard error gets one line per reported construct, `file:line:col: kind: reason`, then per file a summary and the counts of the reported kinds and of the rewrites. Files given together are one crate: an enum declared in one file is rewritten where another uses it, and `use crate::m::Name;` makes `Name` the full path `m::Name`.
+Each file becomes one unit, named `UNIT` or after the file. The units are written to `DIR/UNIT.bmb`, or one after another to standard output. Standard error gets one line per reported construct, `file:line:col: kind: reason`, then per file a summary and the counts of the reported kinds and of the rewrites. Files given together are one crate: an enum declared in one file is rewritten where another uses it, and `use crate::m::Name;` makes `Name` the full path `m::Name`. A file named `lib.rs` or `main.rs` is the crate's root: `use crate::Name;` in another file makes `Name` the full path `ROOT::Name`.
 
 ## What it rewrites
 
 - wraps the file in `#[summary("..")] mod UNIT { .. }`; the summary is the first paragraph of the file's `//!` comment, or `TODO`;
-- drops visibility (`pub`, `pub(crate)`), `#[inline]`, `#[must_use]`, `#[allow]`, `#[cfg]`, `#[cfg_attr]` and inner attributes (it assumes the crate's default features: a `cfg`-gated item is kept);
+- drops visibility (`pub`, `pub(crate)`), `#[inline]`, `#[must_use]`, `#[allow]`, `#[cfg]`, `#[cfg_attr]`, `#[non_exhaustive]` and inner attributes (it assumes the crate's default features: a `cfg`-gated item is kept);
 - turns the first paragraph of a `///` comment into `#[summary("..")]` (on functions, types, traits and constants; on variants and fields, where BMB has no summary, the comment is dropped);
 - places `#[effects(TODO)]` on every function and writes a missing return type as `-> ()`;
-- writes receivers as `self: T`, `self: &T`, `self: &mut T`;
+- writes receivers as `self: T`, `self: &T`, `self: &mut T`, and `Self` as the type's name inside an impl of a type without parameters;
+- writes `const fn` as `fn`;
 - turns a type parameter bounded only by `AsRef<[u8]>` into `&[u8]`, drops `let x = x.as_ref();` and writes `x.as_ref()` as `x`;
 - turns `const X: &[u8; N] = b"..";` into `const X: [u8; N] = [..];`;
 - turns enum variants with named fields into positional ones, and their constructions and patterns into positional ones in declaration order;
@@ -29,7 +30,7 @@ Each file becomes one unit, named `UNIT` or after the file. The units are writte
 - writes field init shorthand as `name: name`, drops integer literal suffixes, and replaces `use crate::m::Name;` by full paths; a `use` of a type BMB has built in (`String`, `Vec`, `Box`, `Option`, `Result`) is dropped;
 - writes the type of a `let` when its initializer names it (`src/infer.rs`): a suffixed, byte, `bool` or `char` literal, a cast, an array or repeat of those, `.len()`, `wrapping_*`/`rotate_*`/`to_le_bytes` of a typed value, an integer type's `from_le_bytes` or `MAX`, a struct literal, a call of a function of the crate with a written return type (`f`, `T::f`, `Self::f`), a field of a struct of the crate, an element of an array or slice, arithmetic with a typed left operand, a comparison. Any other `let` stays reported.
 
-Items with no BMB counterpart at all (`use` of other paths, `extern crate`, `mod m;`, `#[cfg(test)]` modules, macro definitions and item-level macro calls, impls of standard-library traits) are dropped and reported. Every other item is written, with what is inside it reported. A name brought in by a `use` of another crate (the Rust standard library included) is reported again at every place the written code uses it (`path from another crate`), and so are `unsafe` functions and blocks.
+Items with no BMB counterpart at all (`use` of other paths, `extern crate`, `mod m;`, `#[cfg(test)]` modules, macro definitions and item-level macro calls, impls of standard-library traits) are dropped and reported. Every other item is written, with what is inside it reported. A name brought in by a `use` of another crate (the Rust standard library included) is reported again at every place the written code uses it (`path from another crate`), and so are `unsafe` functions, blocks and impls, and `|` patterns outside an integer `match`.
 
 ### Added after the first measurement
 
@@ -38,6 +39,34 @@ What `siphasher` and `hmac` showed was mechanical and not yet done, and what was
 1. **`let` types from the initializer.** `let` without a type was 72 of siphasher's reports. The tool now writes the type wherever the initializer settles it (the list above), 49 of the 72 in siphasher, 2 of 3 in hex. What is left needs a type checker: `let mut i = 0;` takes its type from later uses.
 2. **Uses of names from other crates are reported where they occur.** The `use` report used to say so without doing it, so `PhantomData`, `mem::size_of`, `cmp::min` in siphasher and every `digest` trait and type in hmac (`D: Digest + BlockSizeUser`, `Block<D>`, `Output<Self>`) passed silently. They are now 17 reports in siphasher, 157 in hmac and 5 in hex. A single-name `use` (a re-export of an item of the same file, such as `pub(crate) use load_int_le;`) is reported as such, not as another crate.
 3. **`unsafe` is reported** (11 in siphasher: `unsafe fn u8to64_le` and the blocks around the pointer loads). It passed silently before.
+
+## Checkable output (`--checkable`)
+
+The default output keeps every construct, so one reported construct that BMB's parser does not read hides the rest of the unit from `bmb check`. `--checkable` trades completeness for a unit the compiler can read:
+
+- an item with a reported construct is left out. Inside an inherent impl only the members with a report are left out, and the other members stay; a trait, an impl of a trait, or an item whose head (generics, fields, bounds) holds the report goes whole. A reported `#[derive]` alone does not remove its type;
+- effects are written where the text settles them (`src/effects.rs`): a function whose body holds only operators, field and index reads, control flow, calls of functions of the crate whose effects are settled, and methods from a short list known to be `pure` (`len`, `is_empty`, `wrapping_*`, ..) or `alloc` (`push`, `to_vec`, ..) gets the union. A call the tool cannot name leaves `TODO`. The sets are a least fixed point over the crate's call graph. The compiler still judges them (too narrow a set is an error);
+- standard error gets, per file, the number of items and functions left out, and the number of functions whose effects were written.
+
+What is left out is not converted: the report lines are still the list of work.
+
+### What blocks a check, per function
+
+`scripts/blockers.py --bmb BMB [--json OUT] UNIT.bmb..` counts, for the functions of the given units, (1) the diagnostics of `bmb check` as written, by function and code, and (2) how many functions pass once every item a diagnostic names is removed, round after round, until the rest checks. A function passes when it has a row in `bmb hash` of that rest. Measured with both modes of the tool (hex 0.4.3, semver 1.0.28):
+
+| | hex, default | hex, `--checkable` | semver, default | semver, `--checkable` |
+| --- | --- | --- | --- | --- |
+| functions written | 16 | 3 | 57 | 19 |
+| diagnostics of `bmb check`, the units together | 30 | 6 | 361 | 25 |
+| functions with no diagnostic of their own, as written | 4 | 0 | 1 | 6 |
+| functions that pass after removing what fails | 0 | 0 | 0 | 1 (`parse::Error::new`) |
+| effects written by the tool | 0 | 0 | 0 | 14 |
+
+Before the rewrites of this round (`const fn`, `Self`, root `use`, `#[non_exhaustive]`) the default output of semver had 387 diagnostics and the same 0 passing functions.
+
+What blocks, largest first. In the default output it is the parser: 8 of hex's 16 functions and 25 of semver's 57 sit behind an E0103 parse error of their unit (lifetimes, tuples, `if let`, closures), and `#[effects(TODO)]` (E0602) is on every function, 38 of semver's by the first layer of diagnostics. Only 4 of semver's functions are blocked by E0602 alone. In the checkable output the parser no longer blocks; what does is that the callee went with the constructs: 7 of semver's 19 functions call a function that was left out (E0304), 3 keep `TODO` because of a call the tool cannot name, and 5 pass on their own but go with an impl whose other member fails. In hex all 3 written functions call the iterator and trait machinery that was left out.
+
+So syntax-level rewriting moves few functions through the check: hex 0 → 0, semver 0 → 1. The constructs that hold the rest (iterators, tuples, `if let`, stored references, standard-library traits and their impls) need a rewrite that changes the code's shape, not its spelling.
 
 ## Measured on hex 0.4.3
 
@@ -89,7 +118,7 @@ The rewrites applied (77): 16 `#[effects(TODO)]`, 11 doc comments to `#[summary]
 
 How much of the final `packages/hex/src/hex.bmb` came from the tool: it was written by hand from the origin, not by editing the tool's output, and the overlap was measured afterwards by matching trimmed lines. Of its 353 non-blank lines, 43 are identical to a line of the tool's output; 36 of those are braces, `} else {` or `Ok(())`, and 7 are substantive (the `mod` line, three length checks, and the three `if` lines of the chain in `value`, which the tool made from the origin's `match` in `val`). The other 310 were written by hand: 106 lines of `spec fn`, 21 contract clauses, 8 lines of proof, 41 `#[summary]`, 14 `#[effects]`, 9 `#[uses]`, and the code that replaces iterators and tuples. Line matching undercounts a little: the tool's printer and BMB's normal form lay out some expressions differently.
 
-Re-measured with the current tool (after the additions above): 69 reports (64 + 5) and 79 rewrites. `let` types were written for 2 `let`s (`let high = table[..]` and `let low`); the remaining `let (high, low)` is a tuple. The 5 `path from another crate` reports are `iter::FromIterator`, written five times. The raw output still does not check: the same 30 diagnostics.
+Re-measured with the current tool (after the additions above): 69 reports (64 + 5) and 81 rewrites (the 2 new ones write `Self` as the type's name). `let` types were written for 2 `let`s (`let high = table[..]` and `let low`); the remaining `let (high, low)` is a tuple. The 5 `path from another crate` reports are `iter::FromIterator`, written five times. The raw output still does not check: the same 30 diagnostics.
 
 ## Measured on siphasher 1.0.4
 
@@ -181,6 +210,8 @@ Reported constructs, counted: let without a type 78, path from another crate 70 
 Rewrites: 57 `#[effects(TODO)]`, 42 visibility, 22 `let` types, 17 field init shorthands, 15 receivers, 12 doc comments, 11 `use crate::..` to full paths, 3 built-in `use`s, 2 literal suffixes, 2 doc comments on fields dropped, 1 missing return type, 1 inner attributes.
 
 Of the 1,299 non-blank lines of `packages/semver/src/semver.bmb` (written by hand), 236 are identical to a line of the tool's output. 208 of those are braces, `} else {` or `Ok(())`, and the other 28 are mostly `return false;`, `};` and lines of the comparator reader (`let mut has_wildcard: bool = false;`, `op = Op::Wildcard;`).
+
+Re-measured after `const fn`, `Self`, root `use` and `#[non_exhaustive]` were added: 404 reports and 237 rewrites (29 `Self`, 20 `use crate::Name` to `semver::Name`, 2 `const fn`), and 361 diagnostics together. Two kinds are new in the reports: `unsafe impl` (counted under unsafe) and or pattern 2.
 
 ## Measured on percent-encoding 2.3.2
 

@@ -230,3 +230,147 @@ fn use_of_self_in_a_group_names_the_module() {
     assert_eq!(paths.len(), 1, "{paths:?}");
     assert!(paths[0].contains("core::ptr"), "{paths:?}");
 }
+
+fn checkable(inputs: &[(&str, &str)], root: Option<&str>) -> Vec<rust2bmb::Output> {
+    let options = rust2bmb::Options {
+        root: root.map(str::to_string),
+        checkable: true,
+    };
+    rust2bmb::convert_all_with(inputs, &options).unwrap()
+}
+
+#[test]
+fn checkable_leaves_out_what_carries_a_report() {
+    // The function with a tuple is reported and left out; the other stays.
+    let src = "fn a(x: u8) -> u8 { x }\nfn b(x: u8) -> (u8, u8) { (x, x) }\n";
+    let plain = convert(src, "u").unwrap();
+    assert!(plain.text.contains("fn b"), "{}", plain.text);
+    let out = &checkable(&[(src, "u")], None)[0];
+    assert!(out.text.contains("fn a"), "{}", out.text);
+    assert!(!out.text.contains("fn b"), "{}", out.text);
+    assert_eq!(out.left_out, 1);
+    // The reports are the same either way.
+    assert_eq!(out.findings, plain.findings);
+}
+
+#[test]
+fn checkable_keeps_the_clean_functions_of_an_impl() {
+    let src = "struct S { x: u8 }\nimpl S {\n    fn a(&self) -> u8 { self.x }\n    fn b(&self) -> (u8, u8) { (self.x, self.x) }\n}\n";
+    let out = &checkable(&[(src, "u")], None)[0];
+    assert!(out.text.contains("fn a"), "{}", out.text);
+    assert!(!out.text.contains("fn b"), "{}", out.text);
+    assert_eq!(out.left_out, 1);
+}
+
+#[test]
+fn checkable_leaves_out_a_trait_impl_with_a_reported_function() {
+    // The compiler wants every function of a trait in its impls.
+    let src = "trait T { fn a(&self) -> u8; fn b(&self) -> u8; }\nstruct S { x: u8 }\nimpl T for S {\n    fn a(&self) -> u8 { self.x }\n    fn b(&self) -> u8 { let (p, _q) = (self.x, 0u8); p }\n}\n";
+    let out = &checkable(&[(src, "u")], None)[0];
+    assert!(out.text.contains("trait T"), "{}", out.text);
+    assert!(!out.text.contains("impl T for S"), "{}", out.text);
+}
+
+#[test]
+fn checkable_keeps_a_type_whose_derive_was_dropped() {
+    let src = "#[derive(Clone)]\nstruct S { x: u8 }\n";
+    let out = &checkable(&[(src, "u")], None)[0];
+    assert!(out.text.contains("struct S"), "{}", out.text);
+    assert_eq!(out.left_out, 0);
+    assert_eq!(out.findings.len(), 1);
+}
+
+#[test]
+fn checkable_writes_the_effects_a_body_settles() {
+    let src = "fn leaf(x: u64) -> u64 { x.wrapping_add(1) }\n\
+               fn calls(x: u64) -> u64 { leaf(x) + 1 }\n\
+               fn grows(v: &mut Vec<u8>) { v.push(1); }\n\
+               fn both(v: &mut Vec<u8>) -> u64 { grows(v); calls(2) }\n\
+               fn outside(x: u64) -> u64 { elsewhere(x) }\n\
+               fn through(x: u64) -> u64 { outside(x) }\n";
+    let out = &checkable(&[(src, "u")], None)[0];
+    let effects_of = |name: &str| {
+        let at = out.text.find(&format!("fn {name}(")).unwrap();
+        let before = &out.text[..at];
+        let a = before.rfind("#[effects(").unwrap();
+        before[a..].lines().next().unwrap().to_string()
+    };
+    assert_eq!(effects_of("leaf"), "#[effects(pure)]");
+    assert_eq!(effects_of("calls"), "#[effects(pure)]");
+    assert_eq!(effects_of("grows"), "#[effects(alloc)]");
+    assert_eq!(effects_of("both"), "#[effects(alloc)]");
+    // A call the tool cannot name leaves the choice open, and so does a
+    // call of such a function.
+    assert_eq!(effects_of("outside"), "#[effects(TODO)]");
+    assert_eq!(effects_of("through"), "#[effects(TODO)]");
+    assert_eq!(out.effects_written, 4);
+}
+
+#[test]
+fn effects_are_not_chosen_unless_asked() {
+    let out = convert("fn leaf(x: u64) -> u64 { x }\n", "u").unwrap();
+    assert!(out.text.contains("#[effects(TODO)]"), "{}", out.text);
+}
+
+#[test]
+fn effects_of_mutual_recursion_and_methods() {
+    let src = "struct S { x: u64 }\n\
+               impl S {\n    fn get(&self) -> u64 { self.x }\n    fn make(x: u64) -> S { S { x } }\n}\n\
+               fn ping(n: u64) -> u64 { if n == 0 { 0 } else { pong(n - 1) } }\n\
+               fn pong(n: u64) -> u64 { if n == 0 { 1 } else { ping(n - 1) } }\n\
+               fn uses(s: &S) -> u64 { s.get() + S::make(1).get() }\n";
+    let out = &checkable(&[(src, "u")], None)[0];
+    assert!(!out.text.contains("TODO)]"), "{}", out.text);
+    assert_eq!(
+        out.text.matches("#[effects(pure)]").count(),
+        5,
+        "{}",
+        out.text
+    );
+}
+
+#[test]
+fn const_fn_is_a_fn() {
+    let out = convert("const fn f(x: u8) -> u8 { x }\n", "u").unwrap();
+    assert!(out.text.contains("    fn f(x: u8) -> u8"), "{}", out.text);
+    assert!(!out.text.contains("const fn"), "{}", out.text);
+    assert!(out.findings.is_empty(), "{:?}", out.findings);
+}
+
+#[test]
+fn self_in_an_impl_is_the_type() {
+    let src = "struct S { x: u8 }\nimpl S {\n    fn new(x: u8) -> Self { Self { x } }\n    fn again(&self) -> Self { Self::new(self.x) }\n}\n";
+    let out = convert(src, "u").unwrap();
+    assert!(out.text.contains("fn new(x: u8) -> S"), "{}", out.text);
+    assert!(out.text.contains("S { x: x }"), "{}", out.text);
+    assert!(out.text.contains("S::new(self.x)"), "{}", out.text);
+    assert!(!out.text.contains("Self"), "{}", out.text);
+}
+
+#[test]
+fn use_of_a_root_item_is_written_with_the_root_unit() {
+    let root = "pub struct V { pub x: u8 }\n";
+    let other = "use crate::V;\nfn f(v: &V) -> u8 { v.x }\n";
+    let options = rust2bmb::Options {
+        root: Some("lib".to_string()),
+        checkable: false,
+    };
+    let outs = rust2bmb::convert_all_with(&[(root, "lib"), (other, "m")], &options).unwrap();
+    assert!(
+        outs[1].text.contains("fn f(v: &lib::V) -> u8"),
+        "{}",
+        outs[1].text
+    );
+    assert!(outs[1].findings.is_empty(), "{:?}", outs[1].findings);
+    // Without a root file among the inputs the `use` stays reported.
+    let alone = convert(other, "m").unwrap();
+    assert_eq!(alone.findings.len(), 1, "{:?}", alone.findings);
+}
+
+#[test]
+fn or_patterns_and_unsafe_impls_are_reported() {
+    let src = "enum E { A, B, C }\nfn f(e: E) -> u8 { match e { E::A | E::B => 1, E::C => 2 } }\n";
+    assert!(kinds(src).contains(&"or pattern"), "{:?}", kinds(src));
+    let src = "struct S { x: u8 }\nunsafe impl Send for S {}\n";
+    assert!(kinds(src).contains(&"unsafe"), "{:?}", kinds(src));
+}

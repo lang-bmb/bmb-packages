@@ -2,19 +2,23 @@
 //! (named UNIT, or after the file). The units go to DIR/UNIT.bmb, or one
 //! after another to standard output. Standard error gets one report line per
 //! construct that was not rewritten (`file:line:col: kind: reason`) and, per
-//! file, a summary with the counts.
+//! file, a summary with the counts. With `--checkable` the units hold only
+//! what carries no report, with the effects the bodies settle written.
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: rust2bmb [-o DIR] FILE.rs[=UNIT]..";
+const USAGE: &str = "usage: rust2bmb [--checkable] [-o DIR] FILE.rs[=UNIT]..";
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let mut out_dir: Option<String> = None;
+    let mut options = rust2bmb::Options::default();
     let mut inputs: Vec<(String, String)> = Vec::new();
     while let Some(a) = args.next() {
         if a == "-o" {
             out_dir = args.next();
+        } else if a == "--checkable" {
+            options.checkable = true;
         } else if a.starts_with('-') {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -29,6 +33,13 @@ fn main() -> ExitCode {
                     (a.clone(), stem)
                 }
             };
+            // The crate's root file: `use crate::Name;` names its unit.
+            let name = std::path::Path::new(&path)
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned());
+            if matches!(name.as_deref(), Some("lib.rs" | "main.rs")) {
+                options.root = Some(unit.clone());
+            }
             inputs.push((path, unit));
         }
     }
@@ -51,7 +62,7 @@ fn main() -> ExitCode {
         .zip(&inputs)
         .map(|(s, (_, u))| (s.as_str(), u.as_str()))
         .collect();
-    let outputs = match rust2bmb::convert_all(&pairs) {
+    let outputs = match rust2bmb::convert_all_with(&pairs, &options) {
         Ok(o) => o,
         Err((k, e)) => {
             let s = e.span().start();
@@ -88,12 +99,24 @@ fn main() -> ExitCode {
             result.findings.len(),
             result.rewrites.values().sum::<usize>()
         );
+        if options.checkable {
+            eprintln!(
+                "checkable {path}: {} items and functions left out",
+                result.left_out
+            );
+        }
         for (k, n) in result.kinds() {
             eprintln!("report {path}: {n} {k}");
         }
         for (k, n) in &result.rewrites {
             eprintln!("rewrite {path}: {n} {k}");
         }
+    }
+    if options.checkable {
+        eprintln!(
+            "checkable: effects written for {} functions",
+            outputs.iter().map(|o| o.effects_written).sum::<usize>()
+        );
     }
     ExitCode::SUCCESS
 }

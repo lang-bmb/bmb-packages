@@ -6,7 +6,12 @@
 //! of guessing. It never writes contracts or effects: it leaves
 //! `#[effects(TODO)]` where an effect set must be chosen, and the output is
 //! the input of hand work, not a finished port.
+//!
+//! Asked for the part that can check (`Options::checkable`), it leaves out
+//! every item and every function of an impl that carries a report, and writes
+//! the effects of a function whose body settles them (`src/effects.rs`).
 
+mod effects;
 mod infer;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -44,6 +49,24 @@ pub struct Output {
     pub items_emitted: usize,
     /// Items written to the output with no finding inside them.
     pub items_clean: usize,
+    /// With `Options::checkable`: items and functions of impls left out
+    /// because they carry a finding.
+    pub left_out: usize,
+    /// With `Options::checkable`: functions whose effects were written.
+    pub effects_written: usize,
+}
+
+/// How to convert.
+#[derive(Debug, Default, Clone)]
+pub struct Options {
+    /// The unit of the crate's root file (`lib.rs`, `main.rs`), when it is
+    /// among the files: `use crate::Name;` names an item of that unit.
+    pub root: Option<String>,
+    /// Write only what can pass `bmb check`: an item, or a function of an
+    /// impl, with a finding is left out (the findings are reported all the
+    /// same), and a function whose body settles its effects gets them in
+    /// place of `#[effects(TODO)]`.
+    pub checkable: bool,
 }
 
 impl Output {
@@ -205,6 +228,8 @@ struct Converter {
     /// Names brought in by `use` from another crate (the standard library
     /// included), with the path they stand for.
     external: HashMap<String, String>,
+    /// The unit of the crate's root file.
+    root: Option<String>,
 }
 
 impl Converter {
@@ -232,11 +257,20 @@ impl Converter {
             if is_attr(&a, "doc") {
                 continue;
             }
-            if ["inline", "must_use", "cfg", "cfg_attr", "allow"]
-                .iter()
-                .any(|n| is_attr(&a, n))
+            if [
+                "inline",
+                "must_use",
+                "cfg",
+                "cfg_attr",
+                "allow",
+                "non_exhaustive",
+            ]
+            .iter()
+            .any(|n| is_attr(&a, n))
             {
-                self.rewrote("attribute dropped (inline, must_use, cfg, cfg_attr, allow)");
+                self.rewrote(
+                    "attribute dropped (inline, must_use, cfg, cfg_attr, allow, non_exhaustive)",
+                );
                 continue;
             }
             if is_attr(&a, "derive") {
@@ -545,7 +579,19 @@ impl Converter {
                 .join("::");
             let first = path[0].to_string();
             let last = path[path.len() - 1].to_string();
-            if first == "crate" && path.len() >= 3 && last != "_glob" && rename.is_none() {
+            if first == "crate"
+                && path.len() == 2
+                && last != "_glob"
+                && rename.is_none()
+                && self.root.is_some()
+            {
+                // `use crate::Name;`: an item of the root file's unit.
+                let unit =
+                    syn::Ident::new(self.root.as_deref().unwrap_or_default(), Span::call_site());
+                let name = &path[1];
+                self.imports.insert(last, parse_quote!(#unit::#name));
+                self.rewrote("`use crate::Name` to full paths `root::Name`");
+            } else if first == "crate" && path.len() >= 3 && last != "_glob" && rename.is_none() {
                 let unit: Vec<&syn::Ident> = path[1..].iter().collect();
                 let p: syn::Path = parse_quote!(#(#unit)::*);
                 self.imports.insert(last, p);
@@ -733,6 +779,10 @@ impl Converter {
     /// The signature: `-> ()` when there is no return type, `&[u8]` for a type
     /// parameter bounded only by `AsRef<[u8]>`, `self: &T` receivers.
     fn signature(&mut self, sig: &mut syn::Signature, self_ty: Option<&str>) {
+        // `const fn`: every BMB function can be used where a constant is.
+        if sig.constness.take().is_some() {
+            self.rewrote("`const fn` to `fn`");
+        }
         // Type parameters bounded by exactly `AsRef<[u8]>` become `&[u8]`.
         let mut as_ref: HashSet<String> = HashSet::new();
         let mut params = syn::punctuated::Punctuated::<GenericParam, syn::Token![,]>::new();
@@ -802,6 +852,13 @@ impl Converter {
     fn impl_item(&mut self, i: &mut syn::ItemImpl) {
         self.attrs(&mut i.attrs);
         self.generics(&i.generics);
+        if let Some(u) = &i.unsafety {
+            self.report(
+                u.span(),
+                "unsafe",
+                "`unsafe impl`: BMB has no `unsafe` (E0215); a marker trait has nothing to implement",
+            );
+        }
         let self_ty = match &*i.self_ty {
             Type::Path(p) => last_ident(&p.path),
             other => {
@@ -858,6 +915,20 @@ impl Converter {
                         "only functions are accepted in a BMB impl",
                     );
                 }
+            }
+        }
+        // `Self` names the implementing type only in a trait declaration:
+        // in an impl of a type without parameters it is written out.
+        if i.generics.params.is_empty() && self_ty != "Self" {
+            let mut w = WriteSelf {
+                ty: syn::Ident::new(&self_ty, Span::call_site()),
+                n: 0,
+            };
+            for ii in i.items.iter_mut() {
+                w.visit_impl_item_mut(ii);
+            }
+            for _ in 0..w.n {
+                self.rewrote("`Self` in an impl to the type's name");
             }
         }
     }
@@ -1242,6 +1313,13 @@ impl VisitMut for Body<'_> {
                     "a match is on enum variants; a literal is a comparison",
                 );
             }
+            Pat::Or(o) => {
+                self.c.report(
+                    o.span(),
+                    "or pattern",
+                    "BMB has no or-patterns (E0232): write one arm for each variant, in declaration order",
+                );
+            }
             _ => {}
         }
         visit_mut::visit_pat_mut(self, p);
@@ -1328,6 +1406,24 @@ impl VisitMut for Body<'_> {
 }
 
 /// Writes the names brought in by `use crate::unit::Name;` as `unit::Name`.
+/// Writes `Self` as the type of the impl.
+struct WriteSelf {
+    ty: syn::Ident,
+    n: usize,
+}
+
+impl VisitMut for WriteSelf {
+    fn visit_path_mut(&mut self, p: &mut syn::Path) {
+        if let Some(first) = p.segments.first_mut() {
+            if first.ident == "Self" {
+                first.ident = self.ty.clone();
+                self.n += 1;
+            }
+        }
+        visit_mut::visit_path_mut(self, p);
+    }
+}
+
 struct Qualify<'a> {
     c: &'a mut Converter,
 }
@@ -1393,6 +1489,14 @@ pub fn convert(src: &str, unit: &str) -> Result<Output, syn::Error> {
 /// declared in one file is rewritten where another file uses it. The error
 /// carries the index of the file that does not parse.
 pub fn convert_all(inputs: &[(&str, &str)]) -> Result<Vec<Output>, (usize, syn::Error)> {
+    convert_all_with(inputs, &Options::default())
+}
+
+/// `convert_all` with options.
+pub fn convert_all_with(
+    inputs: &[(&str, &str)],
+    options: &Options,
+) -> Result<Vec<Output>, (usize, syn::Error)> {
     let mut files = Vec::new();
     for (k, (src, _)) in inputs.iter().enumerate() {
         files.push(syn::parse_file(src).map_err(|e| (k, e))?);
@@ -1404,13 +1508,93 @@ pub fn convert_all(inputs: &[(&str, &str)]) -> Result<Vec<Output>, (usize, syn::
         infer::collect(&f.items, &mut decls);
     }
     let mut outs = Vec::new();
+    let mut units = Vec::new();
+    let mut summaries = Vec::new();
     for (file, (_, unit)) in files.into_iter().zip(inputs) {
-        outs.push(convert_file(file, unit, variants.clone(), decls.clone()));
+        let (out, summary, items) = convert_file(file, variants.clone(), decls.clone(), options);
+        outs.push(out);
+        summaries.push(summary);
+        units.push((unit.to_string(), items));
+    }
+    if options.checkable {
+        let written = effects::infer(&mut units);
+        // The count is of the crate; it is reported with the first unit.
+        if let Some(o) = outs.first_mut() {
+            o.effects_written = written;
+        }
+    }
+    for ((out, summary), (unit, items)) in outs.iter_mut().zip(summaries).zip(units) {
+        out.text = render(&unit, &summary, items);
     }
     Ok(outs)
 }
 
-fn convert_file(file: syn::File, unit: &str, variants: Variants, decls: infer::Decls) -> Output {
+/// The line and column ranges of the members of an impl or a trait, in the
+/// order of the members.
+/// Where a piece of source starts and ends: (line, column) twice.
+type Range = ((usize, usize), (usize, usize));
+
+fn member_ranges(item: &Item) -> Vec<Range> {
+    fn range(span: Span) -> Range {
+        let e = span.end();
+        (pos(span), (e.line, e.column + 1))
+    }
+    match item {
+        Item::Impl(i) => i.items.iter().map(|m| range(m.span())).collect(),
+        Item::Trait(t) => t.items.iter().map(|m| range(m.span())).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The part of a converted item that carries none of `findings`: the item
+/// itself when there are none; an impl of a type without the functions that
+/// carry one; nothing otherwise (a finding in the head of an impl or of a
+/// trait, a trait or an impl of a trait with a finding in one function: the
+/// compiler wants every function of a trait in its impls). The second
+/// number is how many items and functions were left out.
+fn checkable_part(
+    mut item: Item,
+    members: &[Range],
+    findings: &[Finding],
+) -> (Option<Item>, usize) {
+    // A derive is dropped: it is reported and does not stay in the text.
+    let findings: Vec<&Finding> = findings.iter().filter(|f| f.kind != "derive").collect();
+    if findings.is_empty() {
+        return (Some(item), 0);
+    }
+    let mut bad = vec![false; members.len()];
+    let mut head = false;
+    for f in findings {
+        let at = (f.line, f.column);
+        match members.iter().position(|(a, b)| *a <= at && at < *b) {
+            Some(k) => bad[k] = true,
+            None => head = true,
+        }
+    }
+    match &mut item {
+        Item::Impl(i) if !head && i.trait_.is_none() => {
+            let mut k = 0;
+            i.items.retain(|_| {
+                k += 1;
+                !bad[k - 1]
+            });
+            let out = bad.iter().filter(|b| **b).count();
+            if i.items.is_empty() {
+                (None, out)
+            } else {
+                (Some(item), out)
+            }
+        }
+        _ => (None, 1),
+    }
+}
+
+fn convert_file(
+    file: syn::File,
+    variants: Variants,
+    decls: infer::Decls,
+    options: &Options,
+) -> (Output, String, Vec<Item>) {
     let mut c = Converter {
         out: Output::default(),
         variants,
@@ -1419,6 +1603,7 @@ fn convert_file(file: syn::File, unit: &str, variants: Variants, decls: infer::D
         as_ref_args: HashSet::new(),
         decls,
         external: HashMap::new(),
+        root: options.root.clone(),
     };
     let summary = doc_summary(&file.attrs).unwrap_or_else(|| "TODO".to_string());
     if file.attrs.iter().any(|a| !is_attr(a, "doc")) {
@@ -1434,17 +1619,30 @@ fn convert_file(file: syn::File, unit: &str, variants: Variants, decls: infer::D
         // Functions see their own `AsRef<[u8]>` parameters while their
         // bodies are rewritten.
         c.as_ref_args = as_ref_params_of(&item);
+        let members = member_ranges(&item);
+        let mark = c.out.findings.len();
         if let Some(mut i) = c.item(item) {
             Qualify { c: &mut c }.visit_item_mut(&mut i);
             if c.item_findings == 0 {
                 c.out.items_clean += 1;
             }
-            items.push(i);
+            if options.checkable {
+                let (kept, out) = checkable_part(i, &members, &c.out.findings[mark..]);
+                c.out.left_out += out;
+                items.extend(kept);
+            } else {
+                items.push(i);
+            }
         }
     }
     c.out.findings.sort_by_key(|f| (f.line, f.column));
+    (c.out, summary, items)
+}
+
+/// The text of a unit.
+fn render(unit: &str, summary: &str, items: Vec<Item>) -> String {
     let ident = syn::Ident::new(unit, Span::call_site());
-    let summary = summary_attr(&summary);
+    let summary = summary_attr(summary);
     let module: Item = parse_quote! {
         #summary
         mod #ident {
@@ -1456,8 +1654,7 @@ fn convert_file(file: syn::File, unit: &str, variants: Variants, decls: infer::D
         attrs: vec![],
         items: vec![module],
     };
-    c.out.text = prettyplease::unparse(&out_file);
-    c.out
+    prettyplease::unparse(&out_file)
 }
 
 /// The parameters of a function item (or of the functions of an impl) whose
