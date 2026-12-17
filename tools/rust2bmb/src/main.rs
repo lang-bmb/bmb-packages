@@ -4,12 +4,18 @@
 //! construct that was not rewritten (`file:line:col: kind: reason`) and, per
 //! file, a summary with the counts. With `--checkable` the units hold only
 //! what carries no report, with the effects the bodies settle written.
+//!
+//! `rust2bmb --extract [--cases] FILE.rs..`: the public functions and the
+//! tests of the files as JSON, or the skeleton of a case file.
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: rust2bmb [--checkable] [-o DIR] FILE.rs[=UNIT]..";
+const USAGE: &str = "usage: rust2bmb [--checkable] [-o DIR] FILE.rs[=UNIT]..\n       rust2bmb --extract [--cases] FILE.rs..";
 
 fn main() -> ExitCode {
+    if std::env::args().nth(1).as_deref() == Some("--extract") {
+        return extract(std::env::args().skip(2).collect());
+    }
     let mut args = std::env::args().skip(1);
     let mut out_dir: Option<String> = None;
     let mut options = rust2bmb::Options::default();
@@ -118,5 +124,60 @@ fn main() -> ExitCode {
             outputs.iter().map(|o| o.effects_written).sum::<usize>()
         );
     }
+    ExitCode::SUCCESS
+}
+
+/// `rust2bmb --extract [--cases] FILE.rs..`: the public functions and the
+/// tests of the files, as JSON on standard output (with `--cases`, the
+/// skeleton of a case file instead). Standard error gets the counts.
+fn extract(args: Vec<String>) -> ExitCode {
+    let cases = args.iter().any(|a| a == "--cases");
+    let paths: Vec<&String> = args.iter().filter(|a| *a != "--cases").collect();
+    if paths.is_empty() || paths.iter().any(|p| p.starts_with('-')) {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    }
+    let mut sources = Vec::new();
+    for path in &paths {
+        match std::fs::read_to_string(path) {
+            Ok(s) => sources.push(s),
+            Err(e) => {
+                eprintln!("rust2bmb: {path}: {e}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let pairs: Vec<(&str, &str)> = paths
+        .iter()
+        .zip(&sources)
+        .map(|(p, s)| (p.as_str(), s.as_str()))
+        .collect();
+    let found = match rust2bmb::extract::extract(&pairs) {
+        Ok(f) => f,
+        Err((k, e)) => {
+            let s = e.span().start();
+            eprintln!("{}:{}:{}: parse error: {e}", paths[k], s.line, s.column + 1);
+            return ExitCode::from(1);
+        }
+    };
+    if cases {
+        print!("{}", found.cases_skeleton());
+    } else {
+        print!("{}", found.json());
+    }
+    let assertions: usize = found.tests.iter().map(|t| t.assertions.len()).sum();
+    let literals: usize = found
+        .tests
+        .iter()
+        .flat_map(|t| &t.assertions)
+        .map(|a| a.literals.len())
+        .sum();
+    eprintln!(
+        "extract: {} public functions, {} tests, {} assertions, {} string literals in them",
+        found.functions.len(),
+        found.tests.len(),
+        assertions,
+        literals
+    );
     ExitCode::SUCCESS
 }

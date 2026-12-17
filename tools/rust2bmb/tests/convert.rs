@@ -374,3 +374,114 @@ fn or_patterns_and_unsafe_impls_are_reported() {
     let src = "struct S { x: u8 }\nunsafe impl Send for S {}\n";
     assert!(kinds(src).contains(&"unsafe"), "{:?}", kinds(src));
 }
+
+// ---- extract: what a port starts from ----
+
+const ORIGIN: &str = r#"
+/// Encodes bytes.
+///
+/// Second paragraph.
+pub fn encode<T: AsRef<[u8]>>(data: T) -> String { String::new() }
+fn private() {}
+pub struct V;
+impl V {
+    pub const fn new(major: u64) -> Self { V }
+    fn hidden(&self) {}
+    pub fn matches(&self, other: &V) -> bool { true }
+}
+pub trait ToHex { fn encode_hex(&self) -> String; }
+mod inner { pub fn unreachable_from_outside() {} }
+#[cfg(test)]
+mod test {
+    #[test]
+    fn test_encode() {
+        assert_eq!(encode("foobar"), "666f6f626172");
+        assert!(decode(b"\x00z").is_err());
+        assert_to_string(err, "empty string");
+    }
+    #[test]
+    #[should_panic]
+    fn test_panics() { helper(); }
+}
+"#;
+
+#[test]
+fn extract_lists_public_functions_with_owner_and_summary() {
+    let found = rust2bmb::extract::extract(&[("lib.rs", ORIGIN)]).unwrap();
+    let names: Vec<(Option<&str>, &str)> = found
+        .functions
+        .iter()
+        .map(|f| (f.owner.as_deref(), f.name.as_str()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            (None, "encode"),
+            (Some("V"), "new"),
+            (Some("V"), "matches"),
+            (Some("ToHex"), "encode_hex"),
+        ]
+    );
+    let encode = &found.functions[0];
+    assert_eq!(encode.summary.as_deref(), Some("Encodes bytes."));
+    assert_eq!(
+        encode.signature,
+        "fn encode<T: AsRef<[u8]>>(data: T) -> String"
+    );
+    assert_eq!(encode.params, [("data".to_string(), "T".to_string())]);
+    assert_eq!(encode.returns, "String");
+    let matches = &found.functions[2];
+    assert_eq!(matches.params[0], ("self".to_string(), "&Self".to_string()));
+    assert_eq!(matches.params[1], ("other".to_string(), "&V".to_string()));
+}
+
+#[test]
+fn extract_lists_tests_with_their_assertions_and_literals() {
+    let found = rust2bmb::extract::extract(&[("lib.rs", ORIGIN)]).unwrap();
+    assert_eq!(found.tests.len(), 2);
+    let t = &found.tests[0];
+    assert_eq!(t.name, "test_encode");
+    assert!(!t.should_panic);
+    let seen: Vec<(&str, Vec<&str>)> = t
+        .assertions
+        .iter()
+        .map(|a| {
+            (
+                a.name.as_str(),
+                a.literals.iter().map(String::as_str).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("assert_eq", vec!["foobar", "666f6f626172"]),
+            ("assert", vec!["\\x00z"]),
+            ("assert_to_string", vec!["empty string"]),
+        ]
+    );
+    assert_eq!(t.assertions[0].args[0], "encode(\"foobar\")");
+    assert!(found.tests[1].should_panic);
+    assert!(found.tests[1].assertions.is_empty());
+}
+
+#[test]
+fn extract_writes_json_and_a_case_skeleton_of_comments() {
+    let found = rust2bmb::extract::extract(&[("lib.rs", ORIGIN)]).unwrap();
+    let json = found.json();
+    assert!(json.contains("\"name\": \"encode\""));
+    assert!(json.contains("\"owner\": \"V\""));
+    assert!(json.contains("\"literals\": [\"foobar\", \"666f6f626172\"]"));
+    let cases = found.cases_skeleton();
+    assert!(cases.lines().all(|l| l.is_empty() || l.starts_with('#')));
+    assert!(cases.contains("# ---- lib.rs ----"));
+    assert!(cases.contains("# test_encode\n#   assert_eq!(encode(\"foobar\"), \"666f6f626172\")"));
+    assert!(cases.contains("#   assert_to_string(err, \"empty string\")"));
+    assert!(cases.contains("# test_panics (should panic)"));
+}
+
+#[test]
+fn extract_reports_which_file_does_not_parse() {
+    let err = rust2bmb::extract::extract(&[("a.rs", "fn ok() {}"), ("b.rs", "fn (")]).unwrap_err();
+    assert_eq!(err.0, 1);
+}

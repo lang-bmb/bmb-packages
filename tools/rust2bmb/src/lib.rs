@@ -12,6 +12,7 @@
 //! the effects of a function whose body settles them (`src/effects.rs`).
 
 mod effects;
+pub mod extract;
 mod infer;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

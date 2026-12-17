@@ -68,6 +68,36 @@ What blocks, largest first. In the default output it is the parser: 8 of hex's 1
 
 So syntax-level rewriting moves few functions through the check: hex 0 → 0, semver 0 → 1. The constructs that hold the rest (iterators, tuples, `if let`, stored references, standard-library traits and their impls) need a rewrite that changes the code's shape, not its spelling.
 
+## What a port starts from (`--extract`)
+
+The counts above say that rewriting syntax does not carry a crate through the check. The body of a port is written by a person or an agent, together with its contracts. What the origin can hand over mechanically is the list of what to write and the cases it already states:
+
+```
+target/release/rust2bmb --extract [--cases] FILE.rs..
+```
+
+Standard output gets one JSON document. `functions`: every public function (written `pub` as a free function or a member of an inherent impl, or a member of a `pub` trait, outside private inline modules), with its file and line, the type or trait it belongs to, its signature as text, its parameters and return type, and the first paragraph of its `///` comment. `tests`: every function with `#[test]`, with whether it should panic and each assertion in it: the name (`assert_eq`, `assert`, or a helper of the origin whose name starts with `assert`), the arguments as text and the string and byte-string literals in them. With `--cases` it prints instead the skeleton of a case file in gotgan's format, every line a comment: a heading per file, the name of each test and one line per assertion, to be turned into `ARGS|STDIN|STDOUT` by whoever writes the driver. Standard error gets the counts.
+
+It reads syntax only. Whether the crate re-exports a function is not judged, and an input bound by a `let` before the assertion (`let err = version_err(""); assert_to_string(err, "..")`) is not in the assertion's line: the test's source is where to read it.
+
+### Measured against the two packages written by hand
+
+`scripts/overlap.py EXTRACT.json PACKAGE_DIR` counts how much of a package of this repository the extraction names, comparing names and literals as text. Run on hex 0.4.3 (`src/lib.rs src/error.rs`) and semver 1.0.28 (the seven files above and `tests/test_version.rs`, `test_version_req.rs`, `test_identifier.rs`, `test_autotrait.rs`):
+
+| | hex | semver |
+| --- | --- | --- |
+| public functions of the origin | 8 | 13 |
+| of them, a function of the package by the same name | 5 | 1 |
+| tests of the origin / assertions in them | 14 / 25 | 34 / 208 |
+| tests named in a comment of the package's case files | 13 | 23 |
+| distinct string literals in the assertions | 16 | 160 |
+| of them, a whole field of some case / only part of a field | 16 / 0 | 127 / 28 |
+| cases in the package's case files | 800 | 4,029 |
+
+Read with the lists the script prints. The three functions of hex without a namesake are the trait methods (`encode_hex`, `encode_hex_upper`, `from_hex`) the port replaced by free functions; the test without a mention is `test_gen_iter`, of an iterator the port does not have. In semver the port flattened the methods (`Version::parse` is `parse_version`, `VersionReq::matches` is `req_matches`), so only `cmp_precedence` matches by name: a list of signatures names the work, not the port's names. The 11 semver tests not named are the comparisons whose exact result the origin does not state (`test_lt`, `test_ge`, ..), which the package keeps in `reference.txt` with results taken from the crate, and `test_display`, `test_align`. The 28 literals found only inside a field are the error messages, which the package's driver prints after `error: `; the 5 found nowhere are three padded renderings (`{:20}`), one format string of a panic message and one message with a non-ASCII character.
+
+So the assertions of the origin's tests carry over nearly whole as data (all 16 literals of hex, 155 of 160 of semver), while the larger part of the packages' cases (800 and 4,029 against 25 and 208 assertions) came from running the origin, which this does not do.
+
 ## Measured on hex 0.4.3
 
 Run on the origin of `packages/hex` (`rust2bmb src/lib.rs=hex src/error.rs`, the crate unpacked from crates.io):
