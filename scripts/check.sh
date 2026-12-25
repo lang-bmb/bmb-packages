@@ -2,10 +2,12 @@
 # Checks every package under packages/ (or the packages named as arguments)
 # with gotgan, the package manager:
 #   gotgan check   normal form and checks of the units and the test units;
-#   gotgan verify  a full proof of the package and the packages it depends on,
-#                  with no escape hatch, no trusted definition, no unproved
-#                  termination, and deps.std and deps.packages exactly what
-#                  the package's units use;
+#   gotgan verify --no-cache
+#                  a full proof of the package and the packages it depends on,
+#                  taking nothing from an earlier run, with no escape hatch,
+#                  no trusted definition, no unproved termination, and
+#                  deps.std and deps.packages exactly what the package's
+#                  units use;
 #   gotgan test    the test suites of package.json, run through their drivers.
 # gotgan is $GOTGAN (default: `gotgan` on PATH) and the compiler $BMB (default:
 # `bmb` on PATH; gotgan reads it too). Exits non-zero if any command fails for
@@ -85,7 +87,9 @@ for name in "${packages[@]}"; do
     dir="$root/packages/$name"
     ok=1
     for command in check verify test; do
-        out=$("$gotgan" --package "$dir" "$command")
+        flags=()
+        [ "$command" = verify ] && flags=(--no-cache)
+        out=$("$gotgan" --package "$dir" "$command" ${flags[@]+"${flags[@]}"})
         code=$?
         printf '%s\n' "$out" | summary "$name" "$command"
         if [ $code -ne 0 ]; then

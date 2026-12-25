@@ -32,7 +32,7 @@ packages/<name>/
 
 The packages are checked, proved and tested with [gotgan](https://github.com/lang-bmb/gotgan), the BMB package manager, which reads `package.json`. Each package is accepted when:
 
-1. `gotgan verify` passes: `bmb verify` proves every definition of the package and of the packages it depends on, with no escape hatch (no `assume`, no `#[external_body]`), no trusted definition and no unproved termination, and `deps.std` and `deps.packages` are exactly the standard library units and the packages its units use;
+1. `gotgan verify --no-cache` passes: `bmb verify` proves every definition of the package and of the packages it depends on, with no escape hatch (no `assume`, no `#[external_body]`), no trusted definition and no unproved termination, and `deps.std` and `deps.packages` are exactly the standard library units and the packages its units use;
 2. `gotgan check` passes: its sources and its test units are in normal form (`bmb fmt --check`) and check;
 3. `gotgan test` passes: for each test suite of `package.json`, it builds the driver with `bmb build` (which proves it first) and runs every case of the case files through it; a case passes when the driver exits with 0 and writes exactly the expected bytes.
 
@@ -43,7 +43,7 @@ BMB=/path/to/bmb GOTGAN=/path/to/gotgan scripts/check.sh          # every packag
 BMB=/path/to/bmb GOTGAN=/path/to/gotgan scripts/check.sh hex      # one package
 ```
 
-`scripts/check.sh` runs `gotgan check`, `gotgan verify` and `gotgan test` on each package, one after another, prints one summary line per command (definitions and obligations proved, cases passed and failed, taken from gotgan's JSON rows) and every failing case in full, and exits non-zero if any command fails. `BMB` and `GOTGAN` default to `bmb` and `gotgan` on `PATH`. gotgan is built from its repository with `bmb build src/*.bmb -o gotgan` (see its README). Building executables needs `clang` and `llc`, and proving needs `z3`. By hand, for one package:
+`scripts/check.sh` runs `gotgan check`, `gotgan verify --no-cache` and `gotgan test` on each package, one after another, prints one summary line per command (definitions and obligations proved, cases passed and failed, taken from gotgan's JSON rows) and every failing case in full, and exits non-zero if any command fails. `BMB` and `GOTGAN` default to `bmb` and `gotgan` on `PATH`. gotgan is built from its repository with `bmb build src/*.bmb -o gotgan` (see its README). Building executables needs `clang` and `llc`, and proving needs `z3`. By hand, for one package:
 
 ```
 gotgan --package packages/hex check
@@ -51,7 +51,7 @@ gotgan --package packages/hex verify
 gotgan --package packages/hex test
 ```
 
-Results are JSON rows on standard output; gotgan writes the test drivers to `packages/<name>/target/gotgan/`. gotgan passes no proof cache to the compiler, so every `verify` and `test` proves the package and its dependencies again.
+Results are JSON rows on standard output; gotgan writes the test drivers to `packages/<name>/target/gotgan/`. gotgan keeps what was proved in `packages/<name>/.bmb-cache/`, so a repeated `verify` or `test` proves only what changed; `verify --no-cache` proves everything again, and is how `scripts/check.sh` runs it.
 
 ## Tools
 
