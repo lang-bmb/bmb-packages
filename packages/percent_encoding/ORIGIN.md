@@ -22,7 +22,7 @@
 
 ## Contracts
 
-All of them are stated and proved. `gotgan verify` proves the 19 definitions with no `assume`, no `#[external_body]` and no unproved termination, together with those of the package it depends on.
+All of them are stated and proved. `gotgan verify` proves the 27 definitions with no `assume`, no `#[external_body]` and no unproved termination, together with those of the package it depends on.
 
 - **The encoder** (`encoded`):
   - Byte `i` of the input becomes the piece at offset `elen(s, x, i)` of the output, where `elen` adds up the widths of the pieces before it (3 for an encoded byte, 1 otherwise).
@@ -31,22 +31,25 @@ All of them are stated and proved. `gotgan verify` proves the 19 definitions wit
 - **The decoder** (`decoded`):
   - The scan the origin does is stated as spec functions: `pos(t, k)` is where output byte `k` starts in the input, `step` is 3 at `%` followed by two hex digits (either case) and 1 otherwise, and `out_at` is the byte written there.
   - The result has one byte per step up to the end of the input, so a `%` not followed by two hex digits stays, as in the origin. The result is no longer than the input.
-- **The round trip:** `round_trip(x, s)` requires `s.bits[37]` (`%` is in the set) and ensures the result is `x`, byte for byte. It is proved from the two contracts by the lemmas `rt_step`, `rt_pos`, `rt_byte` and `rt_all`.
+- **The round trip:** `round_trip(x, s)` requires `holds(s, 37)` (`%` is in the set) and ensures the result is `x`, byte for byte. It is proved from the two contracts by the lemmas `rt_step`, `rt_pos`, `rt_byte` and `rt_all`.
   - The precondition is right as it is: without `%` in the set, a literal `%41` in the input is encoded as itself and decoded to `A`.
 - **The set operations:** `add`/`remove` state for every ASCII byte whether it is in the result; `union` and `complement` the same.
 
 **Hex digits come from the package `hex`.** `package.json` declares it, `"deps": { "std": [], "packages": { "hex": { "path": "../hex" } } }`, and gotgan passes `hex`'s unit with this one to the compiler. The encoder calls `hex::hex_char(x, true)`, the decoder `hex::value(c)`. The contracts name `hex`'s spec functions directly (`piece_of` says `t[o + 1] == hex::digit(b / 16, true)`; `out_at` and `triple` use `hex::val_of` and `hex::is_hex`). Spec functions stay opaque across the package boundary just as inside a unit. The lemmas `rt_byte` and `rt_step` list `hex::digit`, `hex::is_hex` and `hex::val_of` in `#[uses(..)]`, and `percent_decode` lists `hex::is_hex`. Each of those names is needed: with any one of them removed, that definition fails. `std::num`, which `hex` uses, is declared by `hex`, not here.
 
-**Proof cost** (the compiler of 2026-11-26, Z3 4.15.4): 19 definitions of this package, 161 obligations, total rlimit 1,250,702, the largest single query 58,067. The 14 definitions of `hex` and the 24 of `std::num` are proved with them (`gotgan verify`: `defs` 19, `dep_defs` 14, `std_defs` 24); `bmb verify` of the two units takes about 3 s.
+**Proof cost** (the compiler of 2026-12-25, Z3 4.15.4): 27 definitions of this package, 234 obligations, total rlimit 2,556,682, the largest single query 500,865. The 14 definitions of `hex` and the 24 of `std::num` are proved with them (`gotgan verify`: `defs` 27, `dep_defs` 14, `std_defs` 24).
 
-- The largest definitions are `percent_decode` (340,819), `percent_encode` (326,790) and `round_trip` (214,100).
-- Calling `hex` cost nothing measurable. When the digit functions were this package's own, the same definitions cost: `push_encoded` 145,153 (now 145,403), `rt_byte` 55,054 (now 55,144), `rt_step` 35,708 (now 35,768). `percent_decode` is unchanged.
-- `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed, here or in `hex`. The largest spread is 7.29x (`round_trip`, 207,491 to 1,512,036).
+- The largest definitions are `round_trip` (858,157), `percent_decode` (340,075) and `percent_encode` (234,530).
+- `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed, here or in `hex`. The largest spread is 3.24x.
+- The earlier version, with an array of `bool`s for the set and a vector of offsets in the encoder, had 19 definitions. The eight more are `bit_of` and the lemmas on the bits of a word, less one lemma on the offsets.
 
 ## What was changed, and why
 
-- **`AsciiSet` is 128 `bool`s, not four `u32` words.** With the origin's bit mask, `has(s, b)` is a shift and a mask. Under a quantifier the prover did not carry such facts across an append to the output, and the same failure appeared with any opaque predicate in that position. An array element works. The set's meaning and every function's behaviour are the same; the memory layout is not.
-- **`percent_encode` keeps a `Vec<usize>` of piece offsets while it builds the text.** The fact "piece `i` is at offset `elen(s, x, i)`", with `elen` a recursive spec function, could not be carried across an append. With the offsets in an array (`st[i]`) and the fact `st[i] == elen(s, x, i)` kept apart, it can. BMB has no ghost variables, so this vector exists at run time; it costs 8 bytes per input byte.
+- **`AsciiSet` is the origin's four `u32` words.** The first version of this port had 128 `bool`s instead, because the proofs with a mask did not go through. They do when three things are kept apart:
+  - what is said of a set is said by name (`holds(s, b)`), never by the shift and the mask themselves;
+  - the bits of a changed word are stated once, for one bit, by `assert(..) by (bit_vector)` (`word_added_bit` and the like);
+  - the step from one bit to every bit of the word (`word_added_upto`) is an induction that sees the word operation and `bit` only by name. A lemma's contract that mentions `bit` opens its definition where the lemma is called, and the induction is then undecided; so the contract is a named predicate (`word_added_at`).
+- **`percent_encode` grows the text alone.** The first version kept a `Vec<usize>` of the offsets of the pieces for the proof only, 8 bytes per input byte. The fact "piece `i` is at offset `elen(s, x, i)`" was lost at each append because nothing said that the offset is a `usize`: arithmetic in a contract is over the integers, and a `spec fn` applied outside its parameter's type has an unknown value. The invariant `ranged` states that bound, and the vector is gone.
 - **Iterators became functions** returning `String` and `Vec<u8>`. The origin's `Cow` results (borrowing the input when nothing changes), `Display` and `Iterator` impls are not ported.
 - **The decoder's hex digits** are the origin's `char::to_digit(16)`, which is `hex::value`.
 
@@ -78,7 +81,7 @@ Run as `rust2bmb src/lib.rs=percent_encoding src/ascii_set.rs`. The numbers are 
 - 451 code lines and 35 items: 18 written (1 with nothing reported), 17 dropped.
 - 89 constructs reported and 87 rewrites applied.
 - The raw output does not pass `bmb check`: 102 diagnostics.
-- `src/percent_encoding.bmb` was written by hand. Of its 356 non-blank lines, 32 are identical to a line of the tool's output, and only the `mod` line is not a brace.
+- `src/percent_encoding.bmb` was written by hand. The counts below are of its first version. Of its 356 non-blank lines, 32 are identical to a line of the tool's output, and only the `mod` line is not a brace.
 - The 356 lines:
 
   | kind | lines |

@@ -220,7 +220,7 @@ Reported constructs, counted:
 
 Rewrites: 24 `#[effects(TODO)]`, 13 attributes dropped, 11 receivers, 11 missing return types, 9 `use crate::..` to full paths, 8 field init shorthands, 7 visibility, 4 doc comments, 1 `let` type, 1 inner attributes.
 
-Of the 161 non-blank lines of `packages/hmac/src/hmac.bmb` (written by hand), 30 are identical to a line of the tool's output: 29 braces or `} else {`, and `mod hmac {`. The origin is a generic HMAC over the `digest` crate's traits, and the port is a concrete HMAC-SHA256 over `std::sha256`. Almost nothing of the origin's text carries over, which the 157 `path from another crate` reports measure.
+Of the 161 non-blank lines of the first version of `packages/hmac/src/hmac.bmb` (written by hand), 30 are identical to a line of the tool's output: 29 braces or `} else {`, and `mod hmac {`. The origin is a generic HMAC over the `digest` crate's traits, and the port is a concrete HMAC-SHA256 over `std::sha256`. Almost nothing of the origin's text carries over, which the 157 `path from another crate` reports measure.
 
 ## Measured on semver 1.0.28
 
@@ -260,7 +260,7 @@ Reported constructs, counted: path from another crate 26, use 10, let without a 
 
 Rewrites: 18 visibility, 18 `#[effects(TODO)]`, 16 doc comments, 11 receivers, 10 attributes dropped, 6 `let` types, 5 field init shorthands, 2 built-in `use`s, 1 inner attributes.
 
-Of the 356 non-blank lines of `packages/percent_encoding/src/percent_encoding.bmb` (written by hand), 32 are identical to a line of the tool's output, and only the `mod` line is not a brace: the port's set is an array of `bool`s and its encoder a loop, where the origin has bit masks and iterators.
+Of the 356 non-blank lines of the first version of `packages/percent_encoding/src/percent_encoding.bmb` (written by hand), 32 are identical to a line of the tool's output, and only the `mod` line is not a brace: its set was an array of `bool`s and its encoder a loop, where the origin has bit masks and iterators.
 
 ### Fixed while measuring semver and percent-encoding
 

@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `get_der_key` (key padded with zeros, or hashed and padded when longer than the block) | `key_hash(key)`, then `key_block(key, kh)` | exact: `key_block_of(key, &kh, &kb)`, with `std::sha256::hashed(key, &kh)` for a key longer than 64 bytes |
 | the `IPAD`/`OPAD` blocks and the inner and outer updates | `pad_input(kb, pad, data)` | exact: the 64 bytes `kb ^ pad`, then `data` |
-| `Hmac::<Sha256>::new_from_slice(key)`, `update(msg)`, `finalize()` | `mac(key, msg) -> [u8; 32]` | the body proves the tag is HMAC-SHA256 (below); the contract states the input lengths only |
+| `Hmac::<Sha256>::new_from_slice(key)`, `update(msg)`, `finalize()` | `mac_traced(key, msg) -> Trace`, the tag with every intermediate value; `mac(key, msg) -> [u8; 32]`, its tag alone | `mac_traced`: `traced(key, msg, t)`, the tag is HMAC-SHA256 (below). `mac`: the input lengths only |
 | `Mac::verify_slice(tag)` | `verify_slice(expected, tag)` | exact: a 32-byte tag equal to `expected` |
 | `Mac::verify_truncated_left(tag)` | `verify_truncated_left(expected, tag)` | exact: 1 to 32 bytes equal to the left of `expected` |
 
@@ -36,31 +36,26 @@ is_hmac(key, msg, kh, kb, inner, ih, outer, tag) =
     && std::sha256::hashed(outer, tag)        // tag = H(outer)
 ```
 
-`mac` ends with `assert(is_hmac(key, msg, &kh, &kb, inner.as_slice(), &ih, outer.as_slice(), &tag))`, and the gate proves it. So every tag `mac` returns is HMAC-SHA256(key, msg) as RFC 2104 defines it, in terms of the SHA-256 specification of the standard library.
+`mac_traced` returns the six values in a struct, `Trace { kh, kb, inner, ih, outer, tag }`, and ensures `traced(key, msg, t)`, which is `is_hmac` of the fields. So its contract says that `t.tag` is HMAC-SHA256(key, msg) as RFC 2104 defines it, in terms of the SHA-256 specification of the standard library.
 
-**Wanted and not stated:** `mac`'s `ensures` cannot say the same, because the intermediate values are its locals. Three ways to export them were tried, and each was refused or failed:
-
-1. Return a struct holding them: a field array cannot be passed to a `spec fn` as a slice (`&r.tag`, `r.inner.as_slice()`: E0409, "expected `&[u8]` of a variable", in `ensures` and in a `spec fn` body alike).
-2. Write them to `&mut [u8]` out-parameters (`kh`, `ih`): `hashed` does not carry from the digest array to an equal copy. With `#[uses(std::sha256::hashed, std::sha256::bytes_of)]`, `copy` of a 32-byte digest is E0802, with a counterexample in which the two arrays are equal. A relation of the same shape defined locally verifies. With more of `std::sha256` revealed it is E0811.
-3. Arrays by reference (`&mut [u8; 32]`): not a BMB parameter type (E0402).
-
-So the exact statement lives in `mac`'s body, and each step (`key_hash`, `key_block`, `pad_input`, `std::sha256::digest`) carries an exact contract a caller can compose the same way.
+- `mac` calls `mac_traced` and returns the tag. Its contract cannot say the same, because the other five values are not in its result: a contract has no "there exist". A caller that needs the statement calls `mac_traced`.
+- `kh`, `kb` and `inner` hold the key's material; a caller that keeps a `Trace` keeps the key.
+- A field array cannot be passed to a `spec fn` as a slice (`&t.tag`: E0409, "expected `&[u8]` of a variable"). `traced` therefore passes the fields by value to `traced_as`, whose parameters are variables and can be. The first version of this port did not find this and kept the statement in `mac`'s body.
 
 **What was missing from `std::sha256`:**
 
 - an incremental interface;
-- a statement of the digest of a concatenation (here the concatenation is materialized);
-- a way for `hashed` to survive a copy of the digest (or a lemma `hashed(m, a) && same(a, b) ==> hashed(m, b)`).
+- a statement of the digest of a concatenation (here the concatenation is materialized).
 
-**Proof cost** (Z3 4.15.4): `bmb verify src/hmac.bmb` proves the 8 definitions of the unit (72 obligations, total rlimit 487,146; 30 definitions with `std::sha256`) in 1.8 s.
+**Proof cost** (Z3 4.15.4): `bmb verify src/hmac.bmb` proves the 9 definitions of the unit (73 obligations, total rlimit 482,028; 31 definitions with `std::sha256`).
 
-- The largest are `pad_input` (195,950) and `key_block` (192,489).
+- The largest are `key_block` (192,489) and `pad_input` (185,122).
 - `bmb stability` over seeds 0 to 4: no definition depends on the seed (largest spread 1.87x).
 
 ## What was changed, and why
 
 - **SHA-256 only**, over `std::sha256`: BMB has no `digest` crate, no associated types (`BlockSizeUser::BlockSize`, `OutputSizeUser::OutputSize`) and no generic array types. A package cannot depend on another package yet.
-- **One-shot instead of `update`/`finalize`**: `std::sha256` is one-shot. The origin's `Hmac`, `HmacReset`, `SimpleHmac` and `SimpleHmacReset` (four structs, all computing the same tag) become the one function `mac`; reset has nothing to keep.
+- **One-shot instead of `update`/`finalize`**: `std::sha256` is one-shot. The origin's `Hmac`, `HmacReset`, `SimpleHmac` and `SimpleHmacReset` (four structs, all computing the same tag) become `mac` (and `mac_traced`, which returns the intermediate values too); reset has nothing to keep.
 - **The tag comparison is a loop that reads every byte**, `diff |= a ^ b`, as the origin's `subtle::ConstantTimeEq` does. That the generated code runs in time independent of the data is not verified.
 - **The xor with the pad is a named spec function `xr`** in the quantified facts. With `kb[q] ^ pad` written directly in a loop invariant's `forall`, the invariant could not be proved (E0811, rlimit 5,000,000), although it is the same fact.
 
@@ -92,5 +87,5 @@ Run as `rust2bmb src/lib.rs=hmac src/simple.rs src/simple_reset.rs src/block_api
 - 359 code lines and 70 items: 42 written (2 with nothing reported), 28 dropped.
 - 285 constructs reported, 157 of them uses of `digest` items; 89 rewrites.
 - The raw output does not pass `bmb check`: 98 diagnostics.
-- `src/hmac.bmb` was written by hand. Of its 161 non-blank lines, 30 are identical to a line of the tool's output: 29 of them are braces or `} else {`, and the other is the `mod hmac {` line.
+- `src/hmac.bmb` was written by hand. The counts below are of its first version. Of its 161 non-blank lines, 30 are identical to a line of the tool's output: 29 of them are braces or `} else {`, and the other is the `mod hmac {` line.
 - The 161 lines: 27 lines of `spec fn`, 20 contract clauses, 2 lines of proof, 15 `#[summary]`, 8 `#[effects]`, 7 `#[uses]`, 82 lines of code.
