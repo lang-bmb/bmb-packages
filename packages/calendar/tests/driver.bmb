@@ -1,0 +1,420 @@
+#[summary("Test driver of the calendar package. The first argument is the operation, named after the origin's function; dates are three arguments (year, month, day), months and days of the week their numbers from 1 (Monday is 1). The result goes to standard output, a date as year month day, an error as error: and its text. days A B and inputs A B write one number for everything the package says of the years A to B; moves SEED N one number for N pseudo-random dates moved. A bad command line exits with 2")]
+mod driver {
+    #[effects(io)]
+    fn byte(x: i64) -> u8 {
+        small(x, 0, 255) as u8
+    }
+
+    #[effects(io)]
+    fn date(y: i64, m: i64, d: i64) -> calendar::Date {
+        match calendar::Date::from_calendar_date(int(y), month(m), byte(d)) {
+            Ok(r) => r,
+            Err(e) => { usage(); first_day() },
+        }
+    }
+
+    #[summary("Every date of the years from to to, found by its Julian day number, and everything read off it")]
+    #[effects(alloc)]
+    fn days(from: i32, to: i32) -> u64
+        requires from >= -9999, from <= 9999, to >= -9999, to <= 9999,
+    {
+        let mut h: u64 = 14695981039346656037;
+        let lo: i32 = january_first(from);
+        let hi: i32 = january_first(to) + calendar::days_in_year(to) as i32;
+        for n in lo..hi {
+            h = mix(h, n as i64);
+            match calendar::Date::from_julian_day(n) {
+                Ok(d) => { h = mix_date(h, d); h = mix(h, d.to_julian_day() as i64); let c: calendar::CalendarDate = d.to_calendar_date(); h = mix(mix(h, c.month.number() as i64), c.day as i64); h = mix(mix(h, d.month().number() as i64), d.day() as i64); let w: calendar::IsoWeekDate = d.to_iso_week_date(); h = mix(mix(mix(h, w.year as i64), w.week as i64), w.weekday.number_from_monday() as i64); h = mix(mix(mix(h, d.iso_week() as i64), d.sunday_based_week() as i64), d.monday_based_week() as i64); h = mix(h, d.weekday().number_from_monday() as i64); h = mix_option(mix_option(h, d.next_day()), d.previous_day()); h = mix_result(h, calendar::Date::from_calendar_date(c.year, c.month, c.day)); h = mix_result(h, calendar::Date::from_iso_week_date(w.year, w.week, w.weekday)); },
+                Err(e) => { h = mix(h, -1); },
+            }
+        }
+        h
+    }
+
+    #[effects(pure)]
+    #[uses(calendar::leap, calendar::valid, calendar::year_len)]
+    fn first_day() -> calendar::Date {
+        calendar::Date { year: 1, ordinal: 1 }
+    }
+
+    #[effects(alloc, io)]
+    fn five(op: &String, d: calendar::Date, x: i64, y: i64) -> () {
+        if *op == "nth_next_occurrence" {
+            print_option(d.nth_next_occurrence(weekday(x), byte(y)));
+        } else if *op == "nth_prev_occurrence" {
+            print_option(d.nth_prev_occurrence(weekday(x), byte(y)));
+        } else {
+            usage();
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn four(op: &String, d: calendar::Date, x: i64) -> () {
+        if *op == "checked_add_days" {
+            print_option(d.checked_add_days(x));
+        } else if *op == "checked_sub_days" {
+            print_option(d.checked_sub_days(x));
+        } else if *op == "saturating_add_days" {
+            print_date(d.saturating_add_days(x));
+        } else if *op == "saturating_sub_days" {
+            print_date(d.saturating_sub_days(x));
+        } else if *op == "replace_year" {
+            print_result(d.replace_year(int(x)));
+        } else if *op == "replace_month" {
+            print_result(d.replace_month(month(x)));
+        } else if *op == "replace_day" {
+            print_result(d.replace_day(byte(x)));
+        } else if *op == "replace_ordinal" {
+            print_result(d.replace_ordinal(short(x)));
+        } else if *op == "next_occurrence" {
+            print_option(d.next_occurrence(weekday(x)));
+        } else if *op == "prev_occurrence" {
+            print_option(d.prev_occurrence(weekday(x)));
+        } else {
+            usage();
+        }
+    }
+
+    #[summary("Every year from to to, and one on each side, with every month and the days 0 to 33, the days of the year 0 to 368 and the weeks 0 to 55 with every day of the week: dates and errors")]
+    #[effects(alloc)]
+    fn inputs(from: i32, to: i32) -> u64
+        requires from >= -9999, from <= 9999, to >= -9999, to <= 9999,
+    {
+        let mut h: u64 = 14695981039346656037;
+        for y in from - 1..to + 2 {
+            h = mix(h, if calendar::is_leap_year(y) { 1 } else { 0 });
+            h = mix(mix(h, calendar::days_in_year(y) as i64), calendar::weeks_in_year(y) as i64);
+            for m in 1..13 {
+                let mo: calendar::Month = calendar::Month::at(m as u8);
+                h = mix(h, mo.length(y) as i64);
+                for d in 0..34 {
+                    h = mix_result(h, calendar::Date::from_calendar_date(y, mo, d as u8));
+                }
+            }
+            for o in 0..369 {
+                h = mix_result(h, calendar::Date::from_ordinal_date(y, o as u16));
+            }
+            for w in 0..56 {
+                for k in 0..7 {
+                    h = mix_result(h, calendar::Date::from_iso_week_date(y, w as u8, calendar::Weekday::at(k as u8)));
+                }
+            }
+        }
+        h
+    }
+
+    #[effects(io)]
+    fn int(x: i64) -> i32 {
+        small(x, -2147483648, 2147483647) as i32
+    }
+
+    #[effects(pure)]
+    #[uses(calendar::leap, calendar::valid, calendar::year_len)]
+    fn january_first(year: i32) -> (r: i32)
+        requires year >= -9999, year <= 9999,
+        ensures r >= -1930999, r <= 5373484,
+    {
+        let d: calendar::Date = calendar::Date { year: year, ordinal: 1 };
+        d.to_julian_day()
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        if args.len() < 2 {
+            usage();
+        }
+        let mut n: Vec<i64> = Vec::new();
+        for i in 2..args.len() {
+            match std::num::parse_i64(args[i].as_str()) {
+                None => usage(),
+                Some(x) => n.push(x),
+            }
+        }
+        let op: String = args[1].clone();
+        if op == "days" && n.len() == 2 {
+            print_digest(days(year_of(n[0]), year_of(n[1])));
+        } else if op == "inputs" && n.len() == 2 {
+            print_digest(inputs(year_of(n[0]), year_of(n[1])));
+        } else if op == "moves" && n.len() == 2 {
+            print_digest(moves(small(n[0], 0, 1000000000) as u64, small(n[1], 0, 1000000000) as u64));
+        } else if n.len() == 1 {
+            one(&op, n[0]);
+        } else if n.len() == 2 {
+            two(&op, n[0], n[1]);
+        } else if n.len() == 3 {
+            three(&op, n[0], n[1], n[2]);
+        } else if n.len() == 4 {
+            four(&op, date(n[0], n[1], n[2]), n[3]);
+        } else if n.len() == 5 {
+            five(&op, date(n[0], n[1], n[2]), n[3], n[4]);
+        } else if n.len() == 6 {
+            let a: calendar::Date = date(n[0], n[1], n[2]);
+            let b: calendar::Date = date(n[3], n[4], n[5]);
+            if op == "cmp" {
+                print_number(a.cmp(&b) as i64);
+            } else if op == "days_since" {
+                print_number(a.days_since(&b) as i64);
+            } else {
+                usage();
+            }
+        } else {
+            usage();
+        }
+    }
+
+    #[summary("The digest h with the number v in it")]
+    #[effects(pure)]
+    fn mix(h: u64, v: i64) -> u64
+        requires v >= -4000000000, v <= 4000000000,
+    {
+        (h ^ (v + 4000000000) as u64).wrapping_mul(1099511628211)
+    }
+
+    #[effects(pure)]
+    fn mix_date(h: u64, d: calendar::Date) -> u64 {
+        mix(mix(h, d.year() as i64), d.ordinal() as i64)
+    }
+
+    #[effects(pure)]
+    fn mix_option(h: u64, d: Option<calendar::Date>) -> u64 {
+        match d {
+            None => mix(h, -1),
+            Some(x) => mix_date(h, x),
+        }
+    }
+
+    #[effects(alloc)]
+    fn mix_result(h: u64, d: Result<calendar::Date, calendar::ComponentRange>) -> u64 {
+        match d {
+            Ok(x) => mix_date(h, x),
+            Err(e) => { let mut k: u64 = mix(h, if e.is_conditional { -3 } else { -2 }); let name: String = e.name(); for i in 0..name.len() { k = mix(k, name.as_bytes()[i] as i64); } k },
+        }
+    }
+
+    #[effects(io)]
+    fn month(x: i64) -> calendar::Month {
+        calendar::Month::at(small(x, 1, 12) as u8)
+    }
+
+    #[summary("n pseudo-random dates, each moved by days, to days of the week and to other years, months and days")]
+    #[effects(alloc)]
+    fn moves(seed: u64, n: u64) -> u64 {
+        let mut h: u64 = 14695981039346656037;
+        let mut x: u64 = seed;
+        for i in 0..n {
+            x = step(x);
+            match calendar::Date::from_julian_day((((x >> 33) % 7304484) as i64 - 1930999) as i32) {
+                Ok(d) => { h = mix_date(h, d); x = step(x); let wide: i64 = ((x >> 33) % 16000001) as i64 - 8000000; h = mix_option(mix_option(h, d.checked_add_days(wide)), d.checked_sub_days(wide)); h = mix_date(mix_date(h, d.saturating_add_days(wide)), d.saturating_sub_days(wide)); x = step(x); let near: i64 = ((x >> 33) % 801) as i64 - 400; h = mix_option(mix_option(h, d.checked_add_days(near)), d.checked_sub_days(near)); x = step(x); let w: calendar::Weekday = calendar::Weekday::at(((x >> 33) % 7) as u8); let k: u8 = ((x >> 40) % 255) as u8 + 1; h = mix_option(mix_option(h, d.next_occurrence(w)), d.prev_occurrence(w)); h = mix_option(mix_option(h, d.nth_next_occurrence(w, k)), d.nth_prev_occurrence(w, k)); x = step(x); h = mix_result(h, d.replace_year((((x >> 33) % 20005) as i64 - 10002) as i32)); h = mix_result(h, d.replace_month(calendar::Month::at(((x >> 40) % 12) as u8 + 1))); h = mix_result(h, d.replace_day(((x >> 45) % 34) as u8)); h = mix_result(h, d.replace_ordinal(((x >> 36) % 369) as u16)); },
+                Err(e) => { h = mix(h, -1); },
+            }
+        }
+        h
+    }
+
+    #[effects(alloc, io)]
+    fn one(op: &String, x: i64) -> () {
+        if *op == "is_leap_year" {
+            print_bool(calendar::is_leap_year(int(x)));
+        } else if *op == "days_in_year" {
+            print_number(calendar::days_in_year(int(x)) as i64);
+        } else if *op == "weeks_in_year" {
+            print_number(calendar::weeks_in_year(small(x, -2147483648, 2147483646) as i32) as i64);
+        } else if *op == "from_julian_day" {
+            print_result(calendar::Date::from_julian_day(int(x)));
+        } else if *op == "month_from_number" {
+            match calendar::Month::from_number(byte(x)) {
+                Ok(m) => print_number(m.number() as i64),
+                Err(e) => print_error(e),
+            }
+        } else if *op == "month_previous" {
+            print_number(month(x).previous().number() as i64);
+        } else if *op == "month_next" {
+            print_number(month(x).next().number() as i64);
+        } else if *op == "weekday_previous" {
+            print_number(weekday(x).previous().number_from_monday() as i64);
+        } else if *op == "weekday_next" {
+            print_number(weekday(x).next().number_from_monday() as i64);
+        } else if *op == "number_from_monday" {
+            print_number(weekday(x).number_from_monday() as i64);
+        } else if *op == "number_from_sunday" {
+            print_number(weekday(x).number_from_sunday() as i64);
+        } else if *op == "number_days_from_monday" {
+            print_number(weekday(x).number_days_from_monday() as i64);
+        } else if *op == "number_days_from_sunday" {
+            print_number(weekday(x).number_days_from_sunday() as i64);
+        } else {
+            usage();
+        }
+    }
+
+    #[effects(io)]
+    fn print_bool(b: bool) -> () {
+        if b {
+            print_str("true");
+        } else {
+            print_str("false");
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn print_date(d: calendar::Date) -> () {
+        let c: calendar::CalendarDate = d.to_calendar_date();
+        print_parts(c.year as i64, c.month.number() as i64, c.day as i64);
+    }
+
+    #[effects(alloc, io)]
+    fn print_digest(h: u64) -> () {
+        let mut s: String = String::new();
+        std::num::push_u64(&mut s, h);
+        print_str(s.as_str());
+    }
+
+    #[effects(alloc, io)]
+    fn print_error(e: calendar::ComponentRange) -> () {
+        let mut s: String = String::from("error: ");
+        s.push_str(e.message().as_str());
+        if e.is_conditional {
+            s.push_str(" with the other values given");
+        }
+        print_str(s.as_str());
+    }
+
+    #[effects(alloc, io)]
+    fn print_number(x: i64) -> () {
+        let mut s: String = String::new();
+        std::num::push_i64(&mut s, x);
+        print_str(s.as_str());
+    }
+
+    #[effects(alloc, io)]
+    fn print_option(d: Option<calendar::Date>) -> () {
+        match d {
+            None => print_str("none"),
+            Some(x) => print_date(x),
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn print_parts(a: i64, b: i64, c: i64) -> () {
+        let mut s: String = String::new();
+        std::num::push_i64(&mut s, a);
+        s.push(' ');
+        std::num::push_i64(&mut s, b);
+        s.push(' ');
+        std::num::push_i64(&mut s, c);
+        print_str(s.as_str());
+    }
+
+    #[effects(alloc, io)]
+    fn print_result(d: Result<calendar::Date, calendar::ComponentRange>) -> () {
+        match d {
+            Ok(x) => print_date(x),
+            Err(e) => print_error(e),
+        }
+    }
+
+    #[effects(io)]
+    fn short(x: i64) -> u16 {
+        small(x, 0, 65535) as u16
+    }
+
+    #[effects(io)]
+    fn small(x: i64, lo: i64, hi: i64) -> (r: i64)
+        requires lo <= hi,
+        ensures r >= lo, r <= hi,
+    {
+        if x < lo || x > hi {
+            usage();
+        }
+        x
+    }
+
+    #[summary("The next state of the pseudo-random numbers (a linear congruential generator)")]
+    #[effects(pure)]
+    fn step(x: u64) -> u64 {
+        x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407)
+    }
+
+    #[effects(alloc, io)]
+    fn three(op: &String, x: i64, y: i64, z: i64) -> () {
+        if *op == "from_calendar_date" {
+            print_result(calendar::Date::from_calendar_date(int(x), month(y), byte(z)));
+        } else if *op == "from_iso_week_date" {
+            print_result(calendar::Date::from_iso_week_date(int(x), byte(y), weekday(z)));
+        } else {
+            let d: calendar::Date = date(x, y, z);
+            if *op == "year" {
+                print_number(d.year() as i64);
+            } else if *op == "month" {
+                print_number(d.month().number() as i64);
+            } else if *op == "day" {
+                print_number(d.day() as i64);
+            } else if *op == "ordinal" {
+                print_number(d.ordinal() as i64);
+            } else if *op == "to_calendar_date" {
+                print_date(d);
+            } else if *op == "to_iso_week_date" {
+                let w: calendar::IsoWeekDate = d.to_iso_week_date();
+                print_parts(w.year as i64, w.week as i64, w.weekday.number_from_monday() as i64);
+            } else if *op == "iso_week" {
+                print_number(d.iso_week() as i64);
+            } else if *op == "sunday_based_week" {
+                print_number(d.sunday_based_week() as i64);
+            } else if *op == "monday_based_week" {
+                print_number(d.monday_based_week() as i64);
+            } else if *op == "weekday" {
+                print_number(d.weekday().number_from_monday() as i64);
+            } else if *op == "to_julian_day" {
+                print_number(d.to_julian_day() as i64);
+            } else if *op == "next_day" {
+                print_option(d.next_day());
+            } else if *op == "previous_day" {
+                print_option(d.previous_day());
+            } else {
+                usage();
+            }
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn two(op: &String, x: i64, y: i64) -> () {
+        if *op == "month_nth_next" {
+            print_number(month(x).nth_next(byte(y)).number() as i64);
+        } else if *op == "month_nth_prev" {
+            print_number(month(x).nth_prev(byte(y)).number() as i64);
+        } else if *op == "weekday_nth_next" {
+            print_number(weekday(x).nth_next(byte(y)).number_from_monday() as i64);
+        } else if *op == "weekday_nth_prev" {
+            print_number(weekday(x).nth_prev(byte(y)).number_from_monday() as i64);
+        } else if *op == "days_in_month" {
+            print_number(calendar::days_in_month(month(y), int(x)) as i64);
+        } else if *op == "month_length" {
+            print_number(month(y).length(int(x)) as i64);
+        } else if *op == "from_ordinal_date" {
+            print_result(calendar::Date::from_ordinal_date(int(x), short(y)));
+        } else {
+            usage();
+        }
+    }
+
+    #[effects(io)]
+    fn usage() -> ()
+        ensures false,
+    {
+        eprint_str("usage: driver OP N..\n");
+        std::process::exit(2);
+    }
+
+    #[effects(io)]
+    fn weekday(x: i64) -> calendar::Weekday {
+        calendar::Weekday::at((small(x, 1, 7) - 1) as u8)
+    }
+
+    #[effects(io)]
+    fn year_of(x: i64) -> (r: i32)
+        ensures r >= -9999, r <= 9999,
+    {
+        small(x, -9999, 9999) as i32
+    }
+}

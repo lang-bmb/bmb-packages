@@ -7,7 +7,8 @@
 //! Syntax only. A function is public when it is written `pub` (a free
 //! function, or a member of an inherent impl) or is a member of a `pub`
 //! trait, outside any private inline module. Whether the crate re-exports it
-//! is not judged. A test is a function with `#[test]`, wherever it is. An
+//! is not judged. A test is a function with `#[test]` or `#[rstest]`, wherever it
+//! is; the rows of a table test (`#[case(..)]`) are its cases. An
 //! assertion is a call of a macro or a function whose name starts with
 //! `assert`: the origin's own helpers (`assert_to_string(..)`) count, since
 //! they are how its tests state their cases.
@@ -53,6 +54,8 @@ pub struct TestFn {
     pub line: usize,
     pub name: String,
     pub should_panic: bool,
+    /// The arguments of each `#[case(..)]` above it, as source text.
+    pub cases: Vec<Vec<String>>,
     pub assertions: Vec<Assertion>,
 }
 
@@ -78,6 +81,24 @@ fn has_attr(attrs: &[Attribute], name: &str) -> bool {
     attrs.iter().any(|a| a.path().is_ident(name))
 }
 
+fn is_test(attrs: &[Attribute]) -> bool {
+    has_attr(attrs, "test") || has_attr(attrs, "rstest")
+}
+
+/// The rows of a table test: the arguments of `#[case(..)]` and
+/// `#[case::name(..)]`.
+fn cases(attrs: &[Attribute]) -> Vec<Vec<String>> {
+    attrs
+        .iter()
+        .filter(|a| a.path().segments[0].ident == "case")
+        .filter_map(|a| {
+            a.parse_args_with(syn::punctuated::Punctuated::<Expr, syn::Token![,]>::parse_terminated)
+                .ok()
+        })
+        .map(|args| args.iter().map(text).collect())
+        .collect()
+}
+
 fn is_pub(v: &Visibility) -> bool {
     matches!(v, Visibility::Public(_))
 }
@@ -86,7 +107,7 @@ fn items(list: &[Item], file: &str, public: bool, out: &mut Extract) {
     for item in list {
         match item {
             Item::Fn(f) => {
-                if has_attr(&f.attrs, "test") {
+                if is_test(&f.attrs) {
                     out.tests.push(test_fn(file, &f.attrs, &f.sig, &f.block));
                 } else if public && is_pub(&f.vis) {
                     out.functions.push(pub_fn(file, None, &f.attrs, &f.sig));
@@ -96,7 +117,7 @@ fn items(list: &[Item], file: &str, public: bool, out: &mut Extract) {
                 let owner = text(&i.self_ty);
                 for m in &i.items {
                     if let ImplItem::Fn(f) = m {
-                        if has_attr(&f.attrs, "test") {
+                        if is_test(&f.attrs) {
                             out.tests.push(test_fn(file, &f.attrs, &f.sig, &f.block));
                         } else if public && is_pub(&f.vis) {
                             out.functions
@@ -313,6 +334,7 @@ fn test_fn(file: &str, attrs: &[Attribute], sig: &Signature, block: &syn::Block)
         line: sig.ident.span().start().line,
         name: sig.ident.to_string(),
         should_panic: has_attr(attrs, "should_panic"),
+        cases: cases(attrs),
         assertions: v.found,
     }
 }
@@ -379,12 +401,14 @@ impl Extract {
                     )
                 })
                 .collect();
+            let rows: Vec<String> = t.cases.iter().map(|c| json_list(c)).collect();
             out.push_str(&format!(
-                "    {{\"file\": {}, \"line\": {}, \"name\": {}, \"should_panic\": {}, \"assertions\": [{}]}}{}\n",
+                "    {{\"file\": {}, \"line\": {}, \"name\": {}, \"should_panic\": {}, \"cases\": [{}], \"assertions\": [{}]}}{}\n",
                 json_str(&t.file),
                 t.line,
                 json_str(&t.name),
                 t.should_panic,
+                rows.join(", "),
                 asserts.join(", "),
                 if k + 1 < self.tests.len() { "," } else { "" }
             ));
@@ -400,7 +424,8 @@ impl Extract {
         let mut out = String::from(
             "# Cases the original crate's tests state, as comments. One case per line once\n\
              # written: ARGS|STDIN|STDOUT. Each `#   assert..` line below is one assertion of\n\
-             # the origin, to be turned into a case of tests/driver.bmb or dropped with a reason.\n",
+             # the origin, to be turned into a case of tests/driver.bmb or dropped with a reason.\n\
+             # The `#     case(..)` lines under it are the rows of a table test: one case each.\n",
         );
         let mut file = "";
         for t in &self.tests {
@@ -426,6 +451,10 @@ impl Extract {
                     format!("{}!({})", a.name, a.args.join(", "))
                 };
                 out.push_str(&format!("#   {}\n", call.replace('\n', " ")));
+            }
+            for c in &t.cases {
+                let row = c.join(", ").replace('\n', " ");
+                out.push_str(&format!("#     case({row})\n"));
             }
         }
         out

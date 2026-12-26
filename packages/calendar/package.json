@@ -1,0 +1,24 @@
+{
+  "name": "calendar",
+  "version": "0.1.0",
+  "summary": "Dates of the proleptic Gregorian calendar from the year -9999 to 9999: calendar dates, ordinal dates, ISO week dates and Julian day numbers, with every conversion proved exact and its own inverse",
+  "licence": "MIT",
+  "units": ["calendar"],
+  "deps": {
+    "std": []
+  },
+  "origin": {
+    "crate": "time",
+    "version": "0.3.55",
+    "repository": "https://github.com/time-rs/time",
+    "commit": "857d9c404c5b6f6cb64d1bfa604c695be3369e12",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    {
+      "units": ["driver"],
+      "cases": ["cases.txt", "reference.txt"],
+      "format": "args|stdin|stdout"
+    }
+  ]
+}

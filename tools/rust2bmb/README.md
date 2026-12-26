@@ -78,6 +78,8 @@ target/release/rust2bmb --extract [--cases] FILE.rs..
 
 Standard output gets one JSON document. `functions`: every public function (written `pub` as a free function or a member of an inherent impl, or a member of a `pub` trait, outside private inline modules), with its file and line, the type or trait it belongs to, its signature as text, its parameters and return type, and the first paragraph of its `///` comment. `tests`: every function with `#[test]`, with whether it should panic and each assertion in it: the name (`assert_eq`, `assert`, or a helper of the origin whose name starts with `assert`), the arguments as text and the string and byte-string literals in them. With `--cases` it prints instead the skeleton of a case file in gotgan's format, every line a comment: a heading per file, the name of each test and one line per assertion, to be turned into `ARGS|STDIN|STDOUT` by whoever writes the driver. Standard error gets the counts.
 
+A table test (`#[rstest]` with rows `#[case(..)]`) is a test too: each row is in `cases` as the text of its arguments, and `--cases` prints it as a line under the assertion it is for.
+
 It reads syntax only. Whether the crate re-exports a function is not judged, and an input bound by a `let` before the assertion (`let err = version_err(""); assert_to_string(err, "..")`) is not in the assertion's line: the test's source is where to read it.
 
 ### Measured against the two packages written by hand
@@ -97,6 +99,8 @@ It reads syntax only. Whether the crate re-exports a function is not judged, and
 Read with the lists the script prints. The three functions of hex without a namesake are the trait methods (`encode_hex`, `encode_hex_upper`, `from_hex`) the port replaced by free functions; the test without a mention is `test_gen_iter`, of an iterator the port does not have. In semver the port flattened the methods (`Version::parse` is `parse_version`, `VersionReq::matches` is `req_matches`), so only `cmp_precedence` matches by name: a list of signatures names the work, not the port's names. The 11 semver tests not named are the comparisons whose exact result the origin does not state (`test_lt`, `test_ge`, ..), which the package keeps in `reference.txt` with results taken from the crate, and `test_display`, `test_align`. The 28 literals found only inside a field are the error messages, which the package's driver prints after `error: `; the 5 found nowhere are three padded renderings (`{:20}`), one format string of a panic message and one message with a non-ASCII character.
 
 So the assertions of the origin's tests carry over nearly whole as data (all 16 literals of hex, 155 of 160 of semver), while the larger part of the packages' cases (800 and 4,029 against 25 and 208 assertions) came from running the origin, which this does not do.
+
+**The first new port that started from it** is `calendar` (`time` 0.3.55). Its origin writes its tests as tables, which the extraction did not read at first: it found 0 tests in the four files, and with the rows read 79 tests with 1,961 rows. A script of about 150 lines turned them into the package's case format, 1,905 rows into 1,492 distinct cases; 56 rows are of what the port leaves out. The list of functions (73 public ones in five files) gave the names: 47 are in the port as they are, and the others are of what it leaves out or are written another way (`checked_add` of a duration is `checked_add_days`).
 
 ## Measured on hex 0.4.3
 

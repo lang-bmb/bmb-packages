@@ -485,3 +485,21 @@ fn extract_reports_which_file_does_not_parse() {
     let err = rust2bmb::extract::extract(&[("a.rs", "fn ok() {}"), ("b.rs", "fn (")]).unwrap_err();
     assert_eq!(err.0, 1);
 }
+
+#[test]
+fn extract_lists_the_rows_of_a_table_test() {
+    let src = "#[rstest]\n#[case(date!(2019-01-01), Monday, -1)]\n#[case::leap(date!(2020-02-29), Saturday, 2)]\n\
+               fn weekday(#[case] d: Date, #[case] w: Weekday, #[case] n: i8) { assert_eq!(d.weekday(), w); }\n\
+               fn case(#[case] x: u8) {}\n";
+    let found = rust2bmb::extract::extract(&[("t.rs", src)]).unwrap();
+    assert_eq!(found.tests.len(), 1);
+    let t = &found.tests[0];
+    assert_eq!((t.name.as_str(), t.assertions.len()), ("weekday", 1));
+    assert_eq!(t.cases.len(), 2);
+    assert_eq!(t.cases[0][1..], ["Monday", "- 1"]);
+    assert_eq!(t.cases[1][1], "Saturday");
+    assert!(found.json().contains("\"cases\": [["));
+    let skeleton = found.cases_skeleton();
+    let rows = skeleton.lines().filter(|l| l.starts_with("#     case("));
+    assert_eq!(rows.count(), 2);
+}

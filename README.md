@@ -15,6 +15,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`hmac`](packages/hmac) | the Rust crate `hmac` 0.13.0 | HMAC-SHA256 on top of `std::sha256`, proved to be HMAC in terms of the SHA-256 specification |
 | [`semver`](packages/semver) | the Rust crate `semver` 1.0.28 | semantic versions and Cargo's version requirements: parsing, printing, the SemVer precedence order (proved antisymmetric and reflexive) and matching, stated exactly |
 | [`percent_encoding`](packages/percent_encoding) | the Rust crate `percent-encoding` 2.3.2 | percent-encoding under a set of ASCII bytes and lenient decoding, specified byte by byte, with a proved round trip |
+| [`calendar`](packages/calendar) | the Rust crate `time` 0.3.55 (its date arithmetic) | dates from the year -9999 to 9999 as calendar, ordinal and ISO week dates and Julian day numbers, with every conversion proved exact and the inverse of its own |
 
 ## Layout of a package
 

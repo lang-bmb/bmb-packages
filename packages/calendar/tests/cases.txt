@@ -1,0 +1,1558 @@
+# Test cases of the calendar package, kept as data, in gotgan's case format.
+#
+# One case per line: ARGS|STDIN|STDOUT. ARGS is the command line of tests/driver.bmb: the
+# operation and its numbers. A date is three numbers (year, month, day), a month its number,
+# a day of the week its number from 1 for Monday; an error is `error:` and its text.
+#
+# The rows below are those of the origin's table tests (tests/integration/date.rs, month.rs,
+# weekday.rs and util.rs of time 0.3.55), read off by rust2bmb --extract and written in this
+# form; each heading is the test they are of. A row that an earlier test has already is not
+# repeated. Where the origin only says that a call succeeds or fails, the date or the text of
+# the error here is the port's, and tests/reference.txt has the origin's word for it.
+# ORIGIN.md lists the tests that are left out.
+# date.rs weeks_in_year_exhaustive
+weeks_in_year 0||52
+weeks_in_year 1||52
+weeks_in_year 2||52
+weeks_in_year 3||52
+weeks_in_year 4||53
+weeks_in_year 5||52
+weeks_in_year 6||52
+weeks_in_year 7||52
+weeks_in_year 8||52
+weeks_in_year 9||53
+weeks_in_year 10||52
+weeks_in_year 11||52
+weeks_in_year 12||52
+weeks_in_year 13||52
+weeks_in_year 14||52
+weeks_in_year 15||53
+weeks_in_year 16||52
+weeks_in_year 17||52
+weeks_in_year 18||52
+weeks_in_year 19||52
+weeks_in_year 20||53
+weeks_in_year 21||52
+weeks_in_year 22||52
+weeks_in_year 23||52
+weeks_in_year 24||52
+weeks_in_year 25||52
+weeks_in_year 26||53
+weeks_in_year 27||52
+weeks_in_year 28||52
+weeks_in_year 29||52
+weeks_in_year 30||52
+weeks_in_year 31||52
+weeks_in_year 32||53
+weeks_in_year 33||52
+weeks_in_year 34||52
+weeks_in_year 35||52
+weeks_in_year 36||52
+weeks_in_year 37||53
+weeks_in_year 38||52
+weeks_in_year 39||52
+weeks_in_year 40||52
+weeks_in_year 41||52
+weeks_in_year 42||52
+weeks_in_year 43||53
+weeks_in_year 44||52
+weeks_in_year 45||52
+weeks_in_year 46||52
+weeks_in_year 47||52
+weeks_in_year 48||53
+weeks_in_year 49||52
+weeks_in_year 50||52
+weeks_in_year 51||52
+weeks_in_year 52||52
+weeks_in_year 53||52
+weeks_in_year 54||53
+weeks_in_year 55||52
+weeks_in_year 56||52
+weeks_in_year 57||52
+weeks_in_year 58||52
+weeks_in_year 59||52
+weeks_in_year 60||53
+weeks_in_year 61||52
+weeks_in_year 62||52
+weeks_in_year 63||52
+weeks_in_year 64||52
+weeks_in_year 65||53
+weeks_in_year 66||52
+weeks_in_year 67||52
+weeks_in_year 68||52
+weeks_in_year 69||52
+weeks_in_year 70||52
+weeks_in_year 71||53
+weeks_in_year 72||52
+weeks_in_year 73||52
+weeks_in_year 74||52
+weeks_in_year 75||52
+weeks_in_year 76||53
+weeks_in_year 77||52
+weeks_in_year 78||52
+weeks_in_year 79||52
+weeks_in_year 80||52
+weeks_in_year 81||52
+weeks_in_year 82||53
+weeks_in_year 83||52
+weeks_in_year 84||52
+weeks_in_year 85||52
+weeks_in_year 86||52
+weeks_in_year 87||52
+weeks_in_year 88||53
+weeks_in_year 89||52
+weeks_in_year 90||52
+weeks_in_year 91||52
+weeks_in_year 92||52
+weeks_in_year 93||53
+weeks_in_year 94||52
+weeks_in_year 95||52
+weeks_in_year 96||52
+weeks_in_year 97||52
+weeks_in_year 98||52
+weeks_in_year 99||53
+weeks_in_year 100||52
+weeks_in_year 101||52
+weeks_in_year 102||52
+weeks_in_year 103||52
+weeks_in_year 104||52
+weeks_in_year 105||53
+weeks_in_year 106||52
+weeks_in_year 107||52
+weeks_in_year 108||52
+weeks_in_year 109||52
+weeks_in_year 110||52
+weeks_in_year 111||53
+weeks_in_year 112||52
+weeks_in_year 113||52
+weeks_in_year 114||52
+weeks_in_year 115||52
+weeks_in_year 116||53
+weeks_in_year 117||52
+weeks_in_year 118||52
+weeks_in_year 119||52
+weeks_in_year 120||52
+weeks_in_year 121||52
+weeks_in_year 122||53
+weeks_in_year 123||52
+weeks_in_year 124||52
+weeks_in_year 125||52
+weeks_in_year 126||52
+weeks_in_year 127||52
+weeks_in_year 128||53
+weeks_in_year 129||52
+weeks_in_year 130||52
+weeks_in_year 131||52
+weeks_in_year 132||52
+weeks_in_year 133||53
+weeks_in_year 134||52
+weeks_in_year 135||52
+weeks_in_year 136||52
+weeks_in_year 137||52
+weeks_in_year 138||52
+weeks_in_year 139||53
+weeks_in_year 140||52
+weeks_in_year 141||52
+weeks_in_year 142||52
+weeks_in_year 143||52
+weeks_in_year 144||53
+weeks_in_year 145||52
+weeks_in_year 146||52
+weeks_in_year 147||52
+weeks_in_year 148||52
+weeks_in_year 149||52
+weeks_in_year 150||53
+weeks_in_year 151||52
+weeks_in_year 152||52
+weeks_in_year 153||52
+weeks_in_year 154||52
+weeks_in_year 155||52
+weeks_in_year 156||53
+weeks_in_year 157||52
+weeks_in_year 158||52
+weeks_in_year 159||52
+weeks_in_year 160||52
+weeks_in_year 161||53
+weeks_in_year 162||52
+weeks_in_year 163||52
+weeks_in_year 164||52
+weeks_in_year 165||52
+weeks_in_year 166||52
+weeks_in_year 167||53
+weeks_in_year 168||52
+weeks_in_year 169||52
+weeks_in_year 170||52
+weeks_in_year 171||52
+weeks_in_year 172||53
+weeks_in_year 173||52
+weeks_in_year 174||52
+weeks_in_year 175||52
+weeks_in_year 176||52
+weeks_in_year 177||52
+weeks_in_year 178||53
+weeks_in_year 179||52
+weeks_in_year 180||52
+weeks_in_year 181||52
+weeks_in_year 182||52
+weeks_in_year 183||52
+weeks_in_year 184||53
+weeks_in_year 185||52
+weeks_in_year 186||52
+weeks_in_year 187||52
+weeks_in_year 188||52
+weeks_in_year 189||53
+weeks_in_year 190||52
+weeks_in_year 191||52
+weeks_in_year 192||52
+weeks_in_year 193||52
+weeks_in_year 194||52
+weeks_in_year 195||53
+weeks_in_year 196||52
+weeks_in_year 197||52
+weeks_in_year 198||52
+weeks_in_year 199||52
+weeks_in_year 200||52
+weeks_in_year 201||53
+weeks_in_year 202||52
+weeks_in_year 203||52
+weeks_in_year 204||52
+weeks_in_year 205||52
+weeks_in_year 206||52
+weeks_in_year 207||53
+weeks_in_year 208||52
+weeks_in_year 209||52
+weeks_in_year 210||52
+weeks_in_year 211||52
+weeks_in_year 212||53
+weeks_in_year 213||52
+weeks_in_year 214||52
+weeks_in_year 215||52
+weeks_in_year 216||52
+weeks_in_year 217||52
+weeks_in_year 218||53
+weeks_in_year 219||52
+weeks_in_year 220||52
+weeks_in_year 221||52
+weeks_in_year 222||52
+weeks_in_year 223||52
+weeks_in_year 224||53
+weeks_in_year 225||52
+weeks_in_year 226||52
+weeks_in_year 227||52
+weeks_in_year 228||52
+weeks_in_year 229||53
+weeks_in_year 230||52
+weeks_in_year 231||52
+weeks_in_year 232||52
+weeks_in_year 233||52
+weeks_in_year 234||52
+weeks_in_year 235||53
+weeks_in_year 236||52
+weeks_in_year 237||52
+weeks_in_year 238||52
+weeks_in_year 239||52
+weeks_in_year 240||53
+weeks_in_year 241||52
+weeks_in_year 242||52
+weeks_in_year 243||52
+weeks_in_year 244||52
+weeks_in_year 245||52
+weeks_in_year 246||53
+weeks_in_year 247||52
+weeks_in_year 248||52
+weeks_in_year 249||52
+weeks_in_year 250||52
+weeks_in_year 251||52
+weeks_in_year 252||53
+weeks_in_year 253||52
+weeks_in_year 254||52
+weeks_in_year 255||52
+weeks_in_year 256||52
+weeks_in_year 257||53
+weeks_in_year 258||52
+weeks_in_year 259||52
+weeks_in_year 260||52
+weeks_in_year 261||52
+weeks_in_year 262||52
+weeks_in_year 263||53
+weeks_in_year 264||52
+weeks_in_year 265||52
+weeks_in_year 266||52
+weeks_in_year 267||52
+weeks_in_year 268||53
+weeks_in_year 269||52
+weeks_in_year 270||52
+weeks_in_year 271||52
+weeks_in_year 272||52
+weeks_in_year 273||52
+weeks_in_year 274||53
+weeks_in_year 275||52
+weeks_in_year 276||52
+weeks_in_year 277||52
+weeks_in_year 278||52
+weeks_in_year 279||52
+weeks_in_year 280||53
+weeks_in_year 281||52
+weeks_in_year 282||52
+weeks_in_year 283||52
+weeks_in_year 284||52
+weeks_in_year 285||53
+weeks_in_year 286||52
+weeks_in_year 287||52
+weeks_in_year 288||52
+weeks_in_year 289||52
+weeks_in_year 290||52
+weeks_in_year 291||53
+weeks_in_year 292||52
+weeks_in_year 293||52
+weeks_in_year 294||52
+weeks_in_year 295||52
+weeks_in_year 296||53
+weeks_in_year 297||52
+weeks_in_year 298||52
+weeks_in_year 299||52
+weeks_in_year 300||52
+weeks_in_year 301||52
+weeks_in_year 302||52
+weeks_in_year 303||53
+weeks_in_year 304||52
+weeks_in_year 305||52
+weeks_in_year 306||52
+weeks_in_year 307||52
+weeks_in_year 308||53
+weeks_in_year 309||52
+weeks_in_year 310||52
+weeks_in_year 311||52
+weeks_in_year 312||52
+weeks_in_year 313||52
+weeks_in_year 314||53
+weeks_in_year 315||52
+weeks_in_year 316||52
+weeks_in_year 317||52
+weeks_in_year 318||52
+weeks_in_year 319||52
+weeks_in_year 320||53
+weeks_in_year 321||52
+weeks_in_year 322||52
+weeks_in_year 323||52
+weeks_in_year 324||52
+weeks_in_year 325||53
+weeks_in_year 326||52
+weeks_in_year 327||52
+weeks_in_year 328||52
+weeks_in_year 329||52
+weeks_in_year 330||52
+weeks_in_year 331||53
+weeks_in_year 332||52
+weeks_in_year 333||52
+weeks_in_year 334||52
+weeks_in_year 335||52
+weeks_in_year 336||53
+weeks_in_year 337||52
+weeks_in_year 338||52
+weeks_in_year 339||52
+weeks_in_year 340||52
+weeks_in_year 341||52
+weeks_in_year 342||53
+weeks_in_year 343||52
+weeks_in_year 344||52
+weeks_in_year 345||52
+weeks_in_year 346||52
+weeks_in_year 347||52
+weeks_in_year 348||53
+weeks_in_year 349||52
+weeks_in_year 350||52
+weeks_in_year 351||52
+weeks_in_year 352||52
+weeks_in_year 353||53
+weeks_in_year 354||52
+weeks_in_year 355||52
+weeks_in_year 356||52
+weeks_in_year 357||52
+weeks_in_year 358||52
+weeks_in_year 359||53
+weeks_in_year 360||52
+weeks_in_year 361||52
+weeks_in_year 362||52
+weeks_in_year 363||52
+weeks_in_year 364||53
+weeks_in_year 365||52
+weeks_in_year 366||52
+weeks_in_year 367||52
+weeks_in_year 368||52
+weeks_in_year 369||52
+weeks_in_year 370||53
+weeks_in_year 371||52
+weeks_in_year 372||52
+weeks_in_year 373||52
+weeks_in_year 374||52
+weeks_in_year 375||52
+weeks_in_year 376||53
+weeks_in_year 377||52
+weeks_in_year 378||52
+weeks_in_year 379||52
+weeks_in_year 380||52
+weeks_in_year 381||53
+weeks_in_year 382||52
+weeks_in_year 383||52
+weeks_in_year 384||52
+weeks_in_year 385||52
+weeks_in_year 386||52
+weeks_in_year 387||53
+weeks_in_year 388||52
+weeks_in_year 389||52
+weeks_in_year 390||52
+weeks_in_year 391||52
+weeks_in_year 392||53
+weeks_in_year 393||52
+weeks_in_year 394||52
+weeks_in_year 395||52
+weeks_in_year 396||52
+weeks_in_year 397||52
+weeks_in_year 398||53
+weeks_in_year 399||52
+# date.rs monday_based_week
+monday_based_week 2023 1 1||0
+monday_based_week 2023 1 2||1
+monday_based_week 2023 1 3||1
+monday_based_week 2023 1 4||1
+monday_based_week 2023 1 5||1
+monday_based_week 2023 1 6||1
+monday_based_week 2023 1 7||1
+monday_based_week 2022 1 1||0
+monday_based_week 2022 1 2||0
+monday_based_week 2022 1 3||1
+monday_based_week 2022 1 4||1
+monday_based_week 2022 1 5||1
+monday_based_week 2022 1 6||1
+monday_based_week 2022 1 7||1
+monday_based_week 2021 1 1||0
+monday_based_week 2021 1 2||0
+monday_based_week 2021 1 3||0
+monday_based_week 2021 1 4||1
+monday_based_week 2021 1 5||1
+monday_based_week 2021 1 6||1
+monday_based_week 2021 1 7||1
+monday_based_week 2026 1 1||0
+monday_based_week 2026 1 2||0
+monday_based_week 2026 1 3||0
+monday_based_week 2026 1 4||0
+monday_based_week 2026 1 5||1
+monday_based_week 2026 1 6||1
+monday_based_week 2026 1 7||1
+monday_based_week 2025 1 1||0
+monday_based_week 2025 1 2||0
+monday_based_week 2025 1 3||0
+monday_based_week 2025 1 4||0
+monday_based_week 2025 1 5||0
+monday_based_week 2025 1 6||1
+monday_based_week 2025 1 7||1
+monday_based_week 2019 1 1||0
+monday_based_week 2019 1 2||0
+monday_based_week 2019 1 3||0
+monday_based_week 2019 1 4||0
+monday_based_week 2019 1 5||0
+monday_based_week 2019 1 6||0
+monday_based_week 2019 1 7||1
+monday_based_week 2018 1 1||1
+monday_based_week 2018 1 2||1
+monday_based_week 2018 1 3||1
+monday_based_week 2018 1 4||1
+monday_based_week 2018 1 5||1
+monday_based_week 2018 1 6||1
+monday_based_week 2018 1 7||1
+monday_based_week 2012 1 1||0
+monday_based_week 2012 1 2||1
+monday_based_week 2012 1 3||1
+monday_based_week 2012 1 4||1
+monday_based_week 2012 1 5||1
+monday_based_week 2012 1 6||1
+monday_based_week 2012 1 7||1
+monday_based_week 2012 2 28||9
+monday_based_week 2012 2 29||9
+monday_based_week 2012 3 1||9
+monday_based_week 2012 3 2||9
+monday_based_week 2012 3 3||9
+monday_based_week 2012 3 4||9
+monday_based_week 2012 3 5||10
+monday_based_week 2012 3 6||10
+monday_based_week 2012 3 7||10
+monday_based_week 2028 1 1||0
+monday_based_week 2028 1 2||0
+monday_based_week 2028 1 3||1
+monday_based_week 2028 1 4||1
+monday_based_week 2028 1 5||1
+monday_based_week 2028 1 6||1
+monday_based_week 2028 1 7||1
+monday_based_week 2028 2 28||9
+monday_based_week 2028 2 29||9
+monday_based_week 2028 3 1||9
+monday_based_week 2028 3 2||9
+monday_based_week 2028 3 3||9
+monday_based_week 2028 3 4||9
+monday_based_week 2028 3 5||9
+monday_based_week 2028 3 6||10
+monday_based_week 2028 3 7||10
+monday_based_week 2016 1 1||0
+monday_based_week 2016 1 2||0
+monday_based_week 2016 1 3||0
+monday_based_week 2016 1 4||1
+monday_based_week 2016 1 5||1
+monday_based_week 2016 1 6||1
+monday_based_week 2016 1 7||1
+monday_based_week 2016 2 28||8
+monday_based_week 2016 2 29||9
+monday_based_week 2016 3 1||9
+monday_based_week 2016 3 2||9
+monday_based_week 2016 3 3||9
+monday_based_week 2016 3 4||9
+monday_based_week 2016 3 5||9
+monday_based_week 2016 3 6||9
+monday_based_week 2016 3 7||10
+monday_based_week 2032 1 1||0
+monday_based_week 2032 1 2||0
+monday_based_week 2032 1 3||0
+monday_based_week 2032 1 4||0
+monday_based_week 2032 1 5||1
+monday_based_week 2032 1 6||1
+monday_based_week 2032 1 7||1
+monday_based_week 2032 2 28||8
+monday_based_week 2032 2 29||8
+monday_based_week 2032 3 1||9
+monday_based_week 2032 3 2||9
+monday_based_week 2032 3 3||9
+monday_based_week 2032 3 4||9
+monday_based_week 2032 3 5||9
+monday_based_week 2032 3 6||9
+monday_based_week 2032 3 7||9
+monday_based_week 2020 1 1||0
+monday_based_week 2020 1 2||0
+monday_based_week 2020 1 3||0
+monday_based_week 2020 1 4||0
+monday_based_week 2020 1 5||0
+monday_based_week 2020 1 6||1
+monday_based_week 2020 1 7||1
+monday_based_week 2020 2 28||8
+monday_based_week 2020 2 29||8
+monday_based_week 2020 3 1||8
+monday_based_week 2020 3 2||9
+monday_based_week 2020 3 3||9
+monday_based_week 2020 3 4||9
+monday_based_week 2020 3 5||9
+monday_based_week 2020 3 6||9
+monday_based_week 2020 3 7||9
+monday_based_week 2036 1 1||0
+monday_based_week 2036 1 2||0
+monday_based_week 2036 1 3||0
+monday_based_week 2036 1 4||0
+monday_based_week 2036 1 5||0
+monday_based_week 2036 1 6||0
+monday_based_week 2036 1 7||1
+monday_based_week 2036 2 28||8
+monday_based_week 2036 2 29||8
+monday_based_week 2036 3 1||8
+monday_based_week 2036 3 2||8
+monday_based_week 2036 3 3||9
+monday_based_week 2036 3 4||9
+monday_based_week 2036 3 5||9
+monday_based_week 2036 3 6||9
+monday_based_week 2036 3 7||9
+monday_based_week 2024 1 1||1
+monday_based_week 2024 1 2||1
+monday_based_week 2024 1 3||1
+monday_based_week 2024 1 4||1
+monday_based_week 2024 1 5||1
+monday_based_week 2024 1 6||1
+monday_based_week 2024 1 7||1
+monday_based_week 2024 2 28||9
+monday_based_week 2024 2 29||9
+monday_based_week 2024 3 1||9
+monday_based_week 2024 3 2||9
+monday_based_week 2024 3 3||9
+monday_based_week 2024 3 4||10
+monday_based_week 2024 3 5||10
+monday_based_week 2024 3 6||10
+monday_based_week 2024 3 7||10
+# date.rs sunday_based_week
+sunday_based_week 2023 1 1||1
+sunday_based_week 2023 1 2||1
+sunday_based_week 2023 1 3||1
+sunday_based_week 2023 1 4||1
+sunday_based_week 2023 1 5||1
+sunday_based_week 2023 1 6||1
+sunday_based_week 2023 1 7||1
+sunday_based_week 2022 1 1||0
+sunday_based_week 2022 1 2||1
+sunday_based_week 2022 1 3||1
+sunday_based_week 2022 1 4||1
+sunday_based_week 2022 1 5||1
+sunday_based_week 2022 1 6||1
+sunday_based_week 2022 1 7||1
+sunday_based_week 2021 1 1||0
+sunday_based_week 2021 1 2||0
+sunday_based_week 2021 1 3||1
+sunday_based_week 2021 1 4||1
+sunday_based_week 2021 1 5||1
+sunday_based_week 2021 1 6||1
+sunday_based_week 2021 1 7||1
+sunday_based_week 2026 1 1||0
+sunday_based_week 2026 1 2||0
+sunday_based_week 2026 1 3||0
+sunday_based_week 2026 1 4||1
+sunday_based_week 2026 1 5||1
+sunday_based_week 2026 1 6||1
+sunday_based_week 2026 1 7||1
+sunday_based_week 2025 1 1||0
+sunday_based_week 2025 1 2||0
+sunday_based_week 2025 1 3||0
+sunday_based_week 2025 1 4||0
+sunday_based_week 2025 1 5||1
+sunday_based_week 2025 1 6||1
+sunday_based_week 2025 1 7||1
+sunday_based_week 2019 1 1||0
+sunday_based_week 2019 1 2||0
+sunday_based_week 2019 1 3||0
+sunday_based_week 2019 1 4||0
+sunday_based_week 2019 1 5||0
+sunday_based_week 2019 1 6||1
+sunday_based_week 2019 1 7||1
+sunday_based_week 2018 1 1||0
+sunday_based_week 2018 1 2||0
+sunday_based_week 2018 1 3||0
+sunday_based_week 2018 1 4||0
+sunday_based_week 2018 1 5||0
+sunday_based_week 2018 1 6||0
+sunday_based_week 2018 1 7||1
+sunday_based_week 2012 1 1||1
+sunday_based_week 2012 1 2||1
+sunday_based_week 2012 1 3||1
+sunday_based_week 2012 1 4||1
+sunday_based_week 2012 1 5||1
+sunday_based_week 2012 1 6||1
+sunday_based_week 2012 1 7||1
+sunday_based_week 2012 2 28||9
+sunday_based_week 2012 2 29||9
+sunday_based_week 2012 3 1||9
+sunday_based_week 2012 3 2||9
+sunday_based_week 2012 3 3||9
+sunday_based_week 2012 3 4||10
+sunday_based_week 2012 3 5||10
+sunday_based_week 2012 3 6||10
+sunday_based_week 2012 3 7||10
+sunday_based_week 2028 1 1||0
+sunday_based_week 2028 1 2||1
+sunday_based_week 2028 1 3||1
+sunday_based_week 2028 1 4||1
+sunday_based_week 2028 1 5||1
+sunday_based_week 2028 1 6||1
+sunday_based_week 2028 1 7||1
+sunday_based_week 2028 2 28||9
+sunday_based_week 2028 2 29||9
+sunday_based_week 2028 3 1||9
+sunday_based_week 2028 3 2||9
+sunday_based_week 2028 3 3||9
+sunday_based_week 2028 3 4||9
+sunday_based_week 2028 3 5||10
+sunday_based_week 2028 3 6||10
+sunday_based_week 2028 3 7||10
+sunday_based_week 2016 1 1||0
+sunday_based_week 2016 1 2||0
+sunday_based_week 2016 1 3||1
+sunday_based_week 2016 1 4||1
+sunday_based_week 2016 1 5||1
+sunday_based_week 2016 1 6||1
+sunday_based_week 2016 1 7||1
+sunday_based_week 2016 2 28||9
+sunday_based_week 2016 2 29||9
+sunday_based_week 2016 3 1||9
+sunday_based_week 2016 3 2||9
+sunday_based_week 2016 3 3||9
+sunday_based_week 2016 3 4||9
+sunday_based_week 2016 3 5||9
+sunday_based_week 2016 3 6||10
+sunday_based_week 2016 3 7||10
+sunday_based_week 2032 1 1||0
+sunday_based_week 2032 1 2||0
+sunday_based_week 2032 1 3||0
+sunday_based_week 2032 1 4||1
+sunday_based_week 2032 1 5||1
+sunday_based_week 2032 1 6||1
+sunday_based_week 2032 1 7||1
+sunday_based_week 2032 2 28||8
+sunday_based_week 2032 2 29||9
+sunday_based_week 2032 3 1||9
+sunday_based_week 2032 3 2||9
+sunday_based_week 2032 3 3||9
+sunday_based_week 2032 3 4||9
+sunday_based_week 2032 3 5||9
+sunday_based_week 2032 3 6||9
+sunday_based_week 2032 3 7||10
+sunday_based_week 2020 1 1||0
+sunday_based_week 2020 1 2||0
+sunday_based_week 2020 1 3||0
+sunday_based_week 2020 1 4||0
+sunday_based_week 2020 1 5||1
+sunday_based_week 2020 1 6||1
+sunday_based_week 2020 1 7||1
+sunday_based_week 2020 2 28||8
+sunday_based_week 2020 2 29||8
+sunday_based_week 2020 3 1||9
+sunday_based_week 2020 3 2||9
+sunday_based_week 2020 3 3||9
+sunday_based_week 2020 3 4||9
+sunday_based_week 2020 3 5||9
+sunday_based_week 2020 3 6||9
+sunday_based_week 2020 3 7||9
+sunday_based_week 2036 1 1||0
+sunday_based_week 2036 1 2||0
+sunday_based_week 2036 1 3||0
+sunday_based_week 2036 1 4||0
+sunday_based_week 2036 1 5||0
+sunday_based_week 2036 1 6||1
+sunday_based_week 2036 1 7||1
+sunday_based_week 2036 2 28||8
+sunday_based_week 2036 2 29||8
+sunday_based_week 2036 3 1||8
+sunday_based_week 2036 3 2||9
+sunday_based_week 2036 3 3||9
+sunday_based_week 2036 3 4||9
+sunday_based_week 2036 3 5||9
+sunday_based_week 2036 3 6||9
+sunday_based_week 2036 3 7||9
+sunday_based_week 2024 1 1||0
+sunday_based_week 2024 1 2||0
+sunday_based_week 2024 1 3||0
+sunday_based_week 2024 1 4||0
+sunday_based_week 2024 1 5||0
+sunday_based_week 2024 1 6||0
+sunday_based_week 2024 1 7||1
+sunday_based_week 2024 2 28||8
+sunday_based_week 2024 2 29||8
+sunday_based_week 2024 3 1||8
+sunday_based_week 2024 3 2||8
+sunday_based_week 2024 3 3||9
+sunday_based_week 2024 3 4||9
+sunday_based_week 2024 3 5||9
+sunday_based_week 2024 3 6||9
+sunday_based_week 2024 3 7||9
+# date.rs from_iso_week_date_ok
+from_iso_week_date 2019 1 1||2018 12 31
+from_iso_week_date 2019 1 2||2019 1 1
+from_iso_week_date 2020 53 5||2021 1 1
+from_iso_week_date -9999 1 1||-9999 1 1
+# date.rs from_iso_week_date_err
+from_iso_week_date 2019 53 1||error: week was not in range with the other values given
+from_iso_week_date 999999 52 6||error: year was not in range
+# date.rs year
+year 2019 1 2||2019
+year 2020 1 2||2020
+# date.rs month
+month 2019 1 2||1
+month 2020 1 2||1
+month 2019 3 1||3
+month 2020 2 29||2
+# date.rs day
+day 2019 1 2||2
+day 2020 1 2||2
+day 2019 3 1||1
+day 2020 2 29||29
+# date.rs iso_week
+iso_week 2019 1 1||1
+iso_week 2019 10 4||40
+iso_week 2020 1 1||1
+iso_week 2020 12 31||53
+iso_week 2021 1 1||53
+# date.rs to_calendar_date
+to_calendar_date 2019 1 2||2019 1 2
+to_calendar_date 2019 2 2||2019 2 2
+to_calendar_date 2019 3 2||2019 3 2
+to_calendar_date 2019 4 2||2019 4 2
+to_calendar_date 2019 5 2||2019 5 2
+to_calendar_date 2019 6 2||2019 6 2
+to_calendar_date 2019 7 2||2019 7 2
+to_calendar_date 2019 8 2||2019 8 2
+to_calendar_date 2019 9 2||2019 9 2
+to_calendar_date 2019 10 2||2019 10 2
+to_calendar_date 2019 11 2||2019 11 2
+to_calendar_date 2019 12 2||2019 12 2
+# date.rs to_ordinal_date
+year 2019 1 1||2019
+ordinal 2019 1 1||1
+# date.rs to_iso_week_date
+to_iso_week_date 2019 1 1||2019 1 2
+to_iso_week_date 2019 10 4||2019 40 5
+to_iso_week_date 2020 1 1||2020 1 3
+to_iso_week_date 2020 12 31||2020 53 4
+to_iso_week_date 2021 1 1||2020 53 5
+to_iso_week_date 0 1 1||-1 52 6
+# date.rs weekday
+weekday 2019 1 1||2
+weekday 2019 2 1||5
+weekday 2019 3 1||5
+weekday 2019 4 1||1
+weekday 2019 5 1||3
+weekday 2019 6 1||6
+weekday 2019 7 1||1
+weekday 2019 8 1||4
+weekday 2019 9 1||7
+weekday 2019 10 1||2
+weekday 2019 11 1||5
+weekday 2019 12 1||7
+# date.rs next_day
+next_day 2019 1 1||2019 1 2
+next_day 2019 1 31||2019 2 1
+next_day 2019 12 31||2020 1 1
+next_day 2020 12 31||2021 1 1
+next_day 9999 12 31||none
+# date.rs previous_day
+previous_day 2019 1 2||2019 1 1
+previous_day 2019 2 1||2019 1 31
+previous_day 2020 1 1||2019 12 31
+previous_day 2021 1 1||2020 12 31
+previous_day -9999 1 1||none
+# date.rs to_julian_day
+to_julian_day -9999 1 1||-1930999
+to_julian_day -4713 11 24||0
+to_julian_day 2000 1 1||2451545
+to_julian_day 2019 1 1||2458485
+to_julian_day 2019 12 31||2458849
+# date.rs from_julian_day
+from_julian_day -1930999||-9999 1 1
+from_julian_day 0||-4713 11 24
+from_julian_day 2451545||2000 1 1
+from_julian_day 2458485||2019 1 1
+from_julian_day 2458849||2019 12 31
+from_julian_day 2147483647||error: julian_day was not in range
+# date.rs add
+checked_add_days 2019 1 1 5||2019 1 6
+checked_add_days 2019 12 31 1||2020 1 1
+# date.rs sub
+checked_sub_days 2019 1 6 5||2019 1 1
+checked_sub_days 2020 1 1 1||2019 12 31
+# date.rs sub_self
+days_since 2019 1 6 2019 1 1||5
+days_since 2020 1 1 2019 12 31||1
+# date.rs ord
+cmp 2019 1 1 2019 1 1||0
+cmp 2019 1 1 2019 1 2||-1
+cmp 2019 1 2 2019 1 1||1
+# date.rs checked_add_duration
+checked_add_days -9999 1 1 0||-9999 1 1
+checked_add_days 2021 10 25 0||2021 10 25
+checked_add_days 9999 12 31 0||9999 12 31
+checked_add_days -9999 1 1 1||-9999 1 2
+checked_add_days -9999 1 1 -1||none
+checked_add_days 2021 10 25 1||2021 10 26
+checked_add_days 2021 10 25 -1||2021 10 24
+checked_add_days 9999 12 31 1||none
+checked_add_days 9999 12 31 -1||9999 12 30
+checked_add_days -9999 1 1 -106751991167300||none
+checked_add_days 9999 12 31 106751991167300||none
+# date.rs checked_sub_duration
+checked_sub_days -9999 1 1 0||-9999 1 1
+checked_sub_days 2021 10 25 0||2021 10 25
+checked_sub_days 9999 12 31 0||9999 12 31
+checked_sub_days -9999 1 1 1||none
+checked_sub_days -9999 1 1 -1||-9999 1 2
+checked_sub_days 2021 10 25 1||2021 10 24
+checked_sub_days 2021 10 25 -1||2021 10 26
+checked_sub_days 9999 12 31 1||9999 12 30
+checked_sub_days 9999 12 31 -1||none
+checked_sub_days -9999 1 1 106751991167300||none
+checked_sub_days 9999 12 31 -106751991167300||none
+# date.rs saturating_add_duration
+saturating_add_days 2021 11 5 2||2021 11 7
+saturating_add_days 2021 11 5 -2||2021 11 3
+saturating_add_days -9999 1 1 -10||-9999 1 1
+saturating_add_days 9999 12 31 10||9999 12 31
+saturating_add_days -9999 1 1 0||-9999 1 1
+saturating_add_days 9999 12 31 0||9999 12 31
+# date.rs saturating_sub_duration
+saturating_sub_days 2021 11 5 2||2021 11 3
+saturating_sub_days 2021 11 5 -2||2021 11 7
+saturating_sub_days -9999 1 1 10||-9999 1 1
+saturating_sub_days 9999 12 31 -10||9999 12 31
+saturating_sub_days -9999 1 1 0||-9999 1 1
+saturating_sub_days 9999 12 31 0||9999 12 31
+# date.rs replace_year
+replace_year 2022 2 18 2019||2019 2 18
+replace_year 2022 2 18 -1000000000||error: year was not in range
+replace_year 2022 2 18 1000000000||error: year was not in range
+replace_year 2022 1 1 2024||2024 1 1
+replace_year 2022 12 1 2024||2024 12 1
+replace_year 2024 1 1 2022||2022 1 1
+replace_year 2024 12 1 2022||2022 12 1
+replace_year 2024 2 29 2022||error: day was not in range with the other values given
+replace_year 2022 12 1 2023||2023 12 1
+replace_year 2024 12 1 2028||2028 12 1
+# date.rs replace_month
+replace_month 2022 2 18 1||2022 1 18
+replace_month 2022 1 30 2||error: day was not in range with the other values given
+# date.rs replace_day
+replace_day 2022 2 18 1||2022 2 1
+replace_day 2022 2 18 0||error: day was not in range with the other values given
+replace_day 2022 2 18 30||error: day was not in range with the other values given
+# date.rs replace_ordinal
+replace_ordinal 2022 2 18 1||2022 1 1
+replace_ordinal 2024 2 29 366||2024 12 31
+replace_ordinal 2022 2 18 0||error: ordinal was not in range with the other values given
+replace_ordinal 2022 2 18 366||error: ordinal was not in range with the other values given
+replace_ordinal 2022 2 18 367||error: ordinal was not in range with the other values given
+# date.rs next_occurrence_test
+next_occurrence 2023 6 25 1||2023 6 26
+next_occurrence 2023 6 26 1||2023 7 3
+next_occurrence 2023 6 27 1||2023 7 3
+next_occurrence 2023 6 28 1||2023 7 3
+next_occurrence 2023 6 29 1||2023 7 3
+next_occurrence 2023 6 30 1||2023 7 3
+next_occurrence 2023 7 1 1||2023 7 3
+next_occurrence 2023 7 2 1||2023 7 3
+next_occurrence 2023 7 3 1||2023 7 10
+# date.rs prev_occurrence_test
+prev_occurrence 2023 7 7 4||2023 7 6
+prev_occurrence 2023 7 6 4||2023 6 29
+prev_occurrence 2023 7 5 4||2023 6 29
+prev_occurrence 2023 7 4 4||2023 6 29
+prev_occurrence 2023 7 3 4||2023 6 29
+prev_occurrence 2023 7 2 4||2023 6 29
+prev_occurrence 2023 7 1 4||2023 6 29
+prev_occurrence 2023 6 30 4||2023 6 29
+prev_occurrence 2023 6 29 4||2023 6 22
+# date.rs nth_next_occurrence_test
+nth_next_occurrence 2023 6 25 1 5||2023 7 24
+nth_next_occurrence 2023 6 26 1 5||2023 7 31
+# date.rs nth_prev_occurrence_test
+nth_prev_occurrence 2023 6 27 1 3||2023 6 12
+nth_prev_occurrence 2023 6 26 1 3||2023 6 5
+# month.rs previous
+month_previous 1||12
+month_previous 2||1
+month_previous 3||2
+month_previous 4||3
+month_previous 5||4
+month_previous 6||5
+month_previous 7||6
+month_previous 8||7
+month_previous 9||8
+month_previous 10||9
+month_previous 11||10
+month_previous 12||11
+# month.rs next
+month_next 1||2
+month_next 2||3
+month_next 3||4
+month_next 4||5
+month_next 5||6
+month_next 6||7
+month_next 7||8
+month_next 8||9
+month_next 9||10
+month_next 10||11
+month_next 11||12
+month_next 12||1
+# month.rs nth_next
+month_nth_next 1 0||1
+month_nth_next 1 1||2
+month_nth_next 1 2||3
+month_nth_next 1 3||4
+month_nth_next 1 4||5
+month_nth_next 1 5||6
+month_nth_next 1 6||7
+month_nth_next 1 7||8
+month_nth_next 1 8||9
+month_nth_next 1 9||10
+month_nth_next 1 10||11
+month_nth_next 1 11||12
+month_nth_next 12 0||12
+month_nth_next 12 1||1
+month_nth_next 12 2||2
+month_nth_next 12 3||3
+month_nth_next 12 4||4
+month_nth_next 12 5||5
+month_nth_next 12 6||6
+month_nth_next 12 7||7
+month_nth_next 12 8||8
+month_nth_next 12 9||9
+month_nth_next 12 10||10
+month_nth_next 12 11||11
+month_nth_next 1 12||1
+month_nth_next 1 255||4
+month_nth_next 12 12||12
+month_nth_next 12 255||3
+# month.rs nth_prev
+month_nth_prev 1 0||1
+month_nth_prev 1 1||12
+month_nth_prev 1 2||11
+month_nth_prev 1 3||10
+month_nth_prev 1 4||9
+month_nth_prev 1 5||8
+month_nth_prev 1 6||7
+month_nth_prev 1 7||6
+month_nth_prev 1 8||5
+month_nth_prev 1 9||4
+month_nth_prev 1 10||3
+month_nth_prev 1 11||2
+month_nth_prev 12 0||12
+month_nth_prev 12 1||11
+month_nth_prev 12 2||10
+month_nth_prev 12 3||9
+month_nth_prev 12 4||8
+month_nth_prev 12 5||7
+month_nth_prev 12 6||6
+month_nth_prev 12 7||5
+month_nth_prev 12 8||4
+month_nth_prev 12 9||3
+month_nth_prev 12 10||2
+month_nth_prev 12 11||1
+month_nth_prev 1 12||1
+month_nth_prev 1 255||10
+month_nth_prev 12 12||12
+month_nth_prev 12 255||9
+# month.rs to_u8
+month_from_number 1||1
+month_from_number 2||2
+month_from_number 3||3
+month_from_number 4||4
+month_from_number 5||5
+month_from_number 6||6
+month_from_number 7||7
+month_from_number 8||8
+month_from_number 9||9
+month_from_number 10||10
+month_from_number 11||11
+month_from_number 12||12
+# month.rs try_from_u8_error
+month_from_number 0||error: month was not in range
+month_from_number 13||error: month was not in range
+# weekday.rs previous
+weekday_previous 7||6
+weekday_previous 1||7
+weekday_previous 2||1
+weekday_previous 3||2
+weekday_previous 4||3
+weekday_previous 5||4
+weekday_previous 6||5
+# weekday.rs next
+weekday_next 7||1
+weekday_next 1||2
+weekday_next 2||3
+weekday_next 3||4
+weekday_next 4||5
+weekday_next 5||6
+weekday_next 6||7
+# weekday.rs nth_next
+weekday_nth_next 7 0||7
+weekday_nth_next 7 1||1
+weekday_nth_next 7 2||2
+weekday_nth_next 7 3||3
+weekday_nth_next 7 4||4
+weekday_nth_next 7 5||5
+weekday_nth_next 7 6||6
+weekday_nth_next 1 0||1
+weekday_nth_next 1 1||2
+weekday_nth_next 1 2||3
+weekday_nth_next 1 3||4
+weekday_nth_next 1 4||5
+weekday_nth_next 1 5||6
+weekday_nth_next 1 6||7
+weekday_nth_next 7 7||7
+weekday_nth_next 7 255||3
+weekday_nth_next 1 7||1
+weekday_nth_next 1 255||4
+# weekday.rs nth_prev
+weekday_nth_prev 7 0||7
+weekday_nth_prev 7 1||6
+weekday_nth_prev 7 2||5
+weekday_nth_prev 7 3||4
+weekday_nth_prev 7 4||3
+weekday_nth_prev 7 5||2
+weekday_nth_prev 7 6||1
+weekday_nth_prev 1 0||1
+weekday_nth_prev 1 1||7
+weekday_nth_prev 1 2||6
+weekday_nth_prev 1 3||5
+weekday_nth_prev 1 4||4
+weekday_nth_prev 1 5||3
+weekday_nth_prev 1 6||2
+weekday_nth_prev 7 7||7
+weekday_nth_prev 7 255||4
+weekday_nth_prev 1 7||1
+weekday_nth_prev 1 255||5
+# weekday.rs number_from_monday
+number_from_monday 1||1
+number_from_monday 2||2
+number_from_monday 3||3
+number_from_monday 4||4
+number_from_monday 5||5
+number_from_monday 6||6
+number_from_monday 7||7
+# weekday.rs number_from_sunday
+number_from_sunday 7||1
+number_from_sunday 1||2
+number_from_sunday 2||3
+number_from_sunday 3||4
+number_from_sunday 4||5
+number_from_sunday 5||6
+number_from_sunday 6||7
+# weekday.rs number_days_from_monday
+number_days_from_monday 1||0
+number_days_from_monday 2||1
+number_days_from_monday 3||2
+number_days_from_monday 4||3
+number_days_from_monday 5||4
+number_days_from_monday 6||5
+number_days_from_monday 7||6
+# weekday.rs number_days_from_sunday
+number_days_from_sunday 7||0
+number_days_from_sunday 1||1
+number_days_from_sunday 2||2
+number_days_from_sunday 3||3
+number_days_from_sunday 4||4
+number_days_from_sunday 5||5
+number_days_from_sunday 6||6
+# util.rs days_in_year_month
+days_in_month 2019 1||31
+days_in_month 2019 2||28
+days_in_month 2019 3||31
+days_in_month 2019 4||30
+days_in_month 2019 5||31
+days_in_month 2019 6||30
+days_in_month 2019 7||31
+days_in_month 2019 8||31
+days_in_month 2019 9||30
+days_in_month 2019 10||31
+days_in_month 2019 11||30
+days_in_month 2019 12||31
+days_in_month 2020 1||31
+days_in_month 2020 2||29
+days_in_month 2020 3||31
+days_in_month 2020 4||30
+days_in_month 2020 5||31
+days_in_month 2020 6||30
+days_in_month 2020 7||31
+days_in_month 2020 8||31
+days_in_month 2020 9||30
+days_in_month 2020 10||31
+days_in_month 2020 11||30
+days_in_month 2020 12||31
+# util.rs is_leap_year
+is_leap_year 0||true
+is_leap_year 1||false
+is_leap_year 2||false
+is_leap_year 3||false
+is_leap_year 4||true
+is_leap_year 5||false
+is_leap_year 6||false
+is_leap_year 7||false
+is_leap_year 8||true
+is_leap_year 9||false
+is_leap_year 10||false
+is_leap_year 11||false
+is_leap_year 12||true
+is_leap_year 13||false
+is_leap_year 14||false
+is_leap_year 15||false
+is_leap_year 16||true
+is_leap_year 17||false
+is_leap_year 18||false
+is_leap_year 19||false
+is_leap_year 20||true
+is_leap_year 21||false
+is_leap_year 22||false
+is_leap_year 23||false
+is_leap_year 24||true
+is_leap_year 25||false
+is_leap_year 26||false
+is_leap_year 27||false
+is_leap_year 28||true
+is_leap_year 29||false
+is_leap_year 30||false
+is_leap_year 31||false
+is_leap_year 32||true
+is_leap_year 33||false
+is_leap_year 34||false
+is_leap_year 35||false
+is_leap_year 36||true
+is_leap_year 37||false
+is_leap_year 38||false
+is_leap_year 39||false
+is_leap_year 40||true
+is_leap_year 41||false
+is_leap_year 42||false
+is_leap_year 43||false
+is_leap_year 44||true
+is_leap_year 45||false
+is_leap_year 46||false
+is_leap_year 47||false
+is_leap_year 48||true
+is_leap_year 49||false
+is_leap_year 50||false
+is_leap_year 51||false
+is_leap_year 52||true
+is_leap_year 53||false
+is_leap_year 54||false
+is_leap_year 55||false
+is_leap_year 56||true
+is_leap_year 57||false
+is_leap_year 58||false
+is_leap_year 59||false
+is_leap_year 60||true
+is_leap_year 61||false
+is_leap_year 62||false
+is_leap_year 63||false
+is_leap_year 64||true
+is_leap_year 65||false
+is_leap_year 66||false
+is_leap_year 67||false
+is_leap_year 68||true
+is_leap_year 69||false
+is_leap_year 70||false
+is_leap_year 71||false
+is_leap_year 72||true
+is_leap_year 73||false
+is_leap_year 74||false
+is_leap_year 75||false
+is_leap_year 76||true
+is_leap_year 77||false
+is_leap_year 78||false
+is_leap_year 79||false
+is_leap_year 80||true
+is_leap_year 81||false
+is_leap_year 82||false
+is_leap_year 83||false
+is_leap_year 84||true
+is_leap_year 85||false
+is_leap_year 86||false
+is_leap_year 87||false
+is_leap_year 88||true
+is_leap_year 89||false
+is_leap_year 90||false
+is_leap_year 91||false
+is_leap_year 92||true
+is_leap_year 93||false
+is_leap_year 94||false
+is_leap_year 95||false
+is_leap_year 96||true
+is_leap_year 97||false
+is_leap_year 98||false
+is_leap_year 99||false
+is_leap_year 100||false
+is_leap_year 101||false
+is_leap_year 102||false
+is_leap_year 103||false
+is_leap_year 104||true
+is_leap_year 105||false
+is_leap_year 106||false
+is_leap_year 107||false
+is_leap_year 108||true
+is_leap_year 109||false
+is_leap_year 110||false
+is_leap_year 111||false
+is_leap_year 112||true
+is_leap_year 113||false
+is_leap_year 114||false
+is_leap_year 115||false
+is_leap_year 116||true
+is_leap_year 117||false
+is_leap_year 118||false
+is_leap_year 119||false
+is_leap_year 120||true
+is_leap_year 121||false
+is_leap_year 122||false
+is_leap_year 123||false
+is_leap_year 124||true
+is_leap_year 125||false
+is_leap_year 126||false
+is_leap_year 127||false
+is_leap_year 128||true
+is_leap_year 129||false
+is_leap_year 130||false
+is_leap_year 131||false
+is_leap_year 132||true
+is_leap_year 133||false
+is_leap_year 134||false
+is_leap_year 135||false
+is_leap_year 136||true
+is_leap_year 137||false
+is_leap_year 138||false
+is_leap_year 139||false
+is_leap_year 140||true
+is_leap_year 141||false
+is_leap_year 142||false
+is_leap_year 143||false
+is_leap_year 144||true
+is_leap_year 145||false
+is_leap_year 146||false
+is_leap_year 147||false
+is_leap_year 148||true
+is_leap_year 149||false
+is_leap_year 150||false
+is_leap_year 151||false
+is_leap_year 152||true
+is_leap_year 153||false
+is_leap_year 154||false
+is_leap_year 155||false
+is_leap_year 156||true
+is_leap_year 157||false
+is_leap_year 158||false
+is_leap_year 159||false
+is_leap_year 160||true
+is_leap_year 161||false
+is_leap_year 162||false
+is_leap_year 163||false
+is_leap_year 164||true
+is_leap_year 165||false
+is_leap_year 166||false
+is_leap_year 167||false
+is_leap_year 168||true
+is_leap_year 169||false
+is_leap_year 170||false
+is_leap_year 171||false
+is_leap_year 172||true
+is_leap_year 173||false
+is_leap_year 174||false
+is_leap_year 175||false
+is_leap_year 176||true
+is_leap_year 177||false
+is_leap_year 178||false
+is_leap_year 179||false
+is_leap_year 180||true
+is_leap_year 181||false
+is_leap_year 182||false
+is_leap_year 183||false
+is_leap_year 184||true
+is_leap_year 185||false
+is_leap_year 186||false
+is_leap_year 187||false
+is_leap_year 188||true
+is_leap_year 189||false
+is_leap_year 190||false
+is_leap_year 191||false
+is_leap_year 192||true
+is_leap_year 193||false
+is_leap_year 194||false
+is_leap_year 195||false
+is_leap_year 196||true
+is_leap_year 197||false
+is_leap_year 198||false
+is_leap_year 199||false
+is_leap_year 200||false
+is_leap_year 201||false
+is_leap_year 202||false
+is_leap_year 203||false
+is_leap_year 204||true
+is_leap_year 205||false
+is_leap_year 206||false
+is_leap_year 207||false
+is_leap_year 208||true
+is_leap_year 209||false
+is_leap_year 210||false
+is_leap_year 211||false
+is_leap_year 212||true
+is_leap_year 213||false
+is_leap_year 214||false
+is_leap_year 215||false
+is_leap_year 216||true
+is_leap_year 217||false
+is_leap_year 218||false
+is_leap_year 219||false
+is_leap_year 220||true
+is_leap_year 221||false
+is_leap_year 222||false
+is_leap_year 223||false
+is_leap_year 224||true
+is_leap_year 225||false
+is_leap_year 226||false
+is_leap_year 227||false
+is_leap_year 228||true
+is_leap_year 229||false
+is_leap_year 230||false
+is_leap_year 231||false
+is_leap_year 232||true
+is_leap_year 233||false
+is_leap_year 234||false
+is_leap_year 235||false
+is_leap_year 236||true
+is_leap_year 237||false
+is_leap_year 238||false
+is_leap_year 239||false
+is_leap_year 240||true
+is_leap_year 241||false
+is_leap_year 242||false
+is_leap_year 243||false
+is_leap_year 244||true
+is_leap_year 245||false
+is_leap_year 246||false
+is_leap_year 247||false
+is_leap_year 248||true
+is_leap_year 249||false
+is_leap_year 250||false
+is_leap_year 251||false
+is_leap_year 252||true
+is_leap_year 253||false
+is_leap_year 254||false
+is_leap_year 255||false
+is_leap_year 256||true
+is_leap_year 257||false
+is_leap_year 258||false
+is_leap_year 259||false
+is_leap_year 260||true
+is_leap_year 261||false
+is_leap_year 262||false
+is_leap_year 263||false
+is_leap_year 264||true
+is_leap_year 265||false
+is_leap_year 266||false
+is_leap_year 267||false
+is_leap_year 268||true
+is_leap_year 269||false
+is_leap_year 270||false
+is_leap_year 271||false
+is_leap_year 272||true
+is_leap_year 273||false
+is_leap_year 274||false
+is_leap_year 275||false
+is_leap_year 276||true
+is_leap_year 277||false
+is_leap_year 278||false
+is_leap_year 279||false
+is_leap_year 280||true
+is_leap_year 281||false
+is_leap_year 282||false
+is_leap_year 283||false
+is_leap_year 284||true
+is_leap_year 285||false
+is_leap_year 286||false
+is_leap_year 287||false
+is_leap_year 288||true
+is_leap_year 289||false
+is_leap_year 290||false
+is_leap_year 291||false
+is_leap_year 292||true
+is_leap_year 293||false
+is_leap_year 294||false
+is_leap_year 295||false
+is_leap_year 296||true
+is_leap_year 297||false
+is_leap_year 298||false
+is_leap_year 299||false
+is_leap_year 300||false
+is_leap_year 301||false
+is_leap_year 302||false
+is_leap_year 303||false
+is_leap_year 304||true
+is_leap_year 305||false
+is_leap_year 306||false
+is_leap_year 307||false
+is_leap_year 308||true
+is_leap_year 309||false
+is_leap_year 310||false
+is_leap_year 311||false
+is_leap_year 312||true
+is_leap_year 313||false
+is_leap_year 314||false
+is_leap_year 315||false
+is_leap_year 316||true
+is_leap_year 317||false
+is_leap_year 318||false
+is_leap_year 319||false
+is_leap_year 320||true
+is_leap_year 321||false
+is_leap_year 322||false
+is_leap_year 323||false
+is_leap_year 324||true
+is_leap_year 325||false
+is_leap_year 326||false
+is_leap_year 327||false
+is_leap_year 328||true
+is_leap_year 329||false
+is_leap_year 330||false
+is_leap_year 331||false
+is_leap_year 332||true
+is_leap_year 333||false
+is_leap_year 334||false
+is_leap_year 335||false
+is_leap_year 336||true
+is_leap_year 337||false
+is_leap_year 338||false
+is_leap_year 339||false
+is_leap_year 340||true
+is_leap_year 341||false
+is_leap_year 342||false
+is_leap_year 343||false
+is_leap_year 344||true
+is_leap_year 345||false
+is_leap_year 346||false
+is_leap_year 347||false
+is_leap_year 348||true
+is_leap_year 349||false
+is_leap_year 350||false
+is_leap_year 351||false
+is_leap_year 352||true
+is_leap_year 353||false
+is_leap_year 354||false
+is_leap_year 355||false
+is_leap_year 356||true
+is_leap_year 357||false
+is_leap_year 358||false
+is_leap_year 359||false
+is_leap_year 360||true
+is_leap_year 361||false
+is_leap_year 362||false
+is_leap_year 363||false
+is_leap_year 364||true
+is_leap_year 365||false
+is_leap_year 366||false
+is_leap_year 367||false
+is_leap_year 368||true
+is_leap_year 369||false
+is_leap_year 370||false
+is_leap_year 371||false
+is_leap_year 372||true
+is_leap_year 373||false
+is_leap_year 374||false
+is_leap_year 375||false
+is_leap_year 376||true
+is_leap_year 377||false
+is_leap_year 378||false
+is_leap_year 379||false
+is_leap_year 380||true
+is_leap_year 381||false
+is_leap_year 382||false
+is_leap_year 383||false
+is_leap_year 384||true
+is_leap_year 385||false
+is_leap_year 386||false
+is_leap_year 387||false
+is_leap_year 388||true
+is_leap_year 389||false
+is_leap_year 390||false
+is_leap_year 391||false
+is_leap_year 392||true
+is_leap_year 393||false
+is_leap_year 394||false
+is_leap_year 395||false
+is_leap_year 396||true
+is_leap_year 397||false
+is_leap_year 398||false
+is_leap_year 399||false
+# util.rs days_in_year
+days_in_year 1900||365
+days_in_year 2000||366
+days_in_year 2004||366
+days_in_year 2005||365
+days_in_year 2100||365
+# date.rs from_iso_week_date_regression
+from_iso_week_date -1 52 6||0 1 1
+# date.rs regression_check
+to_iso_week_date 63 12 31||64 1 1
+# date.rs n*_occurence_zeroth_occurence_test (the origin panics, the port gives None)
+nth_next_occurrence 2023 6 25 1 0||none
+nth_prev_occurrence 2023 6 27 1 0||none
+# date.rs *_occurrence_overflow_test, at the ends of the years -9999 to 9999 (the origin panics, the port gives None)
+next_occurrence 9999 12 25 6||none
+next_occurrence 9999 12 25 5||9999 12 31
+nth_next_occurrence 9999 12 25 6 1||none
+prev_occurrence -9999 1 7 7||none
+prev_occurrence -9999 1 7 1||-9999 1 1
+nth_prev_occurrence -9999 1 7 7 1||none
