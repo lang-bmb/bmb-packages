@@ -1,5 +1,8 @@
 #[summary("inflate_huffman: canonical prefix codes given by the lengths of the codes (RFC 1951 3.2.2): checking the lengths, building the decoding tables and looking a code up, ported from the Rust crate miniz_oxide 0.9.1")]
 mod inflate_huffman {
+    #[summary("The numbers of five bits with the bits in the other order")]
+    const FIVE: [u8; 32] = [0, 16, 8, 24, 4, 20, 12, 28, 2, 18, 10, 26, 6, 22, 14, 30, 1, 17, 9, 25, 5, 21, 13, 29, 3, 19, 11, 27, 7, 23, 15, 31];
+
     #[summary("The numbers a decoder needs for each length: its first code, the number after its last one, and where its symbols begin")]
     struct Lanes { first: [u32; 16], end: [u32; 16], off: [u32; 16] }
 
@@ -7,7 +10,10 @@ mod inflate_huffman {
     enum Seq { Nil, Cons(i64, Box<Seq>) }
 
     #[summary("A code with its decoding tables: for every ten bits the length and the symbol of the code of at most ten bits at their head, and the symbols sorted by their codes for the longer ones")]
-    struct Table { fast: Vec<u16>, sorted: Vec<u16>, lanes: Lanes, lens: Vec<u8> }
+    struct Table { fast: Windows, sorted: Vec<u16>, lanes: Lanes, lens: Vec<u8> }
+
+    #[summary("For every ten bits, the first one lowest, the length (times 512) and the symbol of the code at their head, or 0")]
+    struct Windows { at: [u16; 1024] }
 
     spec fn at(a: &[u8], i: usize) -> i64 {
         if i < a.len() {
@@ -24,18 +30,6 @@ mod inflate_huffman {
         l <= 1 || brief(c, l - 1) && cnt(c, l) == 0
     }
 
-    proof fn brief_down(c: &Seq, l: i64, m: i64)
-        requires l <= m, brief(c, m),
-        ensures brief(c, l),
-        decreases m - l,
-    {
-        if l < m {
-            if m > 1 {
-                brief_down(c, l, m - 1);
-            }
-        }
-    }
-
     #[summary("The decoding tables of a code given by its lengths, or None when they do not make a code")]
     #[effects(alloc)]
     fn build(lens: Vec<u8>, whole: bool) -> (r: Option<Table>)
@@ -45,7 +39,7 @@ mod inflate_huffman {
         let n: [u32; 16] = count(lens.as_slice());
         match lanes(&n, lens.as_slice(), whole) {
             None => None,
-            Some(n2) => { let s: Vec<u16> = sort(&n2, lens.as_slice()); let f: Vec<u16> = fill(&n2, s.as_slice(), lens.as_slice()); Some(Table { fast: f, sorted: s, lanes: n2, lens: lens }) },
+            Some(n2) => { let s: Vec<u16> = sort(&n2, lens.as_slice()); let f: Windows = fill(&n2, s.as_slice(), lens.as_slice()); Some(Table { fast: f, sorted: s, lanes: n2, lens: lens }) },
         }
     }
 
@@ -146,41 +140,39 @@ mod inflate_huffman {
     }
 
     #[summary("The table of the first ten bits")]
-    #[effects(alloc)]
-    #[uses(sym)]
-    fn fill(t: &Lanes, s: &[u16], c: &[u8]) -> (r: Vec<u16>)
+    #[effects(pure)]
+    fn fill(t: &Lanes, s: &[u16], c: &[u8]) -> (r: Windows)
         requires c.len() <= 320, s.len() == 320, laned(t, &seq(c, c.len()), 16), sorted(s, &seq(c, c.len()), &seq(c, c.len()), 15),
-        ensures r.len() == 1024, filled(r.as_slice(), &seq(c, c.len()), 1024),
+        ensures filled(&r, &seq(c, c.len()), 1024),
     {
-        let mut a: Vec<u16> = zeros(1024);
+        let mut a: Windows = Windows { at: [0; 1024] };
         let mut l: usize = 1;
-        for x in 0..1024
-            invariant a.len() == 1024, filled(a.as_slice(), &seq(c, c.len()), x), l >= 1, l <= 11, over(&seq(c, c.len()), x, l),
+        let mut x: u64 = 0;
+        while x < 1024
+            invariant x <= 1024, filled(&a, &seq(c, c.len()), x), l >= 1, l <= 11, over(&seq(c, c.len()), x, l),
+            decreases 1024 - x,
         {
-            let v: u32 = skip(t, c, x as u64, &mut l);
-            let e: u32 = if l <= 10 {
-                entry(t, s, c, l, v)
-            } else {
-                0
-            };
-            write(a.as_mut_slice(), c, x as usize, e);
-            proof {
-                over_next(&seq(c, c.len()), x, l);
+            let v: u32 = skip(t, c, x, &mut l);
+            if l > 10 {
+                none_from(&mut a, c, x);
+                return a;
             }
+            let e: u32 = entry(t, s, c, l, v);
+            x = same(&mut a, c, x, l, v as u64, e);
         }
         a
     }
 
     #[summary("The entries for the first n reversed windows are right")]
-    spec fn filled(a: &[u16], c: &Seq, n: i64) -> bool
+    spec fn filled(a: &Windows, c: &Seq, n: i64) -> bool
         decreases n,
     {
-        n <= 0 || filled(a, c, n - 1) && slot(a, turn(n - 1, 10, 0)) == pick(c, n - 1, 10)
+        n <= 0 || filled(a, c, n - 1) && window(a, turn(n - 1, 10, 0)) == pick(c, n - 1, 10)
     }
 
-    proof fn filled_at(a: &[u16], c: &Seq, n: i64, x: i64)
+    proof fn filled_at(a: &Windows, c: &Seq, n: i64, x: i64)
         requires filled(a, c, n), x >= 0, x < n, n <= 1024,
-        ensures slot(a, turn(x, 10, 0)) == pick(c, x, 10),
+        ensures window(a, turn(x, 10, 0)) == pick(c, x, 10),
         decreases n,
     {
         if x < n - 1 {
@@ -189,8 +181,8 @@ mod inflate_huffman {
     }
 
     #[summary("A write for the window x does not touch the entries of the n windows before it")]
-    proof fn filled_kept(a: &[u16], b: &[u16], c: &Seq, n: i64, x: i64, v: i64)
-        requires filled(a, c, n), n <= x, x < 1024, put(a, b, turn(x, 10, 0), v),
+    proof fn filled_kept(a: &Windows, b: &Windows, c: &Seq, n: i64, x: i64, v: i64)
+        requires filled(a, c, n), n <= x, x < 1024, set(a, b, turn(x, 10, 0), v),
         ensures filled(b, c, n),
         decreases n,
     {
@@ -198,8 +190,17 @@ mod inflate_huffman {
             filled_kept(a, b, c, n - 1, x, v);
             flip_back(x);
             flip_back(n - 1);
-            assert(slot(b, turn(n - 1, 10, 0)) == slot(a, turn(n - 1, 10, 0)));
+            assert(window(b, turn(n - 1, 10, 0)) == window(a, turn(n - 1, 10, 0)));
         }
+    }
+
+    #[summary("One more window has its entry")]
+    proof fn filled_more(a: &Windows, b: &Windows, c: &Seq, x: i64, v: i64)
+        requires filled(a, c, x), x >= 0, x < 1024, set(a, b, turn(x, 10, 0), v), v == pick(c, x, 10),
+        ensures filled(b, c, x + 1),
+    {
+        filled_kept(a, b, c, x, x, v);
+        assert(window(b, turn(x, 10, 0)) == pick(c, x, 10));
     }
 
     #[summary("The length (times 512) and the symbol of the code at the head of the 15 bits w (the first one lowest), 0 when there is none")]
@@ -213,12 +214,12 @@ mod inflate_huffman {
             flip_head(w);
             flip_back(w % 1024);
             assert(turn(turn(w % 1024, 10, 0), 10, 0) == w % 1024);
-            filled_at(t.fast.as_slice(), &code(t), 1024, turn(w % 1024, 10, 0));
-            assert(slot(t.fast.as_slice(), w % 1024) == pick(&code(t), inflate_bits::half(turn(w, 15, 0), 5), 10));
+            filled_at(&t.fast, &code(t), 1024, turn(w % 1024, 10, 0));
+            assert(window(&t.fast, w % 1024) == pick(&code(t), inflate_bits::half(turn(w, 15, 0), 5), 10));
             ten(&code(t), turn(w, 15, 0));
             pick_range(&code(t), turn(w, 15, 0), 15);
         }
-        let e: u32 = t.fast[(w % 1024) as usize] as u32;
+        let e: u32 = t.fast.at[(w % 1024) as usize] as u32;
         if e != 0 {
             return e;
         }
@@ -246,21 +247,24 @@ mod inflate_huffman {
         }
     }
 
+    #[summary("What the table of five bits holds")]
+    proof fn five(y: u64)
+        requires y < 32,
+        ensures FIVE[y] == y % 2 * 16 + y / 2 % 2 * 8 + y / 2 / 2 % 2 * 4 + y / 2 / 2 / 2 % 2 * 2 + y / 2 / 2 / 2 / 2 % 2 * 1,
+    {}
+
     #[summary("The 10 lowest bits of x, the last one first")]
     #[effects(pure)]
     fn flip10(x: u64) -> (r: u64)
         requires x < 1024,
         ensures r == turn(x, 10, 0),
     {
-        let a: u64 = (x & 21845) << 1 | x >> 1 & 21845;
-        let b: u64 = (a & 13107) << 2 | a >> 2 & 13107;
-        let c: u64 = (b & 3855) << 4 | b >> 4 & 3855;
-        let d: u64 = ((c & 255) << 8 | c >> 8) >> 6;
-        assert(x < 1024 && a == (x & 21845) << 1 | x >> 1 & 21845 && b == (a & 13107) << 2 | a >> 2 & 13107 && c == (b & 3855) << 4 | b >> 4 & 3855 && d == ((c & 255) << 8 | c >> 8) >> 6 ==> d == x % 2 * 512 + x / 2 % 2 * 256 + x / 2 / 2 % 2 * 128 + x / 2 / 2 / 2 % 2 * 64 + x / 2 / 2 / 2 / 2 % 2 * 32 + x / 2 / 2 / 2 / 2 / 2 % 2 * 16 + x / 2 / 2 / 2 / 2 / 2 / 2 % 2 * 8 + x / 2 / 2 / 2 / 2 / 2 / 2 / 2 % 2 * 4 + x / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 % 2 * 2 + x / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 % 2 * 1) by (bit_vector);
         proof {
+            five(x % 32);
+            five(x / 32);
             turned10(x);
         }
-        d
+        FIVE[(x % 32) as usize] as u64 * 32 + FIVE[(x / 32) as usize] as u64
     }
 
     #[summary("The 15 lowest bits of x, the last one first")]
@@ -321,7 +325,7 @@ mod inflate_huffman {
 
     #[summary("The tables belong to the code of the lengths")]
     spec fn good(t: &Table) -> bool {
-        t.lens.len() <= 320 && room(&seq(t.lens.as_slice(), t.lens.len()), 15) && laned(&t.lanes, &seq(t.lens.as_slice(), t.lens.len()), 16) && t.sorted.len() == 320 && t.fast.len() == 1024 && sorted(t.sorted.as_slice(), &seq(t.lens.as_slice(), t.lens.len()), &seq(t.lens.as_slice(), t.lens.len()), 15) && filled(t.fast.as_slice(), &seq(t.lens.as_slice(), t.lens.len()), 1024)
+        t.lens.len() <= 320 && room(&seq(t.lens.as_slice(), t.lens.len()), 15) && laned(&t.lanes, &seq(t.lens.as_slice(), t.lens.len()), 16) && t.sorted.len() == 320 && sorted(t.sorted.as_slice(), &seq(t.lens.as_slice(), t.lens.len()), &seq(t.lens.as_slice(), t.lens.len()), 15) && filled(&t.fast, &seq(t.lens.as_slice(), t.lens.len()), 1024)
     }
 
     proof fn half_grows(x: u64, y: u64, k: u64)
@@ -462,6 +466,20 @@ mod inflate_huffman {
     {
         if l < w {
             none(c, x, w, l + 1);
+        }
+    }
+
+    #[summary("Writes 0 for all windows from x on, at whose head no code of at most ten bits is")]
+    #[effects(pure)]
+    #[uses(window)]
+    fn none_from(a: &mut Windows, c: &[u8], x: u64) -> ()
+        requires x <= 1024, filled(a, &seq(c, c.len()), x), over(&seq(c, c.len()), x, 11),
+        ensures filled(a, &seq(c, c.len()), 1024),
+    {
+        for y in x..1024
+            invariant filled(a, &seq(c, c.len()), y), over(&seq(c, c.len()), y, 11),
+        {
+            zero_at(a, c, y);
         }
     }
 
@@ -668,6 +686,22 @@ mod inflate_huffman {
         a.len() == b.len() && slot(b, i) == v && (forall|j: usize| j != i ==> #[trigger] slot(b, j) == slot(a, j))
     }
 
+    #[summary("The entry of the first table for the ten lowest of the 15 bits w is 0 or the entry of the code at the head of w")]
+    proof fn quick(t: &Table, w: u64)
+        requires good(t), w < 32768,
+        ensures t.fast.at[w % 1024] != 0 ==> t.fast.at[w % 1024] == pick(&code(t), turn(w, 15, 0), 15), t.fast.at[w % 1024] < 8192,
+    {
+        size_seq(t.lens.as_slice(), t.lens.len());
+        flip_head(w);
+        flip_back(w % 1024);
+        assert(turn(turn(w % 1024, 10, 0), 10, 0) == w % 1024);
+        filled_at(&t.fast, &code(t), 1024, turn(w % 1024, 10, 0));
+        assert(window(&t.fast, w % 1024) == pick(&code(t), inflate_bits::half(turn(w, 15, 0), 5), 10));
+        ten(&code(t), turn(w, 15, 0));
+        pick_range(&code(t), turn(w, 15, 0), 15);
+        pick_range(&code(t), inflate_bits::half(turn(w, 15, 0), 5), 10);
+    }
+
     #[summary("No length up to l has more codes than there are")]
     spec fn room(c: &Seq, l: i64) -> bool
         decreases l,
@@ -685,6 +719,49 @@ mod inflate_huffman {
                 room_down(c, l, m - 1);
             }
         }
+    }
+
+    #[summary("Writes the entry e of the code with the number v among those of l bits for all windows from x on that begin with it, and gives the next window")]
+    #[effects(pure)]
+    #[uses(sym)]
+    fn same(a: &mut Windows, c: &[u8], x: u64, l: usize, v: u64, e: u32) -> (r: u64)
+        requires x < 1024, l >= 1, l <= 10, e < 8192, filled(a, &seq(c, c.len()), x), over(&seq(c, c.len()), x, l), v == inflate_bits::half(x, 10 - l), v < end(&seq(c, c.len()), l), e == 512 * l + sel(&seq(c, c.len()), l, v - first(&seq(c, c.len()), l)),
+        ensures r > x, r <= 1024, filled(a, &seq(c, c.len()), r), over(&seq(c, c.len()), r, l),
+    {
+        let mut y: u64 = x;
+        let k: u32 = 10 - l as u32;
+        proof {
+            inflate_bits::shr_is(x, k);
+        }
+        while y < 1024 && y >> k == v
+            invariant y >= x, y <= 1024, x < 1024 && x >> k == v, filled(a, &seq(c, c.len()), y), over(&seq(c, c.len()), y, l),
+            decreases 1024 - y,
+        {
+            proof {
+                assert(y < 1024 && k >= 2 && k <= 9 && y & 3 == 0 ==> y + 3 < 1024 && y + 1 >> k == y >> k && y + 2 >> k == y >> k && y + 3 >> k == y >> k && y % 4 == 0) by (bit_vector);
+                assert(y < 1024 && k >= 1 && k <= 9 && y & 1 == 0 ==> y + 1 < 1024 && y + 1 >> k == y >> k && y % 2 == 0) by (bit_vector);
+            }
+            let i: usize = flip10(y) as usize;
+            write(a, c, y, i, l, k, v, e);
+            if k >= 2 && y & 3 == 0 {
+                proof {
+                    turn_two(y);
+                }
+                write(a, c, y + 1, i + 512, l, k, v, e);
+                write(a, c, y + 2, i + 256, l, k, v, e);
+                write(a, c, y + 3, i + 768, l, k, v, e);
+                y = y + 4;
+            } else if k >= 1 && y & 1 == 0 {
+                proof {
+                    turn_one(y);
+                }
+                write(a, c, y + 1, i + 512, l, k, v, e);
+                y = y + 2;
+            } else {
+                y = y + 1;
+            }
+        }
+        y
     }
 
     #[summary("The symbol with the r-th code of l bits: codes of one length go to the symbols in order (RFC 1951 3.2.2, step 3)")]
@@ -717,6 +794,11 @@ mod inflate_huffman {
         } else {
             Seq::Cons(at(a, n - 1), Box::new(seq(a, n - 1)))
         }
+    }
+
+    #[summary("b is a with v at place i")]
+    spec fn set(a: &Windows, b: &Windows, i: usize, v: i64) -> bool {
+        window(b, i) == v && (forall|j: usize| j != i ==> #[trigger] window(b, j) == window(a, j))
     }
 
     #[summary("Every length is at most 15")]
@@ -889,6 +971,30 @@ mod inflate_huffman {
         }
     }
 
+    #[summary("The last bit of a window is the highest of its place")]
+    proof fn turn_one(x: u64)
+        requires x < 1024, x % 2 == 0,
+        ensures turn(x + 1, 10, 0) == turn(x, 10, 0) + 512, turn(x, 10, 0) >= 0, turn(x, 10, 0) < 512,
+    {
+        turned10(x);
+        turned10(x + 1);
+        flip_back(x);
+        assert((x + 1) / 2 == x / 2);
+    }
+
+    #[summary("The last two bits of a window are the two highest of its place")]
+    proof fn turn_two(x: u64)
+        requires x < 1024, x % 4 == 0,
+        ensures turn(x + 1, 10, 0) == turn(x, 10, 0) + 512, turn(x + 2, 10, 0) == turn(x, 10, 0) + 256, turn(x + 3, 10, 0) == turn(x, 10, 0) + 768, turn(x, 10, 0) >= 0, turn(x, 10, 0) < 256,
+    {
+        turn_one(x);
+        turn_one(x + 2);
+        turned10(x);
+        turned10(x + 2);
+        assert((x + 2) / 2 == x / 2 + 1);
+        assert((x + 2) / 2 / 2 == x / 2 / 2);
+    }
+
     proof fn turned10(x: u64)
         ensures turn(x, 10, 0) == x % 2 * 512 + x / 2 % 2 * 256 + x / 2 / 2 % 2 * 128 + x / 2 / 2 / 2 % 2 * 64 + x / 2 / 2 / 2 / 2 % 2 * 32 + x / 2 / 2 / 2 / 2 / 2 % 2 * 16 + x / 2 / 2 / 2 / 2 / 2 / 2 % 2 * 8 + x / 2 / 2 / 2 / 2 / 2 / 2 / 2 % 2 * 4 + x / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 % 2 * 2 + x / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 % 2 * 1,
     {
@@ -936,20 +1042,51 @@ mod inflate_huffman {
         room(c, 15) && (end(c, 15) == 32768 || !whole && brief(c, 15))
     }
 
-    #[summary("Writes the entry v of the window x")]
+    #[summary("The entry at place i")]
+    spec fn window(a: &Windows, i: usize) -> i64 {
+        if i < 1024 {
+            a.at[i]
+        } else {
+            0
+        }
+    }
+
+    #[summary("Writes the entry v of the code with the number n among those of l bits for the window x, whose place is i")]
     #[effects(pure)]
-    #[uses(slot)]
-    fn write(a: &mut [u16], c: &[u8], x: usize, v: u32) -> ()
-        requires a.len() == 1024, x < 1024, v < 8192, filled(a, &seq(c, c.len()), x), v == pick(&seq(c, c.len()), x, 10),
-        ensures a.len() == old(a).len(), filled(a, &seq(c, c.len()), x + 1),
+    #[uses(sym, window)]
+    fn write(a: &mut Windows, c: &[u8], x: u64, i: usize, l: usize, k: u32, n: u64, v: u32) -> ()
+        requires x < 1024, i == turn(x, 10, 0), l >= 1, l <= 10, k == 10 - l, x >> k == n, n < end(&seq(c, c.len()), l), v < 8192, v == 512 * l + sel(&seq(c, c.len()), l, n - first(&seq(c, c.len()), l)), filled(a, &seq(c, c.len()), x), over(&seq(c, c.len()), x, l),
+        ensures filled(a, &seq(c, c.len()), x + 1), over(&seq(c, c.len()), x + 1, l),
     {
         proof {
             flip_back(x);
+            inflate_bits::shr_is(x, k);
+            over_next(&seq(c, c.len()), x, l);
+            over_skips(&seq(c, c.len()), x, l);
+            assert(v == pick(&seq(c, c.len()), x, 10));
         }
-        let i: usize = flip10(x as u64) as usize;
-        a[i] = v as u16;
+        a.at[i] = v as u16;
         proof {
-            filled_kept(old(a), a, &seq(c, c.len()), x, x, v);
+            filled_more(old(a), a, &seq(c, c.len()), x, v);
+        }
+    }
+
+    #[summary("Writes 0 for the window x")]
+    #[effects(pure)]
+    #[uses(window)]
+    fn zero_at(a: &mut Windows, c: &[u8], x: u64) -> ()
+        requires x < 1024, filled(a, &seq(c, c.len()), x), over(&seq(c, c.len()), x, 11),
+        ensures filled(a, &seq(c, c.len()), x + 1), over(&seq(c, c.len()), x + 1, 11),
+    {
+        proof {
+            over_next(&seq(c, c.len()), x, 11);
+            over_skips(&seq(c, c.len()), x, 11);
+            assert(pick(&seq(c, c.len()), x, 10) == 0);
+            flip_back(x);
+        }
+        a.at[flip10(x) as usize] = 0;
+        proof {
+            filled_more(old(a), a, &seq(c, c.len()), x, 0);
         }
     }
 

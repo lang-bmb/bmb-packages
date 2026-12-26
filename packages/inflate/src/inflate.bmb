@@ -98,26 +98,55 @@ mod inflate {
         sum_b(s) * 65536 + sum_a(s)
     }
 
-    #[summary("The Adler-32 checksum of a")]
+    #[summary("The Adler-32 checksum of a. Eight bytes are added at a time, and the two sums are reduced once for 5552 bytes")]
     #[effects(pure)]
     fn adler32(a: &[u8]) -> (r: u32)
         ensures r == adler(&all(a)),
     {
-        let mut x: u32 = 1;
-        let mut y: u32 = 0;
+        let mut x: u64 = 1;
+        let mut y: u64 = 0;
+        let mut i: usize = 0;
         proof {
             no_sums(a);
         }
-        for i in 0..a.len()
-            invariant x < 65521, y < 65521, x == sum_a(&inflate_huffman::seq(a, i)), y == sum_b(&inflate_huffman::seq(a, i)),
+        while i < a.len()
+            invariant i <= a.len(), x < 65521, y < 65521, x == sum_a(&inflate_huffman::seq(a, i)), y == sum_b(&inflate_huffman::seq(a, i)),
+            decreases a.len() - i,
         {
-            proof {
-                sums(a, i);
+            let e: usize = if a.len() - i > 5552 {
+                i + 5552
+            } else {
+                a.len()
+            };
+            let mut j: usize = i;
+            while e - j >= 8
+                invariant j >= i, j <= e, e <= a.len(), e - i <= 5552, x <= 65520 + 255 * (j - i), y <= 65520 + 1481280 * (j - i), wrap(x) == sum_a(&inflate_huffman::seq(a, j)), wrap(y) == sum_b(&inflate_huffman::seq(a, j)),
+                decreases e - j,
+            {
+                let s: u64 = eight(a, j);
+                proof {
+                    sums_eight(a, j, x, y);
+                }
+                y = y + 8 * x + s % 65536;
+                x = x + s / 65536;
+                j = j + 8;
             }
-            x = below(x + a[i] as u32);
-            y = below(y + x);
+            for k in j..e
+                invariant e - i <= 5552, x <= 65520 + 255 * (k - i), y <= 65520 + 1481280 * (k - i), wrap(x) == sum_a(&inflate_huffman::seq(a, k)), wrap(y) == sum_b(&inflate_huffman::seq(a, k)),
+            {
+                proof {
+                    sums(a, k);
+                    wraps(x, a[k]);
+                    wraps(y, x + a[k]);
+                }
+                x = x + a[k] as u64;
+                y = y + x;
+            }
+            x = x % 65521;
+            y = y % 65521;
+            i = e;
         }
-        y * 65536 + x
+        (y * 65536 + x) as u32
     }
 
     #[summary("The compressed data from bit p on, after a step that ended before bit q with the output out")]
@@ -190,20 +219,6 @@ mod inflate {
     {
         if d > 1 {
             back_is(a, n - 1, d - 1);
-        }
-    }
-
-    #[summary("x modulo 65521")]
-    #[effects(pure)]
-    #[uses(wrap)]
-    fn below(x: u32) -> (r: u32)
-        requires x < 131042,
-        ensures r == wrap(x), r < 65521,
-    {
-        if x >= 65521 {
-            x - 65521
-        } else {
-            x
         }
     }
 
@@ -283,6 +298,10 @@ mod inflate {
             proof {
                 inside(b, inp);
             }
+            quick(b, inp, lit, dist, out, max);
+            proof {
+                inside(b, inp);
+            }
             match one(b, inp, lit, dist, out, max) {
                 Step::More => { proof { inside(b, inp); } },
                 Step::Last => { return None; },
@@ -297,13 +316,18 @@ mod inflate {
         requires d >= 1, d <= v.len(),
         ensures v.len() == old(v).len() + n, all(v.as_slice()) == again(&all(old(v).as_slice()), d, n),
     {
+        if d == 1 {
+            fill_last(v, n);
+            return;
+        }
+        let s: usize = v.len() - d;
         for i in 0..n
-            invariant v.len() == old(v).len() + i, all(v.as_slice()) == again(&all(old(v).as_slice()), d, i),
+            invariant s + d == old(v).len(), d >= 1, v.len() == old(v).len() + i, all(v.as_slice()) == again(&all(old(v).as_slice()), d, i),
         {
             proof {
                 back_is(v.as_slice(), v.len(), d);
             }
-            let b: u8 = v[v.len() - d];
+            let b: u8 = v[s + i];
             push(v, b);
         }
     }
@@ -515,6 +539,30 @@ mod inflate {
         with_meta(b, inp, m, nl, nd, out, max)
     }
 
+    #[summary("The two sums of eight bytes: the plain one times 65536, plus the one where the first byte counts eight times and the last once")]
+    #[effects(pure)]
+    fn eight(a: &[u8], k: usize) -> (r: u64)
+        requires k + 8 <= a.len(),
+        ensures r == 65536 * (a[k] + a[k + 1] + a[k + 2] + a[k + 3] + a[k + 4] + a[k + 5] + a[k + 6] + a[k + 7]) + 8 * a[k] + 7 * a[k + 1] + 6 * a[k + 2] + 5 * a[k + 3] + 4 * a[k + 4] + 3 * a[k + 5] + 2 * a[k + 6] + a[k + 7],
+    {
+        let w: u64 = a[k] as u64 + a[k + 1] as u64 * 256 + a[k + 2] as u64 * 65536 + a[k + 3] as u64 * 16777216 + a[k + 4] as u64 * 4294967296 + a[k + 5] as u64 * 1099511627776 + a[k + 6] as u64 * 281474976710656 + a[k + 7] as u64 * 72057594037927936;
+        let o: u64 = w >> 8 & 71777214294589695;
+        proof {
+            assert(w == a[k] + a[k + 1] * 256 + a[k + 2] * 65536 + a[k + 3] * 16777216 + a[k + 4] * 4294967296 + a[k + 5] * 1099511627776 + a[k + 6] * 281474976710656 + a[k + 7] * 72057594037927936);
+            lanes(a[k], a[k + 1], a[k + 2], a[k + 3], a[k + 4], a[k + 5], a[k + 6], a[k + 7]);
+            assert(o == a[k + 1] + a[k + 3] * 65536 + a[k + 5] * 4294967296 + a[k + 7] * 281474976710656);
+        }
+        let e: u64 = w - o * 256;
+        proof {
+            assert(e == a[k] + a[k + 2] * 65536 + a[k + 4] * 4294967296 + a[k + 6] * 281474976710656);
+            assert(e + o == a[k] + a[k + 1] + (a[k + 2] + a[k + 3]) * 65536 + (a[k + 4] + a[k + 5]) * 4294967296 + (a[k + 6] + a[k + 7]) * 281474976710656);
+            heavy(a[k], a[k + 2], a[k + 4], a[k + 6]);
+            heavy_odd(a[k + 1], a[k + 3], a[k + 5], a[k + 7]);
+            plain(a[k] + a[k + 1], a[k + 2] + a[k + 3], a[k + 4] + a[k + 5], a[k + 6] + a[k + 7]);
+        }
+        ((e + o).wrapping_mul(281479271743489) >> 48) * 65536 + (e.wrapping_mul(2251825583751170) >> 48) + (o.wrapping_mul(1970346312007681) >> 48)
+    }
+
     #[summary("r and the output out are what g says, wherever it ends")]
     spec fn ended(g: Got, r: Option<Reason>, out: inflate_huffman::Seq) -> bool {
         match g {
@@ -534,6 +582,23 @@ mod inflate {
             Num::No(Reason::Short)
         } else {
             Num::At(p + k, base + inflate_bits::low(inp, p, k))
+        }
+    }
+
+    #[summary("Appends the last byte n times")]
+    #[effects(alloc)]
+    fn fill_last(v: &mut Vec<u8>, n: usize) -> ()
+        requires v.len() >= 1,
+        ensures v.len() == old(v).len() + n, all(v.as_slice()) == again(&all(old(v).as_slice()), 1, n),
+    {
+        let b: u8 = v[v.len() - 1];
+        for i in 0..n
+            invariant v.len() == old(v).len() + i, v.len() >= 1, v[v.len() - 1] == b, all(v.as_slice()) == again(&all(old(v).as_slice()), 1, i),
+        {
+            proof {
+                back_is(v.as_slice(), v.len(), 1);
+            }
+            push(v, b);
         }
     }
 
@@ -775,6 +840,20 @@ mod inflate {
         }
     }
 
+    #[summary("The entry of t for the next bits when their first ten give it, else 0")]
+    #[effects(pure)]
+    fn glance(b: &inflate_bits::Bits, inp: &[u8], t: &inflate_huffman::Table) -> (r: u32)
+        requires inflate_bits::reads(b, inp), b.count >= 32 || b.next == inp.len(), inflate_huffman::good(t),
+        ensures r != 0 ==> r == entry(&inflate_huffman::code(t), inp, inflate_bits::place(b)), r < 8192,
+    {
+        proof {
+            inside(b, inp);
+            inflate_bits::ten_of(b, inp);
+            inflate_huffman::quick(t, inflate_bits::low(inp, inflate_bits::place(b), 15));
+        }
+        t.fast.at[(b.buf & 1023) as usize] as u32
+    }
+
     #[summary("The two bytes of a zlib header (RFC 1950 2.2): the check bits, the method deflate with a window of at most 32768 bytes, and no preset dictionary")]
     spec fn header(cmf: i64, flg: i64) -> bool {
         (cmf * 256 + flg) % 31 == 0 && cmf % 16 == 8 && cmf / 16 <= 7 && flg / 32 % 2 == 0
@@ -791,12 +870,37 @@ mod inflate {
         (cmf * 256 + flg) % 31 == 0 && flg & 32 == 0 && cmf & 15 == 8 && cmf >> 4 <= 7
     }
 
+    #[summary("Four lanes, the first times eight, then six, four and two")]
+    proof fn heavy(a: u64, b: u64, c: u64, d: u64)
+        requires a < 256, b < 256, c < 256, d < 256,
+        ensures (a + b * 65536 + c * 4294967296 + d * 281474976710656).wrapping_mul(2251825583751170) >> 48 == 8 * a + 6 * b + 4 * c + 2 * d,
+    {
+        assert(a < 256 && b < 256 && c < 256 && d < 256 ==> (a + b * 65536 + c * 4294967296 + d * 281474976710656).wrapping_mul(2251825583751170) >> 48 == 8 * a + 6 * b + 4 * c + 2 * d) by (bit_vector);
+    }
+
+    #[summary("Four lanes, the first times seven, then five, three and one")]
+    proof fn heavy_odd(a: u64, b: u64, c: u64, d: u64)
+        requires a < 256, b < 256, c < 256, d < 256,
+        ensures (a + b * 65536 + c * 4294967296 + d * 281474976710656).wrapping_mul(1970346312007681) >> 48 == 7 * a + 5 * b + 3 * c + 1 * d,
+    {
+        assert(a < 256 && b < 256 && c < 256 && d < 256 ==> (a + b * 65536 + c * 4294967296 + d * 281474976710656).wrapping_mul(1970346312007681) >> 48 == 7 * a + 5 * b + 3 * c + 1 * d) by (bit_vector);
+    }
+
     #[summary("Where a reader can be")]
     #[uses(inflate_bits::small)]
     proof fn inside(b: &inflate_bits::Bits, inp: &[u8])
         requires inflate_bits::reads(b, inp),
         ensures inflate_bits::place(b) >= 0, inflate_bits::place(b) <= total(inp), total(inp) <= 4611686018427387904, inflate_bits::place(b) + b.count <= total(inp), b.next == inp.len() ==> inflate_bits::place(b) + b.count == total(inp),
     {}
+
+    #[summary("The even and the odd bytes of a word")]
+    proof fn lanes(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64, g: u64, h: u64)
+        requires a < 256, b < 256, c < 256, d < 256, e < 256, f < 256, g < 256, h < 256,
+        ensures a + b * 256 + c * 65536 + d * 16777216 + e * 4294967296 + f * 1099511627776 + g * 281474976710656 + h * 72057594037927936 & 71777214294589695 == a + c * 65536 + e * 4294967296 + g * 281474976710656, a + b * 256 + c * 65536 + d * 16777216 + e * 4294967296 + f * 1099511627776 + g * 281474976710656 + h * 72057594037927936 >> 8 & 71777214294589695 == b + d * 65536 + f * 4294967296 + h * 281474976710656,
+    {
+        assert(a < 256 && b < 256 && c < 256 && d < 256 && e < 256 && f < 256 && g < 256 && h < 256 ==> a + b * 256 + c * 65536 + d * 16777216 + e * 4294967296 + f * 1099511627776 + g * 281474976710656 + h * 72057594037927936 & 71777214294589695 == a + c * 65536 + e * 4294967296 + g * 281474976710656) by (bit_vector);
+        assert(a < 256 && b < 256 && c < 256 && d < 256 && e < 256 && f < 256 && g < 256 && h < 256 ==> a + b * 256 + c * 65536 + d * 16777216 + e * 4294967296 + f * 1099511627776 + g * 281474976710656 + h * 72057594037927936 >> 8 & 71777214294589695 == b + d * 65536 + f * 4294967296 + h * 281474976710656) by (bit_vector);
+    }
 
     spec fn len_base(s: usize) -> i64 {
         if s < 29 {
@@ -832,6 +936,45 @@ mod inflate {
         }
     }
 
+    #[summary("What a literal at bit p with the entry e does")]
+    #[uses(symbol)]
+    proof fn literal_is(lit: &inflate_huffman::Seq, dist: &inflate_huffman::Seq, inp: &[u8], p: i64, e: i64, out: &inflate_huffman::Seq, max: usize)
+        requires p >= 0, p + e / 512 <= total(inp), e == entry(lit, inp, p), e >= 512, e % 512 < 256, inflate_huffman::size(out) < max,
+        ensures body(lit, dist, inp, p, out, max) == body(lit, dist, inp, p + e / 512, &inflate_huffman::Seq::Cons(e % 512, Box::new(*out)), max),
+    {}
+
+    #[summary("Decodes the match whose length symbol has the entry e, as quick_one")]
+    #[effects(alloc)]
+    fn long_one(b: &mut inflate_bits::Bits, inp: &[u8], lit: &inflate_huffman::Table, dist: &inflate_huffman::Table, e: u32, out: &mut Vec<u8>, max: usize) -> (r: bool)
+        requires inflate_bits::reads(b, inp), inflate_huffman::good(dist), out.len() <= max, e >= 512, e < 8192, e >> 9 <= b.count, e == entry(&inflate_huffman::code(lit), inp, inflate_bits::place(b)),
+        ensures inflate_bits::reads(b, inp), out.len() <= max, inflate_bits::place(b) >= inflate_bits::place(old(b)), inflate_bits::place(b) <= total(inp), r ==> inflate_bits::place(b) > inflate_bits::place(old(b)), body(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(b), &all(out.as_slice()), max) == body(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(old(b)), &all(old(out).as_slice()), max),
+    {
+        proof {
+            inside(b, inp);
+            assert(e < 8192 ==> e >> 9 == e / 512 && e & 511 == e % 512) by (bit_vector);
+        }
+        let s: usize = (e & 511) as usize;
+        if s < 257 || s > 285 {
+            return false;
+        }
+        let mut c: inflate_bits::Bits = inflate_bits::Bits { buf: b.buf, count: b.count, next: b.next };
+        inflate_bits::skip(&mut c, inp, e >> 9);
+        proof {
+            inside(&c, inp);
+        }
+        if !swift(&mut c, inp, dist, s - 257, out, max) {
+            return false;
+        }
+        proof {
+            inside(&c, inp);
+            match_is(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(old(b)), e, inflate_bits::place(&c), &all(old(out).as_slice()), &all(out.as_slice()), max);
+        }
+        b.buf = c.buf;
+        b.count = c.count;
+        b.next = c.next;
+        true
+    }
+
     #[summary("The entry of t for the next bits")]
     #[effects(pure)]
     fn look(b: &inflate_bits::Bits, inp: &[u8], t: &inflate_huffman::Table) -> (r: u32)
@@ -847,12 +990,30 @@ mod inflate {
         inflate_huffman::find(t, w)
     }
 
+    #[summary("What a match does whose length symbol is at bit p with the entry e and which ends before bit r with the output o")]
+    #[uses(symbol)]
+    proof fn match_is(lit: &inflate_huffman::Seq, dist: &inflate_huffman::Seq, inp: &[u8], p: i64, e: i64, r: i64, out: &inflate_huffman::Seq, o: &inflate_huffman::Seq, max: usize)
+        requires p >= 0, p + e / 512 <= total(inp), e == entry(lit, inp, p), e >= 512, e % 512 > 256, e % 512 <= 285, matched(dist, inp, p + e / 512, e % 512 - 257, out, max) == Got::Done(r, *o), r > p, r <= total(inp),
+        ensures body(lit, dist, inp, p, out, max) == body(lit, dist, inp, r, o, max),
+    {}
+
     #[summary("The match with the length symbol s + 257, whose extra bits begin at bit p")]
     spec fn matched(c: &inflate_huffman::Seq, inp: &[u8], p: i64, s: i64, out: &inflate_huffman::Seq, max: usize) -> Got {
         match extra(inp, p, len_base(s), len_extra(s)) {
             Num::At(q, n) => match distance(c, inp, q) { Num::At(g, d) => repeated(g, d, n, out, max), Num::No(w) => Got::Fail(w, *out), },
             Num::No(v) => Got::Fail(v, *out),
         }
+    }
+
+    #[summary("A match of n bytes d places back, whose length has k extra bits at bit p and whose distance has the entry e and m extra bits, in a buffer with room")]
+    #[uses(repeated, symbol)]
+    proof fn matched_is(c: &inflate_huffman::Seq, inp: &[u8], p: i64, s: i64, k: i64, e: i64, m: i64, n: i64, d: i64, out: &inflate_huffman::Seq, max: usize)
+        requires p >= 0, total(inp) <= 4611686018427387904, s >= 0, s < 29, k == len_extra(s), k >= 0, k <= 16, m >= 0, m <= 16, e < 8192, p + k + e / 512 + m <= total(inp), e == entry(c, inp, p + k), e >= 512, e % 512 <= 29, m == dist_extra(e % 512), n == len_base(s) + inflate_bits::low(inp, p, k), d == dist_base(e % 512) + inflate_bits::low(inp, p + k + e / 512, m), d <= inflate_huffman::size(out), inflate_huffman::size(out) + n <= max,
+        ensures matched(c, inp, p, s, out, max) == Got::Done(p + k + e / 512 + m, again(out, d, n)),
+    {
+        assert(extra(inp, p, len_base(s), k) == Num::At(p + k, n));
+        assert(symbol(c, inp, p + k) == Num::At(p + k + e / 512, e % 512));
+        assert(distance(c, inp, p + k) == Num::At(p + k + e / 512 + m, d));
     }
 
     #[summary("The first n lengths of the code for code lengths")]
@@ -966,6 +1127,14 @@ mod inflate {
         o + b.len() <= a.len() && (forall|i: usize| i < b.len() ==> #[trigger] b[i] == a[o + i])
     }
 
+    #[summary("Four lanes, added")]
+    proof fn plain(a: u64, b: u64, c: u64, d: u64)
+        requires a < 511, b < 511, c < 511, d < 511,
+        ensures (a + b * 65536 + c * 4294967296 + d * 281474976710656).wrapping_mul(281479271743489) >> 48 == 1 * a + 1 * b + 1 * c + 1 * d,
+    {
+        assert(a < 511 && b < 511 && c < 511 && d < 511 ==> (a + b * 65536 + c * 4294967296 + d * 281474976710656).wrapping_mul(281479271743489) >> 48 == 1 * a + 1 * b + 1 * c + 1 * d) by (bit_vector);
+    }
+
     #[summary("Appends a byte")]
     #[effects(alloc)]
     #[uses(inflate_huffman::at)]
@@ -976,6 +1145,60 @@ mod inflate {
         proof {
             same_prefix(old(v).as_slice(), v.as_slice(), old(v).len());
         }
+    }
+
+    #[summary("Decodes literals and matches as long as the first ten bits of each code give it and nothing is wrong")]
+    #[effects(alloc)]
+    fn quick(b: &mut inflate_bits::Bits, inp: &[u8], lit: &inflate_huffman::Table, dist: &inflate_huffman::Table, out: &mut Vec<u8>, max: usize) -> ()
+        requires inflate_bits::reads(b, inp), inflate_huffman::good(lit), inflate_huffman::good(dist), out.len() <= max,
+        ensures inflate_bits::reads(b, inp), out.len() <= max, inflate_bits::place(b) >= inflate_bits::place(old(b)), body(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(b), &all(out.as_slice()), max) == body(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(old(b)), &all(old(out).as_slice()), max),
+    {
+        let mut c: inflate_bits::Bits = inflate_bits::Bits { buf: b.buf, count: b.count, next: b.next };
+        let mut on: bool = true;
+        while on
+            invariant inflate_bits::reads(&c, inp), out.len() <= max, inflate_bits::place(&c) >= inflate_bits::place(old(b)), body(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(&c), &all(out.as_slice()), max) == body(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(old(b)), &all(old(out).as_slice()), max),
+            decreases total(inp) - inflate_bits::place(&c) + (if on { 1 } else { 0 }),
+        {
+            on = quick_one(&mut c, inp, lit, dist, out, max);
+        }
+        b.buf = c.buf;
+        b.count = c.count;
+        b.next = c.next;
+    }
+
+    #[summary("Decodes one literal or match when the first ten bits of each code give it and nothing is wrong; else gives false and leaves the data to one")]
+    #[effects(alloc)]
+    fn quick_one(b: &mut inflate_bits::Bits, inp: &[u8], lit: &inflate_huffman::Table, dist: &inflate_huffman::Table, out: &mut Vec<u8>, max: usize) -> (r: bool)
+        requires inflate_bits::reads(b, inp), inflate_huffman::good(lit), inflate_huffman::good(dist), out.len() <= max,
+        ensures inflate_bits::reads(b, inp), out.len() <= max, inflate_bits::place(b) >= inflate_bits::place(old(b)), inflate_bits::place(b) <= total(inp), r ==> inflate_bits::place(b) > inflate_bits::place(old(b)), body(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(b), &all(out.as_slice()), max) == body(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(old(b)), &all(old(out).as_slice()), max),
+    {
+        inflate_bits::fill(b, inp);
+        proof {
+            inside(b, inp);
+            inflate_huffman::size_seq(out.as_slice(), out.len());
+        }
+        let e: u32 = glance(b, inp, lit);
+        if e < 512 || e >> 9 > b.count {
+            return false;
+        }
+        proof {
+            assert(e < 8192 ==> e >> 9 == e / 512 && e & 511 == e % 512 && (e & 256 == 0 ==> e % 512 < 256 && e % 256 == e % 512)) by (bit_vector);
+        }
+        if e & 256 == 0 {
+            if out.len() == max {
+                return false;
+            }
+            proof {
+                literal_is(&inflate_huffman::code(lit), &inflate_huffman::code(dist), inp, inflate_bits::place(b), e, &all(out.as_slice()), max);
+            }
+            inflate_bits::skip(b, inp, e >> 9);
+            push(out, (e % 256) as u8);
+            proof {
+                inside(b, inp);
+            }
+            return true;
+        }
+        long_one(b, inp, lit, dist, e, out, max)
     }
 
     #[summary("n bytes of the input from byte j on, as they are")]
@@ -1239,6 +1462,15 @@ mod inflate {
         }
     }
 
+    #[summary("Up to 16 bits are below 65536")]
+    proof fn short_bits(inp: &[u8], p: i64, k: u32)
+        requires k <= 16, p >= 0, p <= 4611686018427387904,
+        ensures inflate_bits::low(inp, p, k) >= 0, inflate_bits::low(inp, p, k) <= 65535,
+    {
+        inflate_bits::fits(inp, p, k);
+        assert(k <= 16 ==> (1 << k) - 1 <= 65535) by (bit_vector);
+    }
+
     #[summary("How many of the numbers below n are in a..b")]
     spec fn span(n: i64, a: i64, b: i64) -> i64 {
         if n <= a {
@@ -1325,6 +1557,94 @@ mod inflate {
         ensures sum_a(&inflate_huffman::seq(a, i + 1)) == wrap(sum_a(&inflate_huffman::seq(a, i)) + a[i]), sum_b(&inflate_huffman::seq(a, i + 1)) == wrap(sum_b(&inflate_huffman::seq(a, i)) + sum_a(&inflate_huffman::seq(a, i + 1))),
     {
         assert(inflate_huffman::seq(a, i + 1) == inflate_huffman::Seq::Cons(a[i], Box::new(inflate_huffman::seq(a, i))));
+    }
+
+    #[summary("The sums after eight more bytes, not reduced")]
+    proof fn sums_eight(a: &[u8], k: usize, x: u64, y: u64)
+        requires k + 8 <= a.len(), x <= 90000000, y <= 90000000000, wrap(x) == sum_a(&inflate_huffman::seq(a, k)), wrap(y) == sum_b(&inflate_huffman::seq(a, k)),
+        ensures wrap(x + (a[k] + a[k + 1] + a[k + 2] + a[k + 3] + a[k + 4] + a[k + 5] + a[k + 6] + a[k + 7])) == sum_a(&inflate_huffman::seq(a, k + 8)), wrap(y + 8 * x + (8 * a[k] + 7 * a[k + 1] + 6 * a[k + 2] + 5 * a[k + 3] + 4 * a[k + 4] + 3 * a[k + 5] + 2 * a[k + 6] + a[k + 7])) == sum_b(&inflate_huffman::seq(a, k + 8)),
+    {
+        let x2: i64 = x + a[k] + a[k + 1];
+        let y2: i64 = y + 2 * x + 2 * a[k] + a[k + 1];
+        let x4: i64 = x2 + a[k + 2] + a[k + 3];
+        let y4: i64 = y2 + 2 * x2 + 2 * a[k + 2] + a[k + 3];
+        let x6: i64 = x4 + a[k + 4] + a[k + 5];
+        let y6: i64 = y4 + 2 * x4 + 2 * a[k + 4] + a[k + 5];
+        sums_two(a, k, x, y);
+        sums_two(a, k + 2, x2, y2);
+        sums_two(a, k + 4, x4, y4);
+        sums_two(a, k + 6, x6, y6);
+    }
+
+    #[summary("The sums after two more bytes, not reduced")]
+    proof fn sums_two(a: &[u8], k: usize, x: u64, y: u64)
+        requires k + 2 <= a.len(), x <= 100000000, y <= 100000000000, wrap(x) == sum_a(&inflate_huffman::seq(a, k)), wrap(y) == sum_b(&inflate_huffman::seq(a, k)),
+        ensures wrap(x + a[k] + a[k + 1]) == sum_a(&inflate_huffman::seq(a, k + 2)), wrap(y + 2 * x + 2 * a[k] + a[k + 1]) == sum_b(&inflate_huffman::seq(a, k + 2)),
+    {
+        sums(a, k);
+        wraps(x, a[k]);
+        wraps(y, x + a[k]);
+        sums(a, k + 1);
+        wraps(x + a[k], a[k + 1]);
+        wraps(y + x + a[k], x + a[k] + a[k + 1]);
+    }
+
+    #[summary("Reads and writes the rest of a match with the length symbol s + 257 when the first ten bits of the distance give its code and nothing is wrong; else does nothing")]
+    #[effects(alloc)]
+    #[uses(dist_base, dist_extra, len_base, len_extra)]
+    fn swift(b: &mut inflate_bits::Bits, inp: &[u8], t: &inflate_huffman::Table, s: usize, out: &mut Vec<u8>, max: usize) -> (r: bool)
+        requires inflate_bits::reads(b, inp), inflate_huffman::good(t), s < 29, out.len() <= max,
+        ensures inflate_bits::reads(b, inp), out.len() <= max, inflate_bits::place(b) >= inflate_bits::place(old(b)), if r { matched(&inflate_huffman::code(t), inp, inflate_bits::place(old(b)), s, &all(old(out).as_slice()), max) == Got::Done(inflate_bits::place(b), all(out.as_slice())) } else { inflate_bits::place(b) == inflate_bits::place(old(b)) && all(out.as_slice()) == all(old(out).as_slice()) },
+    {
+        proof {
+            inside(b, inp);
+            inflate_huffman::size_seq(out.as_slice(), out.len());
+        }
+        let mut c: inflate_bits::Bits = inflate_bits::Bits { buf: b.buf, count: b.count, next: b.next };
+        let k: u32 = LENGTH_EXTRA[s] as u32;
+        if k > c.count {
+            return false;
+        }
+        proof {
+            short_bits(inp, inflate_bits::place(&c), k);
+        }
+        let n: usize = LENGTH_BASE[s] as usize + inflate_bits::take(&mut c, inp, k) as usize;
+        inflate_bits::fill(&mut c, inp);
+        proof {
+            inside(&c, inp);
+        }
+        let e: u32 = glance(&c, inp, t);
+        if e < 512 || e >> 9 > c.count || e & 511 > 29 {
+            return false;
+        }
+        proof {
+            assert(e < 8192 ==> e >> 9 == e / 512 && e & 511 == e % 512) by (bit_vector);
+        }
+        inflate_bits::skip(&mut c, inp, e >> 9);
+        let y: usize = (e & 511) as usize;
+        let m: u32 = DIST_EXTRA[y] as u32;
+        if m > c.count {
+            return false;
+        }
+        proof {
+            inside(&c, inp);
+            short_bits(inp, inflate_bits::place(&c), m);
+        }
+        let d: usize = DIST_BASE[y] as usize + inflate_bits::take(&mut c, inp, m) as usize;
+        proof {
+            inside(&c, inp);
+        }
+        if d > out.len() || n > max - out.len() {
+            return false;
+        }
+        proof {
+            matched_is(&inflate_huffman::code(t), inp, inflate_bits::place(b), s, k, e, m, n, d, &all(out.as_slice()), max);
+        }
+        copy(out, d, n);
+        b.buf = c.buf;
+        b.count = c.count;
+        b.next = c.next;
+        true
     }
 
     #[summary("The symbol of the code of c at bit p. One bit is enough to see that no code is there")]
@@ -1423,6 +1743,13 @@ mod inflate {
     spec fn wrap(x: i64) -> i64 {
         x % 65521
     }
+
+    #[summary("A sum may be reduced before the next number is added")]
+    #[uses(wrap)]
+    proof fn wraps(x: u64, b: u64)
+        requires x <= 1000000000000, b <= 1000000000000,
+        ensures wrap(x + b) == wrap(wrap(x) + b), wrap(x + b) == wrap(wrap(x) + wrap(b)),
+    {}
 
     #[summary("Writes a match, as much of it as the limit allows")]
     #[effects(alloc)]

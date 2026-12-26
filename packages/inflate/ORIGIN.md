@@ -39,7 +39,8 @@ The input must have at most 2^59 bytes (`small`), so that positions of bits fit 
 ## What was changed, and why
 
 - **Codes longer than ten bits are found by arithmetic**, with the first code of each length and the symbols in the order of their codes, instead of a tree inside a shared array. The table for the first ten bits is as in the origin.
-- **One way instead of two.** The origin decodes with fewer checks while much input and output is left (`decompress_fast`). The port has one loop, and fills the bit buffer four bytes at a time while it can.
+- **A fast loop that stops where it must.** Like the origin's `decompress_fast`, a loop (`quick`) decodes the codes that the first table gives, and leaves everything else (long codes, the end of a block, every kind of error) to the plain step (`one`). Both are proved to follow the same specification, so there is no input for which it matters which of them ran.
+- **The checksum takes eight bytes at a time** with three multiplications, and reduces its two sums once for 5,552 bytes. The origin (the crate `adler2`) keeps four sums side by side.
 - **The output is a `Vec` that grows.** The origin decodes into a buffer that it doubles and fills with zeros, so the output of an error is followed by zeros there. Here it ends where decoding ended.
 
 ## What was left out
@@ -55,14 +56,22 @@ The test suite is declared in `package.json` and run by `gotgan test` on `tests/
 - `tests/cases.txt`: the origin's own tests that apply to the port, 37 cases, each under its name. Left out: `test_partial_continue` and `test_rewind_and_resume` (streams in pieces), the parts of `test_state` that reset a state, the chunks of `test_decompress_slice_iter_to_slice`, and the first half of `decompress_zlib` (a ring buffer).
 - `tests/reference.txt`: 2,401 cases with the results of the origin crate, written by `tests/reference`: texts of seven kinds compressed at eleven levels with five strategies and with flushes, streams written bit by bit with random codes, and random bytes; many of them cut short, damaged, followed by more bytes, or decoded with a limit.
 
-In the comparison there was no difference, and none in 110,000 further random cases (`more` of `tests/reference`) with inputs of up to 100,000 bytes. No test found a mistake in the package: they first ran when all of it was proved, and all of them passed.
+In the comparison there was no difference, and none in 110,000 further random cases (`more` of `tests/reference`) with inputs of up to 100,000 bytes, nor in 50,000 others after the fast loop was added. No test found a mistake in the package: they first ran when all of it was proved, and all of them passed.
 
 ## Proof cost
 
-154 definitions, 1722 obligations, 31.1 million units of solver resource, about 40 seconds without a cache on one machine. All 154 are proved with each of five solver seeds (`bmb stability`).
+185 definitions, 2,487 obligations, 53.2 million units of solver resource. All 185 are proved with each of five solver seeds (`bmb stability`).
 
-**How strong the contracts are.** `bmb mutate` makes 620 one-place changes of the functions. The proof refuses 607. All 13 it accepts were read, and none changes a result: capacities of vectors (3), values that are never read (5), and bounds where both ways give the same value (5). Of the 607, 417 are refused because the solver does not decide them. 600 of the 607 do change a result.
+**How strong the contracts and the tests are** was measured on the first version of the package, before the fast loop and the faster checksum; the contracts of the four functions have not changed since. `bmb mutate` made 620 one-place changes of the functions. The proof refused 607. All 13 it accepted were read, and none changes a result: capacities of vectors (3), values that are never read (5), and bounds where both ways give the same value (5). Of the 607, 417 were refused because the solver did not decide them. 600 of the 607 do change a result. Of those 600, the origin's tests in `cases.txt` miss 261, and the 2,401 cases in `reference.txt` miss 28. Most of the 28 need a match more than 1,536 bytes back; the rest are exact bounds and rare shapes: a checksum that passes through 65521, a block whose code has one symbol, table sizes and a window size just past the allowed ones, and the kind of a rare error.
 
-**How strong the tests are.** Of the same 600 changes that matter, the origin's tests in `cases.txt` miss 261, and the 2,401 cases in `reference.txt` miss 28. Most of the 28 need a match more than 1,536 bytes back; the rest are exact bounds and rare shapes: a checksum that passes through 65521, a block whose code has one symbol, table sizes and a window size just past the allowed ones, and the kind of a rare error.
+**Speed.** Time of `decompress_to_vec_zlib` over the origin's, on one x86-64 machine, neither built for a particular CPU:
 
-**Speed.** On texts of 20 and 60 million bytes the port takes 1.6 to 2.5 times as long as the origin. It does not have the origin's second loop with fewer checks.
+| Input | First version | Now |
+| --- | ---: | ---: |
+| 4 MiB of program text | 2.06 | 1.37 |
+| 4 MiB of random letters (almost only literals) | 1.67 | 1.11 |
+| 4 MiB of random bytes (stored blocks) | 6.06 | 1.89 |
+| 16 MiB of long repeats (long matches) | 2.73 | about 1.8 to 2.1 |
+| 4,096 streams of 200 bytes each | 2.87 | 1.16 |
+
+What is left is mostly the appending of bytes one by one: BMB has no way to append many bytes to a `Vec` at once. The same program written in Rust, function by function, takes 1.1 to 1.6 times as long as the port; with Rust's bulk appends in the three functions that copy, it comes to 1.06 times the origin on the long repeats and 1.22 times on the random bytes.
