@@ -60,3 +60,9 @@ In the comparison there was no difference, and none in 110,000 further random ca
 ## Proof cost
 
 154 definitions, 1722 obligations, 31.1 million units of solver resource, about 40 seconds without a cache on one machine. All 154 are proved with each of five solver seeds (`bmb stability`).
+
+**How strong the contracts are.** `bmb mutate` makes 620 one-place changes of the functions. The proof refuses 607. All 13 it accepts were read, and none changes a result: capacities of vectors (3), values that are never read (5), and bounds where both ways give the same value (5). Of the 607, 417 are refused because the solver does not decide them. 600 of the 607 do change a result.
+
+**How strong the tests are.** Of the same 600 changes that matter, the origin's tests in `cases.txt` miss 261, and the 2,401 cases in `reference.txt` miss 28. Most of the 28 need a match more than 1,536 bytes back; the rest are exact bounds and rare shapes: a checksum that passes through 65521, a block whose code has one symbol, table sizes and a window size just past the allowed ones, and the kind of a rare error.
+
+**Speed.** On texts of 20 and 60 million bytes the port takes 1.6 to 2.5 times as long as the origin. It does not have the origin's second loop with fewer checks.
