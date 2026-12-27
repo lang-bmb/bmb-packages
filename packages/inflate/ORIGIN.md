@@ -67,12 +67,12 @@ In the comparison there was no difference, and none in 110,000 further random ca
 
 **Speed.** Time of `decompress_to_vec_zlib` over the origin's, on one x86-64 machine, neither built for a particular CPU:
 
-| Input | First version | Now |
-| --- | ---: | ---: |
-| 4 MiB of program text | 2.06 | 1.37 |
-| 4 MiB of random letters (almost only literals) | 1.67 | 1.11 |
-| 4 MiB of random bytes (stored blocks) | 6.06 | 1.89 |
-| 16 MiB of long repeats (long matches) | 2.73 | about 1.8 to 2.1 |
-| 4,096 streams of 200 bytes each | 2.87 | 1.16 |
+| Input | First version | With the fast loop | Now |
+| --- | ---: | ---: | ---: |
+| 4 MiB of program text | 2.06 | 1.37 | 0.96 |
+| 4 MiB of random letters (almost only literals) | 1.67 | 1.11 | 1.09 |
+| 4 MiB of random bytes (stored blocks) | 6.06 | 1.89 | 1.10 |
+| 16 MiB of long repeats (long matches) | 2.73 | about 1.8 to 2.1 | 0.52 |
+| 4,096 streams of 200 bytes each | 2.87 | 1.16 | 0.91 |
 
-What is left is mostly the appending of bytes one by one: BMB has no way to append many bytes to a `Vec` at once. The same program written in Rust, function by function, takes 1.1 to 1.6 times as long as the port; with Rust's bulk appends in the three functions that copy, it comes to 1.06 times the origin on the long repeats and 1.22 times on the random bytes.
+The last step is the appending of whole blocks to the output, which `Vec` could not do before. On the long repeats the port is faster because it doubles the block it appends, while the origin copies a match that overlaps itself in small steps.
