@@ -3,6 +3,9 @@ mod semver {
     #[summary("One comparator of a version requirement: an operator and a partial version")]
     struct Comparator { op: Op, major: u64, minor: Option<u64>, patch: Option<u64>, pre: Vec<u8> }
 
+    #[summary("What a comparator read from text says, with the pre-release as the place of its text")]
+    struct ComparatorAt { op: Op, major: u64, minor: Option<u64>, patch: Option<u64>, pre: usize, pre_end: usize, pos: Position, rest: usize }
+
     #[summary("Why parsing failed. A character is kept as its Unicode scalar value")]
     enum Error { Empty, UnexpectedEnd(Position), UnexpectedChar(Position, u32), UnexpectedCharAfter(Position, u32), ExpectedCommaFound(Position, u32), LeadingZero(Position), Overflow(Position), EmptySegment(Position), IllegalCharacter(Position), WildcardNotTheOnlyComparator(u8), UnexpectedAfterWildcard, ExcessiveComparators }
 
@@ -12,6 +15,9 @@ mod semver {
     #[summary("The operator of a comparator")]
     enum Op { Exact, Greater, GreaterEq, Less, LessEq, Tilde, Caret, Wildcard }
 
+    #[summary("An operator read from text, whether it was written (^ is meant when it is not), and the position after it")]
+    struct OpAt { op: Op, given: bool, end: usize }
+
     #[summary("A comparator read from text, the position the last error would name, and the position after it")]
     struct Parsed { comparator: Comparator, pos: Position, rest: usize }
 
@@ -20,6 +26,9 @@ mod semver {
 
     #[summary("A version: major.minor.patch, a pre-release (empty for none) and build metadata (empty for none), the two kept as their text")]
     struct Version { major: u64, minor: u64, patch: u64, pre: Vec<u8>, build: Vec<u8> }
+
+    #[summary("What a version read from text says, with the pre-release and the build metadata as the places of their text")]
+    struct VersionAt { major: u64, minor: u64, patch: u64, pre: usize, pre_end: usize, build: usize, build_end: usize }
 
     #[summary("A version requirement: the comparators a version must all match (none for *)")]
     struct VersionReq { comparators: Vec<Comparator> }
@@ -35,10 +44,22 @@ mod semver {
         }
     }
 
+    #[summary("One more byte at the end: s[i..k + 1] is all digits exactly when s[i..k] is and s[k] is a digit")]
+    #[uses(all_digits)]
+    proof fn all_digits_next(s: &[u8], i: usize, k: usize)
+        requires i <= k, k < s.len(),
+        ensures all_digits(s, i, k + 1) == (all_digits(s, i, k) && digit(s[k])),
+        decreases k - i,
+    {
+        if i < k {
+            all_digits_next(s, i + 1, k);
+        }
+    }
+
     #[summary("Appends the bytes of s")]
     #[effects(alloc)]
     fn append(v: &mut Vec<u8>, s: &[u8]) -> ()
-        ensures v.len() == old(v).len() + s.len(),
+        ensures v.len() == old(v).len() + s.len(), kept(v.as_slice(), old(v).as_slice()), is_part(s, v.as_slice(), old(v).len(), v.len()),
     {
         v.extend_from_slice(s);
     }
@@ -121,10 +142,26 @@ mod semver {
 
     #[summary("The Unicode scalar value of the character starting at i (s is UTF-8 text)")]
     #[effects(pure)]
-    fn char_at(s: &[u8], i: usize) -> u32
+    fn char_at(s: &[u8], i: usize) -> (r: u32)
         requires i < s.len(),
+        ensures r == char_code(s, i),
     {
         let b0: u32 = s[i] as u32;
+        proof {
+            if i + 1 < s.len() {
+                let x: u32 = s[i];
+                let y: u32 = s[i + 1];
+                assert((x & 31) << 6 | y & 63 == x % 32 * 64 + y % 64) by (bit_vector);
+                if i + 2 < s.len() {
+                    let z: u32 = s[i + 2];
+                    assert((x & 15) << 12 | (y & 63) << 6 | z & 63 == x % 16 * 4096 + y % 64 * 64 + z % 64) by (bit_vector);
+                    if i + 3 < s.len() {
+                        let w: u32 = s[i + 3];
+                        assert((x & 7) << 18 | (y & 63) << 12 | (z & 63) << 6 | w & 63 == x % 8 * 262144 + y % 64 * 4096 + z % 64 * 64 + w % 64) by (bit_vector);
+                    }
+                }
+            }
+        }
         if b0 < 128 {
             b0
         } else if b0 >= 224 && b0 < 240 && i + 2 < s.len() {
@@ -135,6 +172,21 @@ mod semver {
             (b0 & 31) << 6 | s[i + 1] as u32 & 63
         } else {
             b0
+        }
+    }
+
+    #[summary("The Unicode scalar value of the UTF-8 sequence that starts at i (RFC 3629 §3); a sequence that the text cuts short is read as the origin's text never holds it")]
+    spec fn char_code(s: &[u8], i: usize) -> u32 {
+        if s[i] < 128 {
+            s[i]
+        } else if s[i] >= 224 && s[i] < 240 && i + 2 < s.len() {
+            s[i] % 16 * 4096 + s[i + 1] % 64 * 64 + s[i + 2] % 64
+        } else if s[i] >= 240 && i + 3 < s.len() {
+            s[i] % 8 * 262144 + s[i + 1] % 64 * 4096 + s[i + 2] % 64 * 64 + s[i + 3] % 64
+        } else if i + 1 < s.len() {
+            s[i] % 32 * 64 + s[i + 1] % 64
+        } else {
+            s[i]
         }
     }
 
@@ -183,10 +235,10 @@ mod semver {
 
     #[summary("Reads one comparator at a (the origin's comparator): an operator, a partial version, an optional pre-release and build metadata, and the spaces after it")]
     #[effects(alloc)]
-    #[uses(digits, read_num)]
+    #[uses(comparator_build, comparator_from, comparator_minor, comparator_patch, comparator_pre, digits, op_from, read_comparator, read_num, says, wild_op)]
     fn comparator_at(s: &[u8], a: usize) -> (r: Result<Parsed, Error>)
         requires a <= s.len(),
-        ensures match r { Ok(q) => q.rest <= s.len(), Err(x) => true, },
+        ensures match r { Ok(q) => a < q.rest && q.rest <= s.len(), Err(x) => true, }, read_comparator(s, comparator_from(s, a), r),
     {
         let mut op: Op = Op::Caret;
         let mut t: usize = a;
@@ -237,6 +289,7 @@ mod semver {
                 t = n.end;
             }
         }
+        assert(comparator_from(s, a) == comparator_patch(s, op_from(s, a), op, major.value, minor, has_wildcard, t, pos));
         let mut patch: Option<u64> = None;
         if t < s.len() && s[t] == b'.' {
             pos = Position::Patch;
@@ -257,6 +310,7 @@ mod semver {
             None => false,
             Some(p) => true,
         };
+        assert(comparator_from(s, a) == comparator_pre(s, op, major.value, minor, patch, t, pos));
         let mut pre: Vec<u8> = Vec::new();
         if has_patch && t < s.len() && s[t] == b'-' {
             pos = Position::Pre;
@@ -267,6 +321,7 @@ mod semver {
             pre = copy(s, t + 1, e);
             t = e;
         }
+        assert(comparator_from(s, a) == comparator_build(s, op, major.value, minor, patch, t - pre.len(), t, pos) && is_part(pre.as_slice(), s, t - pre.len(), t));
         if has_patch && t < s.len() && s[t] == b'+' {
             pos = Position::Build;
             let e: usize = identifier(s, t + 1, Position::Build)?;
@@ -279,6 +334,26 @@ mod semver {
         Ok(Parsed { comparator: Comparator { op: op, major: major.value, minor: minor, patch: patch, pre: pre }, pos: pos, rest: t })
     }
 
+    #[summary("The text of build metadata after a comparator's version, from t: it is checked and not kept; then the spaces")]
+    spec fn comparator_build(s: &[u8], op: Op, major: u64, minor: Option<u64>, patch: Option<u64>, pre: usize, pre_end: usize, pos: Position) -> Result<ComparatorAt, Error> {
+        if patch != None && pre_end < s.len() && s[pre_end] == 43 {
+            match identifiers(s, pre_end + 1, true, Position::Build) {
+                Ok(e) => if e == pre_end + 1 { Err(Error::EmptySegment(Position::Build)) } else { Ok(ComparatorAt { op: op, major: major, minor: minor, patch: patch, pre: pre, pre_end: pre_end, pos: Position::Build, rest: spaces_end(s, e) }) },
+                Err(x) => Err(x),
+            }
+        } else {
+            Ok(ComparatorAt { op: op, major: major, minor: minor, patch: patch, pre: pre, pre_end: pre_end, pos: pos, rest: spaces_end(s, pre_end) })
+        }
+    }
+
+    #[summary("The comparator at a: an operator, spaces, major, then .minor and .patch as far as they are written (a wildcard for either), then -pre and +build after a patch, then spaces; or the first error")]
+    spec fn comparator_from(s: &[u8], a: usize) -> Result<ComparatorAt, Error> {
+        match number(s, spaces_end(s, op_from(s, a).end), Position::Major) {
+            Ok(n) => comparator_minor(s, op_from(s, a), n),
+            Err(x) => Err(x),
+        }
+    }
+
     #[summary("Whether v matches the comparator c (the origin's Comparator::matches)")]
     #[effects(pure)]
     #[uses(matches_comparator)]
@@ -286,6 +361,78 @@ mod semver {
         ensures r == matches_comparator(c, v),
     {
         matches_op(c, v) && (v.pre.len() == 0 || pre_is_compatible(c, v))
+    }
+
+    spec fn comparator_minor(s: &[u8], op: OpAt, n: Num) -> Result<ComparatorAt, Error> {
+        if n.end < s.len() && s[n.end] == 46 {
+            if wild(s, n.end + 1) {
+                comparator_patch(s, op, wild_op(op), n.value, None, true, n.end + 2, Position::Minor)
+            } else {
+                match number(s, n.end + 1, Position::Minor) {
+                    Ok(m) => comparator_patch(s, op, op.op, n.value, Some(m.value), false, m.end, Position::Minor),
+                    Err(x) => Err(x),
+                }
+            }
+        } else {
+            comparator_patch(s, op, op.op, n.value, None, false, n.end, Position::Major)
+        }
+    }
+
+    spec fn comparator_patch(s: &[u8], given: OpAt, op: Op, major: u64, minor: Option<u64>, wild_minor: bool, t: usize, pos: Position) -> Result<ComparatorAt, Error> {
+        if t < s.len() && s[t] == 46 {
+            if wild(s, t + 1) {
+                comparator_pre(s, wild_op(given), major, minor, None, t + 2, Position::Patch)
+            } else if wild_minor {
+                Err(Error::UnexpectedAfterWildcard)
+            } else {
+                match number(s, t + 1, Position::Patch) {
+                    Ok(p) => comparator_pre(s, op, major, minor, Some(p.value), p.end, Position::Patch),
+                    Err(x) => Err(x),
+                }
+            }
+        } else {
+            comparator_pre(s, op, major, minor, None, t, pos)
+        }
+    }
+
+    spec fn comparator_pre(s: &[u8], op: Op, major: u64, minor: Option<u64>, patch: Option<u64>, t: usize, pos: Position) -> Result<ComparatorAt, Error> {
+        if patch != None && t < s.len() && s[t] == 45 {
+            match identifiers(s, t + 1, true, Position::Pre) {
+                Ok(e) => if e == t + 1 { Err(Error::EmptySegment(Position::Pre)) } else { comparator_build(s, op, major, minor, patch, t + 1, e, Position::Pre) },
+                Err(x) => Err(x),
+            }
+        } else {
+            comparator_build(s, op, major, minor, patch, t, t, pos)
+        }
+    }
+
+    #[summary("Where the i-th comparator of the list that starts at a starts: after the comma that ends the one before it, and spaces")]
+    spec fn comparator_start(s: &[u8], a: usize, i: usize) -> usize
+        decreases i,
+    {
+        if i == 0 {
+            a
+        } else {
+            match comparator_from(s, comparator_start(s, a, i - 1)) {
+                Ok(w) => spaces_end(s, w.rest + 1),
+                Err(x) => a,
+            }
+        }
+    }
+
+    #[summary("How many comparators the requirement has when the list goes on at t after n of them, or its first error: at most 32, separated by commas, none of them a lone wildcard")]
+    spec fn comparators_from(s: &[u8], t: usize, n: usize) -> Result<usize, Error>
+        decreases 32 - n,
+    {
+        match comparator_from(s, t) {
+            Ok(w) => if w.rest == s.len() { Ok(n + 1) } else if s[w.rest] != 44 { Err(Error::ExpectedCommaFound(w.pos, char_code(s, w.rest))) } else if n + 1 >= 32 { Err(Error::ExcessiveComparators) } else { comparators_from(s, spaces_end(s, w.rest + 1), n + 1) },
+            Err(x) => if wild(s, t) && (spaces_end(s, t + 1) == s.len() || s[spaces_end(s, t + 1)] == 44) { Err(Error::WildcardNotTheOnlyComparator(s[t])) } else { Err(x) },
+        }
+    }
+
+    #[summary("The first n of cs are the first n comparators of the list that starts at a")]
+    spec fn comparators_upto(s: &[u8], a: usize, cs: &[Comparator], n: usize) -> bool {
+        n <= cs.len() && (forall|i: usize| i < n ==> #[trigger] is_nth(s, a, cs, i))
     }
 
     #[summary("The origin's order of build metadata, -1, 0 or 1")]
@@ -465,7 +612,7 @@ mod semver {
     #[effects(alloc)]
     fn copy(s: &[u8], a: usize, e: usize) -> (r: Vec<u8>)
         requires a <= e, e <= s.len(),
-        ensures r.len() == e - a,
+        ensures r.len() == e - a, is_part(r.as_slice(), s, a, e),
     {
         let mut v: Vec<u8> = Vec::new();
         v.extend_from_slice(&s[a..e]);
@@ -484,6 +631,20 @@ mod semver {
         }
     }
 
+    #[summary("More digits, no smaller value")]
+    #[uses(dec, digit, digits)]
+    proof fn dec_grows(s: &[u8], a: usize, k: usize, e: usize)
+        requires a <= k, k <= e, digits(s, a, e),
+        ensures dec(s, a, k) <= dec(s, a, e), 0 <= dec(s, a, k),
+        decreases e,
+    {
+        if k < e {
+            dec_grows(s, a, k, e - 1);
+        } else if a < e {
+            dec_grows(s, a, k - 1, e - 1);
+        }
+    }
+
     spec fn digit(c: u8) -> bool {
         48 <= c && c <= 57
     }
@@ -492,11 +653,33 @@ mod semver {
         a <= n && n <= s.len() && (forall|k: usize| a <= k && k < n ==> digit(#[trigger] s[k]))
     }
 
+    #[summary("The end of the run of digits at i")]
+    spec fn digits_end(s: &[u8], i: usize) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() || !digit(s[i]) {
+            i
+        } else {
+            digits_end(s, i + 1)
+        }
+    }
+
+    #[uses(digits, digits_end)]
+    proof fn digits_run(s: &[u8], i: usize)
+        requires i <= s.len(),
+        ensures i <= digits_end(s, i), digits_end(s, i) <= s.len(), digits(s, i, digits_end(s, i)),
+        decreases s.len() - i,
+    {
+        if i < s.len() && digit(s[i]) {
+            digits_run(s, i + 1);
+        }
+    }
+
     #[summary("The position after the dot at a")]
     #[effects(pure)]
     fn dot(s: &[u8], a: usize, pos: Position) -> (r: Result<usize, Error>)
         requires a <= s.len(),
-        ensures match r { Ok(e) => e == a + 1 && e <= s.len() && s[a] == 46, Err(x) => true, },
+        ensures match r { Ok(e) => e == a + 1 && e <= s.len() && s[a] == 46, Err(x) => true, }, r == dot_from(s, a, pos),
     {
         if a < s.len() && s[a] == b'.' {
             Ok(a + 1)
@@ -504,6 +687,25 @@ mod semver {
             Err(Error::UnexpectedCharAfter(pos, char_at(s, a)))
         } else {
             Err(Error::UnexpectedEnd(pos))
+        }
+    }
+
+    spec fn dot_from(s: &[u8], a: usize, pos: Position) -> Result<usize, Error> {
+        if a >= s.len() {
+            Err(Error::UnexpectedEnd(pos))
+        } else if s[a] == 46 {
+            Ok(a + 1)
+        } else {
+            Err(Error::UnexpectedCharAfter(pos, char_code(s, a)))
+        }
+    }
+
+    #[summary("The hexadecimal digit of d, in lower case")]
+    spec fn hex_digit(d: u32) -> u32 {
+        if d < 10 {
+            48 + d
+        } else {
+            87 + d
         }
     }
 
@@ -539,15 +741,16 @@ mod semver {
 
     #[summary("The end of the dot-separated identifier at a (the origin's identifier): a itself when there is none")]
     #[effects(pure)]
+    #[uses(all_digits, digit, ident_byte, identifiers, run_end)]
     fn identifier(s: &[u8], a: usize, pos: Position) -> (r: Result<usize, Error>)
         requires a <= s.len(),
-        ensures match r { Ok(e) => a <= e && e <= s.len(), Err(x) => true, },
+        ensures match r { Ok(e) => a <= e && e <= s.len(), Err(x) => true, }, r == identifiers(s, a, true, pos),
     {
         let mut acc: usize = 0;
         let mut seg: usize = 0;
         let mut nondigit: bool = false;
         loop
-            invariant a + acc + seg <= s.len(),
+            invariant a + acc + seg <= s.len(), acc == 0 || acc > 0 && s[a + acc - 1] == 46, run_end(s, a + acc) == run_end(s, a + acc + seg), nondigit == !all_digits(s, a + acc, a + acc + seg), identifiers(s, a, true, pos) == identifiers(s, a + acc, acc == 0, pos),
             decreases s.len() - a - acc - seg,
         {
             let at: usize = a + acc + seg;
@@ -557,6 +760,11 @@ mod semver {
                 0
             };
             let more: bool = at < s.len();
+            proof {
+                if at < s.len() {
+                    all_digits_next(s, a + acc, at);
+                }
+            }
             if more && (c >= b'A' && c <= b'Z' || c >= b'a' && c <= b'z' || c == b'-') {
                 seg = seg + 1;
                 nondigit = true;
@@ -596,6 +804,35 @@ mod semver {
         }
     }
 
+    #[summary("The end of the dot-separated identifiers at i (SemVer 2.0.0 §9, §10): each a run of ASCII letters, digits and hyphens, none empty, and in a pre-release no number with a leading zero. Where the first would start there may be none at all: then i")]
+    spec fn identifiers(s: &[u8], i: usize, first: bool, pos: Position) -> Result<usize, Error>
+        decreases s.len() + 1 - i,
+    {
+        if i > s.len() || run_end(s, i) < i {
+            Ok(i)
+        } else if run_end(s, i) == i {
+            if first && !(i < s.len() && s[i] == 46) {
+                Ok(i)
+            } else {
+                Err(Error::EmptySegment(pos))
+            }
+        } else if pos == Position::Pre && run_end(s, i) > i + 1 && all_digits(s, i, run_end(s, i)) && s[i] == 48 {
+            Err(Error::LeadingZero(pos))
+        } else if run_end(s, i) < s.len() && s[run_end(s, i)] == 46 {
+            identifiers(s, run_end(s, i) + 1, false, pos)
+        } else {
+            Ok(run_end(s, i))
+        }
+    }
+
+    #[summary("cs[i] is the i-th comparator of the list that starts at a")]
+    spec fn is_nth(s: &[u8], a: usize, cs: &[Comparator], i: usize) -> bool {
+        match comparator_from(s, comparator_start(s, a, i)) {
+            Ok(w) => says(s, w, &cs[i]),
+            Err(x) => false,
+        }
+    }
+
     #[summary("Whether s[i..e] is all digits")]
     #[effects(pure)]
     #[uses(all_digits, digit)]
@@ -614,6 +851,16 @@ mod semver {
             k = k + 1;
         }
         true
+    }
+
+    #[summary("p is the bytes s[a..e]")]
+    spec fn is_part(p: &[u8], s: &[u8], a: usize, e: usize) -> bool {
+        p.len() == e - a && (forall|k: usize| k < p.len() ==> #[trigger] p[k] == s[a + k])
+    }
+
+    #[summary("w is the beginning of v")]
+    spec fn kept(v: &[u8], w: &[u8]) -> bool {
+        w.len() <= v.len() && (forall|k: usize| k < w.len() ==> #[trigger] v[k] == w[k])
     }
 
     #[summary("The byte order of a[i..ea] and b[j..eb]: -1, 0 or 1")]
@@ -654,6 +901,14 @@ mod semver {
     {
         if i < ea && ea <= a.len() {
             lex_refl(a, i + 1, ea);
+        }
+    }
+
+    #[summary("The comparator that is all of the text but the spaces around it")]
+    spec fn lone_comparator(s: &[u8]) -> Result<ComparatorAt, Error> {
+        match comparator_from(s, spaces_end(s, 0)) {
+            Ok(w) => if w.rest < s.len() { Err(Error::UnexpectedCharAfter(w.pos, char_code(s, w.rest))) } else { Ok(w) },
+            Err(x) => Err(x),
         }
     }
 
@@ -848,20 +1103,40 @@ mod semver {
         }
     }
 
+    #[summary("The number at a (SemVer 2.0.0 §2): a run of digits with no leading zero whose value is a u64, or the first error")]
+    spec fn number(s: &[u8], a: usize, pos: Position) -> Result<Num, Error> {
+        if a >= s.len() {
+            Err(Error::UnexpectedEnd(pos))
+        } else if !digit(s[a]) {
+            Err(Error::UnexpectedChar(pos, char_code(s, a)))
+        } else if s[a] == 48 && digits_end(s, a) > a + 1 {
+            Err(Error::LeadingZero(pos))
+        } else if dec(s, a, digits_end(s, a)) > 18446744073709551615 {
+            Err(Error::Overflow(pos))
+        } else {
+            Ok(Num { value: dec(s, a, digits_end(s, a)), end: digits_end(s, a) })
+        }
+    }
+
     #[summary("The decimal number at a (the origin's numeric_identifier)")]
     #[effects(pure)]
     #[uses(dec, digit, digits, read_num)]
     fn numeric(s: &[u8], a: usize, pos: Position) -> (r: Result<Num, Error>)
         requires a <= s.len(),
-        ensures read_num(s, a, r),
+        ensures read_num(s, a, r), r == number(s, a, pos),
     {
         let mut len: usize = 0;
         let mut value: u64 = 0;
         while a + len < s.len() && s[a + len] >= b'0' && s[a + len] <= b'9'
-            invariant a + len <= s.len(), digits(s, a, a + len), value == dec(s, a, a + len), len <= 1 || s[a] != 48, len == 0 || value > 0 || len == 1,
+            invariant a + len <= s.len(), digits(s, a, a + len), value == dec(s, a, a + len), len <= 1 || s[a] != 48, len == 0 || value > 0 || len == 1, digits_end(s, a) == digits_end(s, a + len),
             decreases s.len() - a - len,
         {
             let d: u8 = s[a + len];
+            proof {
+                digits_run(s, a + len + 1);
+                digits_run(s, a);
+                dec_grows(s, a, a + len + 1, digits_end(s, a));
+            }
             if value == 0 && len > 0 {
                 return Err(Error::LeadingZero(pos));
             }
@@ -880,6 +1155,32 @@ mod semver {
         }
     }
 
+    spec fn op_from(s: &[u8], a: usize) -> OpAt {
+        if a >= s.len() {
+            OpAt { op: Op::Caret, given: false, end: a }
+        } else if s[a] == 61 {
+            OpAt { op: Op::Exact, given: true, end: a + 1 }
+        } else if s[a] == 62 {
+            if a + 1 < s.len() && s[a + 1] == 61 {
+                OpAt { op: Op::GreaterEq, given: true, end: a + 2 }
+            } else {
+                OpAt { op: Op::Greater, given: true, end: a + 1 }
+            }
+        } else if s[a] == 60 {
+            if a + 1 < s.len() && s[a + 1] == 61 {
+                OpAt { op: Op::LessEq, given: true, end: a + 2 }
+            } else {
+                OpAt { op: Op::Less, given: true, end: a + 1 }
+            }
+        } else if s[a] == 126 {
+            OpAt { op: Op::Tilde, given: true, end: a + 1 }
+        } else if s[a] == 94 {
+            OpAt { op: Op::Caret, given: true, end: a + 1 }
+        } else {
+            OpAt { op: Op::Caret, given: false, end: a }
+        }
+    }
+
     #[summary("v matches the operators of the first n comparators of cs")]
     spec fn ops_upto(cs: &[Comparator], v: &Version, n: usize) -> bool {
         n <= cs.len() && (forall|i: usize| i < n ==> #[trigger] m_op(&cs[i], v))
@@ -894,7 +1195,9 @@ mod semver {
 
     #[summary("Parses build metadata on its own (the origin's BuildMetadata::new)")]
     #[effects(alloc)]
-    fn parse_build(s: &[u8]) -> Result<Vec<u8>, Error> {
+    fn parse_build(s: &[u8]) -> (r: Result<Vec<u8>, Error>)
+        ensures read_part(s, part_from(s, Position::Build), r),
+    {
         let e: usize = identifier(s, 0, Position::Build)?;
         if e < s.len() {
             return Err(Error::IllegalCharacter(Position::Build));
@@ -904,7 +1207,9 @@ mod semver {
 
     #[summary("Parses a comparator (the origin's Comparator::parse)")]
     #[effects(alloc)]
-    fn parse_comparator(s: &[u8]) -> Result<Comparator, Error> {
+    fn parse_comparator(s: &[u8]) -> (r: Result<Comparator, Error>)
+        ensures read_lone(s, lone_comparator(s), r),
+    {
         let a: usize = skip_spaces(s, 0);
         let p: Parsed = comparator_at(s, a)?;
         if p.rest < s.len() {
@@ -915,7 +1220,9 @@ mod semver {
 
     #[summary("Parses a pre-release on its own (the origin's Prerelease::new)")]
     #[effects(alloc)]
-    fn parse_prerelease(s: &[u8]) -> Result<Vec<u8>, Error> {
+    fn parse_prerelease(s: &[u8]) -> (r: Result<Vec<u8>, Error>)
+        ensures read_part(s, part_from(s, Position::Pre), r),
+    {
         let e: usize = identifier(s, 0, Position::Pre)?;
         if e < s.len() {
             return Err(Error::IllegalCharacter(Position::Pre));
@@ -925,7 +1232,10 @@ mod semver {
 
     #[summary("Parses a version requirement (the origin's VersionReq::parse): comparators separated by commas, at most 32, or a lone wildcard")]
     #[effects(alloc)]
-    fn parse_req(s: &[u8]) -> Result<VersionReq, Error> {
+    #[uses(comparator_start, comparators_from, comparators_upto, is_nth, read_comparator, read_req, requirement)]
+    fn parse_req(s: &[u8]) -> (r: Result<VersionReq, Error>)
+        ensures read_req(s, r),
+    {
         let a: usize = skip_spaces(s, 0);
         if wildcard_at(s, a) {
             let rest: usize = skip_spaces(s, a + 1);
@@ -940,7 +1250,7 @@ mod semver {
         let mut cs: Vec<Comparator> = Vec::new();
         let mut t: usize = a;
         loop
-            invariant t <= s.len(), cs.len() < 32,
+            invariant t <= s.len(), cs.len() < 32, a == spaces_end(s, 0), !wild(s, a), t == comparator_start(s, a, cs.len()), comparators_upto(s, a, cs.as_slice(), cs.len()), requirement(s) == comparators_from(s, t, cs.len()),
             decreases s.len() - t + 1,
         {
             let parsed: Result<Parsed, Error> = comparator_at(s, t);
@@ -953,8 +1263,10 @@ mod semver {
 
     #[summary("Parses a version (the origin's Version::parse): major.minor.patch, then -pre and +build")]
     #[effects(alloc)]
-    #[uses(digits, read_num)]
-    fn parse_version(s: &[u8]) -> Result<Version, Error> {
+    #[uses(digits, read_num, read_version, version_build, version_from, version_pre)]
+    fn parse_version(s: &[u8]) -> (r: Result<Version, Error>)
+        ensures read_version(s, version_from(s), r),
+    {
         if s.len() == 0 {
             return Err(Error::Empty);
         }
@@ -989,6 +1301,14 @@ mod semver {
             return Err(Error::UnexpectedCharAfter(pos, char_at(s, at)));
         }
         Ok(Version { major: major.value, minor: minor.value, patch: patch.value, pre: pre, build: build })
+    }
+
+    #[summary("The end of a pre-release or build metadata that is all of the text")]
+    spec fn part_from(s: &[u8], pos: Position) -> Result<usize, Error> {
+        match identifiers(s, 0, true, pos) {
+            Ok(e) => if e < s.len() { Err(Error::IllegalCharacter(pos)) } else { Ok(e) },
+            Err(x) => Err(x),
+        }
     }
 
     #[summary("The order of the identifiers of a from i and of b from j: the first that differ decide, and a shorter list is lower")]
@@ -1190,7 +1510,10 @@ mod semver {
 
     #[summary("Appends c quoted as the origin's QuotedChar writes it: '\\0' for NUL, else Rust's Debug of the char. Escapes of characters above U+007F that Rust's Debug escapes are not ported: they are written as they are")]
     #[effects(alloc)]
-    fn push_quoted(v: &mut Vec<u8>, c: u32) -> () {
+    #[uses(hex_digit, is_part, kept, quoted_at, quoted_len, short_escape, utf8_at, utf8_len)]
+    fn push_quoted(v: &mut Vec<u8>, c: u32) -> ()
+        ensures v.len() == old(v).len() + quoted_len(c), kept(v.as_slice(), old(v).as_slice()), quoted_at(v.as_slice(), old(v).len(), c),
+    {
         v.push(b'\'');
         if c == 0 {
             push_text(v, b"\\0");
@@ -1219,7 +1542,9 @@ mod semver {
     }
 
     #[effects(alloc)]
-    fn push_text(v: &mut Vec<u8>, t: &[u8]) -> () {
+    fn push_text(v: &mut Vec<u8>, t: &[u8]) -> ()
+        ensures v.len() == old(v).len() + t.len(), kept(v.as_slice(), old(v).as_slice()), is_part(t, v.as_slice(), old(v).len(), v.len()),
+    {
         append(v, t);
     }
 
@@ -1227,6 +1552,7 @@ mod semver {
     #[effects(alloc)]
     fn push_utf8(v: &mut Vec<u8>, c: u32) -> ()
         requires c < 1114112,
+        ensures v.len() == old(v).len() + utf8_len(c), kept(v.as_slice(), old(v).as_slice()), utf8_at(v.as_slice(), old(v).len(), c),
     {
         if c < 128 {
             v.push(c as u8);
@@ -1245,11 +1571,67 @@ mod semver {
         }
     }
 
+    #[summary("The text of c quoted, at n: '\\0', '\\t', '\\n', '\\r', '\\'' and '\\\\', the other control characters as '\\u{..}' in hexadecimal, and every other character as it is; a number that is no character writes nothing between the quotes")]
+    spec fn quoted_at(v: &[u8], n: usize, c: u32) -> bool {
+        v[n] == 39 && v[n + quoted_len(c) - 1] == 39 && (if short_escape(c) != 0 { v[n + 1] == 92 && v[n + 2] == short_escape(c) } else if c < 32 || c == 127 { v[n + 1] == 92 && v[n + 2] == 117 && v[n + 3] == 123 && (if c < 16 { v[n + 4] == hex_digit(c) && v[n + 5] == 125 } else { v[n + 4] == hex_digit(c / 16) && v[n + 5] == hex_digit(c % 16) && v[n + 6] == 125 }) } else { c < 1114112 ==> utf8_at(v, n + 1, c) })
+    }
+
+    spec fn quoted_len(c: u32) -> usize {
+        if short_escape(c) != 0 {
+            4
+        } else if c < 16 {
+            7
+        } else if c < 32 || c == 127 {
+            8
+        } else if c < 1114112 {
+            2 + utf8_len(c)
+        } else {
+            2
+        }
+    }
+
+    #[summary("r is the comparator that w says, or the error w")]
+    spec fn read_comparator(s: &[u8], w: Result<ComparatorAt, Error>, r: Result<Parsed, Error>) -> bool {
+        match r {
+            Ok(q) => match w { Ok(t) => says(s, t, &q.comparator) && q.pos == t.pos && q.rest == t.rest, Err(x) => false, },
+            Err(e) => w == Err(e),
+        }
+    }
+
+    spec fn read_lone(s: &[u8], w: Result<ComparatorAt, Error>, r: Result<Comparator, Error>) -> bool {
+        match r {
+            Ok(q) => match w { Ok(t) => says(s, t, &q), Err(x) => false, },
+            Err(e) => w == Err(e),
+        }
+    }
+
     #[summary("r is the result of reading a number at a: on success the longest run of digits, with no leading zero, and its value")]
     spec fn read_num(s: &[u8], a: usize, r: Result<Num, Error>) -> bool {
         match r {
             Ok(n) => a < n.end && digits(s, a, n.end) && (n.end == s.len() || !digit(s[n.end])) && (n.end == a + 1 || s[a] != 48) && n.value == dec(s, a, n.end),
             Err(e) => true,
+        }
+    }
+
+    spec fn read_part(s: &[u8], w: Result<usize, Error>, r: Result<Vec<u8>, Error>) -> bool {
+        match r {
+            Ok(q) => match w { Ok(t) => is_part(q.as_slice(), s, 0, t), Err(x) => false, },
+            Err(e) => w == Err(e),
+        }
+    }
+
+    #[summary("r is the requirement that s says: as many comparators as it lists, each the one at its place, or its first error")]
+    spec fn read_req(s: &[u8], r: Result<VersionReq, Error>) -> bool {
+        match r {
+            Ok(q) => requirement(s) == Ok(q.comparators.len()) && comparators_upto(s, spaces_end(s, 0), q.comparators.as_slice(), q.comparators.len()),
+            Err(e) => requirement(s) == Err(e),
+        }
+    }
+
+    spec fn read_version(s: &[u8], w: Result<VersionAt, Error>, r: Result<Version, Error>) -> bool {
+        match r {
+            Ok(q) => match w { Ok(t) => q.major == t.major && q.minor == t.minor && q.patch == t.patch && is_part(q.pre.as_slice(), s, t.pre, t.pre_end) && is_part(q.build.as_slice(), s, t.build, t.build_end), Err(x) => false, },
+            Err(e) => w == Err(e),
         }
     }
 
@@ -1280,8 +1662,39 @@ mod semver {
         false
     }
 
+    #[summary("How many comparators the requirement s has, 0 for a lone wildcard, or its first error")]
+    spec fn requirement(s: &[u8]) -> Result<usize, Error> {
+        if wild(s, spaces_end(s, 0)) {
+            if spaces_end(s, spaces_end(s, 0) + 1) == s.len() {
+                Ok(0)
+            } else if s[spaces_end(s, spaces_end(s, 0) + 1)] == 44 {
+                Err(Error::WildcardNotTheOnlyComparator(s[spaces_end(s, 0)]))
+            } else {
+                Err(Error::UnexpectedAfterWildcard)
+            }
+        } else {
+            comparators_from(s, spaces_end(s, 0), 0)
+        }
+    }
+
+    #[summary("The end of the run of identifier characters at i")]
+    spec fn run_end(s: &[u8], i: usize) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() || !ident_byte(s[i]) {
+            i
+        } else {
+            run_end(s, i + 1)
+        }
+    }
+
     spec fn same(a: &[u8], b: &[u8]) -> bool {
         a.len() == b.len() && (forall|k: usize| k < a.len() ==> #[trigger] a[k] == b[k])
+    }
+
+    #[summary("c is the comparator w, its pre-release the text at the place w gives")]
+    spec fn says(s: &[u8], w: ComparatorAt, c: &Comparator) -> bool {
+        c.op == w.op && c.major == w.major && c.minor == w.minor && c.patch == w.patch && is_part(c.pre.as_slice(), s, w.pre, w.pre_end)
     }
 
     #[summary("The end of the dot-separated identifier of s that starts at i: the next dot, or the end")]
@@ -1312,6 +1725,25 @@ mod semver {
         k
     }
 
+    #[summary("The letter of the two-character escape of c, 0 when it has none")]
+    spec fn short_escape(c: u32) -> u8 {
+        if c == 0 {
+            48
+        } else if c == 9 {
+            116
+        } else if c == 10 {
+            110
+        } else if c == 13 {
+            114
+        } else if c == 39 {
+            39
+        } else if c == 92 {
+            92
+        } else {
+            0
+        }
+    }
+
     #[summary("The first position from i on in s[..e] that is not the digit 0")]
     spec fn skip0(s: &[u8], i: usize, e: usize) -> usize
         decreases e - i,
@@ -1327,11 +1759,11 @@ mod semver {
     #[effects(pure)]
     fn skip_spaces(s: &[u8], a: usize) -> (r: usize)
         requires a <= s.len(),
-        ensures a <= r, r <= s.len(),
+        ensures a <= r, r <= s.len(), r == spaces_end(s, a),
     {
         let mut k: usize = a;
         while k < s.len() && s[k] == b' '
-            invariant a <= k, k <= s.len(),
+            invariant a <= k, k <= s.len(), spaces_end(s, a) == spaces_end(s, k),
             decreases s.len() - k,
         {
             k = k + 1;
@@ -1360,6 +1792,68 @@ mod semver {
         exists|i: usize| i < n && i < cs.len() && #[trigger] pre_ok(&cs[i], v)
     }
 
+    #[summary("The end of the spaces at i")]
+    spec fn spaces_end(s: &[u8], i: usize) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() || s[i] != 32 {
+            i
+        } else {
+            spaces_end(s, i + 1)
+        }
+    }
+
+    #[summary("The UTF-8 encoding of c (RFC 3629 §3) is at n")]
+    spec fn utf8_at(v: &[u8], n: usize, c: u32) -> bool {
+        if c < 128 {
+            v[n] == c
+        } else if c < 2048 {
+            v[n] == 192 + c / 64 && v[n + 1] == 128 + c % 64
+        } else if c < 65536 {
+            v[n] == 224 + c / 4096 && v[n + 1] == 128 + c / 64 % 64 && v[n + 2] == 128 + c % 64
+        } else {
+            v[n] == 240 + c / 262144 && v[n + 1] == 128 + c / 4096 % 64 && v[n + 2] == 128 + c / 64 % 64 && v[n + 3] == 128 + c % 64
+        }
+    }
+
+    spec fn utf8_len(c: u32) -> usize {
+        if c < 128 {
+            1
+        } else if c < 2048 {
+            2
+        } else if c < 65536 {
+            3
+        } else {
+            4
+        }
+    }
+
+    #[summary("The build metadata of a version after its pre-release, then the end of the text")]
+    spec fn version_build(s: &[u8], major: u64, minor: u64, patch: u64, pre: usize, pre_end: usize, pos: Position) -> Result<VersionAt, Error> {
+        if pre_end < s.len() && s[pre_end] == 43 {
+            match identifiers(s, pre_end + 1, true, Position::Build) {
+                Ok(e) => if e == pre_end + 1 { Err(Error::EmptySegment(Position::Build)) } else if e < s.len() { Err(Error::UnexpectedCharAfter(Position::Build, char_code(s, e))) } else { Ok(VersionAt { major: major, minor: minor, patch: patch, pre: pre, pre_end: pre_end, build: pre_end + 1, build_end: e }) },
+                Err(x) => Err(x),
+            }
+        } else if pre_end < s.len() {
+            Err(Error::UnexpectedCharAfter(pos, char_code(s, pre_end)))
+        } else {
+            Ok(VersionAt { major: major, minor: minor, patch: patch, pre: pre, pre_end: pre_end, build: pre_end, build_end: pre_end })
+        }
+    }
+
+    #[summary("The version that is all of the text (SemVer 2.0.0 §2, §9, §10): major.minor.patch, then -pre and +build; or the first error")]
+    spec fn version_from(s: &[u8]) -> Result<VersionAt, Error> {
+        if s.len() == 0 {
+            Err(Error::Empty)
+        } else {
+            match number(s, 0, Position::Major) {
+                Ok(a) => match dot_from(s, a.end, Position::Major) { Ok(i) => match number(s, i, Position::Minor) { Ok(b) => match dot_from(s, b.end, Position::Minor) { Ok(j) => match number(s, j, Position::Patch) { Ok(c) => version_pre(s, a.value, b.value, c.value, c.end), Err(x5) => Err(x5), }, Err(x4) => Err(x4), }, Err(x3) => Err(x3), }, Err(x2) => Err(x2), },
+                Err(x) => Err(x),
+            }
+        }
+    }
+
     #[summary("The origin's total order of versions (its derived Ord): precedence, then build metadata")]
     spec fn version_order(a: &Version, b: &Version) -> i8 {
         if precedence(a, b) != 0 {
@@ -1369,11 +1863,36 @@ mod semver {
         }
     }
 
+    spec fn version_pre(s: &[u8], major: u64, minor: u64, patch: u64, t: usize) -> Result<VersionAt, Error> {
+        if t < s.len() && s[t] == 45 {
+            match identifiers(s, t + 1, true, Position::Pre) {
+                Ok(e) => if e == t + 1 { Err(Error::EmptySegment(Position::Pre)) } else { version_build(s, major, minor, patch, t + 1, e, Position::Pre) },
+                Err(x) => Err(x),
+            }
+        } else {
+            version_build(s, major, minor, patch, t, t, Position::Patch)
+        }
+    }
+
+    #[summary("A wildcard (*, x or X) is at a")]
+    spec fn wild(s: &[u8], a: usize) -> bool {
+        a < s.len() && (s[a] == 42 || s[a] == 120 || s[a] == 88)
+    }
+
+    #[summary("The operator of a comparator with a wildcard: Wildcard when none was written")]
+    spec fn wild_op(op: OpAt) -> Op {
+        if op.given {
+            op.op
+        } else {
+            Op::Wildcard
+        }
+    }
+
     #[summary("Whether a wildcard character (*, x or X) is at a")]
     #[effects(pure)]
     fn wildcard_at(s: &[u8], a: usize) -> (r: bool)
         requires a <= s.len(),
-        ensures r ==> a < s.len(),
+        ensures r == wild(s, a), r ==> a < s.len(),
     {
         a < s.len() && (s[a] == b'*' || s[a] == b'x' || s[a] == b'X')
     }

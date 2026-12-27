@@ -25,7 +25,7 @@ All of `Version` and all of `VersionReq` and `Comparator` are ported. Nothing in
 
 ## Contracts
 
-Stated and proved; `bmb verify` proves the 58 definitions with no `assume`, no `#[external_body]` and no unproved termination:
+Stated and proved; `bmb verify` proves the 67 definitions with no `assume`, no `#[external_body]` and no unproved termination:
 
 - **The order of pre-releases is the specification's §11.4**, written as spec functions:
   - `seg_end`, `all_digits` and `lex` describe one identifier and the byte order.
@@ -37,18 +37,25 @@ Stated and proved; `bmb verify` proves the 58 definitions with no `assume`, no `
 - **Matching** is stated exactly for every operator, as the spec functions `m_exact` (`=` and wildcards), `m_greater`, `m_less`, `m_tilde`, `m_caret` and `m_op` (which adds `>=` and `<=`), plus the pre-release rule `pre_ok`.
   - `comparator_matches` is proved equal to `matches_comparator`.
   - `req_matches` is proved equal to `matches_req`: every comparator's operator matches, and a pre-release only when some comparator allows it (a `forall` and an `exists` over the comparators).
-- **Reading a number** (`numeric`): on success, the longest run of digits, with no leading zero, and its decimal value.
+- **Reading** is stated exactly: what each reader returns, the error and its fields included, equals a spec function of the text.
+  - `number`, `dot_from` and `identifiers` read a number (the longest run of digits, no leading zero, within `u64`), the dot after it, and dotted identifiers (SemVer 2.0.0 §9 and §10).
+  - `version_from` is §2 with its pre-release and build metadata, and `parse_version`, `parse_prerelease` and `parse_build` are proved to give it.
+  - `comparator_from` is one comparator with its operator, wildcards and spaces, and `requirement` is the comma-separated list. `comparator_at`, `parse_comparator` and `parse_req` are proved to give them.
+  - `char_code` is the character an error names, decoded from UTF-8 (RFC 3629).
+- **Writing a character** (`push_utf8`, `push_quoted`) and copying text (`push_text`, `append`, `copy`): the bytes written, and that what was there before stays.
 
 Wanted and not stated:
 
 - **Transitivity of the order** of pre-releases. The proof needs a three-way induction over the identifier lists and a lemma that two identifiers comparing equal have the same bytes. It was not attempted in the time of this port. Antisymmetry and reflexivity are proved. Totality holds by construction, since the result is always -1, 0 or 1.
 - **`parse(print(v)) == Ok(v)` and `print(parse(t)) == t`.** The first needs a predicate for the versions that are well formed (the grammar of §9 and §10). The second needs to know that the decimal text `std::bytes::push_u64` writes reads back. Its contract only says how much the buffer grows (`grew_by`); `std::num::push_u64`, on `String`, has a round-trip lemma but works on text. Neither statement is made. The tests check `print(parse(t)) == t` on 200 pseudo-random versions and the origin's cases.
-- **Exact contracts of the parsers** beyond `numeric`: the error each malformed input gives is tested, not stated.
+- **What the printers write** (`print_version`, `print_req`, `print_comparator`), for the same reason: `std::bytes::push_u64` does not say which digits it writes. `message` and `push_position` have no contract either. The tests check them.
 
-**Proof cost** (the compiler of 2026-12-27, Z3 4.15.4): 58 definitions (and 8 of `std::bytes`), 472 obligations, total rlimit 2,147,161, the largest single query 45,495, in about 4 s.
+**How much the contracts catch.** Of 869 single changes to the bodies that `bmb mutate` makes, 834 change what the package does. The proof accepted 294 of them (35.3%) before the readers had contracts, and accepts 26 (3.1%) now. All 26 are in the three printers. The bound (below 5%) and the way of counting were fixed before the contracts were written; the changes were the ones counted before.
 
-- The largest definitions are `comparator_at` (461,992), `req_matches` (370,604) and `numeric` (164,212).
-- `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed; the largest spread is 1.17x.
+**Proof cost** (the compiler of 2026-12-27, Z3 4.15.4): 67 definitions (and 8 of `std::bytes`), 693 obligations, total rlimit 21,836,226, the largest single query 1,951,887, in about 10 s. Before the contracts of the readers: 472 obligations, 2,147,161, 45,495, about 4 s.
+
+- The largest definitions are `push_quoted` (7,786,390), `comparator_at` (5,105,059), `parse_req` (3,188,755) and `parse_version` (2,261,781).
+- `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed; the largest spread is 2.09x.
 
 ## What was changed, and why
 
@@ -95,15 +102,16 @@ Run as `rust2bmb src/lib.rs=semver src/parse.rs src/eval.rs src/display.rs src/i
 - 1,222 code lines and 118 items: 59 written (13 with nothing reported), 59 dropped.
 - 420 constructs reported and 185 rewrites applied.
 - The raw output does not pass `bmb check`: 387 diagnostics.
-- `src/semver.bmb` was written by hand. Of its 1,299 non-blank lines, 236 are identical to a line of the tool's output. 208 of those are braces, `} else {` or `Ok(())`, and of the other 28 most are `return false;`, `};` and lines of the comparator reader.
-- The 1,299 lines:
+- `src/semver.bmb` was written by hand. When it was first written, 236 of its 1,299 non-blank lines were identical to a line of the tool's output. 208 of those are braces, `} else {` or `Ok(())`, and of the other 28 most are `return false;`, `};` and lines of the comparator reader.
+- Its non-blank lines, before and after the readers got contracts (the bodies did not change; the compiled code is the same):
 
-  | kind | lines |
-  | --- | --- |
-  | `spec fn` | 176 |
-  | contract clauses | 88 |
-  | `proof fn` headers | 9 |
-  | `#[summary]` | 68 |
-  | `#[effects]` | 42 |
-  | `#[uses]` | 32 |
-  | code | 884 |
+  | kind | before | now |
+  | --- | --- | --- |
+  | `spec fn` | 263 | 622 |
+  | `proof fn` | 61 | 90 |
+  | `assert` and `proof` blocks | 0 | 28 |
+  | `#[summary]` | 68 | 101 |
+  | `#[effects]` | 42 | 42 |
+  | `#[uses]` | 32 | 38 |
+  | code and contract clauses | 825 | 844 |
+  | total | 1,291 | 1,765 |

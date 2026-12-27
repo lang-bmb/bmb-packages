@@ -1,7 +1,7 @@
 {
   "name": "semver",
   "version": "0.1.0",
-  "summary": "Semantic versions (SemVer 2.0.0) and Cargo's version requirements: parsing, printing, the precedence order and matching, with exact contracts for the order and for matching",
+  "summary": "Semantic versions (SemVer 2.0.0) and Cargo's version requirements: parsing, printing, the precedence order and matching, with exact contracts for the order, for matching and for reading",
   "licence": "MIT",
   "units": ["semver"],
   "deps": {
