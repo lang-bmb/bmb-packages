@@ -47,7 +47,7 @@ is_hmac(key, msg, kh, kb, inner, ih, outer, tag) =
 - an incremental interface;
 - a statement of the digest of a concatenation (here the concatenation is materialized).
 
-**Proof cost** (Z3 4.15.4): `bmb verify src/hmac.bmb` proves the 9 definitions of the unit (73 obligations, total rlimit 482,028; 31 definitions with `std::sha256`).
+**Proof cost** (Z3 4.15.4): `bmb verify src/hmac.bmb` proves the 9 definitions of the unit (62 obligations, total rlimit 413,528; 31 definitions with `std::sha256`).
 
 - The largest are `key_block` (192,489) and `pad_input` (185,122).
 - `bmb stability` over seeds 0 to 4: no definition depends on the seed (largest spread 1.87x).

@@ -169,6 +169,19 @@ mod inflate {
         }
     }
 
+    #[summary("The first m bytes after a, each the one d places before it, are what the copy says")]
+    #[uses(inflate_huffman::at)]
+    proof fn again_steps(a: &[u8], b: &[u8], d: usize, m: usize)
+        requires d >= 1, d <= a.len(), a.len() + m <= b.len(), inflate_huffman::seq(b, a.len()) == all(a), repeats(b, a.len(), d),
+        ensures inflate_huffman::seq(b, a.len() + m) == again(&all(a), d, m),
+        decreases m,
+    {
+        if m > 0 {
+            again_steps(a, b, d, m - 1);
+            back_is(b, a.len() + (m - 1), d);
+        }
+    }
+
     #[summary("The first n bytes are the same")]
     spec fn agree(a: &[u8], b: &[u8], n: usize) -> bool {
         forall|i: usize| i < n ==> #[trigger] a[i] == b[i]
@@ -276,6 +289,11 @@ mod inflate {
         }
     }
 
+    #[summary("The last d bytes of b are the ones from s on")]
+    spec fn closes(b: &[u8], s: usize, d: usize) -> bool {
+        forall|k: usize| b.len() <= k + d && k < b.len() ==> #[trigger] b[k] == b[k + d - b.len() + s]
+    }
+
     #[summary("The compressed data of a block with the codes lit and dist, when they are codes")]
     spec fn coded(lit: &inflate_huffman::Seq, dist: &inflate_huffman::Seq, inp: &[u8], p: i64, out: &inflate_huffman::Seq, max: usize) -> Got {
         if inflate_huffman::valid(lit, false) && inflate_huffman::valid(dist, false) {
@@ -310,25 +328,33 @@ mod inflate {
         }
     }
 
-    #[summary("Appends n bytes, each a copy of the one d places before it")]
+    #[summary("Appends n bytes, each a copy of the one d places before it. What is there from the first of them on is appended again as long as more than that is missing, so a long copy takes few steps")]
     #[effects(alloc)]
     fn copy(v: &mut Vec<u8>, d: usize, n: usize) -> ()
         requires d >= 1, d <= v.len(),
         ensures v.len() == old(v).len() + n, all(v.as_slice()) == again(&all(old(v).as_slice()), d, n),
     {
-        if d == 1 {
-            fill_last(v, n);
+        let s: usize = v.len() - d;
+        if d == 1 && n <= 65535 {
+            v.resize(v.len() + n, v[s]);
+            proof {
+                same_prefix(old(v).as_slice(), v.as_slice(), old(v).len());
+                again_steps(old(v).as_slice(), v.as_slice(), 1, n);
+            }
             return;
         }
-        let s: usize = v.len() - d;
-        for i in 0..n
-            invariant s + d == old(v).len(), d >= 1, v.len() == old(v).len() + i, all(v.as_slice()) == again(&all(old(v).as_slice()), d, i),
+        let mut left: usize = n;
+        while left > v.len() - s
+            invariant s + d == old(v).len(), d >= 1, left <= n, v.len() == old(v).len() + (n - left), agree(old(v).as_slice(), v.as_slice(), old(v).len()), repeats(v.as_slice(), old(v).len(), d), closes(v.as_slice(), s, d),
+            decreases left,
         {
-            proof {
-                back_is(v.as_slice(), v.len(), d);
-            }
-            let b: u8 = v[s + i];
-            push(v, b);
+            left = left - (v.len() - s);
+            v.extend_from_within(s..v.len());
+        }
+        v.extend_from_within(s..s + left);
+        proof {
+            same_prefix(old(v).as_slice(), v.as_slice(), old(v).len());
+            again_steps(old(v).as_slice(), v.as_slice(), d, n);
         }
     }
 
@@ -339,11 +365,7 @@ mod inflate {
         ensures r.len() == n, part(v, r.as_slice(), o), inflate_huffman::short(r.as_slice()),
     {
         let mut a: Vec<u8> = Vec::with_capacity(n);
-        for i in 0..n
-            invariant a.len() == i, part(v, a.as_slice(), o), inflate_huffman::short(a.as_slice()),
-        {
-            a.push(v[o + i]);
-        }
+        a.extend_from_slice(&v[o..o + n]);
         a
     }
 
@@ -366,15 +388,10 @@ mod inflate {
         } else {
             there
         };
-        for i in 0..m
-            invariant out.len() == old(out).len() + i, raw(inp, j + i, n - i, &all(out.as_slice()), max) == raw(inp, j, n, &all(old(out).as_slice()), max),
-        {
-            proof {
-                inflate_huffman::size_seq(out.as_slice(), out.len());
-            }
-            push(out, inp[j + i]);
-        }
+        out.extend_from_slice(&inp[j..j + m]);
         proof {
+            same_prefix(old(out).as_slice(), out.as_slice(), old(out).len());
+            raw_steps(inp, j, n, old(out).as_slice(), out.as_slice(), m, max);
             inflate_huffman::size_seq(out.as_slice(), out.len());
         }
         if m == n {
@@ -582,23 +599,6 @@ mod inflate {
             Num::No(Reason::Short)
         } else {
             Num::At(p + k, base + inflate_bits::low(inp, p, k))
-        }
-    }
-
-    #[summary("Appends the last byte n times")]
-    #[effects(alloc)]
-    fn fill_last(v: &mut Vec<u8>, n: usize) -> ()
-        requires v.len() >= 1,
-        ensures v.len() == old(v).len() + n, all(v.as_slice()) == again(&all(old(v).as_slice()), 1, n),
-    {
-        let b: u8 = v[v.len() - 1];
-        for i in 0..n
-            invariant v.len() == old(v).len() + i, v.len() >= 1, v[v.len() - 1] == b, all(v.as_slice()) == again(&all(old(v).as_slice()), 1, i),
-        {
-            proof {
-                back_is(v.as_slice(), v.len(), 1);
-            }
-            push(v, b);
         }
     }
 
@@ -884,6 +884,11 @@ mod inflate {
         ensures (a + b * 65536 + c * 4294967296 + d * 281474976710656).wrapping_mul(1970346312007681) >> 48 == 7 * a + 5 * b + 3 * c + 1 * d,
     {
         assert(a < 256 && b < 256 && c < 256 && d < 256 ==> (a + b * 65536 + c * 4294967296 + d * 281474976710656).wrapping_mul(1970346312007681) >> 48 == 7 * a + 5 * b + 3 * c + 1 * d) by (bit_vector);
+    }
+
+    #[summary("The m bytes of s from byte j on are the ones of b from o on")]
+    spec fn holds(b: &[u8], o: usize, s: &[u8], j: usize, m: usize) -> bool {
+        forall|k: usize| o <= k && k < o + m ==> #[trigger] b[k] == s[k - o + j]
     }
 
     #[summary("Where a reader can be")]
@@ -1220,6 +1225,29 @@ mod inflate {
         }
     }
 
+    #[summary("Copying one byte leaves the rest to be copied")]
+    proof fn raw_one(inp: &[u8], j: usize, n: i64, out: &inflate_huffman::Seq, max: usize)
+        requires n > 0, j < inp.len(), inflate_huffman::size(out) < max,
+        ensures raw(inp, j, n, out, max) == raw(inp, j + 1, n - 1, &inflate_huffman::Seq::Cons(inflate_huffman::at(inp, j), Box::new(*out)), max),
+    {}
+
+    #[summary("Copying the first m of n bytes one by one leaves the rest to be copied")]
+    #[uses(inflate_huffman::at)]
+    proof fn raw_steps(inp: &[u8], j: usize, n: usize, a: &[u8], b: &[u8], m: usize, max: usize)
+        requires m <= n, n <= 65535, j + m <= inp.len(), a.len() + m <= max, a.len() + m <= b.len(), inflate_huffman::seq(b, a.len()) == all(a), holds(b, a.len(), inp, j, m),
+        ensures raw(inp, j + m, n - m, &inflate_huffman::seq(b, a.len() + m), max) == raw(inp, j, n, &all(a), max),
+        decreases m,
+    {
+        if m > 0 {
+            raw_steps(inp, j, n, a, b, m - 1, max);
+            let k: usize = a.len() + (m - 1);
+            inflate_huffman::size_seq(b, k);
+            assert(b[k] == inp[j + (m - 1)]);
+            assert(inflate_huffman::seq(b, k + 1) == inflate_huffman::Seq::Cons(inflate_huffman::at(inp, j + (m - 1)), Box::new(inflate_huffman::seq(b, k))));
+            raw_one(inp, j + (m - 1), n - (m - 1), &inflate_huffman::seq(b, k), max);
+        }
+    }
+
     #[summary("Decodes one block of the given kind")]
     #[effects(alloc)]
     fn read_block(b: &mut inflate_bits::Bits, inp: &[u8], kind: usize, out: &mut Vec<u8>, max: usize) -> (r: Option<Reason>)
@@ -1315,12 +1343,8 @@ mod inflate {
         requires inflate_bits::reads(b, inp), h <= 19,
         ensures inflate_bits::reads(b, inp), inflate_bits::place(b) >= inflate_bits::place(old(b)), match r { Ok(v) => inflate_bits::place(old(b)) + 3 * h <= total(inp) && inflate_bits::place(b) == inflate_bits::place(old(b)) + 3 * h && v.len() == 19 && inflate_huffman::short(v.as_slice()) && all(v.as_slice()) == meta(inp, inflate_bits::place(old(b)), h, 19), Err(w) => inflate_bits::place(old(b)) + 3 * h > total(inp) && w == Reason::Short, },
     {
-        let mut v: Vec<u8> = Vec::with_capacity(19);
-        for i in 0..19
-            invariant v.len() == i, forall|s: usize| s < i ==> #[trigger] v[s] == 0,
-        {
-            v.push(0);
-        }
+        let mut v: Vec<u8> = Vec::new();
+        v.resize(19, 0);
         proof {
             inside(b, inp);
         }
@@ -1414,6 +1438,11 @@ mod inflate {
                 Got::Done(g, again(out, d, n))
             }
         }
+    }
+
+    #[summary("Every byte of b from o on is the one d places before it")]
+    spec fn repeats(b: &[u8], o: usize, d: usize) -> bool {
+        forall|k: usize| o <= k && k < b.len() ==> #[trigger] b[k] == b[k - d]
     }
 
     #[summary("The last n bytes of s")]

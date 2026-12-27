@@ -3,10 +3,6 @@ mod hmac {
     #[summary("The values HMAC-SHA256 goes through (is_hmac): the SHA-256 kh of a long key, the key block kb, the inner input and its SHA-256 ih, the outer input and its SHA-256, the tag. kh, kb and inner hold the key's material")]
     struct Trace { kh: [u8; 32], kb: [u8; 64], inner: Vec<u8>, ih: [u8; 32], outer: Vec<u8>, tag: [u8; 32] }
 
-    spec fn copied(p: &[u8], data: &[u8], n: usize) -> bool {
-        n <= data.len() && 64 + n <= p.len() && (forall|q: usize| q < n ==> #[trigger] data[q] == p[64 + q])
-    }
-
     #[summary("The first n bytes of a and b are equal; every byte is read whatever the outcome")]
     #[effects(pure)]
     #[uses(same_upto)]
@@ -107,7 +103,7 @@ mod hmac {
 
     #[summary("The 64 bytes kb ^ pad followed by data (the inner input with ipad = 0x36 and the message, the outer input with opad = 0x5c and the inner hash)")]
     #[effects(alloc)]
-    #[uses(copied, padded_with, xored)]
+    #[uses(padded_with, xored)]
     fn pad_input(kb: [u8; 64], pad: u8, data: &[u8]) -> (p: Vec<u8>)
         requires data.len() < 2305843009213693888,
         ensures padded_with(&kb, pad, data, p.as_slice()),
@@ -119,11 +115,7 @@ mod hmac {
         {
             v.push(xor(kb[j], pad));
         }
-        for i in 0..data.len()
-            invariant v.len() == 64 + i, xored(v.as_slice(), &kb, pad, 64), copied(v.as_slice(), data, i),
-        {
-            v.push(data[i]);
-        }
+        v.extend_from_slice(data);
         v
     }
 

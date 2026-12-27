@@ -1095,12 +1095,8 @@ mod inflate_huffman {
         requires n <= 1024,
         ensures r.len() == n,
     {
-        let mut v: Vec<u16> = Vec::with_capacity(n);
-        for i in 0..n
-            invariant v.len() == i,
-        {
-            v.push(0);
-        }
+        let mut v: Vec<u16> = Vec::new();
+        v.resize(n, 0);
         v
     }
 }
