@@ -346,12 +346,30 @@ mod semver {
         }
     }
 
+    #[summary("Byte j of the text of a comparator: its operator, its major version and what follows")]
+    spec fn comparator_byte(c: &Comparator, j: usize) -> u64 {
+        let a: usize = op_len(c.op);
+        let b: usize = a + std::bytes::width(c.major);
+        if j < a {
+            op_byte(c.op, j)
+        } else if j < b {
+            number_byte(c.major, j - a)
+        } else {
+            minor_byte(c, j - b)
+        }
+    }
+
     #[summary("The comparator at a: an operator, spaces, major, then .minor and .patch as far as they are written (a wildcard for either), then -pre and +build after a patch, then spaces; or the first error")]
     spec fn comparator_from(s: &[u8], a: usize) -> Result<ComparatorAt, Error> {
         match number(s, spaces_end(s, op_from(s, a).end), Position::Major) {
             Ok(n) => comparator_minor(s, op_from(s, a), n),
             Err(x) => Err(x),
         }
+    }
+
+    #[summary("How long the text of a comparator is")]
+    spec fn comparator_len(c: &Comparator) -> usize {
+        op_len(c.op) + std::bytes::width(c.major) + minor_len(c)
     }
 
     #[summary("Whether v matches the comparator c (the origin's Comparator::matches)")]
@@ -418,6 +436,16 @@ mod semver {
                 Err(x) => a,
             }
         }
+    }
+
+    #[summary("t[a..] is the text of c")]
+    spec fn comparator_text(t: &[u8], a: usize, c: &Comparator) -> bool {
+        forall|k: usize| a <= k && k < t.len() ==> #[trigger] t[k] == comparator_byte(c, k - a)
+    }
+
+    #[summary("v is w and the first n bytes of the text of c")]
+    spec fn comparator_upto(v: &[u8], w: &[u8], c: &Comparator, n: usize) -> bool {
+        v.len() == w.len() + n && kept(v, w) && comparator_text(v, w.len(), c)
     }
 
     #[summary("How many comparators the requirement has when the list goes on at t after n of them, or its first error: at most 32, separated by commas, none of them a lone wildcard")]
@@ -1093,6 +1121,26 @@ mod semver {
         v
     }
 
+    #[summary("Byte j of the text of a comparator after its major version")]
+    spec fn minor_byte(c: &Comparator, j: usize) -> u64 {
+        if j == 0 {
+            46
+        } else {
+            match c.minor {
+                None => 42,
+                Some(x) => if j <= std::bytes::width(x) { number_byte(x, j - 1) } else { patch_byte(c, j - 1 - std::bytes::width(x)) },
+            }
+        }
+    }
+
+    #[summary("How long the text of a comparator is after its major version: .minor and what follows, or .* for a wildcard without a minor")]
+    spec fn minor_len(c: &Comparator) -> usize {
+        match c.minor {
+            None => if c.op == Op::Wildcard { 2 } else { 0 },
+            Some(x) => 1 + std::bytes::width(x) + patch_len(c),
+        }
+    }
+
     spec fn num_order(x: u64, y: u64) -> i8 {
         if x < y {
             -1
@@ -1116,6 +1164,11 @@ mod semver {
         } else {
             Ok(Num { value: dec(s, a, digits_end(s, a)), end: digits_end(s, a) })
         }
+    }
+
+    #[summary("Byte j of the decimal text of x")]
+    spec fn number_byte(x: u64, j: usize) -> u64 {
+        48 + std::bytes::dig(x, std::bytes::width(x) - 1 - j)
     }
 
     #[summary("The decimal number at a (the origin's numeric_identifier)")]
@@ -1155,6 +1208,24 @@ mod semver {
         }
     }
 
+    #[summary("Byte j of the text of an operator")]
+    spec fn op_byte(op: Op, j: usize) -> u64 {
+        if j == 1 {
+            61
+        } else {
+            match op {
+                Op::Exact => 61,
+                Op::Greater => 62,
+                Op::GreaterEq => 62,
+                Op::Less => 60,
+                Op::LessEq => 60,
+                Op::Tilde => 126,
+                Op::Caret => 94,
+                Op::Wildcard => 0,
+            }
+        }
+    }
+
     spec fn op_from(s: &[u8], a: usize) -> OpAt {
         if a >= s.len() {
             OpAt { op: Op::Caret, given: false, end: a }
@@ -1178,6 +1249,20 @@ mod semver {
             OpAt { op: Op::Caret, given: true, end: a + 1 }
         } else {
             OpAt { op: Op::Caret, given: false, end: a }
+        }
+    }
+
+    #[summary("How long the text of an operator is: none for a wildcard")]
+    spec fn op_len(op: Op) -> usize {
+        match op {
+            Op::Exact => 1,
+            Op::Greater => 1,
+            Op::GreaterEq => 2,
+            Op::Less => 1,
+            Op::LessEq => 2,
+            Op::Tilde => 1,
+            Op::Caret => 1,
+            Op::Wildcard => 0,
         }
     }
 
@@ -1303,11 +1388,49 @@ mod semver {
         Ok(Version { major: major.value, minor: minor.value, patch: patch.value, pre: pre, build: build })
     }
 
+    #[summary("Byte j of mark and p")]
+    spec fn part_byte(mark: u8, p: &[u8], j: usize) -> u64 {
+        if j == 0 {
+            mark
+        } else {
+            p[j - 1]
+        }
+    }
+
     #[summary("The end of a pre-release or build metadata that is all of the text")]
     spec fn part_from(s: &[u8], pos: Position) -> Result<usize, Error> {
         match identifiers(s, 0, true, pos) {
             Ok(e) => if e < s.len() { Err(Error::IllegalCharacter(pos)) } else { Ok(e) },
             Err(x) => Err(x),
+        }
+    }
+
+    #[summary("How long mark and p are, nothing when p is empty")]
+    spec fn part_len(p: &[u8]) -> usize {
+        if p.len() > 0 {
+            1 + p.len()
+        } else {
+            0
+        }
+    }
+
+    #[summary("Byte j of the text of a comparator after its minor version")]
+    spec fn patch_byte(c: &Comparator, j: usize) -> u64 {
+        if j == 0 {
+            46
+        } else {
+            match c.patch {
+                None => 42,
+                Some(x) => if j <= std::bytes::width(x) { number_byte(x, j - 1) } else { part_byte(45, c.pre.as_slice(), j - 1 - std::bytes::width(x)) },
+            }
+        }
+    }
+
+    #[summary("How long the text of a comparator is after its minor version: .patch and -pre, or .* for a wildcard without a patch")]
+    spec fn patch_len(c: &Comparator) -> usize {
+        match c.patch {
+            None => if c.op == Op::Wildcard { 2 } else { 0 },
+            Some(x) => 1 + std::bytes::width(x) + part_len(c.pre.as_slice()),
         }
     }
 
@@ -1440,7 +1563,10 @@ mod semver {
 
     #[summary("The text of a comparator (the origin's Display)")]
     #[effects(alloc)]
-    fn print_comparator(v: &mut Vec<u8>, c: &Comparator) -> () {
+    #[uses(comparator_byte, comparator_len, comparator_text, comparator_upto, is_part, kept, minor_byte, minor_len, number_byte, op_byte, op_len, part_byte, part_len, patch_byte, patch_len, std::bytes::is_dec, std::bytes::kept)]
+    fn print_comparator(v: &mut Vec<u8>, c: &Comparator) -> ()
+        ensures v.len() == old(v).len() + comparator_len(c), kept(v.as_slice(), old(v).as_slice()), comparator_text(v.as_slice(), old(v).len(), c),
+    {
         let wild: bool = match c.op {
             Op::Exact => { v.push(b'='); false },
             Op::Greater => { v.push(b'>'); false },
@@ -1451,22 +1577,30 @@ mod semver {
             Op::Caret => { v.push(b'^'); false },
             Op::Wildcard => true,
         };
+        assert(wild == (c.op == Op::Wildcard));
+        assert(comparator_upto(v.as_slice(), old(v).as_slice(), c, op_len(c.op)));
         std::bytes::push_u64(v, c.major);
+        assert(comparator_upto(v.as_slice(), old(v).as_slice(), c, op_len(c.op) + std::bytes::width(c.major)));
         match c.minor {
             None => { if wild { v.push(b'.'); v.push(b'*'); } },
-            Some(mi) => { v.push(b'.'); std::bytes::push_u64(v, mi); match c.patch { None => { if wild { v.push(b'.'); v.push(b'*'); } }, Some(pa) => { v.push(b'.'); std::bytes::push_u64(v, pa); if c.pre.len() > 0 { v.push(b'-'); append(v, c.pre.as_slice()); } }, } },
+            Some(mi) => { v.push(b'.'); std::bytes::push_u64(v, mi); assert(comparator_upto(v.as_slice(), old(v).as_slice(), c, op_len(c.op) + std::bytes::width(c.major) + 1 + std::bytes::width(mi))); match c.patch { None => { if wild { v.push(b'.'); v.push(b'*'); } }, Some(pa) => { v.push(b'.'); std::bytes::push_u64(v, pa); assert(comparator_upto(v.as_slice(), old(v).as_slice(), c, op_len(c.op) + std::bytes::width(c.major) + 1 + std::bytes::width(mi) + 1 + std::bytes::width(pa))); if c.pre.len() > 0 { v.push(b'-'); append(v, c.pre.as_slice()); } }, } },
         }
     }
 
     #[summary("The text of a requirement (the origin's Display): * when it has no comparator, else the comparators separated by a comma and a space")]
     #[effects(alloc)]
-    fn print_req(r: &VersionReq) -> Vec<u8> {
+    #[uses(comparator_text, kept, req_byte, req_len, req_text, sep_len)]
+    fn print_req(r: &VersionReq) -> (t: Vec<u8>)
+        ensures r.comparators.len() == 0 ==> t.len() == 1 && t[0] == 42, r.comparators.len() > 0 ==> t.len() == req_len(r.comparators.as_slice(), r.comparators.len()) && req_text(t.as_slice(), r.comparators.as_slice(), r.comparators.len()),
+    {
         let mut v: Vec<u8> = Vec::new();
         if r.comparators.len() == 0 {
             v.push(b'*');
             return v;
         }
-        for i in 0..r.comparators.len() {
+        for i in 0..r.comparators.len()
+            invariant v.len() == req_len(r.comparators.as_slice(), i), req_text(v.as_slice(), r.comparators.as_slice(), i),
+        {
             if i > 0 {
                 v.push(b',');
                 v.push(b' ');
@@ -1478,7 +1612,10 @@ mod semver {
 
     #[summary("The text of v (the origin's Display): major.minor.patch, -pre and +build when they are not empty")]
     #[effects(alloc)]
-    fn print_version(v: &Version) -> Vec<u8> {
+    #[uses(is_part, kept, number_byte, part_byte, part_len, std::bytes::is_dec, std::bytes::kept, version_byte, version_len, version_text)]
+    fn print_version(v: &Version) -> (r: Vec<u8>)
+        ensures r.len() == version_len(v), version_text(r.as_slice(), v),
+    {
         let mut t: Vec<u8> = Vec::new();
         std::bytes::push_u64(&mut t, v.major);
         t.push(b'.');
@@ -1635,6 +1772,38 @@ mod semver {
         }
     }
 
+    #[summary("Byte k of the first n comparators, separated by a comma and a space")]
+    spec fn req_byte(cs: &[Comparator], n: usize, k: usize) -> u64
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else {
+            let a: usize = req_len(cs, n - 1);
+            let b: usize = a + sep_len(n - 1);
+            if k < a {
+                req_byte(cs, n - 1, k)
+            } else if k >= b {
+                comparator_byte(&cs[n - 1], k - b)
+            } else if k == a {
+                44
+            } else {
+                32
+            }
+        }
+    }
+
+    #[summary("How long the first n comparators are, separated by a comma and a space")]
+    spec fn req_len(cs: &[Comparator], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else {
+            req_len(cs, n - 1) + sep_len(n - 1) + comparator_len(&cs[n - 1])
+        }
+    }
+
     #[summary("Whether v matches the requirement r (the origin's VersionReq::matches): every comparator, and a pre-release only when some comparator allows it")]
     #[effects(pure)]
     #[uses(matches_req, ops_upto, some_pre)]
@@ -1660,6 +1829,11 @@ mod semver {
             }
         }
         false
+    }
+
+    #[summary("t is the text of the first n comparators")]
+    spec fn req_text(t: &[u8], cs: &[Comparator], n: usize) -> bool {
+        forall|k: usize| k < t.len() ==> #[trigger] t[k] == req_byte(cs, n, k)
     }
 
     #[summary("How many comparators the requirement s has, 0 for a lone wildcard, or its first error")]
@@ -1723,6 +1897,15 @@ mod semver {
             k = k + 1;
         }
         k
+    }
+
+    #[summary("How long the comma and the space before comparator i are")]
+    spec fn sep_len(i: usize) -> usize {
+        if i > 0 {
+            2
+        } else {
+            0
+        }
     }
 
     #[summary("The letter of the two-character escape of c, 0 when it has none")]
@@ -1842,6 +2025,27 @@ mod semver {
         }
     }
 
+    #[summary("Byte k of the text of a version")]
+    spec fn version_byte(v: &Version, k: usize) -> u64 {
+        let a: usize = std::bytes::width(v.major);
+        let b: usize = a + 1 + std::bytes::width(v.minor);
+        let c: usize = b + 1 + std::bytes::width(v.patch);
+        let d: usize = c + part_len(v.pre.as_slice());
+        if k < a {
+            number_byte(v.major, k)
+        } else if k == a || k == b {
+            46
+        } else if k < b {
+            number_byte(v.minor, k - a - 1)
+        } else if k < c {
+            number_byte(v.patch, k - b - 1)
+        } else if k < d {
+            part_byte(45, v.pre.as_slice(), k - c)
+        } else {
+            part_byte(43, v.build.as_slice(), k - d)
+        }
+    }
+
     #[summary("The version that is all of the text (SemVer 2.0.0 §2, §9, §10): major.minor.patch, then -pre and +build; or the first error")]
     spec fn version_from(s: &[u8]) -> Result<VersionAt, Error> {
         if s.len() == 0 {
@@ -1852,6 +2056,11 @@ mod semver {
                 Err(x) => Err(x),
             }
         }
+    }
+
+    #[summary("How long the text of a version is: major.minor.patch, then -pre and +build when they are not empty")]
+    spec fn version_len(v: &Version) -> usize {
+        std::bytes::width(v.major) + 1 + std::bytes::width(v.minor) + 1 + std::bytes::width(v.patch) + part_len(v.pre.as_slice()) + part_len(v.build.as_slice())
     }
 
     #[summary("The origin's total order of versions (its derived Ord): precedence, then build metadata")]
@@ -1872,6 +2081,11 @@ mod semver {
         } else {
             version_build(s, major, minor, patch, t, t, Position::Patch)
         }
+    }
+
+    #[summary("t is the text of v")]
+    spec fn version_text(t: &[u8], v: &Version) -> bool {
+        forall|k: usize| k < t.len() ==> #[trigger] t[k] == version_byte(v, k)
     }
 
     #[summary("A wildcard (*, x or X) is at a")]

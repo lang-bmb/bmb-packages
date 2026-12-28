@@ -42,20 +42,21 @@ Stated and proved; `bmb verify` proves the 67 definitions with no `assume`, no `
   - `version_from` is §2 with its pre-release and build metadata, and `parse_version`, `parse_prerelease` and `parse_build` are proved to give it.
   - `comparator_from` is one comparator with its operator, wildcards and spaces, and `requirement` is the comma-separated list. `comparator_at`, `parse_comparator` and `parse_req` are proved to give them.
   - `char_code` is the character an error names, decoded from UTF-8 (RFC 3629).
+- **What the printers write** (`print_version`, `print_req`, `print_comparator`): the length and every byte of the text, as a function of the value (`version_byte`, `req_byte`, `comparator_byte`). The digits are those of `std::bytes::push_u64`, whose contract gives the decimal text.
 - **Writing a character** (`push_utf8`, `push_quoted`) and copying text (`push_text`, `append`, `copy`): the bytes written, and that what was there before stays.
 
 Wanted and not stated:
 
 - **Transitivity of the order** of pre-releases. The proof needs a three-way induction over the identifier lists and a lemma that two identifiers comparing equal have the same bytes. It was not attempted in the time of this port. Antisymmetry and reflexivity are proved. Totality holds by construction, since the result is always -1, 0 or 1.
-- **`parse(print(v)) == Ok(v)` and `print(parse(t)) == t`.** The first needs a predicate for the versions that are well formed (the grammar of §9 and §10). The second needs to know that the decimal text `std::bytes::push_u64` writes reads back. Its contract only says how much the buffer grows (`grew_by`); `std::num::push_u64`, on `String`, has a round-trip lemma but works on text. Neither statement is made. The tests check `print(parse(t)) == t` on 200 pseudo-random versions and the origin's cases.
-- **What the printers write** (`print_version`, `print_req`, `print_comparator`), for the same reason: `std::bytes::push_u64` does not say which digits it writes. `message` and `push_position` have no contract either. The tests check them.
+- **`parse(print(v)) == Ok(v)` and `print(parse(t)) == t`.** The first needs a predicate for the versions that are well formed (the grammar of §9 and §10). The second needs a lemma that decimal text reads back, on bytes: `std::num` has it for its own functions. Both sides now have exact contracts, but neither statement is made. The tests check `print(parse(t)) == t` on 200 pseudo-random versions and the origin's cases.
+- **`message` and `push_position`**, the words of the errors, have no contract. The tests check them.
 
-**How much the contracts catch.** Of 869 single changes to the bodies that `bmb mutate` makes, 834 change what the package does. The proof accepted 294 of them (35.3%) before the readers had contracts, and accepts 26 (3.1%) now. All 26 are in the three printers. The bound (below 5%) and the way of counting were fixed before the contracts were written; the changes were the ones counted before.
+**How much the contracts catch.** Of 869 single changes to the bodies that `bmb mutate` makes, 834 change what the package does. The proof accepted 294 of them (35.3%) before the readers had contracts, 26 (3.1%, all in the three printers) after, and none since the printers have theirs. The bounds (below 5%, then 0) and the way of counting were fixed before the contracts were written; the changes were the same each time.
 
-**Proof cost** (the compiler of 2026-12-27, Z3 4.15.4): 67 definitions (and 8 of `std::bytes`), 693 obligations, total rlimit 21,836,226, the largest single query 1,951,887, in about 10 s. Before the contracts of the readers: 472 obligations, 2,147,161, 45,495, about 4 s.
+**Proof cost** (the compiler of 2026-12-28, Z3 4.15.4): 69 definitions (and 10 of `std::bytes`), 739 obligations, total rlimit 25,151,806, the largest single query 1,951,887, in about 11 s. Before the contracts of the readers: 472 obligations, 2,147,161, 45,495, about 4 s.
 
 - The largest definitions are `push_quoted` (7,786,390), `comparator_at` (5,105,059), `parse_req` (3,188,755) and `parse_version` (2,261,781).
-- `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed; the largest spread is 2.09x.
+- `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed; the largest spread is 5.77x (`print_comparator`, 1,660,536 to 9,577,719 over its eight obligations).
 
 ## What was changed, and why
 
