@@ -21,7 +21,7 @@
 | `encode<T: AsRef<[u8]>>(data: T) -> String` | `hex::encode(data: &[u8]) -> String` | exact: `encoded` (bytes `2i`, `2i+1` are the lower-case digits of the high and low half of byte `i`), the result is all digits, and it decodes back to `data` |
 | `encode_upper` | `hex::encode_upper` | the same, upper case |
 | `decode<T: AsRef<[u8]>>(data: T) -> Result<Vec<u8>, FromHexError>` | `hex::decode(data: &[u8]) -> Result<Vec<u8>, FromHexError>` | exact: `Ok(v)` iff every byte is a digit and the length is even, with `v[k]` the value of digits `2k`, `2k+1`; else `OddLength` for an odd length; else `InvalidHexCharacter(c, i)` with `i` the first byte that is not a digit and `c` that byte |
-| `decode_to_slice(data, out: &mut [u8])` | `hex::decode_to_slice(data: &[u8], out: &mut [u8])` | exact on the result: the errors in the origin's order `OddLength`, `InvalidStringLength`, `InvalidHexCharacter`; on `Ok`, `out` holds the decoding |
+| `decode_to_slice(data, out: &mut [u8])` | `hex::decode_to_slice(data: &[u8], out: &mut [u8])` | exact on the result: the errors in the origin's order `OddLength`, `InvalidStringLength`, `InvalidHexCharacter`; on `Ok`, `out` holds the decoding, and on an error what `slice_left` says |
 | `encode_to_slice(input, output: &mut [u8])` | `hex::encode_to_slice(input: &[u8], output: &mut [u8])` | exact: `Ok` and the lower-case encoding in `output`, or `InvalidStringLength` with `output` unchanged |
 | `FromHexError` (`InvalidHexCharacter { c: char, index: usize }`, `OddLength`, `InvalidStringLength`) | `hex::FromHexError` (`InvalidHexCharacter(u8, usize)`, `OddLength`, `InvalidStringLength`) | (a type) |
 | `impl Display for FromHexError` | `hex::message(e) -> String` | none (see below); tested against Rust |
@@ -57,7 +57,7 @@ The proof gate passes on the package with no `assume`, no `#[external_body]` and
 ## Contracts wanted and not stated
 
 - `message`, `debug` and `push_debug_char` have no functional contract: a short exact one does not exist (it would restate the escape table and the decimal text of the index). They are tested instead, against Rust's own `Display`/`Debug` text for every byte value.
-- `decode_to_slice`: on `InvalidHexCharacter`, the origin has already written the bytes of `out` before the failing pair. The contract says nothing about `out` on that error (it is exact on the result and on `out` for `Ok`). Stating it is possible but not short.
+- `decode_to_slice`: on `InvalidHexCharacter(c, i)`, the origin has already written the bytes of `out` before the failing pair. The contract states it (`slice_left`): the first `i / 2` bytes are decoded and the rest are as they were; on the two length errors all of `out` is as it was.
 - `encode_to_string`'s capacity (`String::with_capacity(source.len() * 2)`) is not observable in the contract; `bmb lint` reports that `* 2` could be `+ 2` (W0904). That is expected: the capacity is a hint.
 
 No contract that was wanted had to be weakened or dropped for a failed proof. Two proofs needed help that is worth recording:

@@ -60,11 +60,11 @@ mod hex {
         Ok(out)
     }
 
-    #[summary("Decodes the hex text data into out, which must have half its length (InvalidStringLength otherwise). The errors are checked in the order OddLength, InvalidStringLength, InvalidHexCharacter. On InvalidHexCharacter the pairs before the failing one are already written to out, as in the origin; the contract does not state what out holds then")]
+    #[summary("Decodes the hex text data into out, which must have half its length (InvalidStringLength otherwise). The errors are checked in the order OddLength, InvalidStringLength, InvalidHexCharacter. On InvalidHexCharacter the pairs before the failing one are already written to out, as in the origin, and the rest of out is untouched; on the other errors all of out is")]
     #[effects(pure)]
-    #[uses(decodes, first_bad, hex_upto, is_hex, pair, slice_failed, val_of)]
+    #[uses(decodes, first_bad, hex_upto, is_hex, pair, slice_failed, slice_left, val_of)]
     fn decode_to_slice(data: &[u8], out: &mut [u8]) -> (r: Result<(), FromHexError>)
-        ensures slice_decoded(data, out, r),
+        ensures slice_decoded(data, out, old(out), r),
     {
         if data.len() % 2 != 0 {
             return Err(FromHexError::OddLength);
@@ -73,7 +73,7 @@ mod hex {
             return Err(FromHexError::InvalidStringLength);
         }
         for i in 0..out.len()
-            invariant slice_prefix(data, out, i),
+            invariant slice_prefix(data, out, i), same_from(out, old(out), i),
         {
             let high: u8 = val(data[2 * i], 2 * i)?;
             let low: u8 = val(data[2 * i + 1], 2 * i + 1)?;
@@ -307,11 +307,16 @@ mod hex {
         a.len() == b.len() && (forall|k: usize| k < a.len() ==> #[trigger] a[k] == b[k])
     }
 
-    #[summary("r is the result of decoding t into v")]
-    spec fn slice_decoded(t: &[u8], v: &[u8], r: Result<(), FromHexError>) -> bool {
+    #[summary("a and b hold the same bytes from n on")]
+    spec fn same_from(a: &[u8], b: &[u8], n: usize) -> bool {
+        a.len() == b.len() && (forall|k: usize| n <= k && k < a.len() ==> #[trigger] a[k] == b[k])
+    }
+
+    #[summary("r is the result of decoding t into v, which held v0: the bytes, or the error with v as slice_left says")]
+    spec fn slice_decoded(t: &[u8], v: &[u8], v0: &[u8], r: Result<(), FromHexError>) -> bool {
         match r {
             Ok(u) => hex_upto(t, t.len()) && decodes(t, v),
-            Err(e) => slice_failed(t, v.len(), e),
+            Err(e) => slice_failed(t, v.len(), e) && slice_left(t, v, v0, e),
         }
     }
 
@@ -329,6 +334,15 @@ mod hex {
             FromHexError::InvalidHexCharacter(c, i) => t.len() == 2 * n && first_bad(t, c, i),
             FromHexError::OddLength => t.len() % 2 == 1,
             FromHexError::InvalidStringLength => t.len() % 2 == 0 && t.len() != 2 * n,
+        }
+    }
+
+    #[summary("What the error e leaves in v, which held v0: v0 untouched for a wrong length; for a byte that is no digit, the pairs before it decoded and the rest untouched")]
+    spec fn slice_left(t: &[u8], v: &[u8], v0: &[u8], e: FromHexError) -> bool {
+        match e {
+            FromHexError::InvalidHexCharacter(c, i) => slice_prefix(t, v, i / 2) && same_from(v, v0, i / 2),
+            FromHexError::OddLength => same_from(v, v0, 0),
+            FromHexError::InvalidStringLength => same_from(v, v0, 0),
         }
     }
 
