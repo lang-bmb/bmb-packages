@@ -1,0 +1,18 @@
+{
+  "name": "shlex",
+  "version": "0.1.0",
+  "summary": "Splitting a line into words as the POSIX shell does, and quoting words so that they read back, with exact contracts",
+  "licence": "MIT",
+  "units": ["shlex"],
+  "deps": { "std": [], "packages": {} },
+  "origin": {
+    "crate": "shlex",
+    "version": "2.0.1",
+    "repository": "https://github.com/comex/rust-shlex",
+    "commit": "e82b1411beb7c92871c2c078c9ab415bbcf207ef",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

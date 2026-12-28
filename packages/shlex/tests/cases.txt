@@ -1,0 +1,62 @@
+# Test cases of the shlex package, kept as data, in gotgan's case format.
+#
+# One case per line: ARGS|STDIN|STDOUT. ARGS is the operation (see tests/driver.bmb),
+# STDIN what the driver reads on standard input and STDOUT what it must write on
+# standard output, both with the escapes \\ and \xHH. Lines that start with # are
+# comments.
+
+# ---- From the original crate, src/lib.rs and src/bytes.rs `mod tests` ----
+
+# test_split (the two lists are the same but for the last line, which is in bytes.rs only)
+split|foo$baz|ok\x0a7\x0afoo$baz\x0a
+split|foo baz|ok\x0a3\x0afoo\x0a3\x0abaz\x0a
+split|foo"bar"baz|ok\x0a9\x0afoobarbaz\x0a
+split|foo "bar"baz|ok\x0a3\x0afoo\x0a6\x0abarbaz\x0a
+split|   foo \x0abar|ok\x0a3\x0afoo\x0a3\x0abar\x0a
+split|foo\x5c\x0abar|ok\x0a6\x0afoobar\x0a
+split|"foo\x5c\x0abar"|ok\x0a6\x0afoobar\x0a
+split|'baz\x5c$b'|ok\x0a6\x0abaz\x5c$b\x0a
+split|'baz\x5c''|err
+split|\x5c|err
+split|"\x5c|err
+split|'\x5c|err
+split|"|err
+split|'|err
+split|foo \x23bar\x0abaz|ok\x0a3\x0afoo\x0a3\x0abaz\x0a
+split|foo \x23bar|ok\x0a3\x0afoo\x0a
+split|foo\x23bar|ok\x0a7\x0afoo\x23bar\x0a
+split|foo"\x23bar|err
+split|'\x5cn'|ok\x0a2\x0a\x5cn\x0a
+split|'\x5c\x5cn'|ok\x0a3\x0a\x5c\x5cn\x0a
+split|\xa1|ok\x0a1\x0a\xa1\x0a
+# test_lineno: the count of lines is not ported; the words are
+split|\x0afoo\x0abar|ok\x0a3\x0afoo\x0a3\x0abar\x0a
+# test_quote
+quote||''
+quote|foobar|foobar
+quote|foo bar|'foo bar'
+quote|"foo bar'"|"\x5c"foo bar'\x5c""
+quote|'foo bar'|"'foo bar'"
+quote|"|'"'
+quote|"'|"\x5c"'"
+quote|hello\x21world|'hello\x21world'
+quote|'hello\x21world|"'hello"'\x21world'
+quote|'hello\x21|"'hello"'\x21'
+quote|hello \x5e world|'hello ''\x5e world'
+quote|hello\x5e|hello'\x5e'
+quote|\x21world'|'\x21world'"'"
+quote|\x7ba, b\x7d|'\x7ba, b\x7d'
+quote|\x0a|'\x0a'
+quote|\x5e|'\x5e'
+quote|foo\x5ebar|foo'\x5ebar'
+quote|\x0ax\x5e|'\x0ax''\x5e'
+quote|\x0a\x5ex|'\x0a''\x5ex'
+quote|\x0a \x5ex|'\x0a ''\x5ex'
+quote|\x7ba,b\x7d|'\x7ba,b\x7d'
+quote|a,b|'a,b'
+quote|a..b|a..b
+quote|'$|"'"'$'
+quote|"\x5e|'"''\x5e'
+# test_fallible
+join|\x00\xff|nul
+quote|\x00|nul

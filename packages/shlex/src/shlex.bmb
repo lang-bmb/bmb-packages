@@ -1,0 +1,1080 @@
+#[summary("Splitting a line into words as the POSIX shell does, and quoting a word so that it reads back (the Rust crate shlex)")]
+mod shlex {
+    struct Piece { end: usize, way: u8 }
+
+    #[summary("Why a word cannot be quoted: it holds the byte 0")]
+    enum QuoteError { Nul }
+
+    #[summary("A word that was read: its bytes, and the position after it")]
+    struct Word { bytes: Vec<u8>, end: usize }
+
+    #[summary("The word read from `w` is the one read from `v` and what the step after `v` gives")]
+    spec fn adds(w: &[u8], v: &[u8], i: usize, mode: u8, last: u8) -> bool {
+        0 <= word_len(v, i, mode) && word_len(w, i, mode) == word_len(v, i, mode) + gives(w, v.len(), last) && (forall|k: usize| k < word_len(v, i, mode) ==> #[trigger] word_at(w, i, mode, k) == word_at(v, i, mode, k)) && (forall|k: usize| word_len(v, i, mode) <= k && k < word_len(w, i, mode) ==> #[trigger] word_at(w, i, mode, k) == given(w, v.len(), last, k - word_len(v, i, mode)))
+    }
+
+    #[uses(adds, first_is, rest_is, same_step)]
+    proof fn adds_on(w: &[u8], v: &[u8], i: usize, mode: u8, last: u8, j: usize, next: u8)
+        requires adds(w, v, j, next, last), same_step(w, v, i, mode), first_is(w, i, mode), first_is(v, i, mode), rest_is(w, i, mode), rest_is(v, i, mode), j == i + step(v, i, mode), next == turn(v, i, mode), 0 <= gives(w, v.len(), last),
+        ensures adds(w, v, i, mode, last),
+    {}
+
+    #[summary("Whether every word from `i` on ends")]
+    spec fn all_end(t: &[u8], i: usize) -> bool
+        decreases t.len() - i,
+    {
+        let a: usize = skip(t, i, false);
+        a < i || a >= t.len() || word_end(t, a, 0) > a && word_end(t, a, 0) <= t.len() && all_end(t, word_end(t, a, 0))
+    }
+
+    #[summary("`v` are the words of `t`, in order")]
+    spec fn are_words(v: &[Vec<u8>], t: &[u8]) -> bool {
+        v.len() == count(t, 0) && (forall|n: usize| n < v.len() ==> #[trigger] nth_is(v, t, n))
+    }
+
+    #[uses(ends, mode_at, word_end)]
+    proof fn at_end(v: &[u8], i: usize, mode: u8)
+        requires i <= v.len(), mode_at(v, i, mode) == 0, mode < 3,
+        ensures word_end(v, i, mode) == v.len(),
+        decreases v.len() - i,
+    {
+        if i < v.len() {
+            at_end(v, i + step(v, i, mode), turn(v, i, mode));
+        }
+    }
+
+    #[summary("A byte that `quote` writes without quotes")]
+    spec fn bare(c: u8) -> bool {
+        48 <= c && c <= 57 || 65 <= c && c <= 90 || 97 <= c && c <= 122 || c == 43 || c == 45 || c == 46 || c == 47 || c == 58 || c == 64 || c == 93 || c == 95
+    }
+
+    #[summary("`w` begins with `v`")]
+    spec fn begins(w: &[u8], v: &[u8]) -> bool {
+        v.len() <= w.len() && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k])
+    }
+
+    #[summary("White space between words: a space, a tab or a newline")]
+    spec fn blank(b: u8) -> bool {
+        b == 32 || b == 9 || b == 10
+    }
+
+    #[summary("How many words there are from `i` on")]
+    spec fn count(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        let a: usize = skip(t, i, false);
+        if a < i || a >= t.len() || word_end(t, a, 0) <= a || word_end(t, a, 0) > t.len() {
+            0
+        } else {
+            1 + count(t, word_end(t, a, 0))
+        }
+    }
+
+    #[summary("A byte that may stand in double quotes")]
+    spec fn double_ok(c: u8) -> bool {
+        c != 96 && c != 36 && c != 33 && c != 94
+    }
+
+    #[summary("A word stays the same when white space follows what was the end of the text")]
+    #[uses(begins, blank, ends, same_word, step, word_end)]
+    proof fn end_stays(w: &[u8], v: &[u8], i: usize, mode: u8)
+        requires begins(w, v), v.len() < w.len(), blank(w[v.len()]), i <= v.len(), mode < 3, word_end(v, i, mode) <= v.len(),
+        ensures word_end(w, i, mode) == word_end(v, i, mode), same_word(w, v, i, mode),
+        decreases v.len() - i,
+    {
+        if i < v.len() && !ends(v, i, mode) {
+            step_same(w, v, i, mode);
+            first_next(w, i, mode);
+            first_next(v, i, mode);
+            rest_next(w, i, mode);
+            rest_next(v, i, mode);
+            end_stays(w, v, i + step(v, i, mode), turn(v, i, mode));
+            word_on(w, v, i, mode, i + step(v, i, mode), turn(v, i, mode));
+        } else {
+            nothing(w, i, mode);
+            nothing(v, i, mode);
+        }
+    }
+
+    #[summary("Whether a word ends at `i`: outside quotes (`mode` 0; 1 is inside double quotes, 2 inside single ones), at white space or at the end of the text")]
+    spec fn ends(t: &[u8], i: usize, mode: u8) -> bool {
+        mode == 0 && (i >= t.len() || blank(t[i]))
+    }
+
+    #[summary("Adds to `v` what the step at `i` gives")]
+    #[effects(alloc)]
+    #[uses(given, gives, grown, special, step)]
+    fn feed(t: &[u8], a: usize, v: &mut Vec<u8>, i: usize, mode: u8) -> ()
+        requires i < t.len(), mode < 3, !ends(t, i, mode), step(t, i, mode) > 0, so_far(v.as_slice(), t, a, i, mode), v.len() <= i, t.len() < 1152921504606846975,
+        ensures so_far(v.as_slice(), t, a, i + step(t, i, mode), turn(t, i, mode)), v.len() <= i + step(t, i, mode),
+    {
+        let b: u8 = t[i];
+        if mode != 2 && b == b'\\' {
+            let c: u8 = t[i + 1];
+            if c != b'\n' {
+                if mode == 1 && c != b'$' && c != b'`' && c != b'"' && c != b'\\' {
+                    v.push(b);
+                }
+                v.push(c);
+            }
+        } else if !(mode != 2 && b == b'"' || mode != 1 && b == b'\'') {
+            v.push(b);
+        }
+        proof {
+            so_next(v.as_slice(), old(v).as_slice(), t, a, i, mode);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(has_nul)]
+    fn find_nul(s: &[u8]) -> (r: bool)
+        ensures r == has_nul(s),
+    {
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant i <= s.len(), forall|k: usize| k < i ==> #[trigger] s[k] != 0,
+            decreases s.len() - i,
+        {
+            if s[i] == 0 {
+                return true;
+            }
+            i = i + 1;
+        }
+        false
+    }
+
+    #[summary("What the step at `i` gives comes first")]
+    spec fn first_is(t: &[u8], i: usize, mode: u8) -> bool {
+        word_len(t, i, mode) == gives(t, i, mode) + word_len(t, i + step(t, i, mode), turn(t, i, mode)) && (forall|k: usize| k < gives(t, i, mode) ==> #[trigger] word_at(t, i, mode, k) == given(t, i, mode, k))
+    }
+
+    #[uses(first_is, step, turn, word_at, word_len)]
+    proof fn first_next(t: &[u8], i: usize, mode: u8)
+        requires !ends(t, i, mode), step(t, i, mode) > 0, i < t.len(), mode < 3,
+        ensures first_is(t, i, mode),
+    {}
+
+    #[summary("The bytes `a..b` can be written in the quotes `way`")]
+    spec fn fits_way(s: &[u8], a: usize, b: usize, way: u8) -> bool {
+        forall|k: usize| a <= k && k < b ==> way_ok(#[trigger] s[k], way, k == a)
+    }
+
+    #[summary("Word `k` from `i` on is `ws[m + k]`")]
+    spec fn from_is(ws: &[Vec<u8>], v: &[u8], i: usize, m: usize, k: usize) -> bool {
+        0 <= start(v, i, k) && start(v, i, k) < v.len() && holds_at(ws, m + k, v, start(v, i, k))
+    }
+
+    #[summary("Byte `k` of what the step at `i` gives")]
+    spec fn given(t: &[u8], i: usize, mode: u8, k: usize) -> u8 {
+        if mode != 2 && t[i] == 92 && gives(t, i, mode) == k + 1 {
+            t[i + 1]
+        } else {
+            t[i]
+        }
+    }
+
+    #[summary("How many bytes of the word the step at `i` gives")]
+    spec fn gives(t: &[u8], i: usize, mode: u8) -> usize {
+        if mode == 2 {
+            if t[i] == 39 {
+                0
+            } else {
+                1
+            }
+        } else if t[i] == 92 {
+            if t[i + 1] == 10 {
+                0
+            } else if mode == 1 && !special(t[i + 1]) {
+                2
+            } else {
+                1
+            }
+        } else if t[i] == 34 || mode == 0 && t[i] == 39 {
+            0
+        } else {
+            1
+        }
+    }
+
+    #[summary("`w` is `v` and what the step at `i` gives")]
+    spec fn grown(w: &[u8], v: &[u8], t: &[u8], i: usize, mode: u8) -> bool {
+        w.len() == v.len() + gives(t, i, mode) && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k]) && (forall|k: usize| v.len() <= k && k < w.len() ==> #[trigger] w[k] == given(t, i, mode, k - v.len()))
+    }
+
+    #[summary("Whether the byte 0 is in `s`")]
+    spec fn has_nul(s: &[u8]) -> bool {
+        exists|k: usize| k < s.len() && #[trigger] s[k] == 0
+    }
+
+    #[summary("`ws[m]` is the word at `a`")]
+    spec fn holds_at(ws: &[Vec<u8>], m: usize, v: &[u8], a: usize) -> bool {
+        is_word(ws[m].as_slice(), v, a)
+    }
+
+    #[effects(pure)]
+    #[uses(bare)]
+    fn is_bare(c: u8) -> (r: bool)
+        ensures r == bare(c),
+    {
+        c >= b'0' && c <= b'9' || c >= b'A' && c <= b'Z' || c >= b'a' && c <= b'z' || c == b'+' || c == b'-' || c == b'.' || c == b'/' || c == b':' || c == b'@' || c == b']' || c == b'_'
+    }
+
+    #[summary("The same bytes are the same word")]
+    spec fn is_kept(w: &[Vec<u8>], v: &[Vec<u8>], t: &[u8], m: usize) -> bool {
+        forall|n: usize| n < m ==> nth_same(w, v, n) && nth_is(v, t, n) ==> #[trigger] nth_is(w, t, n)
+    }
+
+    #[summary("`v` is the word that begins at `a`")]
+    spec fn is_word(v: &[u8], t: &[u8], a: usize) -> bool {
+        v.len() == word_len(t, a, 0) && (forall|k: usize| k < v.len() ==> #[trigger] v[k] == word_at(t, a, 0, k))
+    }
+
+    #[uses(holds_at, is_word, same_word)]
+    proof fn is_word_stays(ws: &[Vec<u8>], m: usize, w: &[u8], v: &[u8], a: usize)
+        requires m < ws.len(), holds_at(ws, m, v, a), same_word(w, v, a, 0),
+        ensures holds_at(ws, m, w, a),
+    {}
+
+    #[summary("The words `ws` as one shell line (`shlex::try_join`; `allow` lets the byte 0 through)")]
+    #[effects(alloc)]
+    #[uses(joined_as, nul_at, nul_in)]
+    fn join(ws: &[Vec<u8>], allow: bool) -> (r: Result<Vec<u8>, QuoteError>)
+        ensures joined_as(&r, ws, allow),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let mut n: usize = 0;
+        while n < ws.len()
+            invariant n <= ws.len(), allow || !nul_in(ws, n), n == 0 ==> v.len() == 0, n > 0 ==> line(v.as_slice(), ws, 0, 0, n),
+            decreases ws.len() - n,
+        {
+            if !allow && find_nul(ws[n].as_slice()) {
+                assert(nul_at(ws, n));
+                return Err(QuoteError::Nul);
+            }
+            write_next(&mut v, ws, n);
+            n = n + 1;
+        }
+        proof {
+            line_splits(v.as_slice(), ws);
+        }
+        Ok(v)
+    }
+
+    #[summary("What `join` answers: the line that splits into the words `ws`, one space between them")]
+    spec fn joined_as(r: &Result<Vec<u8>, QuoteError>, ws: &[Vec<u8>], allow: bool) -> bool {
+        match r {
+            Ok(q) => (allow || !nul_in(ws, ws.len())) && all_end(q.as_slice(), 0) && are_words(ws, q.as_slice()) && (if ws.len() == 0 { q.len() == 0 } else { line(q.as_slice(), ws, 0, 0, ws.len()) }),
+            Err(e) => !allow && nul_in(ws, ws.len()),
+        }
+    }
+
+    #[summary("Adds the word `x`, read from `a` to `e`, to the words up to `i`")]
+    #[effects(alloc)]
+    #[uses(nth_same, one_more, same)]
+    fn keep(t: &[u8], v: &mut Vec<Vec<u8>>, x: Vec<u8>, i: usize, a: usize, e: usize) -> ()
+        requires words_to(v.as_slice(), t, i), a == skip(t, i, false), i <= a, a < t.len(), e == word_end(t, a, 0), a < e, e <= t.len(), is_word(x.as_slice(), t, a), v.len() <= i, t.len() < 1152921504606846975,
+        ensures words_to(v.as_slice(), t, e), v.len() <= e,
+    {
+        v.push(x);
+        proof {
+            words_next(v.as_slice(), old(v).as_slice(), t, i, a, e);
+        }
+    }
+
+    spec fn later(r: &Option<Word>, a: usize) -> bool {
+        match r {
+            None => true,
+            Some(w) => a < w.end,
+        }
+    }
+
+    #[summary("From `i` on `v` is the words `m..n` of `ws`, each quoted, with one space between two")]
+    spec fn line(v: &[u8], ws: &[Vec<u8>], i: usize, m: usize, n: usize) -> bool
+        decreases n - m,
+    {
+        m < n && n <= ws.len() && i < v.len() && !blank(v[i]) && v[i] != 35 && safe(v, i, 0) && i < word_end(v, i, 0) && word_end(v, i, 0) <= v.len() && holds_at(ws, m, v, i) && (if m + 1 == n { word_end(v, i, 0) == v.len() } else { word_end(v, i, 0) < v.len() && v[word_end(v, i, 0)] == 32 && line(v, ws, word_end(v, i, 0) + 1, m + 1, n) })
+    }
+
+    #[uses(begins, blank, line)]
+    proof fn line_more(w: &[u8], v: &[u8], ws: &[Vec<u8>], i: usize, m: usize, n: usize)
+        requires line(v, ws, i, m, n), n < ws.len(), begins(w, v), v.len() + 1 < w.len(), w[v.len()] == 32, line(w, ws, v.len() + 1, n, n + 1),
+        ensures line(w, ws, i, m, n + 1),
+        decreases n - m,
+    {
+        end_stays(w, v, i, 0);
+        safe_stays(w, v, i, 0);
+        is_word_stays(ws, m, w, v, i);
+        if m + 1 < n {
+            line_more(w, v, ws, word_end(v, i, 0) + 1, m + 1, n);
+        }
+    }
+
+    #[uses(adds, holds_at, is_word, line, quoted_nth, quoted_to)]
+    proof fn line_one(v: &[u8], ws: &[Vec<u8>], a: usize, n: usize)
+        requires quoted_nth(v, a, ws, n), a < v.len(), n < ws.len(),
+        ensures line(v, ws, a, n, n + 1),
+    {
+        at_end(v, a, 0);
+    }
+
+    #[uses(all_end, are_words, count, from_is, holds_at, nth_is, skip, words_from)]
+    proof fn line_splits(v: &[u8], ws: &[Vec<u8>])
+        requires if ws.len() == 0 { v.len() == 0 } else { line(v, ws, 0, 0, ws.len()) },
+        ensures all_end(v, 0), are_words(ws, v),
+    {
+        if ws.len() > 0 {
+            line_words(v, ws, 0, 0, ws.len());
+            assert(forall|k: usize| k < ws.len() ==> from_is(ws, v, 0, 0, k) ==> #[trigger] nth_is(ws, v, k));
+        }
+    }
+
+    #[uses(all_end, blank, count, from_is, line, others_are, skip, start, starts_same, words_from)]
+    proof fn line_words(v: &[u8], ws: &[Vec<u8>], i: usize, m: usize, n: usize)
+        requires line(v, ws, i, m, n),
+        ensures words_from(ws, v, i, m, n),
+        decreases n - m,
+    {
+        if m + 1 < n {
+            line_words(v, ws, word_end(v, i, 0) + 1, m + 1, n);
+            same_from(v, word_end(v, i, 0));
+        }
+        others(v, i, i, word_end(v, i, 0));
+        assert(all_end(v, i) && count(v, i) == n - m);
+        assert(from_is(ws, v, i, m, 0));
+        assert(forall|k: usize| 1 <= k && k < n - m ==> from_is(ws, v, word_end(v, i, 0) + 1, m + 1, k - 1) ==> #[trigger] from_is(ws, v, i, m, k));
+    }
+
+    #[summary("The byte `b` may follow `v` inside quotes `mode` as itself")]
+    spec fn may(v: &[u8], b: u8, mode: u8) -> bool {
+        if mode == 0 {
+            bare(b)
+        } else if mode == 1 {
+            b != 34 && b != 92 && double_ok(b)
+        } else {
+            single_ok(b) || b == 94 && v.len() > 0 && v[v.len() - 1] == 39
+        }
+    }
+
+    #[summary("Inside which quotes a reader is that read `v` from `i` to its very end; 9 when it stops before")]
+    spec fn mode_at(v: &[u8], i: usize, mode: u8) -> u8
+        decreases v.len() - i,
+    {
+        if i == v.len() {
+            mode
+        } else if i > v.len() || ends(v, i, mode) || step(v, i, mode) < 1 || i + step(v, i, mode) > v.len() {
+            9
+        } else {
+            mode_at(v, i + step(v, i, mode), turn(v, i, mode))
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(blank, skip)]
+    fn next_word(t: &[u8], i: usize) -> (r: usize)
+        requires i <= t.len(),
+        ensures r == skip(t, i, false), i <= r, r <= t.len(), r < t.len() ==> !blank(t[r]),
+    {
+        let mut j: usize = i;
+        let mut inside: bool = false;
+        while j < t.len() && (inside || t[j] == b' ' || t[j] == b'\t' || t[j] == b'\n' || t[j] == b'#')
+            invariant i <= j, j <= t.len(), skip(t, i, false) == skip(t, j, inside),
+            decreases t.len() - j,
+        {
+            if inside {
+                inside = t[j] != b'\n';
+            } else {
+                inside = t[j] == b'#';
+            }
+            j = j + 1;
+        }
+        j
+    }
+
+    #[uses(same_word, word_len)]
+    proof fn nothing(t: &[u8], i: usize, mode: u8)
+        requires ends(t, i, mode),
+        ensures word_len(t, i, mode) == 0,
+    {}
+
+    #[summary("`v[n]` is word `n` of `t`")]
+    spec fn nth_is(v: &[Vec<u8>], t: &[u8], n: usize) -> bool {
+        0 <= start(t, 0, n) && start(t, 0, n) < t.len() && is_word(v[n].as_slice(), t, start(t, 0, n))
+    }
+
+    spec fn nth_same(w: &[Vec<u8>], v: &[Vec<u8>], n: usize) -> bool {
+        same(w[n].as_slice(), v[n].as_slice())
+    }
+
+    #[summary("Whether word `m` holds the byte 0")]
+    spec fn nul_at(ws: &[Vec<u8>], m: usize) -> bool {
+        has_nul(ws[m].as_slice())
+    }
+
+    #[summary("Whether one of the first `n` words holds the byte 0")]
+    spec fn nul_in(ws: &[Vec<u8>], n: usize) -> bool {
+        exists|m: usize| m < n && #[trigger] nul_at(ws, m)
+    }
+
+    #[summary("`w` is `v` and one more word")]
+    spec fn one_more(w: &[Vec<u8>], v: &[Vec<u8>]) -> bool {
+        w.len() == v.len() + 1 && (forall|n: usize| n < v.len() ==> #[trigger] nth_same(w, v, n))
+    }
+
+    #[summary("Two readings of one line are the same words")]
+    #[uses(are_words, is_word, nth_is, same_nth, same_words)]
+    proof fn one_reading(a: &[Vec<u8>], b: &[Vec<u8>], t: &[u8])
+        requires are_words(a, t), are_words(b, t),
+        ensures same_words(a, b),
+    {
+        assert(forall|n: usize| n < a.len() ==> nth_is(a, t, n) && nth_is(b, t, n) ==> #[trigger] same_nth(a, b, n));
+    }
+
+    #[uses(adds, begins, blank, ends, given, gives, mode_at, special, step, turn, word_at, word_len)]
+    proof fn one_step(w: &[u8], v: &[u8], i: usize, mode: u8, last: u8)
+        requires begins(w, v), i <= v.len(), mode < 3, mode_at(v, i, mode) == last, last < 3, v.len() < w.len(), !ends(w, v.len(), last), v.len() + step(w, v.len(), last) == w.len(),
+        ensures mode_at(w, i, mode) == turn(w, v.len(), last), adds(w, v, i, mode, last),
+        decreases v.len() - i,
+    {
+        if i < v.len() {
+            one_step(w, v, i + step(v, i, mode), turn(v, i, mode), last);
+            step_same(w, v, i, mode);
+            first_next(w, i, mode);
+            first_next(v, i, mode);
+            rest_next(w, i, mode);
+            rest_next(v, i, mode);
+            adds_on(w, v, i, mode, last, i + step(v, i, mode), turn(v, i, mode));
+        }
+    }
+
+    #[uses(others_are, start)]
+    proof fn others(t: &[u8], i: usize, a: usize, e: usize)
+        requires a == skip(t, i, false), i <= a, a < t.len(), e == word_end(t, a, 0), a < e, e <= t.len(),
+        ensures others_are(t, i, e), start(t, i, 0) == a,
+    {}
+
+    #[summary("After the word at `a` come the words from `e`, its end, on")]
+    spec fn others_are(t: &[u8], i: usize, e: usize) -> bool {
+        forall|n: usize| 1 <= n ==> #[trigger] start(t, i, n) == start(t, e, n - 1)
+    }
+
+    #[summary("The next piece of `s` from `a` on and how to quote it (`quoting_strategy`): `^` stands only first in single quotes")]
+    #[effects(pure)]
+    #[uses(bare, double_ok, fits_way, piece_end, piece_way, single_ok, way_ok)]
+    fn piece(s: &[u8], a: usize) -> (r: Piece)
+        requires a < s.len(),
+        ensures a < r.end, r.end <= s.len(), r.way < 3, fits_way(s, a, r.end, r.way), r.end == (if s[a] == 94 { piece_end(s, a + 1, false, true, false) } else { piece_end(s, a, true, true, true) }), r.way == (if s[a] == 94 { piece_way(s, a + 1, false, true, false) } else { piece_way(s, a, true, true, true) }),
+    {
+        let mut b: bool = true;
+        let mut q: bool = true;
+        let mut d: bool = true;
+        let mut i: usize = a;
+        if s[a] == b'^' {
+            b = false;
+            d = false;
+            i = a + 1;
+        }
+        while i < s.len()
+            invariant a <= i, i <= s.len(), b || q || d, b ==> fits_way(s, a, i, 0), q ==> fits_way(s, a, i, 2), d ==> fits_way(s, a, i, 1), i > a || s[a] != 94, (if s[a] == 94 { piece_end(s, a + 1, false, true, false) } else { piece_end(s, a, true, true, true) }) == piece_end(s, i, b, q, d), (if s[a] == 94 { piece_way(s, a + 1, false, true, false) } else { piece_way(s, a, true, true, true) }) == piece_way(s, i, b, q, d), i == a ==> b && q && d,
+            decreases s.len() - i,
+        {
+            let c: u8 = s[i];
+            let b2: bool = b && is_bare(c);
+            let q2: bool = q && c != b'\'' && c != b'^' && c != b'\\';
+            let d2: bool = d && c != b'`' && c != b'$' && c != b'!' && c != b'^';
+            if !b2 && !q2 && !d2 {
+                return Piece { end: i, way: if b { 0 } else if q { 2 } else { 1 } };
+            }
+            b = b2;
+            q = q2;
+            d = d2;
+            i = i + 1;
+        }
+        Piece { end: i, way: if b { 0 } else if q { 2 } else { 1 } }
+    }
+
+    #[summary("Where the piece of `s` ends that one way of quoting can write from `i` on: `b` without quotes, `q` in single quotes, `d` in double quotes are still open")]
+    spec fn piece_end(s: &[u8], i: usize, b: bool, q: bool, d: bool) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() || !(b && bare(s[i])) && !(q && single_ok(s[i])) && !(d && double_ok(s[i])) {
+            i
+        } else {
+            piece_end(s, i + 1, b && bare(s[i]), q && single_ok(s[i]), d && double_ok(s[i]))
+        }
+    }
+
+    #[summary("How the piece is quoted: 0 without quotes, 2 in single quotes, 1 in double quotes, the first of these that can write all of it")]
+    spec fn piece_way(s: &[u8], i: usize, b: bool, q: bool, d: bool) -> u8
+        decreases s.len() - i,
+    {
+        if i >= s.len() || !(b && bare(s[i])) && !(q && single_ok(s[i])) && !(d && double_ok(s[i])) {
+            if b {
+                0
+            } else if q {
+                2
+            } else {
+                1
+            }
+        } else {
+            piece_way(s, i + 1, b && bare(s[i]), q && single_ok(s[i]), d && double_ok(s[i]))
+        }
+    }
+
+    #[summary("`w` is `v` and the byte `b`")]
+    spec fn pushed(w: &[u8], v: &[u8], b: u8) -> bool {
+        w.len() == v.len() + 1 && w[v.len()] == b && begins(w, v)
+    }
+
+    #[uses(adds, blank, ends, given, gives, quoted_to, special, stands, step, turn)]
+    proof fn put_escaped(w: &[u8], v: &[u8], a: usize, s: &[u8], j: usize)
+        requires quoted_to(v, a, s, j, 1), j < s.len(), s[j] == 34 || s[j] == 92, begins(w, v), w.len() == v.len() + 2, w[v.len()] == 92, w[v.len() + 1] == s[j],
+        ensures quoted_to(w, a, s, j + 1, 1),
+    {
+        one_step(w, v, a, 0, 1);
+        safe_more(w, v, a, 0, 1);
+    }
+
+    #[uses(adds, bare, begins, blank, double_ok, ends, given, gives, may, pushed, quoted_to, single_ok, stands, step, turn)]
+    proof fn put_plain(w: &[u8], v: &[u8], a: usize, s: &[u8], j: usize, mode: u8)
+        requires quoted_to(v, a, s, j, mode), mode < 3, j < s.len(), may(v, s[j], mode), pushed(w, v, s[j]), v.len() == a ==> mode == 0,
+        ensures quoted_to(w, a, s, j + 1, mode),
+    {
+        one_step(w, v, a, 0, mode);
+        safe_more(w, v, a, 0, mode);
+    }
+
+    #[uses(adds, blank, double_ok, ends, given, gives, pushed, quoted_to, stands, step, turn)]
+    proof fn put_quote(w: &[u8], v: &[u8], a: usize, s: &[u8], j: usize, mode: u8, next: u8)
+        requires quoted_to(v, a, s, j, mode), mode == 0 && (next == 1 || next == 2) || next == 0 && (mode == 1 || mode == 2), pushed(w, v, if mode + next == 1 { 34 } else { 39 }),
+        ensures quoted_to(w, a, s, j, next),
+    {
+        one_step(w, v, a, 0, mode);
+        safe_more(w, v, a, 0, mode);
+    }
+
+    #[summary("`s` as one word of a shell line (`shlex::try_quote`; `allow` lets the byte 0 through)")]
+    #[effects(alloc)]
+    #[uses(quoted_as)]
+    fn quote(s: &[u8], allow: bool) -> (r: Result<Vec<u8>, QuoteError>)
+        ensures quoted_as(&r, s, allow),
+    {
+        if !allow && find_nul(s) {
+            return Err(QuoteError::Nul);
+        }
+        let mut v: Vec<u8> = Vec::new();
+        write_word(&mut v, s);
+        Ok(v)
+    }
+
+    spec fn quoted_as(r: &Result<Vec<u8>, QuoteError>, s: &[u8], allow: bool) -> bool {
+        match r {
+            Ok(q) => (allow || !has_nul(s)) && quoted_to(q.as_slice(), 0, s, s.len(), 0) && q.len() > 0,
+            Err(e) => !allow && has_nul(s),
+        }
+    }
+
+    #[uses(is_word, quoted_to)]
+    proof fn quoted_is(v: &[u8], a: usize, s: &[u8])
+        requires quoted_to(v, a, s, s.len(), 0), a < v.len(),
+        ensures is_word(s, v, a), word_end(v, a, 0) == v.len(), !blank(v[a]), v[a] != 35,
+    {
+        at_end(v, a, 0);
+    }
+
+    #[summary("Word `n` stands quoted from `a` to the end")]
+    spec fn quoted_nth(v: &[u8], a: usize, ws: &[Vec<u8>], n: usize) -> bool {
+        quoted_to(v, a, ws[n].as_slice(), ws[n].len(), 0)
+    }
+
+    #[summary("What is written from `a` on reads as the first `j` bytes of `s`, is `safe`, and ends inside quotes `mode`")]
+    spec fn quoted_to(v: &[u8], a: usize, s: &[u8], j: usize, mode: u8) -> bool {
+        a <= v.len() && mode_at(v, a, 0) == mode && safe(v, a, 0) && word_len(v, a, 0) == j && j <= s.len() && (forall|k: usize| k < j ==> #[trigger] word_at(v, a, 0, k) == s[k]) && (v.len() > a ==> !blank(v[a]) && v[a] != 35)
+    }
+
+    spec fn read_word(r: &Option<Word>, t: &[u8], a: usize) -> bool {
+        match r {
+            None => word_end(t, a, 0) > t.len(),
+            Some(w) => w.end == word_end(t, a, 0) && w.end <= t.len() && is_word(w.bytes.as_slice(), t, a),
+        }
+    }
+
+    #[summary("What `quote` writes, `split` reads as that one word")]
+    #[uses(all_end, are_words, blank, count, is_word, nth_is, quoted_to, skip, start)]
+    proof fn reads_back(q: &[u8], s: &[u8])
+        requires quoted_to(q, 0, s, s.len(), 0), q.len() > 0,
+        ensures all_end(q, 0), count(q, 0) == 1, start(q, 0, 0) == 0, is_word(s, q, 0),
+    {
+        at_end(q, 0, 0);
+    }
+
+    #[summary("After what the step at `i` gives comes the word from the next step on")]
+    spec fn rest_is(t: &[u8], i: usize, mode: u8) -> bool {
+        forall|k: usize| gives(t, i, mode) <= k ==> #[trigger] word_at(t, i, mode, k) == word_at(t, i + step(t, i, mode), turn(t, i, mode), k - gives(t, i, mode))
+    }
+
+    #[uses(rest_is, step, turn, word_at)]
+    proof fn rest_next(t: &[u8], i: usize, mode: u8)
+        requires !ends(t, i, mode), step(t, i, mode) > 0, i < t.len(), mode < 3,
+        ensures rest_is(t, i, mode),
+    {}
+
+    #[summary("From `i` to the end of its word every byte `stands`")]
+    spec fn safe(v: &[u8], i: usize, mode: u8) -> bool
+        decreases v.len() - i,
+    {
+        i >= v.len() || ends(v, i, mode) || stands(v, i, mode) && step(v, i, mode) > 0 && i + step(v, i, mode) <= v.len() && safe(v, i + step(v, i, mode), turn(v, i, mode))
+    }
+
+    #[uses(ends, mode_at, safe, same_step, turn)]
+    proof fn safe_more(w: &[u8], v: &[u8], i: usize, mode: u8, last: u8)
+        requires begins(w, v), i <= v.len(), mode < 3, mode_at(v, i, mode) == last, last < 3, v.len() < w.len(), step(w, v.len(), last) > 0, v.len() + step(w, v.len(), last) == w.len(), safe(v, i, mode), stands(w, v.len(), last),
+        ensures safe(w, i, mode),
+        decreases v.len() - i,
+    {
+        if i < v.len() {
+            safe_more(w, v, i + step(v, i, mode), turn(v, i, mode), last);
+            step_same(w, v, i, mode);
+            stands_same(w, v, i, mode);
+        }
+    }
+
+    #[uses(begins, blank, ends, safe, same_step, turn, word_end)]
+    proof fn safe_stays(w: &[u8], v: &[u8], i: usize, mode: u8)
+        requires begins(w, v), v.len() < w.len(), blank(w[v.len()]), i <= v.len(), mode < 3, word_end(v, i, mode) <= v.len(), safe(v, i, mode),
+        ensures safe(w, i, mode),
+        decreases v.len() - i,
+    {
+        if i < v.len() && !ends(v, i, mode) {
+            safe_stays(w, v, i + step(v, i, mode), turn(v, i, mode));
+            step_same(w, v, i, mode);
+            stands_same(w, v, i, mode);
+        }
+    }
+
+    #[summary("`a` and `b` are the same bytes")]
+    spec fn same(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && (forall|k: usize| k < b.len() ==> #[trigger] a[k] == b[k])
+    }
+
+    #[uses(all_end, blank, count, skip, start, starts_same)]
+    proof fn same_from(v: &[u8], i: usize)
+        requires i < v.len(), v[i] == 32,
+        ensures starts_same(v, i),
+    {
+        skip_on(v, i + 1, false);
+    }
+
+    #[summary("Word `n` of `a` is word `n` of `b`")]
+    spec fn same_nth(a: &[Vec<u8>], b: &[Vec<u8>], n: usize) -> bool {
+        a[n].len() == b[n].len() && (forall|k: usize| k < a[n].len() ==> #[trigger] a[n][k] == b[n][k])
+    }
+
+    #[summary("The step at `i` is the same in both")]
+    spec fn same_step(w: &[u8], v: &[u8], i: usize, mode: u8) -> bool {
+        ends(w, i, mode) == ends(v, i, mode) && step(w, i, mode) == step(v, i, mode) && turn(w, i, mode) == turn(v, i, mode) && gives(w, i, mode) == gives(v, i, mode) && 0 <= gives(v, i, mode) && (forall|k: usize| k < 2 ==> #[trigger] given(w, i, mode, k) == given(v, i, mode, k)) && gives(v, i, mode) <= 2
+    }
+
+    spec fn same_word(w: &[u8], v: &[u8], i: usize, mode: u8) -> bool {
+        0 <= word_len(v, i, mode) && word_len(w, i, mode) == word_len(v, i, mode) && (forall|k: usize| k < word_len(v, i, mode) ==> #[trigger] word_at(w, i, mode, k) == word_at(v, i, mode, k))
+    }
+
+    #[summary("`a` and `b` are the same words")]
+    spec fn same_words(a: &[Vec<u8>], b: &[Vec<u8>]) -> bool {
+        a.len() == b.len() && (forall|n: usize| n < a.len() ==> #[trigger] same_nth(a, b, n))
+    }
+
+    #[summary("A byte that may stand in single quotes: not `'`, nor `^` (Bash) nor a backslash (Fish)")]
+    spec fn single_ok(c: u8) -> bool {
+        c != 39 && c != 94 && c != 92
+    }
+
+    #[summary("Where the next word from `i` on begins, past white space and comments (`#` to the end of the line; `inside` one or not); the end of the text when there is none")]
+    spec fn skip(t: &[u8], i: usize, inside: bool) -> usize
+        decreases t.len() - i,
+    {
+        if i >= t.len() {
+            t.len()
+        } else if inside {
+            skip(t, i + 1, t[i] != 10)
+        } else if blank(t[i]) || t[i] == 35 {
+            skip(t, i + 1, t[i] == 35)
+        } else {
+            i
+        }
+    }
+
+    #[uses(skip)]
+    proof fn skip_on(t: &[u8], i: usize, inside: bool)
+        requires i <= t.len(),
+        ensures i <= skip(t, i, inside), skip(t, i, inside) <= t.len(),
+        decreases t.len() - i,
+    {
+        if i < t.len() {
+            if inside {
+                skip_on(t, i + 1, t[i] != 10);
+            } else if blank(t[i]) || t[i] == 35 {
+                skip_on(t, i + 1, t[i] == 35);
+            }
+        }
+    }
+
+    #[summary("`v` and then the word from `i` on is the word from `a` on")]
+    spec fn so_far(v: &[u8], t: &[u8], a: usize, i: usize, mode: u8) -> bool {
+        word_end(t, a, 0) == word_end(t, i, mode) && word_len(t, a, 0) == v.len() + word_len(t, i, mode) && (forall|k: usize| k < v.len() ==> #[trigger] v[k] == word_at(t, a, 0, k)) && (forall|k: usize| v.len() <= k ==> #[trigger] word_at(t, a, 0, k) == word_at(t, i, mode, k - v.len()))
+    }
+
+    #[uses(gives, grown, rest_is, so_far, step, turn, word_at, word_end, word_len)]
+    proof fn so_next(w: &[u8], v: &[u8], t: &[u8], a: usize, i: usize, mode: u8)
+        requires so_far(v, t, a, i, mode), grown(w, v, t, i, mode), !ends(t, i, mode), step(t, i, mode) > 0, i < t.len(), mode < 3,
+        ensures so_far(w, t, a, i + step(t, i, mode), turn(t, i, mode)),
+    {
+        rest_next(t, i, mode);
+        assert(0 <= gives(t, i, mode));
+        assert(w.len() == v.len() + gives(t, i, mode));
+        assert(forall|k: usize| w.len() <= k ==> #[trigger] word_at(t, a, 0, k) == word_at(t, i, mode, k - v.len()));
+        assert(forall|k: usize| w.len() <= k ==> #[trigger] word_at(t, a, 0, k) == word_at(t, i + step(t, i, mode), turn(t, i, mode), k - v.len() - gives(t, i, mode)));
+        assert(forall|k: usize| w.len() <= k ==> #[trigger] word_at(t, a, 0, k) == word_at(t, i + step(t, i, mode), turn(t, i, mode), k - w.len()));
+        assert(word_len(t, a, 0) == w.len() + word_len(t, i + step(t, i, mode), turn(t, i, mode)));
+        assert(forall|k: usize| k < w.len() ==> #[trigger] w[k] == word_at(t, a, 0, k));
+    }
+
+    #[summary("Inside double quotes a backslash quotes only these")]
+    spec fn special(b: u8) -> bool {
+        b == 36 || b == 96 || b == 34 || b == 92
+    }
+
+    #[summary("The words of `t` as the POSIX shell splits them, none when `t` ends inside quotes or after a backslash (`shlex::split`)")]
+    #[effects(alloc)]
+    #[uses(all_end, are_words, count, later, nth_is, read_word, split_as, start, words_to)]
+    fn split(t: &[u8]) -> (r: Option<Vec<Vec<u8>>>)
+        requires t.len() < 1152921504606846975,
+        ensures split_as(&r, t),
+    {
+        let mut v: Vec<Vec<u8>> = Vec::new();
+        let mut i: usize = 0;
+        let mut a: usize = next_word(t, 0);
+        while a < t.len()
+            invariant i <= a, a <= t.len(), a == skip(t, i, false), a < t.len() ==> !blank(t[a]), words_to(v.as_slice(), t, i), v.len() <= i,
+            decreases t.len() - i,
+        {
+            match word(t, a) {
+                None => { return None; },
+                Some(w) => { let e: usize = w.end; keep(t, &mut v, w.bytes, i, a, e); i = e; },
+            }
+            a = next_word(t, i);
+        }
+        Some(v)
+    }
+
+    spec fn split_as(r: &Option<Vec<Vec<u8>>>, t: &[u8]) -> bool {
+        match r {
+            None => !all_end(t, 0),
+            Some(v) => all_end(t, 0) && are_words(v.as_slice(), t),
+        }
+    }
+
+    #[summary("The byte at `i` stands where the origin's rules let it (a shell takes it as itself): outside quotes only `bare` bytes stand (or quotes open), in double quotes a backslash stands only before `\"` or a backslash and the bytes that are not `double_ok` never do, in single quotes `^` stands only right after the opening quote")]
+    spec fn stands(v: &[u8], i: usize, mode: u8) -> bool {
+        if mode == 0 {
+            bare(v[i]) || v[i] == 34 || v[i] == 39
+        } else if mode == 1 {
+            if v[i] == 92 {
+                i + 1 < v.len() && (v[i + 1] == 34 || v[i + 1] == 92)
+            } else {
+                double_ok(v[i])
+            }
+        } else {
+            v[i] == 39 || single_ok(v[i]) || v[i] == 94 && i > 0 && v[i - 1] == 39
+        }
+    }
+
+    #[uses(begins, stands, step)]
+    proof fn stands_same(w: &[u8], v: &[u8], i: usize, mode: u8)
+        requires begins(w, v), i < v.len(), mode < 3, step(v, i, mode) > 0, i + step(v, i, mode) <= v.len(),
+        ensures stands(w, i, mode) == stands(v, i, mode),
+    {}
+
+    #[summary("Where word `n` from `i` on begins")]
+    spec fn start(t: &[u8], i: usize, n: usize) -> usize
+        decreases t.len() - i,
+    {
+        let a: usize = skip(t, i, false);
+        if a < i || a >= t.len() || word_end(t, a, 0) <= a || word_end(t, a, 0) > t.len() || n == 0 {
+            a
+        } else {
+            start(t, word_end(t, a, 0), n - 1)
+        }
+    }
+
+    #[summary("One space before changes nothing")]
+    spec fn starts_same(v: &[u8], i: usize) -> bool {
+        all_end(v, i) == all_end(v, i + 1) && count(v, i) == count(v, i + 1) && (forall|k: usize| k < v.len() ==> #[trigger] start(v, i, k) == start(v, i + 1, k))
+    }
+
+    #[summary("How many bytes of the text the step at `i` reads: a backslash with the byte after it, or one byte; 0 when the text ends inside quotes or after a backslash")]
+    spec fn step(t: &[u8], i: usize, mode: u8) -> usize {
+        if i >= t.len() {
+            0
+        } else if mode != 2 && t[i] == 92 {
+            if i + 1 < t.len() {
+                2
+            } else {
+                0
+            }
+        } else {
+            1
+        }
+    }
+
+    #[uses(begins, blank, ends, given, gives, same_step, special, step, turn)]
+    proof fn step_same(w: &[u8], v: &[u8], i: usize, mode: u8)
+        requires begins(w, v), i < v.len(), mode < 3, step(v, i, mode) > 0,
+        ensures same_step(w, v, i, mode),
+    {}
+
+    #[summary("Inside which quotes the text is after the step at `i`")]
+    spec fn turn(t: &[u8], i: usize, mode: u8) -> u8 {
+        if mode == 0 && t[i] == 34 {
+            1
+        } else if mode == 0 && t[i] == 39 {
+            2
+        } else if mode == 1 && t[i] == 34 || mode == 2 && t[i] == 39 {
+            0
+        } else {
+            mode
+        }
+    }
+
+    spec fn way_ok(c: u8, way: u8, first: bool) -> bool {
+        if way == 0 {
+            bare(c)
+        } else if way == 2 {
+            single_ok(c) || first && c == 94
+        } else {
+            double_ok(c)
+        }
+    }
+
+    #[summary("The word that begins at `a`, none when the text ends inside quotes or after a backslash")]
+    #[effects(alloc)]
+    #[uses(blank, ends, is_word, later, read_word, so_far, step, turn, word_at, word_end, word_len)]
+    fn word(t: &[u8], a: usize) -> (r: Option<Word>)
+        requires a < t.len() && t.len() < 1152921504606846975 && !blank(t[a]),
+        ensures read_word(&r, t, a), later(&r, a),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let mut i: usize = a;
+        let mut mode: u8 = 0;
+        while i < t.len() && !(mode == 0 && (t[i] == b' ' || t[i] == b'\t' || t[i] == b'\n'))
+            invariant i <= t.len(), mode < 3, so_far(v.as_slice(), t, a, i, mode), v.len() <= i, a < i || a == i && mode == 0,
+            decreases t.len() - i,
+        {
+            let b: u8 = t[i];
+            if mode != 2 && b == b'\\' {
+                if i + 1 >= t.len() {
+                    return None;
+                }
+                feed(t, a, &mut v, i, mode);
+                i = i + 2;
+            } else {
+                feed(t, a, &mut v, i, mode);
+                if mode == 0 && b == b'"' {
+                    mode = 1;
+                } else if mode == 0 && b == b'\'' {
+                    mode = 2;
+                } else if mode == 1 && b == b'"' || mode == 2 && b == b'\'' {
+                    mode = 0;
+                }
+                i = i + 1;
+            }
+        }
+        if mode != 0 {
+            return None;
+        }
+        Some(Word { bytes: v, end: i })
+    }
+
+    #[summary("Byte `k` of the word from `i` on")]
+    spec fn word_at(t: &[u8], i: usize, mode: u8, k: usize) -> u8
+        decreases t.len() - i,
+    {
+        if ends(t, i, mode) || i >= t.len() || step(t, i, mode) < 1 || i + step(t, i, mode) > t.len() {
+            0
+        } else if k < gives(t, i, mode) {
+            given(t, i, mode, k)
+        } else {
+            word_at(t, i + step(t, i, mode), turn(t, i, mode), k - gives(t, i, mode))
+        }
+    }
+
+    #[summary("Where the word being read at `i` ends, past the text when it does not")]
+    spec fn word_end(t: &[u8], i: usize, mode: u8) -> usize
+        decreases t.len() - i,
+    {
+        if ends(t, i, mode) {
+            i
+        } else if i >= t.len() || step(t, i, mode) < 1 || i + step(t, i, mode) > t.len() {
+            t.len() + 1
+        } else {
+            word_end(t, i + step(t, i, mode), turn(t, i, mode))
+        }
+    }
+
+    #[summary("How many bytes the word has from `i` on")]
+    spec fn word_len(t: &[u8], i: usize, mode: u8) -> usize
+        decreases t.len() - i,
+    {
+        if ends(t, i, mode) || i >= t.len() || step(t, i, mode) < 1 || i + step(t, i, mode) > t.len() {
+            0
+        } else {
+            gives(t, i, mode) + word_len(t, i + step(t, i, mode), turn(t, i, mode))
+        }
+    }
+
+    #[uses(first_is, rest_is, same_step, same_word)]
+    proof fn word_on(w: &[u8], v: &[u8], i: usize, mode: u8, j: usize, next: u8)
+        requires same_word(w, v, j, next), same_step(w, v, i, mode), first_is(w, i, mode), first_is(v, i, mode), rest_is(w, i, mode), rest_is(v, i, mode), j == i + step(v, i, mode), next == turn(v, i, mode),
+        ensures same_word(w, v, i, mode),
+    {}
+
+    spec fn words_from(ws: &[Vec<u8>], v: &[u8], i: usize, m: usize, n: usize) -> bool {
+        all_end(v, i) && count(v, i) == n - m && (forall|k: usize| k < n - m ==> #[trigger] from_is(ws, v, i, m, k))
+    }
+
+    #[uses(is_kept, is_word, nth_is, nth_same, same)]
+    proof fn words_kept(w: &[Vec<u8>], v: &[Vec<u8>], t: &[u8], m: usize)
+        requires m <= w.len(), m <= v.len(),
+        ensures is_kept(w, v, t, m),
+    {}
+
+    #[uses(all_end, count, is_kept, nth_is, one_more, others_are, words_to)]
+    proof fn words_next(w: &[Vec<u8>], v: &[Vec<u8>], t: &[u8], i: usize, a: usize, e: usize)
+        requires words_to(v, t, i), one_more(w, v), a == skip(t, i, false), i <= a, a < t.len(), e == word_end(t, a, 0), a < e, e <= t.len(), is_word(w[v.len()].as_slice(), t, a),
+        ensures words_to(w, t, e),
+    {
+        others(t, i, a, e);
+        words_kept(w, v, t, v.len());
+        assert(start(t, 0, v.len()) == a);
+        assert(forall|n: usize| w.len() <= n ==> #[trigger] start(t, 0, n) == start(t, i, n - v.len()));
+        assert(forall|n: usize| w.len() <= n ==> #[trigger] start(t, 0, n) == start(t, e, n - v.len() - 1));
+    }
+
+    #[summary("`v` holds the words up to `i`, and the words from `i` on are the others")]
+    spec fn words_to(v: &[Vec<u8>], t: &[u8], i: usize) -> bool {
+        all_end(t, 0) == all_end(t, i) && count(t, 0) == v.len() + count(t, i) && (forall|n: usize| n < v.len() ==> #[trigger] nth_is(v, t, n)) && (forall|n: usize| v.len() <= n ==> #[trigger] start(t, 0, n) == start(t, i, n - v.len()))
+    }
+
+    #[summary("Writes the byte `s[j]` after a backslash, inside double quotes")]
+    #[effects(alloc)]
+    #[uses(begins)]
+    fn write_escaped(v: &mut Vec<u8>, a: usize, s: &[u8], j: usize) -> ()
+        requires quoted_to(v.as_slice(), a, s, j, 1), j < s.len(), s[j] == 34 || s[j] == 92,
+        ensures quoted_to(v.as_slice(), a, s, j + 1, 1), v.len() == old(v).len() + 2, begins(v.as_slice(), old(v).as_slice()),
+    {
+        v.push(b'\\');
+        v.push(s[j]);
+        proof {
+            put_escaped(v.as_slice(), old(v).as_slice(), a, s, j);
+        }
+    }
+
+    #[summary("Writes a space and word `n` after the words before it")]
+    #[effects(alloc)]
+    #[uses(begins, quoted_nth)]
+    fn write_next(v: &mut Vec<u8>, ws: &[Vec<u8>], n: usize) -> ()
+        requires n < ws.len(), n == 0 ==> v.len() == 0, n > 0 ==> line(v.as_slice(), ws, 0, 0, n),
+        ensures line(v.as_slice(), ws, 0, 0, n + 1),
+    {
+        if n > 0 {
+            v.push(b' ');
+        }
+        write_word(v, ws[n].as_slice());
+        proof {
+            line_one(v.as_slice(), ws, if n > 0 { old(v).len() + 1 } else { 0 }, n);
+            if n > 0 {
+                line_more(v.as_slice(), old(v).as_slice(), ws, 0, 0, n);
+            }
+        }
+    }
+
+    #[summary("Writes the bytes `i..e` of `s` in the quotes `way`")]
+    #[effects(alloc)]
+    #[uses(bare, begins, blank, double_ok, fits_way, may, single_ok, way_ok)]
+    fn write_piece(v: &mut Vec<u8>, a: usize, s: &[u8], i: usize, e: usize, way: u8) -> ()
+        requires quoted_to(v.as_slice(), a, s, i, 0), i < e, e <= s.len(), way < 3, fits_way(s, i, e, way),
+        ensures quoted_to(v.as_slice(), a, s, e, 0), v.len() > a, begins(v.as_slice(), old(v).as_slice()),
+    {
+        if way != 0 {
+            write_quote(v, a, s, i, 0, way);
+        }
+        let mut j: usize = i;
+        while j < e
+            invariant i <= j, j <= e, begins(v.as_slice(), old(v).as_slice()), quoted_to(v.as_slice(), a, s, j, way), v.len() > a || j == i && way == 0, a <= v.len(), way == 2 && j == i ==> v.len() > 0 && v[v.len() - 1] == 39,
+            decreases e - j,
+        {
+            let c: u8 = s[j];
+            if way == 1 && (c == b'$' || c == b'`' || c == b'"' || c == b'\\') {
+                write_escaped(v, a, s, j);
+            } else {
+                write_plain(v, a, s, j, way);
+            }
+            j = j + 1;
+        }
+        if way != 0 {
+            write_quote(v, a, s, e, way, 0);
+        }
+    }
+
+    #[summary("Writes the byte `s[j]` as it is")]
+    #[effects(alloc)]
+    #[uses(begins, pushed)]
+    fn write_plain(v: &mut Vec<u8>, a: usize, s: &[u8], j: usize, mode: u8) -> ()
+        requires quoted_to(v.as_slice(), a, s, j, mode), mode < 3, j < s.len(), may(v.as_slice(), s[j], mode), v.len() == a ==> mode == 0,
+        ensures quoted_to(v.as_slice(), a, s, j + 1, mode), v.len() == old(v).len() + 1, begins(v.as_slice(), old(v).as_slice()),
+    {
+        v.push(s[j]);
+        proof {
+            put_plain(v.as_slice(), old(v).as_slice(), a, s, j, mode);
+        }
+    }
+
+    #[summary("Opens (`next` 1 or 2) or closes (`next` 0) quotes")]
+    #[effects(alloc)]
+    #[uses(begins, pushed)]
+    fn write_quote(v: &mut Vec<u8>, a: usize, s: &[u8], j: usize, mode: u8, next: u8) -> ()
+        requires quoted_to(v.as_slice(), a, s, j, mode), mode == 0 && (next == 1 || next == 2) || next == 0 && (mode == 1 || mode == 2),
+        ensures quoted_to(v.as_slice(), a, s, j, next), next == 2 ==> v[v.len() - 1] == 39, v.len() == old(v).len() + 1, begins(v.as_slice(), old(v).as_slice()),
+    {
+        if mode == 1 || next == 1 {
+            v.push(b'"');
+        } else {
+            v.push(b'\'');
+        }
+        proof {
+            put_quote(v.as_slice(), old(v).as_slice(), a, s, j, mode, next);
+        }
+    }
+
+    #[summary("Writes `s` as one word of a shell line")]
+    #[effects(alloc)]
+    #[uses(begins, mode_at, quoted_to, safe, word_len)]
+    fn write_word(v: &mut Vec<u8>, s: &[u8]) -> ()
+        ensures quoted_to(v.as_slice(), old(v).len(), s, s.len(), 0), v.len() > old(v).len(), begins(v.as_slice(), old(v).as_slice()),
+    {
+        let a: usize = v.len();
+        if s.len() == 0 {
+            write_quote(v, a, s, 0, 0, 2);
+            write_quote(v, a, s, 0, 2, 0);
+            return ();
+        }
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant i <= s.len(), begins(v.as_slice(), old(v).as_slice()), quoted_to(v.as_slice(), a, s, i, 0), i > 0 ==> v.len() > a,
+            decreases s.len() - i,
+        {
+            let p: Piece = piece(s, i);
+            write_piece(v, a, s, i, p.end, p.way);
+            i = p.end;
+        }
+    }
+}

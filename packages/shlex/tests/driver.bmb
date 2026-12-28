@@ -1,0 +1,81 @@
+#[summary("Test driver of the shlex package. The first argument is the operation. split splits standard input and writes ok or err, then each word as its length on a line and then by its bytes and a newline; quote and quote_nul write one word quoted (the second lets the byte 0 through); join and join_nul read words that each end in the byte 255 and write them as one line; back joins such words, splits the line and writes the words as split does. A word that may not be quoted writes nul. A bad command line exits with 2")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        if args.len() < 2 {
+            usage();
+        }
+        let mut input: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut input) {
+            Ok(n) => {},
+            Err(e) => usage(),
+        }
+        if input.len() > 1000000000000000 {
+            usage();
+        }
+        let op: String = args[1].clone();
+        if op == "split" {
+            print_split(input.as_slice());
+        } else if op == "quote" {
+            print_line(shlex::quote(input.as_slice(), false));
+        } else if op == "quote_nul" {
+            print_line(shlex::quote(input.as_slice(), true));
+        } else {
+            let ws: Vec<Vec<u8>> = words_of(input.as_slice());
+            if op == "join" {
+                print_line(shlex::join(ws.as_slice(), false));
+            } else if op == "join_nul" {
+                print_line(shlex::join(ws.as_slice(), true));
+            } else if op == "back" {
+                match shlex::join(ws.as_slice(), true) {
+                    Ok(q) => { if q.len() > 1000000000000000000 { usage(); } print_split(q.as_slice()); },
+                    Err(x) => print_str("nul"),
+                }
+            } else {
+                usage();
+            }
+        }
+    }
+
+    #[effects(io)]
+    fn print_line(r: Result<Vec<u8>, shlex::QuoteError>) -> () {
+        match r {
+            Ok(q) => print_bytes(q.as_slice()),
+            Err(e) => print_str("nul"),
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn print_split(t: &[u8]) -> ()
+        requires t.len() <= 1000000000000000000,
+    {
+        match shlex::split(t) {
+            None => print_str("err"),
+            Some(ws) => { print_str("ok\n"); for i in 0..ws.len() { print_i64(ws[i].len() as i64); print_bytes(ws[i].as_slice()); print_str("\n"); } },
+        }
+    }
+
+    #[effects(io)]
+    fn usage() -> ()
+        ensures false,
+    {
+        eprint_str("usage: driver split|quote|quote_nul|join|join_nul|back < input\n");
+        std::process::exit(2);
+    }
+
+    #[effects(alloc)]
+    fn words_of(t: &[u8]) -> Vec<Vec<u8>> {
+        let mut ws: Vec<Vec<u8>> = Vec::new();
+        let mut w: Vec<u8> = Vec::new();
+        for i in 0..t.len() {
+            if t[i] == 255 {
+                ws.push(w);
+                w = Vec::new();
+            } else {
+                w.push(t[i]);
+            }
+        }
+        ws
+    }
+}
