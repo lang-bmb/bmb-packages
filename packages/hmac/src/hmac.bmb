@@ -76,13 +76,20 @@ mod hmac {
         key.len() < 2305843009213693952 && msg.len() < 2305843009213693888
     }
 
-    #[summary("HMAC-SHA256 of msg under key: the tag of mac_traced, whose contract states that it is HMAC as RFC 2104 defines it")]
+    #[summary("HMAC-SHA256 of msg under key: the tag of mac_traced, which is HMAC as RFC 2104 defines it")]
     #[effects(alloc)]
-    fn mac(key: &[u8], msg: &[u8]) -> [u8; 32]
+    #[uses(mac_is)]
+    fn mac(key: &[u8], msg: &[u8]) -> (r: [u8; 32])
         requires lengths_ok(key, msg),
+        ensures mac_is(key, msg, &r),
     {
         let t: Trace = mac_traced(key, msg);
         t.tag
+    }
+
+    #[summary("r is the HMAC-SHA256 of msg under key: the last of the values mac_traced gives, each of which is_hmac ties to the one before")]
+    spec fn mac_is(key: &[u8], msg: &[u8], r: &[u8]) -> bool {
+        traced(key, msg, mac_traced(key, msg)) && r.len() == 32 && (forall|i: usize| i < 32 ==> #[trigger] r[i] == mac_traced(key, msg).tag[i])
     }
 
     #[summary("HMAC-SHA256 of msg under key with every intermediate value: the result's tag is HMAC as RFC 2104 defines it, in terms of the SHA-256 specification std::sha256::hashed")]

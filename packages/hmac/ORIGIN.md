@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `get_der_key` (key padded with zeros, or hashed and padded when longer than the block) | `key_hash(key)`, then `key_block(key, kh)` | exact: `key_block_of(key, &kh, &kb)`, with `std::sha256::hashed(key, &kh)` for a key longer than 64 bytes |
 | the `IPAD`/`OPAD` blocks and the inner and outer updates | `pad_input(kb, pad, data)` | exact: the 64 bytes `kb ^ pad`, then `data` |
-| `Hmac::<Sha256>::new_from_slice(key)`, `update(msg)`, `finalize()` | `mac_traced(key, msg) -> Trace`, the tag with every intermediate value; `mac(key, msg) -> [u8; 32]`, its tag alone | `mac_traced`: `traced(key, msg, t)`, the tag is HMAC-SHA256 (below). `mac`: the input lengths only |
+| `Hmac::<Sha256>::new_from_slice(key)`, `update(msg)`, `finalize()` | `mac_traced(key, msg) -> Trace`, the tag with every intermediate value; `mac(key, msg) -> [u8; 32]`, its tag alone | `mac_traced`: `traced(key, msg, t)`, the tag is HMAC-SHA256 (below). `mac`: `mac_is(key, msg, &r)`, the same of its tag (below) |
 | `Mac::verify_slice(tag)` | `verify_slice(expected, tag)` | exact: a 32-byte tag equal to `expected` |
 | `Mac::verify_truncated_left(tag)` | `verify_truncated_left(expected, tag)` | exact: 1 to 32 bytes equal to the left of `expected` |
 
@@ -38,7 +38,7 @@ is_hmac(key, msg, kh, kb, inner, ih, outer, tag) =
 
 `mac_traced` returns the six values in a struct, `Trace { kh, kb, inner, ih, outer, tag }`, and ensures `traced(key, msg, t)`, which is `is_hmac` of the fields. So its contract says that `t.tag` is HMAC-SHA256(key, msg) as RFC 2104 defines it, in terms of the SHA-256 specification of the standard library.
 
-- `mac` calls `mac_traced` and returns the tag. Its contract cannot say the same, because the other five values are not in its result: a contract has no "there exist". A caller that needs the statement calls `mac_traced`.
+- `mac` calls `mac_traced` and returns the tag. The other five values are not in its result, and a contract cannot say that some exist (a quantifier ranges over integers only). It names them instead: a specification may call `mac_traced`, and the call stands for its result. So `mac` ensures `mac_is(key, msg, &r)`: `r` is the tag of `mac_traced(key, msg)`, and `traced` holds of that value.
 - `kh`, `kb` and `inner` hold the key's material; a caller that keeps a `Trace` keeps the key.
 - A field array cannot be passed to a `spec fn` as a slice (`&t.tag`: E0409, "expected `&[u8]` of a variable"). `traced` therefore passes the fields by value to `traced_as`, whose parameters are variables and can be. The first version of this port did not find this and kept the statement in `mac`'s body.
 
