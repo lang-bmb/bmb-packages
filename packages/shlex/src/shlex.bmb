@@ -235,6 +235,11 @@ mod shlex {
         ensures holds_at(ws, m, w, a),
     {}
 
+    #[summary("Whether the byte at `i` stands for itself and leaves the quotes as they are")]
+    spec fn itself(t: &[u8], i: usize, mode: u8) -> bool {
+        i < t.len() && !ends(t, i, mode) && (mode == 2 && t[i] != 39 || mode == 1 && t[i] != 34 && t[i] != 92 || mode == 0 && t[i] != 34 && t[i] != 39 && t[i] != 92)
+    }
+
     #[summary("The words `ws` as one shell line (`shlex::try_join`; `allow` lets the byte 0 through)")]
     #[effects(alloc)]
     #[uses(joined_as, nul_at, nul_in)]
@@ -344,6 +349,11 @@ mod shlex {
         assert(forall|k: usize| 1 <= k && k < n - m ==> from_is(ws, v, word_end(v, i, 0) + 1, m + 1, k - 1) ==> #[trigger] from_is(ws, v, i, m, k));
     }
 
+    #[summary("`w` is `v` with the bytes `i..j` of `t` after it")]
+    spec fn longer(w: &[u8], v: &[u8], t: &[u8], i: usize, j: usize) -> bool {
+        w.len() == v.len() + (j - i) && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k]) && (forall|k: usize| v.len() <= k && k < w.len() ==> #[trigger] w[k] == t[i + (k - v.len())])
+    }
+
     #[summary("The byte `b` may follow `v` inside quotes `mode` as itself")]
     spec fn may(v: &[u8], b: u8, mode: u8) -> bool {
         if mode == 0 {
@@ -429,6 +439,12 @@ mod shlex {
         assert(forall|n: usize| n < a.len() ==> nth_is(a, t, n) && nth_is(b, t, n) ==> #[trigger] same_nth(a, b, n));
     }
 
+    #[uses(blank, ends, given, gives, itself, step, turn)]
+    proof fn one_self(t: &[u8], i: usize, mode: u8)
+        requires itself(t, i, mode), mode < 3,
+        ensures i < t.len(), !ends(t, i, mode), step(t, i, mode) == 1, gives(t, i, mode) == 1, turn(t, i, mode) == mode, given(t, i, mode, 0) == t[i],
+    {}
+
     #[uses(adds, begins, blank, ends, given, gives, mode_at, special, step, turn, word_at, word_len)]
     proof fn one_step(w: &[u8], v: &[u8], i: usize, mode: u8, last: u8)
         requires begins(w, v), i <= v.len(), mode < 3, mode_at(v, i, mode) == last, last < 3, v.len() < w.len(), !ends(w, v.len(), last), v.len() + step(w, v.len(), last) == w.len(),
@@ -455,6 +471,28 @@ mod shlex {
     #[summary("After the word at `a` come the words from `e`, its end, on")]
     spec fn others_are(t: &[u8], i: usize, e: usize) -> bool {
         forall|n: usize| 1 <= n ==> #[trigger] start(t, i, n) == start(t, e, n - 1)
+    }
+
+    #[summary("What reading over `i..j` leaves to read: the bytes themselves, then the rest from `j`")]
+    spec fn over(t: &[u8], i: usize, j: usize, mode: u8) -> bool {
+        word_end(t, i, mode) == word_end(t, j, mode) && word_len(t, i, mode) == j - i + word_len(t, j, mode) && (forall|k: usize| k < j - i ==> #[trigger] word_at(t, i, mode, k) == t[i + k]) && (forall|k: usize| j - i <= k ==> #[trigger] word_at(t, i, mode, k) == word_at(t, j, mode, k - (j - i)))
+    }
+
+    #[summary("Bytes that stand for themselves are read one after another")]
+    #[uses(over, rest_is, selves, word_at, word_end, word_len)]
+    proof fn over_selves(t: &[u8], i: usize, j: usize, mode: u8)
+        requires selves(t, i, j, mode), mode < 3,
+        ensures over(t, i, j, mode),
+        decreases j - i,
+    {
+        if i < j {
+            assert(itself(t, i, mode));
+            one_self(t, i, mode);
+            rest_next(t, i, mode);
+            over_selves(t, i + 1, j, mode);
+            assert(word_at(t, i, mode, 0) == t[i]);
+            assert(forall|k: usize| 1 <= k ==> #[trigger] word_at(t, i, mode, k) == word_at(t, i + 1, mode, k - 1));
+        }
     }
 
     #[summary("The next piece of `s` from `a` on and how to quote it (`quoting_strategy`): `^` stands only first in single quotes")]
@@ -618,6 +656,28 @@ mod shlex {
         ensures rest_is(t, i, mode),
     {}
 
+    #[summary("Takes the bytes from `i` on that stand for themselves into the word, all at once; gives the position after them")]
+    #[effects(alloc)]
+    #[uses(blank, ends, itself, longer, selves)]
+    fn run(t: &[u8], a: usize, v: &mut Vec<u8>, i: usize, mode: u8) -> (r: usize)
+        requires i <= t.len(), mode < 3, so_far(v.as_slice(), t, a, i, mode), v.len() <= i, t.len() < 1152921504606846975,
+        ensures so_far(v.as_slice(), t, a, r, mode), v.len() <= r, i <= r, r <= t.len(),
+    {
+        let mut j: usize = i;
+        while j < t.len() && t[j] != b'\'' && (mode == 2 || t[j] != b'"' && t[j] != b'\\') && (mode != 0 || t[j] != b' ' && t[j] != b'\t' && t[j] != b'\n')
+            invariant selves(t, i, j, mode),
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        v.extend_from_slice(&t[i..j]);
+        proof {
+            over_selves(t, i, j, mode);
+            so_over(v.as_slice(), old(v).as_slice(), t, a, i, j, mode);
+        }
+        j
+    }
+
     #[summary("From `i` to the end of its word every byte `stands`")]
     spec fn safe(v: &[u8], i: usize, mode: u8) -> bool
         decreases v.len() - i,
@@ -683,6 +743,11 @@ mod shlex {
         a.len() == b.len() && (forall|n: usize| n < a.len() ==> #[trigger] same_nth(a, b, n))
     }
 
+    #[summary("The bytes `i..j` all stand for themselves")]
+    spec fn selves(t: &[u8], i: usize, j: usize, mode: u8) -> bool {
+        i <= j && j <= t.len() && (forall|k: usize| i <= k && k < j ==> #[trigger] itself(t, k, mode))
+    }
+
     #[summary("A byte that may stand in single quotes: not `'`, nor `^` (Bash) nor a backslash (Fish)")]
     spec fn single_ok(c: u8) -> bool {
         c != 39 && c != 94 && c != 92
@@ -737,6 +802,12 @@ mod shlex {
         assert(word_len(t, a, 0) == w.len() + word_len(t, i + step(t, i, mode), turn(t, i, mode)));
         assert(forall|k: usize| k < w.len() ==> #[trigger] w[k] == word_at(t, a, 0, k));
     }
+
+    #[uses(longer, over, so_far)]
+    proof fn so_over(w: &[u8], v: &[u8], t: &[u8], a: usize, i: usize, j: usize, mode: u8)
+        requires so_far(v, t, a, i, mode), longer(w, v, t, i, j), over(t, i, j, mode), i <= j,
+        ensures so_far(w, t, a, j, mode),
+    {}
 
     #[summary("Inside double quotes a backslash quotes only these")]
     spec fn special(b: u8) -> bool {
@@ -870,7 +941,10 @@ mod shlex {
             decreases t.len() - i,
         {
             let b: u8 = t[i];
-            if mode != 2 && b == b'\\' {
+            let j: usize = run(t, a, &mut v, i, mode);
+            if j > i {
+                i = j;
+            } else if mode != 2 && b == b'\\' {
                 if i + 1 >= t.len() {
                     return None;
                 }
