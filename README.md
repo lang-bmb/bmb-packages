@@ -20,6 +20,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`shlex`](packages/shlex) | the Rust crate `shlex` 2.0.1 | splitting a line into words as the POSIX shell does, specified for every text, and quoting words so that they read back and every byte special to a shell is in quotes |
 | [`indexmap`](packages/indexmap) | the Rust crate `indexmap` 2.15.0 | a hash map that keeps its entries in the order they were put in, for numbers and texts as keys; its contracts speak of the entries alone |
 | [`strsim`](packages/strsim) | the Rust crate `strsim` 0.11.1 | how different two texts are: Hamming, Levenshtein and optimal string alignment distances, each proved to be what its recurrence defines |
+| [`tar`](packages/tar) | the Rust crate `tar` 0.4.47 (its reading) | the members of a tar archive in memory, with their GNU and pax long names, proved to be exactly what a specification of the format gives, and whether a name stays inside a directory |
 
 ## Layout of a package
 
