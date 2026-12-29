@@ -54,6 +54,6 @@ The suite is declared in `package.json` and run by `gotgan test` (gotgan's forma
 - **`tests/cases.txt`, 49 cases**, from the origin's tests in `src/lib.rs` and `src/bytes.rs`: `test_split` (21), `test_lineno` (its words), `test_quote` (25), `test_fallible` (2).
 - **`tests/reference.txt`, 2,185 cases**, with the expected values computed by the origin crate itself (`tests/reference/`, a Cargo program depending on `shlex = "=2.0.1"`): every line of up to three bytes over the eight bytes the splitter tells apart, each of the 256 bytes quoted, every pair over thirteen bytes the quoter tells apart, and pseudo-random lines, words and lists of words, each list also joined and split again.
 - The build with the proofs and all 2,234 cases: every one passes.
-- **Mutants:** of the 265 that `bmb mutate` makes, 257 change what the package answers on 4,681 lines, 2,955 words and 784 lists of words, and the proof refuses each of the 257.
+- **Mutants:** of the 300 that `bmb mutate` makes, 283 change what the package answers on 4,681 lines, 2,955 words and 784 lists of words, and the proof refuses each of the 283.
 
-**Proof cost** (Z3 4.15.4): 57 definitions, total rlimit 8,545,692, the largest single query 501,046. `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed; the largest spread is 2.25x.
+**Proof cost** (Z3 4.15.4): 61 definitions, total rlimit 9,161,681, the largest single query 501,046. `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed; the largest spread is 3.31x (`over_selves`).
