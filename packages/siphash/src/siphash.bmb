@@ -442,7 +442,7 @@ mod siphash {
             let mut t: u64 = 0;
             let mut k: usize = 0;
             while i < n
-                invariant i <= n, k + n < i + 8, h.ntail == 0, h.tail == 0, ok(*h), k == 0 ==> t == 0, k > 0 ==> t < pw(k), pushes(*old(h), msg, i) == Hasher { k0: h.k0, k1: h.k1, rounds: h.rounds, wide: h.wide, length: h.length.wrapping_add(k as u64), state: h.state, tail: t, ntail: k },
+                invariant i <= n, k + n < i + 8, k == 0 ==> t == 0, k > 0 ==> t < pw(k), pushes(*old(h), msg, i) == Hasher { k0: h.k0, k1: h.k1, rounds: h.rounds, wide: h.wide, length: h.length.wrapping_add(k as u64), state: h.state, tail: t, ntail: k },
                 decreases n - i,
             {
                 proof {

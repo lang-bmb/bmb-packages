@@ -131,7 +131,7 @@ mod semver {
             return false;
         }
         for k in 0..a.len()
-            invariant a.len() == b.len(), forall|q: usize| q < k ==> #[trigger] a[q] == b[q],
+            invariant forall|q: usize| q < k ==> #[trigger] a[q] == b[q],
         {
             if a[k] != b[k] {
                 return false;
@@ -481,7 +481,7 @@ mod semver {
         let mut i: usize = 0;
         let mut j: usize = 0;
         while i <= a.len()
-            invariant j <= b.len() + 1, build_order(a, b) == bcmp(a, i, b, j),
+            invariant build_order(a, b) == bcmp(a, i, b, j),
             decreases a.len() + 1 - i,
         {
             if j > b.len() {
@@ -549,7 +549,7 @@ mod semver {
         let mut p: usize = i;
         let mut q: usize = j;
         while p < ea && q < eb
-            invariant i <= p, p <= ea, j <= q, q <= eb, p - i == q - j, lex(a, i, ea, b, j, eb) == lex(a, p, ea, b, q, eb),
+            invariant lex(a, i, ea, b, j, eb) == lex(a, p, ea, b, q, eb),
             decreases ea - p,
         {
             if a[p] < b[q] {
@@ -614,7 +614,7 @@ mod semver {
         let mut i: usize = 0;
         let mut j: usize = 0;
         while i <= a.len()
-            invariant j <= b.len() + 1, pre_order(a, b) == pcmp(a, i, b, j),
+            invariant pre_order(a, b) == pcmp(a, i, b, j),
             decreases a.len() + 1 - i,
         {
             if j > b.len() {
@@ -778,7 +778,7 @@ mod semver {
         let mut seg: usize = 0;
         let mut nondigit: bool = false;
         loop
-            invariant a + acc + seg <= s.len(), acc == 0 || acc > 0 && s[a + acc - 1] == 46, run_end(s, a + acc) == run_end(s, a + acc + seg), nondigit == !all_digits(s, a + acc, a + acc + seg), identifiers(s, a, true, pos) == identifiers(s, a + acc, acc == 0, pos),
+            invariant a + acc + seg <= s.len(), run_end(s, a + acc) == run_end(s, a + acc + seg), nondigit == !all_digits(s, a + acc, a + acc + seg), identifiers(s, a, true, pos) == identifiers(s, a + acc, acc == 0, pos),
             decreases s.len() - a - acc - seg,
         {
             let at: usize = a + acc + seg;
@@ -870,7 +870,7 @@ mod semver {
     {
         let mut k: usize = i;
         while k < e
-            invariant i <= k, k <= e, all_digits(s, i, e) == all_digits(s, k, e),
+            invariant all_digits(s, i, e) == all_digits(s, k, e),
             decreases e - k,
         {
             if s[k] < b'0' || s[k] > b'9' {
@@ -1335,7 +1335,7 @@ mod semver {
         let mut cs: Vec<Comparator> = Vec::new();
         let mut t: usize = a;
         loop
-            invariant t <= s.len(), cs.len() < 32, a == spaces_end(s, 0), !wild(s, a), t == comparator_start(s, a, cs.len()), comparators_upto(s, a, cs.as_slice(), cs.len()), requirement(s) == comparators_from(s, t, cs.len()),
+            invariant t <= s.len(), cs.len() < 32, t == comparator_start(s, a, cs.len()), comparators_upto(s, a, cs.as_slice(), cs.len()), requirement(s) == comparators_from(s, t, cs.len()),
             decreases s.len() - t + 1,
         {
             let parsed: Result<Parsed, Error> = comparator_at(s, t);
@@ -1812,7 +1812,7 @@ mod semver {
     {
         let n: usize = r.comparators.len();
         for i in 0..n
-            invariant n == r.comparators.len(), ops_upto(r.comparators.as_slice(), v, i),
+            invariant ops_upto(r.comparators.as_slice(), v, i),
         {
             if !matches_op(&r.comparators[i], v) {
                 return false;
@@ -1822,7 +1822,7 @@ mod semver {
             return true;
         }
         for i in 0..n
-            invariant n == r.comparators.len(), ops_upto(r.comparators.as_slice(), v, n), !some_pre(r.comparators.as_slice(), v, i),
+            invariant !some_pre(r.comparators.as_slice(), v, i),
         {
             if pre_is_compatible(&r.comparators[i], v) {
                 return true;

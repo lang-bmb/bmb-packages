@@ -13,7 +13,7 @@ mod hmac {
         let mut diff: u8 = 0;
         let mut i: usize = 0;
         while i < n
-            invariant i <= n, n <= a.len(), n <= b.len(), (diff == 0) == same_upto(a, b, i),
+            invariant i <= n, (diff == 0) == same_upto(a, b, i),
             decreases n - i,
         {
             assert((diff | a[i] ^ b[i] == 0) == (diff == 0 && a[i] == b[i])) by (bit_vector);
@@ -38,7 +38,7 @@ mod hmac {
         let mut b: [u8; 64] = [0; 64];
         if key.len() <= 64 {
             for j in 0..key.len()
-                invariant key.len() <= 64, forall|t: usize| t < 64 ==> #[trigger] b[t] == (if t < j { key[t] } else { 0 }),
+                invariant forall|t: usize| t < 64 ==> #[trigger] b[t] == (if t < j { key[t] } else { 0 }),
             {
                 b[j] = key[j];
             }

@@ -50,7 +50,7 @@ mod hex {
         let n: usize = data.len() / 2;
         let mut out: Vec<u8> = Vec::with_capacity(n);
         for i in 0..n
-            invariant 2 * n == data.len(), dec_prefix(data, out.as_slice(), i),
+            invariant dec_prefix(data, out.as_slice(), i),
         {
             let high: u8 = val(data[2 * i], 2 * i)?;
             let low: u8 = val(data[2 * i + 1], 2 * i + 1)?;
@@ -154,7 +154,7 @@ mod hex {
     {
         let mut t: String = String::with_capacity(source.len() * 2);
         for i in 0..source.len()
-            invariant enc_upto(source, t.as_bytes(), upper, i), hex_upto(t.as_bytes(), 2 * i), dec_upto(t.as_bytes(), source, i),
+            invariant enc_upto(source, t.as_bytes(), upper, i), hex_upto(t.as_bytes(), 2 * i),
         {
             let byte: u8 = source[i];
             t.push(hex_char(byte >> 4, upper));

@@ -61,7 +61,7 @@ mod inflate {
         ensures inflate_huffman::short(v.as_slice()), v.len() == old(v).len() + n, all(v.as_slice()) == again(&all(old(v).as_slice()), 1, n),
     {
         for i in 0..n
-            invariant inflate_huffman::short(v.as_slice()), v.len() == old(v).len() + i, v.len() >= 1, all(v.as_slice()) == again(&all(old(v).as_slice()), 1, i),
+            invariant inflate_huffman::short(v.as_slice()), v.len() == old(v).len() + i, all(v.as_slice()) == again(&all(old(v).as_slice()), 1, i),
         {
             proof {
                 back_is(v.as_slice(), v.len(), 1);
@@ -120,7 +120,7 @@ mod inflate {
             };
             let mut j: usize = i;
             while e - j >= 8
-                invariant j >= i, j <= e, e <= a.len(), e - i <= 5552, x <= 65520 + 255 * (j - i), y <= 65520 + 1481280 * (j - i), wrap(x) == sum_a(&inflate_huffman::seq(a, j)), wrap(y) == sum_b(&inflate_huffman::seq(a, j)),
+                invariant j <= e, x <= 65520 + 255 * (j - i), y <= 65520 + 1481280 * (j - i), wrap(x) == sum_a(&inflate_huffman::seq(a, j)), wrap(y) == sum_b(&inflate_huffman::seq(a, j)),
                 decreases e - j,
             {
                 let s: u64 = eight(a, j);
@@ -132,7 +132,7 @@ mod inflate {
                 j = j + 8;
             }
             for k in j..e
-                invariant e - i <= 5552, x <= 65520 + 255 * (k - i), y <= 65520 + 1481280 * (k - i), wrap(x) == sum_a(&inflate_huffman::seq(a, k)), wrap(y) == sum_b(&inflate_huffman::seq(a, k)),
+                invariant x <= 65520 + 255 * (k - i), y <= 65520 + 1481280 * (k - i), wrap(x) == sum_a(&inflate_huffman::seq(a, k)), wrap(y) == sum_b(&inflate_huffman::seq(a, k)),
             {
                 proof {
                     sums(a, k);
@@ -345,7 +345,7 @@ mod inflate {
         }
         let mut left: usize = n;
         while left > v.len() - s
-            invariant s + d == old(v).len(), d >= 1, left <= n, v.len() == old(v).len() + (n - left), agree(old(v).as_slice(), v.as_slice(), old(v).len()), repeats(v.as_slice(), old(v).len(), d), closes(v.as_slice(), s, d),
+            invariant left <= n, v.len() == old(v).len() + (n - left), agree(old(v).as_slice(), v.as_slice(), old(v).len()), repeats(v.as_slice(), old(v).len(), d), closes(v.as_slice(), s, d),
             decreases left,
         {
             left = left - (v.len() - s);
@@ -1313,7 +1313,7 @@ mod inflate {
     {
         let mut v: Vec<u8> = Vec::with_capacity(want);
         while v.len() < want
-            invariant inflate_bits::reads(b, inp), inflate_bits::place(b) >= inflate_bits::place(old(b)), inflate_huffman::short(v.as_slice()), v.len() <= 131500, lengths(&inflate_huffman::code(t), inp, inflate_bits::place(b), &all(v.as_slice()), want) == lengths(&inflate_huffman::code(t), inp, inflate_bits::place(old(b)), &inflate_huffman::Seq::Nil, want),
+            invariant inflate_bits::reads(b, inp), inflate_bits::place(b) >= inflate_bits::place(old(b)), inflate_huffman::short(v.as_slice()), lengths(&inflate_huffman::code(t), inp, inflate_bits::place(b), &all(v.as_slice()), want) == lengths(&inflate_huffman::code(t), inp, inflate_bits::place(old(b)), &inflate_huffman::Seq::Nil, want),
             decreases total(inp) - inflate_bits::place(b),
         {
             proof {
@@ -1349,7 +1349,7 @@ mod inflate {
             inside(b, inp);
         }
         for k in 0..h
-            invariant inflate_bits::reads(b, inp), inflate_bits::place(b) == inflate_bits::place(old(b)) + 3 * k, inflate_bits::place(b) <= total(inp), inflate_bits::place(old(b)) >= 0, total(inp) <= 4611686018427387904, meta_upto(v.as_slice(), inp, inflate_bits::place(old(b)), k), inflate_huffman::short(v.as_slice()),
+            invariant inflate_bits::reads(b, inp), inflate_bits::place(b) == inflate_bits::place(old(b)) + 3 * k, meta_upto(v.as_slice(), inp, inflate_bits::place(old(b)), k), inflate_huffman::short(v.as_slice()),
         {
             match add_bits(b, inp, 0, 3) {
                 Ok(x) => { proof { inside(b, inp); three(inp, inflate_bits::place(old(b)) + 3 * k); } let s: usize = order_place(k); v[s] = x as u8; },

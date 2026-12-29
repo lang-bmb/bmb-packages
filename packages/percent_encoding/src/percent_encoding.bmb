@@ -205,7 +205,7 @@ mod percent_encoding {
     {
         let mut t: String = String::new();
         for i in 0..input.len()
-            invariant t.len() == elen(s, input, i), i <= t.len(), t.len() <= 3 * i, encoded_upto(s, input, t.as_bytes(), i), ranged(s, input, i), ascii(t.as_bytes()),
+            invariant encoded_upto(s, input, t.as_bytes(), i), ranged(s, input, i), ascii(t.as_bytes()),
         {
             push_encoded(&mut t, s, input[i]);
             proof {

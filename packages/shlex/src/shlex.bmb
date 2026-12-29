@@ -132,7 +132,7 @@ mod shlex {
     {
         let mut i: usize = 0;
         while i < s.len()
-            invariant i <= s.len(), forall|k: usize| k < i ==> #[trigger] s[k] != 0,
+            invariant forall|k: usize| k < i ==> #[trigger] s[k] != 0,
             decreases s.len() - i,
         {
             if s[i] == 0 {
@@ -249,7 +249,7 @@ mod shlex {
         let mut v: Vec<u8> = Vec::new();
         let mut n: usize = 0;
         while n < ws.len()
-            invariant n <= ws.len(), allow || !nul_in(ws, n), n == 0 ==> v.len() == 0, n > 0 ==> line(v.as_slice(), ws, 0, 0, n),
+            invariant allow || !nul_in(ws, n), n == 0 ==> v.len() == 0, n > 0 ==> line(v.as_slice(), ws, 0, 0, n),
             decreases ws.len() - n,
         {
             if !allow && find_nul(ws[n].as_slice()) {
@@ -825,7 +825,7 @@ mod shlex {
         let mut i: usize = 0;
         let mut a: usize = next_word(t, 0);
         while a < t.len()
-            invariant i <= a, a <= t.len(), a == skip(t, i, false), a < t.len() ==> !blank(t[a]), words_to(v.as_slice(), t, i), v.len() <= i,
+            invariant i <= a, a == skip(t, i, false), a < t.len() ==> !blank(t[a]), words_to(v.as_slice(), t, i), v.len() <= i,
             decreases t.len() - i,
         {
             match word(t, a) {
@@ -1083,7 +1083,7 @@ mod shlex {
         }
         let mut j: usize = i;
         while j < e
-            invariant i <= j, j <= e, begins(v.as_slice(), old(v).as_slice()), quoted_to(v.as_slice(), a, s, j, way), v.len() > a || j == i && way == 0, a <= v.len(), way == 2 && j == i ==> v.len() > 0 && v[v.len() - 1] == 39,
+            invariant i <= j, j <= e, begins(v.as_slice(), old(v).as_slice()), quoted_to(v.as_slice(), a, s, j, way), v.len() > a || j == i && way == 0, way == 2 && j == i ==> v.len() > 0 && v[v.len() - 1] == 39,
             decreases e - j,
         {
             let c: u8 = s[j];
@@ -1143,7 +1143,7 @@ mod shlex {
         }
         let mut i: usize = 0;
         while i < s.len()
-            invariant i <= s.len(), begins(v.as_slice(), old(v).as_slice()), quoted_to(v.as_slice(), a, s, i, 0), i > 0 ==> v.len() > a,
+            invariant begins(v.as_slice(), old(v).as_slice()), quoted_to(v.as_slice(), a, s, i, 0),
             decreases s.len() - i,
         {
             let p: Piece = piece(s, i);

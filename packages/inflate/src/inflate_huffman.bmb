@@ -734,7 +734,7 @@ mod inflate_huffman {
             inflate_bits::shr_is(x, k);
         }
         while y < 1024 && y >> k == v
-            invariant y >= x, y <= 1024, x < 1024 && x >> k == v, filled(a, &seq(c, c.len()), y), over(&seq(c, c.len()), y, l),
+            invariant y >= x, y <= 1024, filled(a, &seq(c, c.len()), y), over(&seq(c, c.len()), y, l),
             decreases 1024 - y,
         {
             proof {
