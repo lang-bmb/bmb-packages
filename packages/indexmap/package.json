@@ -1,0 +1,24 @@
+{
+  "name": "indexmap",
+  "version": "0.1.0",
+  "summary": "A hash map that keeps its entries in the order they were put in; its contracts speak of the entries alone, and the hash table is behind the invariant",
+  "licence": "MIT",
+  "units": ["indexmap"],
+  "deps": {
+    "std": []
+  },
+  "tests": [
+    {
+      "units": ["driver"],
+      "cases": ["reference.txt"],
+      "format": "args|stdin|stdout"
+    }
+  ],
+  "origin": {
+    "crate": "indexmap",
+    "version": "2.15.0",
+    "repository": "https://github.com/indexmap-rs/indexmap",
+    "commit": "ddc939061a3edc33f5e4d55645b0385631e81dcd",
+    "licence": "Apache-2.0 OR MIT"
+  }
+}

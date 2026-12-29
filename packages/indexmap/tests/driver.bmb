@@ -1,0 +1,123 @@
+#[summary("Test program: reads operations `OP KEY VALUE` as numbers (0 insert, 1 swap_remove, 2 get, 3 get_index_of, 4 contains_key), prints each answer and then the entries in order; with the argument `text` the keys are texts")]
+mod driver {
+    #[effects(alloc)]
+    fn decimal(x: u64) -> String {
+        let mut s: String = String::new();
+        std::num::push_u64(&mut s, x);
+        s
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let ops: Vec<u64> = numbers(x.as_slice());
+        let args: Vec<String> = std::env::args();
+        let words: bool = args.len() > 1 && args[1] == "text";
+        let out: String = if words {
+            run_text(ops.as_slice())
+        } else {
+            run(ops.as_slice())
+        };
+        print_str(out.as_str());
+    }
+
+    #[summary("The numbers of the input, which white space parts")]
+    #[effects(alloc)]
+    fn numbers(x: &[u8]) -> Vec<u64> {
+        let mut r: Vec<u64> = Vec::new();
+        let mut n: u64 = 0;
+        let mut inside: bool = false;
+        for i in 0..x.len() {
+            if x[i] >= 48 && x[i] <= 57 {
+                n = n.wrapping_mul(10).wrapping_add((x[i] - 48) as u64);
+                inside = true;
+            } else if inside {
+                r.push(n);
+                n = 0;
+                inside = false;
+            }
+        }
+        if inside {
+            r.push(n);
+        }
+        r
+    }
+
+    #[effects(alloc)]
+    #[uses(indexmap::sound)]
+    fn run(ops: &[u64]) -> String {
+        let mut out: String = String::new();
+        let mut m: indexmap::IndexMap<u64, u64> = indexmap::IndexMap::<u64, u64>::new();
+        for j in 0..ops.len() / 3 {
+            let op: u64 = ops[3 * j];
+            let k: u64 = ops[3 * j + 1];
+            let r: Option<u64> = if op == 0 {
+                m.insert(k, ops[3 * j + 2])
+            } else if op == 1 {
+                m.swap_remove(&k)
+            } else if op == 2 {
+                m.get(&k)
+            } else if op == 4 {
+                Some(if m.contains_key(&k) { 1 } else { 0 })
+            } else {
+                match m.get_index_of(&k) {
+                    None => None,
+                    Some(i) => Some(i as u64),
+                }
+            };
+            show(&mut out, r);
+        }
+        out.push_str("\n");
+        for i in 0..m.keys.len() {
+            show(&mut out, Some(m.keys[i]));
+            show(&mut out, Some(m.vals[i]));
+        }
+        out
+    }
+
+    #[effects(alloc)]
+    #[uses(indexmap::sound)]
+    fn run_text(ops: &[u64]) -> String {
+        let mut out: String = String::new();
+        let mut m: indexmap::IndexMap<String, u64> = indexmap::IndexMap::<String, u64>::new();
+        for j in 0..ops.len() / 3 {
+            let op: u64 = ops[3 * j];
+            let k: String = decimal(ops[3 * j + 1]);
+            let r: Option<u64> = if op == 0 {
+                m.insert(k, ops[3 * j + 2])
+            } else if op == 1 {
+                m.swap_remove(&k)
+            } else if op == 2 {
+                m.get(&k)
+            } else if op == 4 {
+                Some(if m.contains_key(&k) { 1 } else { 0 })
+            } else {
+                match m.get_index_of(&k) {
+                    None => None,
+                    Some(i) => Some(i as u64),
+                }
+            };
+            show(&mut out, r);
+        }
+        out.push_str("\n");
+        for i in 0..m.keys.len() {
+            out.push_str(m.keys[i].as_str());
+            out.push_str(" ");
+            show(&mut out, Some(m.vals[i]));
+        }
+        out
+    }
+
+    #[effects(alloc)]
+    fn show(out: &mut String, r: Option<u64>) -> () {
+        match r {
+            None => out.push_str("-"),
+            Some(v) => std::num::push_u64(out, v),
+        }
+        out.push_str(" ");
+    }
+}

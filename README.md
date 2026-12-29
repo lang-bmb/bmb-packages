@@ -18,6 +18,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`calendar`](packages/calendar) | the Rust crate `time` 0.3.55 (its date arithmetic) | dates from the year -9999 to 9999 as calendar, ordinal and ISO week dates and Julian day numbers, with every conversion proved exact and the inverse of its own |
 | [`inflate`](packages/inflate) | the Rust crate `miniz_oxide` 0.9.1 (its decompression) | decoding of deflate (RFC 1951) and zlib (RFC 1950) data, proved to give exactly the output the formats define, and the right error exactly when there is none |
 | [`shlex`](packages/shlex) | the Rust crate `shlex` 2.0.1 | splitting a line into words as the POSIX shell does, specified for every text, and quoting words so that they read back and every byte special to a shell is in quotes |
+| [`indexmap`](packages/indexmap) | the Rust crate `indexmap` 2.15.0 | a hash map that keeps its entries in the order they were put in, for numbers and texts as keys; its contracts speak of the entries alone |
 
 ## Layout of a package
 

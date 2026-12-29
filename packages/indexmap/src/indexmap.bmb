@@ -1,0 +1,463 @@
+#[summary("A hash map that keeps its entries in the order they were put in (the core of the crate indexmap): the contracts speak of the entries alone, the hash table is behind the invariant")]
+mod indexmap {
+    #[summary("A key: equal keys are one value, so they have one hash")]
+    trait Key {
+        spec fn code(self: &Self) -> u64;
+
+        #[effects(pure)]
+        fn hash(self: &Self) -> (r: u64)
+            ensures r == self.code();
+    }
+
+    impl Key for String {
+        spec fn code(self: &String) -> u64 {
+            text(self.as_str())
+        }
+
+        #[effects(pure)]
+        #[uses(Key::code)]
+        fn hash(self: &String) -> (r: u64)
+            ensures r == self.code(),
+        {
+            text(self.as_str())
+        }
+    }
+
+    impl Key for u64 {
+        spec fn code(self: &u64) -> u64 {
+            mixed(*self)
+        }
+
+        #[effects(pure)]
+        #[uses(Key::code)]
+        fn hash(self: &u64) -> (r: u64)
+            ensures r == self.code(),
+        {
+            mixed(*self)
+        }
+    }
+
+    #[summary("The entries in order: `keys[i]` maps to `vals[i]`. Slot `s` of `table` is 0 when free, `i + 1` for entry `i`, which is `dist[i]` slots after its home, else left by a removed entry; `used` slots are not free")]
+    #[invariant(sound)]
+    struct IndexMap<K: Eq + Key, V> { keys: Vec<K>, vals: Vec<V>, dist: Vec<usize>, table: Vec<usize>, used: usize }
+
+    impl<K: Eq + Key, V> IndexMap<K, V> {
+        #[effects(pure)]
+        #[uses(position, sound)]
+        fn contains_key(self: &IndexMap<K, V>, k: &K) -> (r: bool)
+            ensures r == has::<K>(self.keys.as_slice(), k),
+        {
+            match seek::<K>(self.keys.as_slice(), self.dist.as_slice(), self.table.as_slice(), k, self.used) {
+                None => false,
+                Some(i) => true,
+            }
+        }
+
+        #[summary("The position of `k` in the order of the entries")]
+        #[effects(pure)]
+        #[uses(sound)]
+        fn get_index_of(self: &IndexMap<K, V>, k: &K) -> (r: Option<usize>)
+            ensures position::<K>(r, self.keys.as_slice(), k),
+        {
+            seek::<K>(self.keys.as_slice(), self.dist.as_slice(), self.table.as_slice(), k, self.used)
+        }
+
+        #[summary("Maps `k` to `x`: the old value when the key was there (it keeps its place), else a new entry at the end")]
+        #[effects(alloc)]
+        #[uses(added, distinct, has, linked, replaced, same, sound)]
+        fn insert(self: &mut IndexMap<K, V>, k: K, x: V) -> (r: Option<V>)
+            ensures put::<K, V>(r, self, old(self), &k, x),
+        {
+            match seek::<K>(self.keys.as_slice(), self.dist.as_slice(), self.table.as_slice(), &k, self.used) {
+                None => { let n: usize = self.keys.len(); let mut ks: Vec<K> = std::mem::replace(&mut self.keys, Vec::new()); let mut vs: Vec<V> = std::mem::replace(&mut self.vals, Vec::new()); let mut ds: Vec<usize> = std::mem::replace(&mut self.dist, Vec::new()); let mut tb: Vec<usize> = std::mem::replace(&mut self.table, Vec::new()); ks.push(k); vs.push(x); let u: usize = index_last::<K>(ks.as_slice(), &mut ds, &mut tb, n, self.used); self.keys = ks; self.vals = vs; self.dist = ds; self.table = tb; self.used = u; None },
+                Some(i) => { let y: V = std::mem::replace(&mut self.vals[i], x); Some(y) },
+            }
+        }
+
+        #[effects(pure)]
+        fn len(self: &IndexMap<K, V>) -> (r: usize)
+            ensures r == self.keys.len(),
+        {
+            self.keys.len()
+        }
+
+        #[summary("An empty map")]
+        #[effects(alloc)]
+        #[uses(count, distinct, indexed, sound)]
+        fn new() -> (r: IndexMap<K, V>)
+            ensures r.keys.len() == 0,
+        {
+            let k: Vec<K> = Vec::new();
+            let v: Vec<V> = Vec::new();
+            IndexMap { keys: k, vals: v, dist: Vec::new(), table: Vec::new(), used: 0 }
+        }
+
+        #[summary("Takes `k` and its value out; the last entry fills its place")]
+        #[effects(alloc)]
+        #[uses(distinct, filled, has, same, sound)]
+        fn swap_remove(self: &mut IndexMap<K, V>, k: &K) -> (r: Option<V>)
+            ensures taken::<K, V>(r, self, old(self), k),
+        {
+            match seek::<K>(self.keys.as_slice(), self.dist.as_slice(), self.table.as_slice(), k, self.used) {
+                None => None,
+                Some(i) => { let mut ks: Vec<K> = std::mem::replace(&mut self.keys, Vec::new()); let mut vs: Vec<V> = std::mem::replace(&mut self.vals, Vec::new()); let mut ds: Vec<usize> = std::mem::replace(&mut self.dist, Vec::new()); let mut tb: Vec<usize> = std::mem::replace(&mut self.table, Vec::new()); unlink::<K>(&mut ks, &mut ds, &mut tb, i, self.used); let y: Option<V> = match vs.pop() { None => None, Some(l) => if i < vs.len() { Some(std::mem::replace(&mut vs[i], l)) } else { Some(l) }, }; self.keys = ks; self.vals = vs; self.dist = ds; self.table = tb; y },
+            }
+        }
+    }
+
+    impl<K: Eq + Key, V: Copy> IndexMap<K, V> {
+        #[summary("The value of `k`, copied")]
+        #[effects(pure)]
+        #[uses(has, position, sound)]
+        fn get(self: &IndexMap<K, V>, k: &K) -> (r: Option<V>)
+            ensures got::<K, V>(r, self, k),
+        {
+            match seek::<K>(self.keys.as_slice(), self.dist.as_slice(), self.table.as_slice(), k, self.used) {
+                None => None,
+                Some(i) => Some(self.vals[i]),
+            }
+        }
+    }
+
+    #[summary("`a` is `b` with `x` after it")]
+    spec fn added<T>(a: &[T], b: &[T], x: &T) -> bool {
+        a.len() == b.len() + 1 && same::<T>(a, b, b.len()) && a[b.len()] == *x
+    }
+
+    spec fn alike(t: &[usize], u: &[usize]) -> bool {
+        t.len() == u.len() && (forall|q: usize| q < t.len() ==> (#[trigger] t[q] == 0) == (u[q] == 0))
+    }
+
+    spec fn all_around(t: &[usize], h: usize) -> bool {
+        forall|e: usize| e < t.len() ==> t[#[trigger] slot(h, e, t.len())] != 0
+    }
+
+    spec fn all_free(t: &[usize]) -> bool {
+        forall|s: usize| s < t.len() ==> #[trigger] t[s] == 0
+    }
+
+    spec fn all_taken(t: &[usize]) -> bool {
+        forall|s: usize| s < t.len() ==> #[trigger] t[s] != 0
+    }
+
+    #[summary("`t` is `u` but at `s`")]
+    spec fn but<T>(t: &[T], u: &[T], s: usize) -> bool {
+        t.len() == u.len() && (forall|q: usize| q < t.len() && q != s ==> #[trigger] t[q] == u[q])
+    }
+
+    #[summary("How many of the first `n` slots are taken")]
+    spec fn count(t: &[usize], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 || n > t.len() {
+            0
+        } else if t[n - 1] == 0 {
+            count(t, n - 1)
+        } else {
+            count(t, n - 1) + 1
+        }
+    }
+
+    #[uses(count)]
+    proof fn count_all(t: &[usize], n: usize)
+        requires n <= t.len(), all_taken(t),
+        ensures count(t, n) == n,
+        decreases n,
+    {
+        if n > 0 {
+            count_all(t, n - 1);
+        }
+    }
+
+    #[uses(count)]
+    proof fn count_none(t: &[usize], n: usize)
+        requires n <= t.len(), all_free(t),
+        ensures count(t, n) == 0,
+        decreases n,
+    {
+        if n > 0 {
+            count_none(t, n - 1);
+        }
+    }
+
+    #[summary("The count sees only which slots are free")]
+    #[uses(count)]
+    proof fn count_same(t: &[usize], u: &[usize], n: usize)
+        requires alike(t, u), n <= t.len(),
+        ensures count(t, n) == count(u, n),
+        decreases n,
+    {
+        if n > 0 {
+            count_same(t, u, n - 1);
+        }
+    }
+
+    #[summary("Taking a free slot adds one to the count")]
+    #[uses(count)]
+    proof fn count_set(t: &[usize], u: &[usize], s: usize, n: usize)
+        requires t.len() == u.len(), n <= t.len(), s < t.len(), u[s] == 0, t[s] != 0, but::<usize>(t, u, s),
+        ensures count(t, n) == (if s < n { count(u, n) + 1 } else { count(u, n) }),
+        decreases n,
+    {
+        if n > 0 {
+            count_set(t, u, s, n - 1);
+        }
+    }
+
+    spec fn distinct<K: Eq>(keys: &[K]) -> bool {
+        forall|i: usize, j: usize| i < j && j < keys.len() ==> #[trigger] keys[i] != #[trigger] keys[j]
+    }
+
+    #[summary("Puts entry `n` in the table: at the first free slot from its home on")]
+    #[effects(alloc)]
+    #[uses(linked, slot)]
+    fn enter<K: Eq + Key>(keys: &[K], dist: &mut Vec<usize>, t: &mut Vec<usize>, n: usize, u: usize) -> ()
+        requires n < keys.len(), indexed::<K>(keys, dist.as_slice(), t.as_slice(), n, u), u < t.len(),
+        ensures indexed::<K>(keys, dist.as_slice(), t.as_slice(), n + 1, u + 1), t.len() == old(t).len(),
+    {
+        let cap: usize = t.len();
+        let h: usize = home(keys[n].hash(), cap);
+        let mut d: usize = 0;
+        while d < cap && t[slot_of(h, d, cap)] != 0
+            invariant d <= cap, forall|e: usize| e < d ==> t[#[trigger] slot(h, e, cap)] != 0,
+            decreases cap - d,
+        {
+            d = d + 1;
+        }
+        proof {
+            if d == cap {
+                full(t.as_slice(), h);
+            }
+        }
+        let s: usize = slot_of(h, d, cap);
+        t[s] = n + 1;
+        dist.push(d);
+        proof {
+            count_set(t.as_slice(), old(t).as_slice(), s, cap);
+        }
+    }
+
+    #[summary("`a` is `b` without its place `p`, which the last one fills")]
+    spec fn filled<T>(a: &[T], b: &[T], p: usize) -> bool {
+        b.len() == a.len() + 1 && (forall|i: usize| i < a.len() ==> #[trigger] a[i] == (if i == p { b[a.len()] } else { b[i] }))
+    }
+
+    #[summary("When no slot from `h` around is free, all are taken")]
+    #[uses(slot)]
+    proof fn full(t: &[usize], h: usize)
+        requires h < t.len(), all_around(t, h),
+        ensures count(t, t.len()) == t.len(),
+    {
+        assert(forall|s: usize| s < t.len() ==> slot(h, if s >= h { s - h } else { s + t.len() - h }, t.len()) == s && #[trigger] t[s] != 0);
+        count_all(t, t.len());
+    }
+
+    spec fn got<K: Eq + Key, V>(r: Option<V>, m: &IndexMap<K, V>, k: &K) -> bool {
+        match r {
+            None => !has::<K>(m.keys.as_slice(), k),
+            Some(v) => exists|i: usize| i < m.keys.len() && #[trigger] m.keys[i] == *k && m.vals[i] == v,
+        }
+    }
+
+    spec fn has<K: Eq>(keys: &[K], k: &K) -> bool {
+        exists|i: usize| i < keys.len() && #[trigger] keys[i] == *k
+    }
+
+    #[summary("Where the search for a key of hash `h` starts")]
+    #[effects(pure)]
+    fn home(h: u64, cap: usize) -> (r: usize)
+        requires cap > 0,
+        ensures r < cap,
+    {
+        let m: usize = h as usize & cap - 1;
+        if m < cap {
+            m
+        } else {
+            0
+        }
+    }
+
+    #[summary("Puts the last entry in the table, which is built anew when three quarters are used; gives the count of used slots after it")]
+    #[effects(alloc)]
+    fn index_last<K: Eq + Key>(keys: &[K], dist: &mut Vec<usize>, t: &mut Vec<usize>, n: usize, u: usize) -> (r: usize)
+        requires n < keys.len(), indexed::<K>(keys, dist.as_slice(), t.as_slice(), n, u),
+        ensures indexed::<K>(keys, dist.as_slice(), t.as_slice(), n + 1, r),
+    {
+        let len: usize = t.len();
+        if u < len / 4 * 3 {
+            enter::<K>(keys, dist, t, n, u);
+            return u + 1;
+        }
+        *dist = Vec::new();
+        let cap: usize = if len == 0 {
+            8
+        } else if n < len / 2 || len > 500000000000000000 {
+            len
+        } else {
+            len * 2
+        };
+        *t = rebuilt::<K>(keys, dist, n, cap);
+        enter::<K>(keys, dist, t, n, n);
+        n + 1
+    }
+
+    #[summary("The first `n` entries are in the table: each `dist` slots after its home, with no free slot before it")]
+    spec fn indexed<K: Eq + Key>(keys: &[K], dist: &[usize], t: &[usize], n: usize, u: usize) -> bool {
+        n <= keys.len() && dist.len() == n && t.len() < 1152921504606846976 && count(t, t.len()) == u && (n > 0 ==> t.len() > 0) && (forall|s: usize| s < t.len() ==> linked::<K>(keys, dist, t, n, #[trigger] t[s], s)) && (forall|i: usize| i < n ==> #[trigger] dist[i] < t.len() && t[slot(home(keys[i].code(), t.len()), dist[i], t.len())] == i + 1) && (forall|j: usize, d: usize| j < n && d < dist[j] ==> t[#[trigger] slot(home(keys[j].code(), t.len()), d, t.len())] != 0)
+    }
+
+    #[summary("What slot `s` holds, `e`: free, left, or an entry that belongs there")]
+    spec fn linked<K: Eq + Key>(keys: &[K], dist: &[usize], t: &[usize], n: usize, e: usize, s: usize) -> bool {
+        e == 0 || e == 1152921504606846976 || e <= n && slot(home(keys[e - 1].code(), t.len()), dist[e - 1], t.len()) == s
+    }
+
+    #[summary("Spreads the bits of a number")]
+    #[effects(pure)]
+    fn mixed(x: u64) -> u64 {
+        let y: u64 = x.wrapping_mul(11400714819323198485);
+        y ^ y >> 32
+    }
+
+    #[summary("`r` is where `k` is among the keys, or it is not there")]
+    spec fn position<K: Eq>(r: Option<usize>, keys: &[K], k: &K) -> bool {
+        match r {
+            None => !has::<K>(keys, k),
+            Some(i) => i < keys.len() && keys[i] == *k,
+        }
+    }
+
+    spec fn put<K: Eq + Key, V>(r: Option<V>, m: &IndexMap<K, V>, o: &IndexMap<K, V>, k: &K, x: V) -> bool {
+        match r {
+            None => !has::<K>(o.keys.as_slice(), k) && added::<K>(m.keys.as_slice(), o.keys.as_slice(), k) && added::<V>(m.vals.as_slice(), o.vals.as_slice(), &x),
+            Some(y) => same::<K>(m.keys.as_slice(), o.keys.as_slice(), m.keys.len()) && m.keys.len() == o.keys.len() && replaced::<K, V>(m.vals.as_slice(), o, k, x, y),
+        }
+    }
+
+    #[summary("A table of `cap0` slots, or more if they do not suffice, with the first `n` entries in it")]
+    #[effects(alloc)]
+    #[uses(linked)]
+    fn rebuilt<K: Eq + Key>(keys: &[K], dist: &mut Vec<usize>, n: usize, cap0: usize) -> (r: Vec<usize>)
+        requires n < keys.len(), dist.len() == 0, cap0 < 1152921504606846976,
+        ensures indexed::<K>(keys, dist.as_slice(), r.as_slice(), n, n), n < r.len(),
+    {
+        let cap: usize = if cap0 > n {
+            cap0
+        } else {
+            n + 1
+        };
+        let mut t: Vec<usize> = Vec::new();
+        t.resize(cap, 0);
+        proof {
+            count_none(t.as_slice(), cap);
+        }
+        for i in 0..n
+            invariant n < keys.len(), n < cap, t.len() == cap, indexed::<K>(keys, dist.as_slice(), t.as_slice(), i, i),
+        {
+            enter::<K>(keys, dist, &mut t, i, i);
+        }
+        t
+    }
+
+    #[summary("`vals` are the values of `o`, but `x` for `y` at the key `k`")]
+    spec fn replaced<K: Eq + Key, V>(vals: &[V], o: &IndexMap<K, V>, k: &K, x: V, y: V) -> bool {
+        vals.len() == o.vals.len() && (exists|p: usize| p < o.keys.len() && #[trigger] o.keys[p] == *k && o.vals[p] == y && vals[p] == x && (forall|q: usize| q < o.vals.len() && q != p ==> #[trigger] vals[q] == o.vals[q]))
+    }
+
+    #[summary("The entries before `n` are the same")]
+    spec fn same<T>(a: &[T], b: &[T], n: usize) -> bool {
+        n <= a.len() && n <= b.len() && (forall|i: usize| i < n ==> #[trigger] a[i] == b[i])
+    }
+
+    #[summary("Finds `k`: from its home on, until it or a free slot")]
+    #[effects(pure)]
+    #[uses(has, indexed, linked, slot)]
+    fn seek<K: Eq + Key>(keys: &[K], dist: &[usize], t: &[usize], k: &K, u: usize) -> (r: Option<usize>)
+        requires indexed::<K>(keys, dist, t, keys.len(), u),
+        ensures position::<K>(r, keys, k),
+    {
+        let cap: usize = t.len();
+        if cap == 0 {
+            return None;
+        }
+        let h: usize = home(k.hash(), cap);
+        for d in 0..cap
+            invariant cap == t.len(), h < cap, h == home(k.code(), cap), indexed::<K>(keys, dist, t, keys.len(), u), forall|i: usize| i < keys.len() && #[trigger] dist[i] < d ==> keys[i] != *k,
+        {
+            let e: usize = t[slot_of(h, d, cap)];
+            if e == 0 {
+                return None;
+            }
+            if e <= keys.len() && keys[e - 1] == *k {
+                return Some(e - 1);
+            }
+        }
+        None
+    }
+
+    #[summary("The slot `d` places after `h` in a table of `cap` slots, around its end")]
+    spec fn slot(h: usize, d: usize, cap: usize) -> usize {
+        if h + d < cap {
+            h + d
+        } else {
+            h + d - cap
+        }
+    }
+
+    #[effects(pure)]
+    fn slot_of(h: usize, d: usize, cap: usize) -> (r: usize)
+        requires h < cap, d < cap, cap < 1152921504606846976,
+        ensures r == slot(h, d, cap), r < cap,
+    {
+        let s: usize = h + d;
+        if s < cap {
+            s
+        } else {
+            s - cap
+        }
+    }
+
+    spec fn sound<K: Eq + Key, V>(m: &IndexMap<K, V>) -> bool {
+        m.keys.len() == m.vals.len() && distinct::<K>(m.keys.as_slice()) && indexed::<K>(m.keys.as_slice(), m.dist.as_slice(), m.table.as_slice(), m.keys.len(), m.used)
+    }
+
+    spec fn taken<K: Eq + Key, V>(r: Option<V>, m: &IndexMap<K, V>, o: &IndexMap<K, V>, k: &K) -> bool {
+        match r {
+            None => !has::<K>(o.keys.as_slice(), k) && m.keys.len() == o.keys.len() && same::<K>(m.keys.as_slice(), o.keys.as_slice(), o.keys.len()) && same::<V>(m.vals.as_slice(), o.vals.as_slice(), o.vals.len()),
+            Some(y) => exists|p: usize| p < o.keys.len() && #[trigger] o.keys[p] == *k && o.vals[p] == y && filled::<K>(m.keys.as_slice(), o.keys.as_slice(), p) && filled::<V>(m.vals.as_slice(), o.vals.as_slice(), p),
+        }
+    }
+
+    #[summary("A hash of a text, byte by byte (FNV-1a), spread")]
+    #[effects(pure)]
+    fn text(s: &str) -> u64 {
+        let mut h: u64 = 14695981039346656037;
+        for i in 0..s.len() {
+            h = (h ^ s.as_bytes()[i] as u64).wrapping_mul(1099511628211);
+        }
+        mixed(h)
+    }
+
+    #[summary("Takes key `i` out of the keys and the table; the last key fills its place")]
+    #[effects(alloc)]
+    #[uses(linked, slot)]
+    fn unlink<K: Eq + Key>(keys: &mut Vec<K>, dist: &mut Vec<usize>, t: &mut Vec<usize>, i: usize, u: usize) -> ()
+        requires i < keys.len(), indexed::<K>(keys.as_slice(), dist.as_slice(), t.as_slice(), keys.len(), u),
+        ensures indexed::<K>(keys.as_slice(), dist.as_slice(), t.as_slice(), keys.len(), u), filled::<K>(keys.as_slice(), old(keys).as_slice(), i),
+    {
+        let cap: usize = t.len();
+        let n: usize = keys.len() - 1;
+        t[slot_of(home(keys[i].hash(), cap), dist[i], cap)] = 1152921504606846976;
+        if i < n {
+            t[slot_of(home(keys[n].hash(), cap), dist[n], cap)] = i + 1;
+            dist[i] = dist[n];
+        }
+        let d: Option<usize> = dist.pop();
+        match keys.pop() {
+            None => {},
+            Some(l) => if i < n { let gone: K = std::mem::replace(&mut keys[i], l); } else { let gone: K = l; },
+        }
+        proof {
+            count_same(t.as_slice(), old(t).as_slice(), cap);
+        }
+    }
+}
