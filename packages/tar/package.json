@@ -1,7 +1,7 @@
 {
   "name": "tar",
-  "version": "0.1.0",
-  "summary": "Reading tar archives in memory: headers, members in order with their GNU and pax long names, and whether a name stays inside a directory, with exact contracts",
+  "version": "0.1.1",
+  "summary": "Reading and writing tar archives in memory: headers, members in order with their GNU and pax long names, and whether a name stays inside a directory, with exact contracts",
   "licence": "MIT",
   "units": ["tar", "tar_write"],
   "deps": { "std": [], "packages": {} },
