@@ -8,6 +8,8 @@
 #                  no trusted definition, no unproved termination, and
 #                  deps.std and deps.packages exactly what the package's
 #                  units use;
+#                  A function with no `ensures` is named, and ORIGIN.md says
+#                  why it has none;
 #   gotgan test    the test suites of package.json, run through their drivers.
 # gotgan is $GOTGAN (default: `gotgan` on PATH) and the compiler $BMB (default:
 # `bmb` on PATH; gotgan reads it too). Exits non-zero if any command fails for
@@ -37,8 +39,9 @@ else
 fi
 
 summary_py=$(cat <<'PY'
-import json, sys
-name, command = sys.argv[1], sys.argv[2]
+import json, re, sys
+name, command, origin = sys.argv[1], sys.argv[2], sys.argv[3]
+silent = 0
 for line in sys.stdin:
     line = line.strip()
     if not line:
@@ -70,16 +73,27 @@ for line in sys.stdin:
               f"{row['obligations']} obligations, rlimit {row['rlimit']} "
               f"(largest query {row['rlimit_max']}); unproved {row['unproved']}, escapes {row['escapes']}, "
               f"trusted {row['trusted']}, termination unproved {row['termination_unproved']}")
+        # A function with no `ensures` promises its caller nothing, and no other number here shows it.
+        none = row.get('no_ensures', [])
+        if none:
+            print(f"{name}: verify: no ensures: {', '.join(none)}")
+        lines = [x for x in open(origin, encoding='utf-8') if 'contract' in x] if none else []
+        for d in none:
+            f = d.split('::')[-1]
+            if not any(re.search(rf"`(\w+::)*{f}`", x) for x in lines):
+                print(f"{name}: FAIL {d} has no ensures and ORIGIN.md does not say why", file=sys.stderr)
+                silent = 1
     elif command == "test":
         print(f"{name}: test {row.get('suite')}: built {json.dumps(row.get('built'))}, "
               f"{row.get('passed')} passed, {row.get('failed')} failed")
+sys.exit(silent)
 PY
 )
 
 # The summary of gotgan's JSON rows on standard input: one line per command,
 # and the failing cases and the diagnostics in full on standard error.
 summary() {
-    python3 -c "$summary_py" "$1" "$2"
+    python3 -c "$summary_py" "$1" "$2" "$3"
 }
 
 failed=0
@@ -91,7 +105,7 @@ for name in "${packages[@]}"; do
         [ "$command" = verify ] && flags=(--no-cache)
         out=$("$gotgan" --package "$dir" "$command" ${flags[@]+"${flags[@]}"})
         code=$?
-        printf '%s\n' "$out" | summary "$name" "$command"
+        printf '%s\n' "$out" | summary "$name" "$command" "$dir/ORIGIN.md" || ok=0
         if [ $code -ne 0 ]; then
             echo "$name: gotgan $command failed (exit $code)" >&2
             ok=0
