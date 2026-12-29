@@ -392,12 +392,12 @@ mod hex {
     fn value(c: u8) -> (r: u8)
         ensures r == val_of(c),
     {
-        if c >= b'A' && c <= b'F' {
-            c - b'A' + 10
-        } else if c >= b'a' && c <= b'f' {
-            c - b'a' + 10
-        } else if c >= b'0' && c <= b'9' {
-            c - b'0'
+        let d: u8 = c.wrapping_sub(48);
+        let l: u8 = (c | 32).wrapping_sub(97);
+        if d < 10 {
+            d
+        } else if l < 6 {
+            l + 10
         } else {
             16
         }

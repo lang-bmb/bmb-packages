@@ -39,7 +39,9 @@ There is no short specification of SipHash other than the algorithm. The contrac
 - **Proved, a word is eight bytes:** the lemma `eight(h, m, i, x)`. Writing the eight bytes `m[i..i + 8]` one at a time to a hasher `x` with an empty tail leaves `ate(x, word(m, i))`, the hasher with the word `u64::from_le_bytes([m[i], .., m[i + 7]])` absorbed and the length 8 more. It is seven applications of `step` (one byte into a tail that is not full) and one of `fill` (the eighth byte absorbs the word).
 - There is no precondition anywhere. `length` counts bytes modulo 2^64 (`wrapping_add`), which is what the origin's `usize` does in a release build and all that the output uses (its low byte).
 
-**Proof cost** (the compiler of 2026-11-26 that proves round trips of integers and their bytes, Z3 4.15.4): `bmb verify src/siphash.bmb` proves 24 definitions with 264 obligations in about 45 s, total rlimit 41,869,687, the largest single query 3,736,736.
+**Proof cost** (the compiler of 2026-12-29, Z3 4.15.4): `bmb verify src/siphash.bmb` proves the 24 definitions with 226 obligations, total rlimit 29,015,448, the largest single query 504,078. The largest are `eight` 10,850,824, `write` 8,971,664, `step` 3,107,906 and `place_byte` 1,716,369.
+
+The figures below are those of the compiler of 2026-11-26, which needed 41,869,687 in all (largest query 3,736,736).
 
 - The word lemma is most of it: `eight` 28,525,896 (98 obligations, about 34 s, largest query 3,736,736), `write` 4,914,467, `step` 3,366,528, `suffix_same` 1,241,546, `fill` 786,747. Everything else is below 600,000; `key` is 17,822 and `load_word` 41,668.
 - `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed. The largest rlimit spread is 3.11x (`round`: 60,015 to 186,899); `eight` ranges from 27,313,204 to 33,565,805.
@@ -48,6 +50,7 @@ There is no short specification of SipHash other than the algorithm. The contrac
 
 ## What was changed, and why
 
+- **The bytes left over.** `place_byte` shifts by `8 * n`; it was a choice among eight shifts, a jump the processor mispredicts. `write` gathers the bytes after the last whole word in local variables and stores them once. Short messages (about a dozen bytes) went from 1.27 to 1.11 times the origin's time; long ones take the same time as the origin.
 - **`write` loads a word with `u64::from_le_bytes`, not `ptr::copy_nonoverlapping`.** As in the origin, it first fills the tail byte by byte, then absorbs whole little-endian words, then keeps the rest in the tail. The origin reads the word with an unchecked pointer copy (`load_int_le!`); `load_word` builds it from the eight bytes, and its contract is the `word` of the lemma `eight`.
 - **Tail bytes are placed by addition, not `|`.** `tail + place_byte(b, n)`, where `place_byte` shifts by a constant per case, has the same value as the origin's `tail | (b as u64) << 8 * ntail`: the bits do not overlap. The arithmetic form is linear for the prover. The variable-shift form, checked with `assert(..) by (bit_vector)`, was rejected with a counterexample that treats `b as u64` as a variable of its own (E0818).
 - **No tuples:** `keys()` returns `(u64, u64)` in the origin; here the fields `k0`, `k1` are read directly.

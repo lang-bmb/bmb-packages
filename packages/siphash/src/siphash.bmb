@@ -275,24 +275,7 @@ mod siphash {
         requires n < 8,
         ensures r == place(b as u64, n), r < pw(n + 1) || n == 7,
     {
-        let x: u64 = b as u64;
-        if n == 0 {
-            x
-        } else if n == 1 {
-            x << 8
-        } else if n == 2 {
-            x << 16
-        } else if n == 3 {
-            x << 24
-        } else if n == 4 {
-            x << 32
-        } else if n == 5 {
-            x << 40
-        } else if n == 6 {
-            x << 48
-        } else {
-            x << 56
-        }
+        (b as u64) << 8 * n
     }
 
     proof fn prefix_same(h: Hasher, a: &[u8], b: &[u8], m: &[u8], n: usize)
@@ -455,12 +438,23 @@ mod siphash {
             h.length = h.length.wrapping_add(8);
             i = i + 8;
         }
-        while i < n
-            invariant i <= n, *h == pushes(*old(h), msg, i), ok(*h),
-            decreases n - i,
-        {
-            write_byte(h, msg[i]);
-            i = i + 1;
+        if i < n {
+            let mut t: u64 = 0;
+            let mut k: usize = 0;
+            while i < n
+                invariant i <= n, k + n < i + 8, h.ntail == 0, h.tail == 0, ok(*h), k == 0 ==> t == 0, k > 0 ==> t < pw(k), pushes(*old(h), msg, i) == Hasher { k0: h.k0, k1: h.k1, rounds: h.rounds, wide: h.wide, length: h.length.wrapping_add(k as u64), state: h.state, tail: t, ntail: k },
+                decreases n - i,
+            {
+                proof {
+                    step(*old(h), msg, i, pushes(*old(h), msg, i));
+                }
+                t = t + place_byte(msg[i], k);
+                k = k + 1;
+                i = i + 1;
+            }
+            h.length = h.length.wrapping_add(k as u64);
+            h.tail = t;
+            h.ntail = k;
         }
     }
 
