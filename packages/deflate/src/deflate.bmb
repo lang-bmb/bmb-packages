@@ -1,0 +1,372 @@
+#[summary("Compressing in memory to deflate data (RFC 1951), proved to be read back by the package inflate as what was put in")]
+mod deflate {
+    #[summary("For each hash the place of the last three bytes that had it, plus one, or 0")]
+    struct Heads { at: [u32; 32768] }
+
+    #[summary("How many bytes the first n steps give")]
+    spec fn reach(a: &[u32], n: usize) -> i64
+        decreases n,
+    {
+        if n == 0 { 0 } else { reach(a, n - 1) + deflate_steps::gives(a[n - 1]) }
+    }
+
+    #[summary("The first n steps give the first bytes of d")]
+    spec fn parsed(d: &[u8], a: &[u32], n: usize) -> bool
+        decreases n,
+    {
+        n == 0 || n <= a.len() && parsed(d, a, n - 1) && deflate_steps::fits(d, reach(a, n - 1), a[n - 1])
+    }
+
+    #[summary("Where the bits of step n begin")]
+    spec fn spot(a: &[u32], n: usize) -> i64
+        decreases n,
+    {
+        if n == 0 { 3 } else { spot(a, n - 1) + deflate_steps::takes(a[n - 1]) }
+    }
+
+    #[summary("The first n steps stand in s")]
+    spec fn placed(s: &[u8], a: &[u32], n: usize) -> bool
+        decreases n,
+    {
+        n == 0 || n <= a.len() && placed(s, a, n - 1) && deflate_steps::stands(s, spot(a, n - 1), a[n - 1])
+    }
+
+    #[summary("The first n steps of a and b are the same")]
+    spec fn alike(a: &[u32], b: &[u32], n: usize) -> bool {
+        n <= a.len() && n <= b.len() && (forall|i: usize| i < n ==> #[trigger] b[i] == a[i])
+    }
+
+    #[uses(alike)]
+    proof fn parsed_kept(d: &[u8], a: &[u32], b: &[u32], n: usize)
+        requires alike(a, b, n),
+        ensures reach(b, n) == reach(a, n), parsed(d, a, n) ==> parsed(d, b, n),
+        decreases n,
+    {
+        if n > 0 {
+            parsed_kept(d, a, b, n - 1);
+        }
+    }
+
+    #[summary("Step k of n")]
+    proof fn parsed_at(d: &[u8], a: &[u32], n: usize, k: usize)
+        requires parsed(d, a, n), k < n,
+        ensures n <= a.len(), deflate_steps::fits(d, reach(a, k), a[k]),
+        decreases n,
+    {
+        if k < n - 1 {
+            parsed_at(d, a, n - 1, k);
+        }
+    }
+
+    proof fn placed_at(s: &[u8], a: &[u32], n: usize, k: usize)
+        requires placed(s, a, n), k < n,
+        ensures n <= a.len(), deflate_steps::stands(s, spot(a, k), a[k]),
+        decreases n,
+    {
+        if k < n - 1 {
+            placed_at(s, a, n - 1, k);
+        }
+    }
+
+    #[summary("A step takes 7 to 48 bits")]
+    #[uses(deflate_steps::fits, deflate_steps::known, deflate_steps::small_parts, deflate_steps::takes)]
+    proof fn sized(d: &[u8], i: usize, t: i64)
+        requires deflate_steps::fits(d, i, t),
+        ensures deflate_steps::known(t), deflate_steps::takes(t) >= 7, deflate_steps::takes(t) <= 48,
+    {
+        if t < 65536 {
+            deflate_steps::wide(t);
+        } else {
+            deflate_steps::parts(t);
+            deflate_steps::wide(257 + deflate_steps::len_sym(t));
+        }
+    }
+
+    #[summary("What stands before w stands on")]
+    #[uses(deflate_steps::code_at, deflate_steps::known, deflate_steps::rest_at, deflate_steps::small_parts, deflate_steps::stands, deflate_steps::takes)]
+    proof fn stands_kept(s: &[u8], t: &[u8], w: u64, p: i64, x: i64)
+        requires deflate_steps::known(x), deflate_steps::stands(s, p, x), p >= 0, p + deflate_steps::takes(x) <= w, deflate_bits::same(s, t, w), w <= 8 * s.len(), s.len() <= 288230376151711744, t.len() <= 288230376151711744,
+        ensures deflate_steps::stands(t, p, x),
+    {
+        if x < 65536 {
+            deflate_steps::wide(x);
+            deflate_bits::still(s, t, w, p, deflate_codes::width(x));
+        } else {
+            deflate_steps::parts(x);
+            let y: usize = 257 + deflate_steps::len_sym(x);
+            deflate_steps::wide(y);
+            let q: i64 = p + deflate_codes::width(y);
+            let e: i64 = inflate::len_extra(deflate_steps::len_sym(x));
+            deflate_bits::still(s, t, w, p, deflate_codes::width(y));
+            deflate_bits::still(s, t, w, q, e);
+            deflate_bits::still(s, t, w, q + e, 5);
+            deflate_bits::still(s, t, w, q + e + 5, inflate::dist_extra(deflate_steps::dist_sym(x)));
+        }
+    }
+
+    proof fn placed_kept(s: &[u8], t: &[u8], w: u64, d: &[u8], a: &[u32], n: usize)
+        requires placed(s, a, n), parsed(d, a, n), spot(a, n) <= w, deflate_bits::same(s, t, w), w <= 8 * s.len(), s.len() <= 288230376151711744, t.len() <= 288230376151711744,
+        ensures placed(t, a, n), spot(a, n) >= 3,
+        decreases n,
+    {
+        if n > 0 {
+            inside(d, a, n - 1);
+            sized(d, reach(a, n - 1), a[n - 1]);
+            placed_kept(s, t, w, d, a, n - 1);
+            stands_kept(s, t, w, spot(a, n - 1), a[n - 1]);
+        }
+    }
+
+    #[summary("Steps that stand are read from step b on as the rest of the data")]
+    #[uses(deflate_steps::code_at, inflate::fixed_length, inflate::symbol, inflate::total, inflate_bits::small, deflate_codes::number, deflate_codes::width)]
+    proof fn all_read(s: &[u8], d: &[u8], a: &[u32], n: usize, b: usize, max: usize)
+        requires placed(s, a, n), parsed(d, a, n), reach(a, n) == d.len(), b <= n, spot(a, b) >= 0, reach(a, b) >= 0, reach(a, b) <= d.len(), deflate_steps::code_at(s, spot(a, n), 256), spot(a, n) + 7 <= inflate::total(s), inflate_bits::small(s), d.len() <= max,
+        ensures inflate::body(&inflate::fixed_lit(288), &inflate::fixed_dist(32), s, spot(a, b), &inflate_huffman::seq(d, reach(a, b)), max) == inflate::Got::Done(spot(a, n) + 7, inflate::all(d)), spot(a, b) <= spot(a, n),
+        decreases n - b,
+    {
+        if b < n {
+            placed_at(s, a, n, b);
+            parsed_at(d, a, n, b);
+            sized(d, reach(a, b), a[b]);
+            moves(d, reach(a, b), a[b]);
+            all_read(s, d, a, n, b + 1, max);
+            deflate_steps::read(s, spot(a, b), d, reach(a, b), a[b], max);
+        } else {
+            deflate_codes::lit_entry(s, spot(a, n), 256);
+        }
+    }
+
+    #[summary("The steps stay in the data")]
+    proof fn inside(d: &[u8], a: &[u32], n: usize)
+        requires parsed(d, a, n),
+        ensures reach(a, n) >= 0, reach(a, n) <= d.len(),
+        decreases n,
+    {
+        if n > 0 {
+            inside(d, a, n - 1);
+            moves(d, reach(a, n - 1), a[n - 1]);
+        }
+    }
+
+    #[uses(deflate_steps::fits, deflate_steps::gives)]
+    proof fn moves(d: &[u8], i: usize, t: i64)
+        requires deflate_steps::fits(d, i, t),
+        ensures deflate_steps::gives(t) >= 1, i + deflate_steps::gives(t) <= d.len(),
+    {}
+
+    #[summary("The hash of the three bytes at i")]
+    #[effects(pure)]
+    fn hash(d: &[u8], i: usize) -> (r: usize)
+        requires i + 3 <= d.len(),
+        ensures r < 32768,
+    {
+        let x: u32 = d[i] as u32 | (d[i + 1] as u32) << 8 | (d[i + 2] as u32) << 16;
+        (x.wrapping_mul(2654435769) >> 17) as usize
+    }
+
+    #[summary("How many bytes from i on, at most 258, are each the one k places before it")]
+    #[effects(pure)]
+    #[uses(deflate_steps::copies)]
+    fn repeat(d: &[u8], i: usize, k: usize) -> (r: usize)
+        requires k <= i, i <= d.len(),
+        ensures r <= 258, deflate_steps::copies(d, i, k, r),
+    {
+        let mut n: usize = 0;
+        while n < 258 && i + n < d.len() && d[i + n] == d[i + n - k]
+            invariant n <= 258, deflate_steps::copies(d, i, k, n),
+            decreases 258 - n,
+        {
+            n = n + 1;
+        }
+        n
+    }
+
+    #[summary("The data as steps")]
+    #[effects(alloc)]
+    #[uses(deflate_steps::fits, deflate_steps::gives)]
+    fn parse(d: &[u8]) -> (r: Vec<u32>)
+        requires d.len() <= 4294967294,
+        ensures parsed(d, r.as_slice(), r.len()), reach(r.as_slice(), r.len()) == d.len(), r.len() <= d.len(),
+    {
+        let mut h: Heads = Heads { at: [0; 32768] };
+        let mut out: Vec<u32> = Vec::new();
+        let mut i: usize = 0;
+        while i < d.len()
+            invariant i <= d.len(), d.len() <= 4294967294, parsed(d, out.as_slice(), out.len()), reach(out.as_slice(), out.len()) == i, out.len() <= i,
+            decreases d.len() - i,
+        {
+            let t: u32 = step(&mut h, d, i);
+            let n: usize = if t < 65536 { 1 } else { (t / 65536) as usize };
+            add(&mut out, d, i, t);
+            i = i + n;
+        }
+        out
+    }
+
+    #[effects(alloc)]
+    #[uses(alike)]
+    fn add(out: &mut Vec<u32>, d: &[u8], i: usize, t: u32) -> ()
+        requires parsed(d, out.as_slice(), out.len()), reach(out.as_slice(), out.len()) == i, deflate_steps::fits(d, i, t),
+        ensures out.len() == old(out).len() + 1, parsed(d, out.as_slice(), out.len()), reach(out.as_slice(), out.len()) == i + deflate_steps::gives(t),
+    {
+        out.push(t);
+        proof {
+            parsed_kept(d, old(out).as_slice(), out.as_slice(), old(out).len());
+        }
+    }
+
+    #[summary("The step at i: a copy of what stood at the last place with the hash of the next three bytes, or the byte")]
+    #[effects(pure)]
+    #[uses(deflate_steps::fits)]
+    fn step(h: &mut Heads, d: &[u8], i: usize) -> (r: u32)
+        requires i < d.len(), d.len() <= 4294967294,
+        ensures deflate_steps::fits(d, i, r),
+    {
+        if i + 3 <= d.len() {
+            let q: usize = hash(d, i);
+            let j: usize = h.at[q] as usize;
+            h.at[q] = (i + 1) as u32;
+            if j > 0 && j <= i && i + 1 - j <= 32768 {
+                let k: usize = i + 1 - j;
+                let n: usize = repeat(d, i, k);
+                if n >= 3 {
+                    return (n * 65536 + k) as u32;
+                }
+            }
+        }
+        d[i] as u32
+    }
+
+    #[summary("s is one block with the fixed codes that holds the data d")]
+    spec fn holds(s: &[u8], d: &[u8], a: &[u32]) -> bool {
+        parsed(d, a, a.len()) && reach(a, a.len()) == d.len() && placed(s, a, a.len()) && inflate_bits::low(s, 0, 3) == 3 && deflate_steps::code_at(s, spot(a, a.len()), 256) && spot(a, a.len()) + 7 <= inflate::total(s) && inflate_bits::small(s)
+    }
+
+    #[summary("The decoder of the package inflate reads s as the data d")]
+    spec fn reads_as(s: &[u8], d: &[u8], max: usize) -> bool {
+        match inflate::deflated(s, max) {
+            inflate::Got::Done(q, o) => o == inflate::all(d),
+            inflate::Got::Fail(w, u) => false,
+        }
+    }
+
+    #[uses(holds, inflate::block, inflate::deflated, inflate::extra, inflate::total, reads_as)]
+    proof fn reads_back(s: &[u8], d: &[u8], a: &[u32], max: usize)
+        requires holds(s, d, a), d.len() <= max,
+        ensures reads_as(s, d, max),
+    {
+        all_read(s, d, a, a.len(), 0, max);
+        assert(inflate::extra(s, 0, 0, 3) == inflate::Num::At(3, 3));
+        assert(inflate_huffman::seq(d, 0) == inflate_huffman::Seq::Nil);
+        assert(spot(a, 0) == 3 && reach(a, 0) == 0);
+        assert(inflate::block(1, s, 3, &inflate_huffman::Seq::Nil, max) == inflate::Got::Done(spot(a, a.len()) + 7, inflate::all(d)));
+        assert(inflate::blocks(s, 0, &inflate_huffman::Seq::Nil, max) == inflate::Got::Done(spot(a, a.len()) + 7, inflate::all(d)));
+    }
+
+    proof fn parsed_less(d: &[u8], a: &[u32], n: usize, k: usize)
+        requires parsed(d, a, n), k <= n,
+        ensures parsed(d, a, k),
+        decreases n - k,
+    {
+        if k < n {
+            parsed_less(d, a, n, k + 1);
+        }
+    }
+
+    #[summary("The first i steps are written, up to the bit w, behind the head of the block")]
+    spec fn begun(s: &[u8], w: u64, a: &[u32], i: usize) -> bool {
+        w == spot(a, i) && w >= 3 && deflate_bits::written(s, w) && placed(s, a, i) && inflate_bits::low(s, 0, 3) == 3
+    }
+
+    #[summary("The steps give the data")]
+    spec fn whole(d: &[u8], a: &[u32]) -> bool {
+        a.len() <= 4294967294 && parsed(d, a, a.len()) && reach(a, a.len()) == d.len()
+    }
+
+    #[summary("Writes step i after the w bits of out, and gives how many bits there are then")]
+    #[effects(alloc)]
+    #[uses(begun, deflate_bits::written, whole)]
+    fn write(out: &mut Vec<u8>, w: u64, d: &[u8], steps: &[u32], i: usize) -> (r: u64)
+        requires whole(d, steps), i < steps.len(), begun(out.as_slice(), w, steps, i), w <= 3 + 48 * i,
+        ensures begun(out.as_slice(), r, steps, i + 1), r <= w + 48,
+    {
+        proof {
+            parsed_at(d, steps, steps.len(), i);
+            parsed_less(d, steps, steps.len(), i);
+            inside(d, steps, i);
+            sized(d, reach(steps, i), steps[i]);
+        }
+        let b: deflate_steps::Bits = deflate_steps::bits(steps[i]);
+        proof {
+            inflate_bits::shr_is(b.v, b.n);
+        }
+        deflate_bits::put(out, w, b.v, b.n);
+        proof {
+            deflate_bits::still(old(out).as_slice(), out.as_slice(), w, 0, 3);
+            placed_kept(old(out).as_slice(), out.as_slice(), w, d, steps, i);
+            deflate_steps::stand(out.as_slice(), w, steps[i]);
+        }
+        w + b.n as u64
+    }
+
+    #[summary("Writes the end of the block after the w bits of out")]
+    #[effects(alloc)]
+    #[uses(begun, deflate_bits::written, deflate_steps::code_at, holds, inflate::total, inflate_bits::small, whole)]
+    fn finish(out: &mut Vec<u8>, w: u64, d: &[u8], steps: &[u32]) -> ()
+        requires whole(d, steps), begun(out.as_slice(), w, steps, steps.len()), w <= 3 + 48 * steps.len(),
+        ensures holds(out.as_slice(), d, steps),
+    {
+        proof {
+            assert(0 >> 7 == 0) by (bit_vector);
+            end_code();
+        }
+        deflate_bits::put(out, w, 0, 7);
+        proof {
+            deflate_bits::still(old(out).as_slice(), out.as_slice(), w, 0, 3);
+            placed_kept(old(out).as_slice(), out.as_slice(), w, d, steps, steps.len());
+        }
+    }
+
+    #[summary("The end code is seven bits of 0")]
+    #[uses(deflate_codes::number, deflate_codes::width, inflate::fixed_length)]
+    proof fn end_code()
+        ensures deflate_codes::width(256) == 7, inflate_huffman::turn(deflate_codes::number(256), 7, 0) == 0,
+    {
+        assert(inflate_huffman::turn(0, 1, 0) == 0);
+        assert(inflate_huffman::turn(0, 2, 0) == 0);
+        assert(inflate_huffman::turn(0, 3, 0) == 0);
+        assert(inflate_huffman::turn(0, 4, 0) == 0);
+        assert(inflate_huffman::turn(0, 5, 0) == 0);
+        assert(inflate_huffman::turn(0, 6, 0) == 0);
+        assert(inflate_huffman::turn(0, 7, 0) == 0);
+    }
+
+    #[summary("d compressed as one block with the fixed codes")]
+    #[effects(alloc)]
+    #[uses(begun, deflate_bits::written, whole)]
+    fn compress(d: &[u8]) -> (r: Vec<u8>)
+        requires d.len() <= 4294967294,
+        ensures reads_as(r.as_slice(), d, d.len()),
+    {
+        let steps: Vec<u32> = parse(d);
+        let mut out: Vec<u8> = Vec::new();
+        proof {
+            assert(3 >> 3 == 0) by (bit_vector);
+        }
+        deflate_bits::put(&mut out, 0, 3, 3);
+        let mut w: u64 = 3;
+        proof {
+            assert(spot(steps.as_slice(), 0) == 3 && placed(out.as_slice(), steps.as_slice(), 0));
+        }
+        for i in 0..steps.len()
+            invariant whole(d, steps.as_slice()), begun(out.as_slice(), w, steps.as_slice(), i), w <= 3 + 48 * i,
+        {
+            w = write(&mut out, w, d, steps.as_slice(), i);
+        }
+        finish(&mut out, w, d, steps.as_slice());
+        proof {
+            reads_back(out.as_slice(), d, steps.as_slice(), d.len());
+        }
+        out
+    }
+}

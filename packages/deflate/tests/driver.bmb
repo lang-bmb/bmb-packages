@@ -1,0 +1,16 @@
+#[summary("Compresses its input and writes it")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        if x.len() > 4000000000 {
+            std::process::exit(2);
+        }
+        let r: Vec<u8> = deflate::compress(x.as_slice());
+        print_bytes(r.as_slice());
+    }
+}
