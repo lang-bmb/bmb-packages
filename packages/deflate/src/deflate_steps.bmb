@@ -1,5 +1,14 @@
 #[summary("One step of deflate data with the fixed codes, a byte or a copy: its bits, and that the decoder's specification reads them as the step")]
 mod deflate_steps {
+    #[summary("The length symbol of the length i + 3")]
+    const LEN_OF: [u8; 256] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 12, 12, 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19, 19, 19, 19, 19, 19, 19, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 28];
+
+    #[summary("The distance symbol of the distance i + 1")]
+    const NEAR: [u8; 256] = [0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15];
+
+    #[summary("The distance symbol of the distances from 128 * i + 1 on, from i = 2 on")]
+    const FAR: [u8; 256] = [0, 14, 16, 17, 18, 18, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22, 23, 23, 23, 23, 23, 23, 23, 23, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29];
+
     #[summary("Some bits, the first one lowest, and how many they are")]
     struct Bits { v: u64, n: u32 }
 
@@ -138,27 +147,50 @@ mod deflate_steps {
         }
     }
 
+    #[summary("Bits turned behind a are dropped again")]
+    proof fn dropped(x: u64, m: u64, a: u64, j: u64)
+        requires inflate_bits::half(a, j) == 0, j + m <= 15, a < 32768,
+        ensures inflate_bits::half(inflate_huffman::turn(x, m, a), m) == a,
+        decreases m,
+    {
+        if m > 0 {
+            let c: u64 = 2 * a + x % 2;
+            turned_small(x, 1, a, j);
+            assert(inflate_huffman::turn(x, 1, a) == c);
+            dropped(x / 2, m - 1, c, j + 1);
+            turned_small(x / 2, m - 1, c, j + 1);
+            inflate_bits::step(inflate_huffman::turn(x / 2, m - 1, c), m - 1);
+        }
+    }
+
+    #[summary("The first n of n + m bits turned")]
+    proof fn turned_head(x: u64, n: u64, m: u64, a: u64, j: u64)
+        requires inflate_bits::half(a, j) == 0, j + n + m <= 15, a < 32768,
+        ensures inflate_bits::half(inflate_huffman::turn(x, n + m, a), m) == inflate_huffman::turn(x, n, a),
+        decreases n,
+    {
+        if n > 0 {
+            turned_small(x, 1, a, j);
+            assert(inflate_huffman::turn(x, 1, a) == 2 * a + x % 2);
+            turned_head(x / 2, n - 1, m, 2 * a + x % 2, j + 1);
+        } else {
+            dropped(x, m, a, j);
+        }
+    }
+
     #[summary("The n lowest bits of x, the last one first")]
     #[effects(pure)]
     fn flip(x: u64, n: u32) -> (r: u64)
-        requires n <= 9,
+        requires n <= 9, x < 32768,
         ensures r == inflate_huffman::turn(x, n, 0), inflate_bits::half(r, n) == 0, r < 32768,
     {
-        let mut a: u64 = 0;
-        let mut y: u64 = x;
-        for i in 0..n
-            invariant n <= 9, inflate_huffman::turn(y, n - i, a) == inflate_huffman::turn(x, n, 0), a < 1 << i as u64,
-        {
-            proof {
-                assert(i < 9 && a < 1 << i as u64 ==> 2 * a + y % 2 < 1 << i as u64 + 1) by (bit_vector);
-            }
-            a = 2 * a + y % 2;
-            y = y / 2;
-        }
+        let y: u64 = inflate_huffman::flip15(x);
         proof {
             turned_small(x, n, 0, 0);
+            turned_head(x, n, 15 - n, 0, 0);
+            inflate_bits::shr_is(y, 15 - n);
         }
-        a
+        y >> 15 - n
     }
 
     #[summary("The bits of the fixed code of the literal or length symbol y")]
@@ -237,35 +269,81 @@ mod deflate_steps {
         }
     }
 
-    #[summary("The length symbol of a copy of n bytes")]
-    #[effects(pure)]
+    #[summary("The search ends at the symbol whose lengths begin at n or before and the next one's after n")]
     #[uses(inflate::len_base)]
-    fn len_find(n: u32) -> (r: usize)
-        ensures r == len_from(28, n), r <= 28,
+    proof fn len_is(s: usize, y: usize, n: i64)
+        requires s <= 28, y <= s, inflate::len_base(y) <= n, y < 28 ==> n < inflate::len_base(y + 1),
+        ensures len_from(s, n) == y,
+        decreases s,
     {
-        let mut s: usize = 28;
-        while s > 0 && inflate::LENGTH_BASE[s] as u32 > n
-            invariant s <= 28, len_from(s, n) == len_from(28, n),
-            decreases s,
-        {
-            s = s - 1;
+        if s > y {
+            len_is(s - 1, y, n);
         }
-        s
     }
 
-    #[effects(pure)]
     #[uses(inflate::dist_base)]
+    proof fn dist_is(s: usize, y: usize, k: i64)
+        requires s <= 29, y <= s, inflate::dist_base(y) <= k, y < 29 ==> k < inflate::dist_base(y + 1),
+        ensures dist_from(s, k) == y,
+        decreases s,
+    {
+        if s > y {
+            dist_is(s - 1, y, k);
+        }
+    }
+
+    #[uses(inflate::len_base)]
+    proof fn len_table(i: usize)
+        requires i < 256,
+        ensures LEN_OF[i] <= 28, inflate::len_base(LEN_OF[i]) <= i + 3, LEN_OF[i] < 28 ==> i + 3 < inflate::len_base(LEN_OF[i] + 1),
+    {}
+
+    #[uses(inflate::dist_base)]
+    proof fn near_table(i: usize)
+        requires i < 256,
+        ensures NEAR[i] <= 29, inflate::dist_base(NEAR[i]) <= i + 1, NEAR[i] < 29 ==> i + 1 < inflate::dist_base(NEAR[i] + 1),
+    {}
+
+    #[uses(inflate::dist_base)]
+    proof fn far_table(i: usize)
+        requires i >= 2, i < 256,
+        ensures FAR[i] <= 29, inflate::dist_base(FAR[i]) <= 128 * i + 1, FAR[i] < 29 ==> 128 * i + 128 < inflate::dist_base(FAR[i] + 1),
+    {}
+
+    #[summary("The length symbol of a copy of n bytes")]
+    #[effects(pure)]
+    fn len_find(n: u32) -> (r: usize)
+        requires n >= 3, n <= 258,
+        ensures r == len_from(28, n), r <= 28,
+    {
+        let i: usize = (n - 3) as usize;
+        proof {
+            len_table(i);
+            len_is(28, LEN_OF[i], n);
+        }
+        LEN_OF[i] as usize
+    }
+
+    #[summary("The distance symbol of a copy from k back")]
+    #[effects(pure)]
     fn dist_find(k: u32) -> (r: usize)
+        requires k >= 1, k <= 32768,
         ensures r == dist_from(29, k), r <= 29,
     {
-        let mut s: usize = 29;
-        while s > 0 && inflate::DIST_BASE[s] as u32 > k
-            invariant s <= 29, dist_from(s, k) == dist_from(29, k),
-            decreases s,
-        {
-            s = s - 1;
+        let i: usize = (k - 1) as usize;
+        if i < 256 {
+            proof {
+                near_table(i);
+                dist_is(29, NEAR[i], k);
+            }
+            NEAR[i] as usize
+        } else {
+            proof {
+                far_table(i / 128);
+                dist_is(29, FAR[i / 128], k);
+            }
+            FAR[i / 128] as usize
         }
-        s
     }
 
     #[summary("t is a byte or a copy that deflate has")]
