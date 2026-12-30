@@ -1,0 +1,780 @@
+#[summary("Tables as comma-separated text (RFC 4180, and what the crate csv takes beside it): reading, and writing proved to be read back as the same table")]
+mod csv {
+    #[summary("Where the reading is: at the start of a row, at the start of a field after a delimiter, in a field without quotes, in one with quotes, or after a quote in one")]
+    enum At { Row, Field, Plain, Quoted, Quote }
+
+    #[summary("The bytes of all fields one after another, where each field ends in them, and how many fields there are up to the end of each row")]
+    struct Table { data: Vec<u8>, ends: Vec<usize>, rows: Vec<usize> }
+
+    #[summary("The last field of `y` is `v`, and what is before it is `x`")]
+    spec fn added(x: &Table, y: &Table, v: &[u8]) -> bool {
+        grown(x, y) && y.data.len() == x.data.len() + v.len() && y.ends.len() == x.ends.len() + 1 && y.rows.len() == x.rows.len() && (forall|k: usize| k < v.len() ==> y.data[x.data.len() + k] == #[trigger] v[k])
+    }
+
+    #[summary("The two tables hold the same first `b` bytes, `f` ends of fields and `r` ends of rows")]
+    spec fn agree(x: &Table, y: &Table, b: usize, f: usize, r: usize) -> bool {
+        (forall|k: usize| k < b ==> #[trigger] x.data[k] == y.data[k]) && (forall|k: usize| k < f ==> #[trigger] x.ends[k] == y.ends[k]) && (forall|k: usize| k < r ==> #[trigger] x.rows[k] == y.rows[k])
+    }
+
+    proof fn agree_on(s: At, c: u8, d: u8, x: &Table, y: &Table, b: usize, f: usize, r: usize)
+        requires agree(x, y, b, f, r), told(s, c, d, x, b, f, r), told(s, c, d, y, b, f, r),
+        ensures agree(x, y, b + (if copies(s, c, d) { 1 } else { 0 }), f + (if ends(s, c, d) { 1 } else { 0 }), r + (if breaks(s, c, d) { 1 } else { 0 })),
+    {}
+
+    proof fn agree_to(t: &[u8], d: u8, x: &Table, y: &Table, n: usize)
+        requires n <= t.len(), read_to(t, d, x, n), read_to(t, d, y, n),
+        ensures agree(x, y, bytes(t, d, n), fields(t, d, n), rows(t, d, n)),
+        decreases n,
+    {
+        if n > 0 {
+            agree_to(t, d, x, y, n - 1);
+            counts(t, d, n - 1);
+            agree_on(state(t, d, n - 1), t[n - 1], d, x, y, bytes(t, d, n - 1), fields(t, d, n - 1), rows(t, d, n - 1));
+        }
+    }
+
+    #[summary("The bytes from `i` to `j` of `v` have no delimiter, quote or end of a line")]
+    spec fn bare(v: &[u8], i: usize, j: usize, d: u8) -> bool {
+        forall|k: usize| i <= k && k < j ==> #[trigger] v[k] != d && v[k] != 34 && v[k] != 10 && v[k] != 13
+    }
+
+    #[summary("Where field `f` begins")]
+    #[effects(pure)]
+    #[uses(partly)]
+    fn begin(x: &Table, f: usize) -> (i: usize)
+        requires sound(x), f < x.ends.len(),
+        ensures i == from(x, f), i <= x.ends[f], x.ends[f] <= x.data.len(),
+    {
+        if f == 0 {
+            0
+        } else {
+            x.ends[f - 1]
+        }
+    }
+
+    #[summary("The first byte of `t` is `c`")]
+    spec fn begins(t: &[u8], c: u8) -> bool {
+        0 < t.len() && t[0] == c
+    }
+
+    #[summary("After the first byte of a field")]
+    spec fn begun(c: u8, d: u8) -> At {
+        if c == 34 {
+            At::Quoted
+        } else {
+            within(c, d)
+        }
+    }
+
+    #[summary("The byte `c` ends a row")]
+    spec fn breaks(s: At, c: u8, d: u8) -> bool {
+        ends(s, c, d) && c != d
+    }
+
+    #[summary("Fields may be added: those there fill the table's bytes")]
+    spec fn building(x: &Table) -> bool {
+        partly(x) && (if x.ends.len() == 0 { x.data.len() == 0 } else { x.ends[x.ends.len() - 1] == x.data.len() })
+    }
+
+    #[summary("How many bytes of fields are in the first `i` bytes of `t`")]
+    spec fn bytes(t: &[u8], d: u8, i: usize) -> usize
+        decreases i,
+    {
+        if i == 0 {
+            0
+        } else {
+            bytes(t, d, i - 1) + (if copies(state(t, d, i - 1), t[i - 1], d) { 1 } else { 0 })
+        }
+    }
+
+    #[summary("The byte `c` belongs to the field")]
+    spec fn copies(s: At, c: u8, d: u8) -> bool {
+        match s {
+            At::Row => c != 34 && c != d && !line(c),
+            At::Field => c != 34 && c != d && !line(c),
+            At::Plain => c != d && !line(c),
+            At::Quoted => c != 34,
+            At::Quote => c != d && !line(c),
+        }
+    }
+
+    #[uses(bytes, fields, rows)]
+    proof fn counts(t: &[u8], d: u8, n: usize)
+        requires n <= t.len(),
+        ensures few(t, d, n),
+        decreases n,
+    {
+        if n > 0 {
+            counts(t, d, n - 1);
+        }
+    }
+
+    #[summary("A byte that a delimiter may be")]
+    spec fn delimits(d: u8) -> bool {
+        d < 128 && d != 34 && d != 10 && d != 13
+    }
+
+    #[summary("A table without rows")]
+    #[effects(alloc)]
+    #[uses(filled, partly)]
+    fn empty() -> (x: Table)
+        ensures sound(&x), x.data.len() == 0, x.ends.len() == 0, x.rows.len() == 0,
+    {
+        Table { data: Vec::new(), ends: Vec::new(), rows: Vec::new() }
+    }
+
+    #[summary("Ends the row of the fields added since the last one; none is no row")]
+    #[effects(alloc)]
+    #[uses(filled, partly)]
+    fn end_row(x: &mut Table) -> ()
+        requires building(x),
+        ensures sound(x), building(x), grown(old(x), x), x.data.len() == old(x).data.len(), x.ends.len() == old(x).ends.len(),
+    {
+        let n: usize = x.rows.len();
+        if (if n == 0 { 0 } else { x.rows[n - 1] }) < x.ends.len() {
+            x.rows.push(x.ends.len());
+        }
+    }
+
+    #[summary("The byte `c` ends a field")]
+    spec fn ends(s: At, c: u8, d: u8) -> bool {
+        match s {
+            At::Row => c == d,
+            At::Field => c == d || line(c),
+            At::Plain => c == d || line(c),
+            At::Quoted => false,
+            At::Quote => c == d || line(c),
+        }
+    }
+
+    #[summary("No more is counted than there are bytes")]
+    spec fn few(t: &[u8], d: u8, n: usize) -> bool {
+        0 <= bytes(t, d, n) && bytes(t, d, n) <= n && 0 <= fields(t, d, n) && fields(t, d, n) <= n && 0 <= rows(t, d, n) && rows(t, d, n) <= n
+    }
+
+    #[summary("The bytes of field `f`")]
+    #[effects(alloc)]
+    fn field(x: &Table, f: usize) -> (v: Vec<u8>)
+        requires sound(x), f < x.ends.len(),
+        ensures is_field(v.as_slice(), x, f),
+    {
+        let i: usize = begin(x, f);
+        let mut w: Vec<u8> = Vec::new();
+        for k in i..x.ends[f]
+            invariant i == from(x, f), f < x.ends.len(), x.ends[f] <= x.data.len(), w.len() == k - i, forall|q: usize| q < w.len() ==> #[trigger] w[q] == x.data[i + q],
+        {
+            w.push(x.data[k]);
+        }
+        w
+    }
+
+    #[summary("How many fields end in the first `i` bytes of `t`")]
+    spec fn fields(t: &[u8], d: u8, i: usize) -> usize
+        decreases i,
+    {
+        if i == 0 {
+            0
+        } else {
+            fields(t, d, i - 1) + (if ends(state(t, d, i - 1), t[i - 1], d) { 1 } else { 0 })
+        }
+    }
+
+    spec fn filled(x: &Table) -> bool {
+        (if x.ends.len() == 0 { x.data.len() == 0 } else { x.ends[x.ends.len() - 1] == x.data.len() }) && (if x.rows.len() == 0 { x.ends.len() == 0 } else { x.rows[x.rows.len() - 1] == x.ends.len() })
+    }
+
+    #[summary("The row that the end of the text ends")]
+    #[effects(alloc)]
+    #[uses(filled, partly, reached)]
+    fn finish(t: &[u8], d: u8, x: &mut Table, s: At) -> ()
+        requires so_far(t, d, x, s, t.len()), s != At::Row,
+        ensures says(t, d, x), sound(x),
+    {
+        x.ends.push(x.data.len());
+        x.rows.push(x.ends.len());
+        proof {
+            read_grows(t, d, old(x), x, t.len());
+        }
+    }
+
+    #[summary("Where row `r` begins")]
+    spec fn first(x: &Table, r: usize) -> usize {
+        if r == 0 {
+            0
+        } else {
+            x.rows[r - 1]
+        }
+    }
+
+    #[summary("Where field `f` begins")]
+    spec fn from(x: &Table, f: usize) -> usize {
+        if f == 0 {
+            0
+        } else {
+            x.ends[f - 1]
+        }
+    }
+
+    #[summary("The table `y` holds what `x` holds, at the same places, and may go on")]
+    spec fn grown(x: &Table, y: &Table) -> bool {
+        x.data.len() <= y.data.len() && x.ends.len() <= y.ends.len() && x.rows.len() <= y.rows.len() && (forall|k: usize| k < x.data.len() ==> #[trigger] y.data[k] == x.data[k]) && (forall|f: usize| f < x.ends.len() ==> #[trigger] y.ends[f] == x.ends[f]) && (forall|r: usize| r < x.rows.len() ==> #[trigger] y.rows[r] == x.rows[r])
+    }
+
+    #[effects(pure)]
+    fn is_bare(v: &[u8], i: usize, j: usize, d: u8) -> (r: bool)
+        requires i <= j, j <= v.len(),
+        ensures r ==> bare(v, i, j, d),
+    {
+        for k in i..j
+            invariant j <= v.len(), bare(v, i, k, d),
+        {
+            if v[k] == d || v[k] == 34 || v[k] == 10 || v[k] == 13 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("`v` is field `f` of the table")]
+    spec fn is_field(v: &[u8], x: &Table, f: usize) -> bool {
+        v.len() == x.ends[f] - from(x, f) && (forall|q: usize| q < v.len() ==> #[trigger] v[q] == x.data[from(x, f) + q])
+    }
+
+    #[summary("Whether the byte `c` ends a row")]
+    #[effects(pure)]
+    fn is_line(c: u8) -> (r: bool)
+        ensures r == line(c),
+    {
+        c == 10 || c == 13
+    }
+
+    #[effects(pure)]
+    fn is_marked(t: &[u8]) -> (r: bool)
+        ensures r == marked(t),
+    {
+        t.len() >= 3 && t[0] == 239 && t[1] == 187 && t[2] == 191
+    }
+
+    #[summary("The reading of a text that begins with the same bytes goes the same way")]
+    #[uses(bytes, fields, rows, state)]
+    proof fn keeps(t: &[u8], u: &[u8], d: u8, n: usize)
+        requires starts(t, u, n),
+        ensures level(t, u, d, n),
+        decreases n,
+    {
+        if n > 0 {
+            keeps(t, u, d, n - 1);
+            assert(u[n - 1] == t[n - 1]);
+        }
+    }
+
+    #[summary("What `u` begins with is what `t` began with, if anything")]
+    spec fn kept(t: &[u8], u: &[u8]) -> bool {
+        t.len() <= u.len() && (t.len() > 0 ==> u[0] == t[0])
+    }
+
+    #[summary("The reading of `t` and of `u` is in the same place after `i` bytes")]
+    spec fn level(t: &[u8], u: &[u8], d: u8, i: usize) -> bool {
+        state(u, d, i) == state(t, d, i) && bytes(u, d, i) == bytes(t, d, i) && fields(u, d, i) == fields(t, d, i) && rows(u, d, i) == rows(t, d, i)
+    }
+
+    #[summary("A byte that ends a row")]
+    spec fn line(c: u8) -> bool {
+        c == 10 || c == 13
+    }
+
+    #[summary("The bytes begin with the mark that some programs put before UTF-8 text")]
+    spec fn marked(t: &[u8]) -> bool {
+        3 <= t.len() && t[0] == 239 && t[1] == 187 && t[2] == 191
+    }
+
+    #[summary("Where the reading is after the byte `c`")]
+    spec fn next(s: At, c: u8, d: u8) -> At {
+        match s {
+            At::Row => if line(c) { At::Row } else { begun(c, d) },
+            At::Field => begun(c, d),
+            At::Plain => within(c, d),
+            At::Quoted => if c == 34 { At::Quote } else { At::Quoted },
+            At::Quote => if c == 34 { At::Quoted } else { within(c, d) },
+        }
+    }
+
+    #[summary("A text that begins with the mark tells of a table whose bytes do")]
+    #[uses(begun, breaks, copies, ends, line, next, within)]
+    proof fn no_mark(t: &[u8], d: u8, x: &Table)
+        requires read_to(t, d, x, t.len()), delimits(d), marked(x.data.as_slice()) ==> t.len() == 0 || begins(t, 34),
+        ensures !marked(t),
+    {
+        if marked(t) {
+            assert(told(state(t, d, 0), t[0], d, x, bytes(t, d, 0), fields(t, d, 0), rows(t, d, 0)));
+            assert(told(state(t, d, 1), t[1], d, x, bytes(t, d, 1), fields(t, d, 1), rows(t, d, 1)));
+            assert(told(state(t, d, 2), t[2], d, x, bytes(t, d, 2), fields(t, d, 2), rows(t, d, 2)));
+        }
+    }
+
+    #[summary("One byte more, which the table `y` tells of")]
+    #[uses(bytes, fields, rows, state)]
+    proof fn on(t: &[u8], d: u8, x: &Table, y: &Table, s: At, b: usize, f: usize, r: usize, n: usize)
+        requires reached(t, d, x, s, b, f, r, n), n < t.len(), grown(x, y), told(s, t[n], d, y, b, f, r),
+        ensures reached(t, d, y, next(s, t[n], d), b + (if copies(s, t[n], d) { 1 } else { 0 }), f + (if ends(s, t[n], d) { 1 } else { 0 }), r + (if breaks(s, t[n], d) { 1 } else { 0 }), n + 1),
+    {
+        read_grows(t, d, x, y, n);
+    }
+
+    #[summary("A text tells one table: what `read` gives for what `write` wrote is the table that was written")]
+    proof fn one(t: &[u8], d: u8, x: &Table, y: &Table)
+        requires tells(t, d, x), tells(t, d, y),
+        ensures same(x, y),
+    {
+        if marked(t) {
+            says_one(&t[3..t.len()], d, x, y);
+        } else {
+            says_one(t, d, x, y);
+        }
+    }
+
+    spec fn partly(x: &Table) -> bool {
+        (forall|f: usize| f < x.ends.len() ==> #[trigger] x.ends[f] <= x.data.len() && (f > 0 ==> x.ends[f - 1] <= x.ends[f])) && (forall|r: usize| r < x.rows.len() ==> #[trigger] x.rows[r] <= x.ends.len() && (if r > 0 { x.rows[r - 1] < x.rows[r] } else { 0 < x.rows[r] }))
+    }
+
+    #[summary("The byte `n` of the text, which is none of the table's: a quote, or the end of an empty line")]
+    #[effects(pure)]
+    #[uses(begun, filled, partly, within)]
+    fn pass(t: &[u8], d: u8, x: &Table, s: At, n: usize) -> (e: At)
+        requires n < t.len(), so_far(t, d, x, s, n), delimits(d), if t[n] == 34 { s == At::Row || s == At::Field || s == At::Quoted } else { s == At::Row && line(t[n]) },
+        ensures so_far(t, d, x, e, n + 1), e == next(s, t[n], d),
+    {
+        proof {
+            on(t, d, x, x, s, x.data.len(), x.ends.len(), x.rows.len(), n);
+        }
+        if t[n] != 34 {
+            return At::Row;
+        }
+        match s {
+            At::Row => At::Quoted,
+            At::Field => At::Quoted,
+            At::Plain => At::Plain,
+            At::Quoted => At::Quote,
+            At::Quote => At::Quote,
+        }
+    }
+
+    #[summary("Adds a field to the row at the end")]
+    #[effects(alloc)]
+    fn push_field(x: &mut Table, v: &[u8]) -> ()
+        requires building(x),
+        ensures building(x), added(old(x), x, v),
+    {
+        for k in 0..v.len()
+            invariant building(old(x)), grown(old(x), x), partly(x), x.data.len() == old(x).data.len() + k, x.ends.len() == old(x).ends.len(), x.rows.len() == old(x).rows.len(), forall|q: usize| q < k ==> x.data[old(x).data.len() + q] == #[trigger] v[q],
+        {
+            x.data.push(v[k]);
+        }
+        x.ends.push(x.data.len());
+    }
+
+    #[summary("One byte more")]
+    #[effects(alloc)]
+    #[uses(bytes, fields, rows, state)]
+    fn put(out: &mut Vec<u8>, c: u8, d: u8, x: &Table, s: At, b: usize, f: usize, r: usize) -> ()
+        requires stands(out.as_slice(), d, x, s, b, f, r), told(s, c, d, x, b, f, r),
+        ensures kept(old(out).as_slice(), out.as_slice()), 0 < out.len(), old(out).len() == 0 ==> begins(out.as_slice(), c), stands(out.as_slice(), d, x, next(s, c, d), b + (if copies(s, c, d) { 1 } else { 0 }), f + (if ends(s, c, d) { 1 } else { 0 }), r + (if breaks(s, c, d) { 1 } else { 0 })),
+    {
+        out.push(c);
+        proof {
+            keeps(old(out).as_slice(), out.as_slice(), d, old(out).len());
+            read_keeps(old(out).as_slice(), out.as_slice(), d, x, old(out).len());
+        }
+    }
+
+    #[summary("The bytes from `i` to `j` as they are")]
+    #[effects(alloc)]
+    #[uses(begun, line, within)]
+    fn put_bare(out: &mut Vec<u8>, d: u8, x: &Table, s: At, i: usize, j: usize, f: usize, r: usize) -> (e: At)
+        requires i <= j, j <= x.data.len(), bare(x.data.as_slice(), i, j, d), stands(out.as_slice(), d, x, s, i, f, r), s == At::Row || s == At::Field,
+        ensures kept(old(out).as_slice(), out.as_slice()), stands(out.as_slice(), d, x, e, j, f, r), if i == j { e == s } else { e == At::Plain },
+    {
+        let mut a: At = s;
+        for k in i..j
+            invariant j <= x.data.len(), bare(x.data.as_slice(), i, j, d), kept(old(out).as_slice(), out.as_slice()), stands(out.as_slice(), d, x, a, k, f, r), s == At::Row || s == At::Field, if k == i { a == s } else { a == At::Plain },
+        {
+            put_byte(out, x.data[k], d, x, a, k, f, r);
+            a = At::Plain;
+        }
+        a
+    }
+
+    #[summary("A byte of a field")]
+    #[effects(alloc)]
+    #[uses(line)]
+    fn put_byte(out: &mut Vec<u8>, c: u8, d: u8, x: &Table, s: At, b: usize, f: usize, r: usize) -> ()
+        requires stands(out.as_slice(), d, x, s, b, f, r), copies(s, c, d), b < x.data.len(), x.data[b] == c,
+        ensures kept(old(out).as_slice(), out.as_slice()), stands(out.as_slice(), d, x, next(s, c, d), b + 1, f, r),
+    {
+        put(out, c, d, x, s, b, f, r);
+    }
+
+    #[summary("The delimiter after field `f`")]
+    #[effects(alloc)]
+    #[uses(begun, line, within)]
+    fn put_delimiter(out: &mut Vec<u8>, d: u8, x: &Table, s: At, b: usize, f: usize, r: usize) -> ()
+        requires stands(out.as_slice(), d, x, s, b, f, r), delimits(d), s != At::Quoted, f < x.ends.len(), x.ends[f] == b,
+        ensures kept(old(out).as_slice(), out.as_slice()), stands(out.as_slice(), d, x, At::Field, b, f + 1, r),
+    {
+        put(out, d, d, x, s, b, f, r);
+    }
+
+    #[summary("The end of row `r`, whose last field is `f`")]
+    #[effects(alloc)]
+    #[uses(begun, line, within)]
+    fn put_end(out: &mut Vec<u8>, d: u8, x: &Table, s: At, b: usize, f: usize, r: usize) -> ()
+        requires stands(out.as_slice(), d, x, s, b, f, r), delimits(d), s != At::Quoted, s != At::Row, f < x.ends.len(), x.ends[f] == b, r < x.rows.len(), x.rows[r] == f + 1,
+        ensures 0 < out.len(), kept(old(out).as_slice(), out.as_slice()), stands(out.as_slice(), d, x, At::Row, b, f + 1, r + 1),
+    {
+        put(out, 10, d, x, s, b, f, r);
+    }
+
+    #[summary("A field from `i` to `j`, in quotes when it must be or when `quoted` says so")]
+    #[effects(alloc)]
+    fn put_field(out: &mut Vec<u8>, d: u8, x: &Table, s: At, i: usize, j: usize, f: usize, r: usize, quoted: bool) -> (e: At)
+        requires i <= j, j <= x.data.len(), delimits(d), stands(out.as_slice(), d, x, s, i, f, r), s == At::Row || s == At::Field,
+        ensures kept(old(out).as_slice(), out.as_slice()), stands(out.as_slice(), d, x, e, j, f, r), e != At::Quoted, s == At::Field || quoted || i < j ==> e != At::Row, quoted && old(out).len() == 0 ==> begins(out.as_slice(), 34),
+    {
+        if !quoted && is_bare(x.data.as_slice(), i, j, d) {
+            return put_bare(out, d, x, s, i, j, f, r);
+        }
+        put_quoted(out, d, x, s, i, j, f, r);
+        At::Quote
+    }
+
+    #[summary("A quote that is no byte of a field")]
+    #[effects(alloc)]
+    #[uses(begun, line)]
+    fn put_quote(out: &mut Vec<u8>, d: u8, x: &Table, s: At, b: usize, f: usize, r: usize) -> ()
+        requires stands(out.as_slice(), d, x, s, b, f, r), delimits(d), s == At::Row || s == At::Field || s == At::Quoted,
+        ensures kept(old(out).as_slice(), out.as_slice()), stands(out.as_slice(), d, x, if s == At::Quoted { At::Quote } else { At::Quoted }, b, f, r), old(out).len() == 0 ==> begins(out.as_slice(), 34),
+    {
+        put(out, 34, d, x, s, b, f, r);
+    }
+
+    #[summary("The bytes from `i` to `j` in quotes, each quote among them twice")]
+    #[effects(alloc)]
+    #[uses(line)]
+    fn put_quoted(out: &mut Vec<u8>, d: u8, x: &Table, s: At, i: usize, j: usize, f: usize, r: usize) -> ()
+        requires i <= j, j <= x.data.len(), delimits(d), stands(out.as_slice(), d, x, s, i, f, r), s == At::Row || s == At::Field,
+        ensures kept(old(out).as_slice(), out.as_slice()), old(out).len() == 0 ==> begins(out.as_slice(), 34), stands(out.as_slice(), d, x, At::Quote, j, f, r),
+    {
+        put_quote(out, d, x, s, i, f, r);
+        for k in i..j
+            invariant j <= x.data.len(), delimits(d), kept(old(out).as_slice(), out.as_slice()), old(out).len() == 0 ==> begins(out.as_slice(), 34), stands(out.as_slice(), d, x, At::Quoted, k, f, r),
+        {
+            if x.data[k] == 34 {
+                put_quote(out, d, x, At::Quoted, k, f, r);
+                put_byte(out, 34, d, x, At::Quote, k, f, r);
+            } else {
+                put_byte(out, x.data[k], d, x, At::Quoted, k, f, r);
+            }
+        }
+        put_quote(out, d, x, At::Quoted, j, f, r);
+    }
+
+    #[summary("Row `r`, whose fields are those from `i` to `j`; the first in quotes when it is all and empty, as an empty line is no row, or when `quoted` says so")]
+    #[effects(alloc)]
+    fn put_row(out: &mut Vec<u8>, d: u8, x: &Table, i: usize, j: usize, r: usize, quoted: bool) -> ()
+        requires sound(x), delimits(d), i < j, j <= x.ends.len(), r < x.rows.len(), x.rows[r] == j, stands(out.as_slice(), d, x, At::Row, from(x, i), i, r),
+        ensures kept(old(out).as_slice(), out.as_slice()), stands(out.as_slice(), d, x, At::Row, from(x, j), j, r + 1), quoted && old(out).len() == 0 ==> begins(out.as_slice(), 34), 0 < out.len(),
+    {
+        let mut s: At = put_field(out, d, x, At::Row, begin(x, i), x.ends[i], i, r, quoted || j - i == 1 && begin(x, i) == x.ends[i]);
+        for f in i + 1..j
+            invariant sound(x), delimits(d), i < f, j <= x.ends.len(), kept(old(out).as_slice(), out.as_slice()), quoted && old(out).len() == 0 ==> begins(out.as_slice(), 34), stands(out.as_slice(), d, x, s, from(x, f), f - 1, r), s != At::Quoted, f > i + 1 || j - i == 1 ==> s != At::Row,
+        {
+            put_delimiter(out, d, x, s, x.ends[f - 1], f - 1, r);
+            s = put_field(out, d, x, At::Field, begin(x, f), x.ends[f], f, r, false);
+        }
+        put_end(out, d, x, s, x.ends[j - 1], j - 1, r);
+    }
+
+    #[summary("After `n` bytes the reading is at `s`, after `b` bytes of fields, `f` fields and `r` rows, and what it read is in the table")]
+    spec fn reached(t: &[u8], d: u8, x: &Table, s: At, b: usize, f: usize, r: usize, n: usize) -> bool {
+        n <= t.len() && read_to(t, d, x, n) && s == state(t, d, n) && b == bytes(t, d, n) && f == fields(t, d, n) && r == rows(t, d, n)
+    }
+
+    #[summary("The table that the text `t` tells when `d` separates its fields. Every text tells one: a quote that is not closed goes on to the end")]
+    #[effects(alloc)]
+    fn read(t: &[u8], d: u8) -> (x: Table)
+        requires delimits(d),
+        ensures tells(t, d, &x), sound(&x),
+    {
+        if is_marked(t) {
+            return read_all(&t[3..t.len()], d);
+        }
+        read_all(t, d)
+    }
+
+    #[summary("The table that the whole of `t` says, a mark at its front too, when `d` separates its fields. Every text says one: a quote that is not closed goes on to the end")]
+    #[effects(alloc)]
+    #[uses(bytes, fields, filled, grown, partly, reached, read_to, rows, state)]
+    fn read_all(t: &[u8], d: u8) -> (x: Table)
+        requires delimits(d),
+        ensures says(t, d, &x), sound(&x),
+    {
+        let mut a: Table = Table { data: Vec::new(), ends: Vec::new(), rows: Vec::new() };
+        let mut s: At = At::Row;
+        for n in 0..t.len()
+            invariant delimits(d), so_far(t, d, &a, s, n),
+        {
+            s = read_byte(t, d, &mut a, s, n);
+        }
+        let open: bool = match s {
+            At::Row => false,
+            At::Field => true,
+            At::Plain => true,
+            At::Quoted => true,
+            At::Quote => true,
+        };
+        if open {
+            finish(t, d, &mut a, s);
+        }
+        a
+    }
+
+    #[summary("The byte `n` of the text")]
+    #[effects(alloc)]
+    fn read_byte(t: &[u8], d: u8, x: &mut Table, s: At, n: usize) -> (e: At)
+        requires n < t.len(), so_far(t, d, x, s, n), delimits(d),
+        ensures so_far(t, d, x, e, n + 1),
+    {
+        let c: u8 = t[n];
+        let opens: bool = match s {
+            At::Row => c == 34 || is_line(c),
+            At::Field => c == 34,
+            At::Plain => false,
+            At::Quoted => c == 34,
+            At::Quote => false,
+        };
+        if opens {
+            return pass(t, d, x, s, n);
+        }
+        let quoted: bool = match s {
+            At::Row => false,
+            At::Field => false,
+            At::Plain => false,
+            At::Quoted => true,
+            At::Quote => c == 34,
+        };
+        if !quoted && c == d {
+            take_delimiter(t, d, x, s, n);
+            return At::Field;
+        }
+        if !quoted && is_line(c) {
+            take_end(t, d, x, s, n);
+            return At::Row;
+        }
+        take(t, d, x, s, n)
+    }
+
+    proof fn read_grows(t: &[u8], d: u8, x: &Table, y: &Table, n: usize)
+        requires read_to(t, d, x, n), grown(x, y), n <= t.len(),
+        ensures read_to(t, d, y, n),
+        decreases n,
+    {
+        if n > 0 {
+            read_grows(t, d, x, y, n - 1);
+            counts(t, d, n - 1);
+            told_grows(state(t, d, n - 1), t[n - 1], d, x, y, bytes(t, d, n - 1), fields(t, d, n - 1), rows(t, d, n - 1));
+        }
+    }
+
+    #[uses(told)]
+    proof fn read_keeps(t: &[u8], u: &[u8], d: u8, x: &Table, n: usize)
+        requires starts(t, u, n), read_to(t, d, x, n),
+        ensures read_to(u, d, x, n),
+        decreases n,
+    {
+        if n > 0 {
+            read_keeps(t, u, d, x, n - 1);
+            keeps(t, u, d, n - 1);
+            assert(u[n - 1] == t[n - 1]);
+        }
+    }
+
+    #[summary("What the first `n` bytes of `t` do is in the table")]
+    spec fn read_to(t: &[u8], d: u8, x: &Table, n: usize) -> bool {
+        forall|i: usize| i < n ==> told(state(t, d, i), #[trigger] t[i], d, x, bytes(t, d, i), fields(t, d, i), rows(t, d, i))
+    }
+
+    #[summary("The rows of a table that can be written: from where to where row `r` goes")]
+    #[uses(partly)]
+    proof fn row(x: &Table, r: usize)
+        requires sound(x), r < x.rows.len(),
+        ensures first(x, r) < x.rows[r], x.rows[r] <= x.ends.len(),
+    {}
+
+    #[summary("How many rows end in the first `i` bytes of `t`")]
+    spec fn rows(t: &[u8], d: u8, i: usize) -> usize
+        decreases i,
+    {
+        if i == 0 {
+            0
+        } else {
+            rows(t, d, i - 1) + (if breaks(state(t, d, i - 1), t[i - 1], d) { 1 } else { 0 })
+        }
+    }
+
+    #[summary("The two tables are the same")]
+    spec fn same(x: &Table, y: &Table) -> bool {
+        x.data.len() == y.data.len() && x.ends.len() == y.ends.len() && x.rows.len() == y.rows.len() && agree(x, y, x.data.len(), x.ends.len(), x.rows.len())
+    }
+
+    proof fn same_last(x: &Table, y: &Table, b: usize, f: usize, r: usize)
+        requires agree(x, y, b, f, r), x.data.len() == b, y.data.len() == b, x.ends.len() == y.ends.len(), x.rows.len() == y.rows.len(), if x.ends.len() == f { x.rows.len() == r } else { x.ends.len() == f + 1 && x.rows.len() == r + 1 && x.ends[f] == y.ends[f] && x.rows[r] == y.rows[r] },
+        ensures same(x, y),
+    {}
+
+    #[summary("The table is what the text `t` says when `d` separates its fields: what its bytes do one after another, and that a row not ended by the end of `t` ends there")]
+    spec fn says(t: &[u8], d: u8, x: &Table) -> bool {
+        read_to(t, d, x, t.len()) && x.data.len() == bytes(t, d, t.len()) && (if state(t, d, t.len()) == At::Row { x.ends.len() == fields(t, d, t.len()) && x.rows.len() == rows(t, d, t.len()) } else { x.ends.len() == fields(t, d, t.len()) + 1 && x.rows.len() == rows(t, d, t.len()) + 1 && x.ends[x.ends.len() - 1] == x.data.len() && x.rows[x.rows.len() - 1] == x.ends.len() })
+    }
+
+    proof fn says_one(t: &[u8], d: u8, x: &Table, y: &Table)
+        requires says(t, d, x), says(t, d, y),
+        ensures same(x, y),
+    {
+        agree_to(t, d, x, y, t.len());
+        counts(t, d, t.len());
+        same_last(x, y, bytes(t, d, t.len()), fields(t, d, t.len()), rows(t, d, t.len()));
+    }
+
+    #[summary("What is read of the text so far: the table holds just that, and at the start of a row everything read belongs to rows")]
+    spec fn so_far(t: &[u8], d: u8, x: &Table, s: At, n: usize) -> bool {
+        reached(t, d, x, s, x.data.len(), x.ends.len(), x.rows.len(), n) && partly(x) && (s == At::Row ==> filled(x))
+    }
+
+    #[summary("The table can be written: its fields lie one after another and fill its bytes, and its rows have at least one field and hold every field")]
+    spec fn sound(x: &Table) -> bool {
+        partly(x) && filled(x)
+    }
+
+    #[summary("The text says the first `b` bytes, `f` fields and `r` rows of the table, and the reading is at `s` after it")]
+    spec fn stands(t: &[u8], d: u8, x: &Table, s: At, b: usize, f: usize, r: usize) -> bool {
+        read_to(t, d, x, t.len()) && s == state(t, d, t.len()) && b == bytes(t, d, t.len()) && f == fields(t, d, t.len()) && r == rows(t, d, t.len())
+    }
+
+    #[summary("The first `n` bytes of `t` and of `u` are the same")]
+    spec fn starts(t: &[u8], u: &[u8], n: usize) -> bool {
+        n <= t.len() && n <= u.len() && (forall|i: usize| i < n ==> #[trigger] u[i] == t[i])
+    }
+
+    #[summary("Where the reading of `t` is after `i` bytes")]
+    spec fn state(t: &[u8], d: u8, i: usize) -> At
+        decreases i,
+    {
+        if i == 0 {
+            At::Row
+        } else {
+            next(state(t, d, i - 1), t[i - 1], d)
+        }
+    }
+
+    #[summary("The byte `n` of the text, which belongs to a field")]
+    #[effects(alloc)]
+    #[uses(begun, line, partly, within)]
+    fn take(t: &[u8], d: u8, x: &mut Table, s: At, n: usize) -> (e: At)
+        requires n < t.len(), so_far(t, d, x, s, n), copies(s, t[n], d),
+        ensures so_far(t, d, x, e, n + 1), e == next(s, t[n], d),
+    {
+        x.data.push(t[n]);
+        proof {
+            on(t, d, old(x), x, s, old(x).data.len(), old(x).ends.len(), old(x).rows.len(), n);
+        }
+        match s {
+            At::Row => At::Plain,
+            At::Field => At::Plain,
+            At::Plain => At::Plain,
+            At::Quoted => At::Quoted,
+            At::Quote => if t[n] == 34 { At::Quoted } else { At::Plain },
+        }
+    }
+
+    #[summary("The byte `n` of the text, which ends a field: the delimiter")]
+    #[effects(alloc)]
+    #[uses(begun, filled, line, partly, within)]
+    fn take_delimiter(t: &[u8], d: u8, x: &mut Table, s: At, n: usize) -> ()
+        requires n < t.len(), so_far(t, d, x, s, n), s != At::Quoted, t[n] == d, delimits(d),
+        ensures so_far(t, d, x, At::Field, n + 1),
+    {
+        x.ends.push(x.data.len());
+        proof {
+            on(t, d, old(x), x, s, old(x).data.len(), old(x).ends.len(), old(x).rows.len(), n);
+        }
+    }
+
+    #[summary("The byte `n` of the text, which ends a field and its row")]
+    #[effects(alloc)]
+    #[uses(begun, filled, partly, within)]
+    fn take_end(t: &[u8], d: u8, x: &mut Table, s: At, n: usize) -> ()
+        requires n < t.len(), so_far(t, d, x, s, n), s != At::Quoted, s != At::Row, line(t[n]), delimits(d),
+        ensures so_far(t, d, x, At::Row, n + 1),
+    {
+        x.ends.push(x.data.len());
+        x.rows.push(x.ends.len());
+        proof {
+            on(t, d, old(x), x, s, old(x).data.len(), old(x).ends.len(), old(x).rows.len(), n);
+        }
+    }
+
+    #[summary("What the text tells when `d` separates its fields: what `says` it after the mark of UTF-8, if that is at the front")]
+    spec fn tells(t: &[u8], d: u8, x: &Table) -> bool {
+        if marked(t) {
+            says(&t[3..t.len()], d, x)
+        } else {
+            says(t, d, x)
+        }
+    }
+
+    #[summary("What the byte `c` does after `b` bytes of fields, `f` fields and `r` rows is in the table")]
+    spec fn told(s: At, c: u8, d: u8, x: &Table, b: usize, f: usize, r: usize) -> bool {
+        (copies(s, c, d) ==> b < x.data.len() && x.data[b] == c) && (ends(s, c, d) ==> f < x.ends.len() && x.ends[f] == b) && (breaks(s, c, d) ==> r < x.rows.len() && x.rows[r] == f + 1)
+    }
+
+    proof fn told_grows(s: At, c: u8, d: u8, x: &Table, y: &Table, b: usize, f: usize, r: usize)
+        requires told(s, c, d, x, b, f, r), grown(x, y),
+        ensures told(s, c, d, y, b, f, r),
+    {}
+
+    #[summary("After a byte outside quotes")]
+    spec fn within(c: u8, d: u8) -> At {
+        if c == d {
+            At::Field
+        } else if line(c) {
+            At::Row
+        } else {
+            At::Plain
+        }
+    }
+
+    #[summary("The table as text, each row ended by a line feed, and a field in quotes where it must be: reading the text gives the table")]
+    #[effects(alloc)]
+    #[uses(bytes, fields, filled, rows, says, state)]
+    fn write(x: &Table, d: u8) -> (t: Vec<u8>)
+        requires sound(x), delimits(d),
+        ensures tells(t.as_slice(), d, x),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        let quoted: bool = is_marked(x.data.as_slice());
+        for r in 0..x.rows.len()
+            invariant sound(x), delimits(d), i == first(x, r), quoted == marked(x.data.as_slice()), if r == 0 { out.len() == 0 } else { 0 < out.len() && (quoted ==> begins(out.as_slice(), 34)) }, stands(out.as_slice(), d, x, At::Row, from(x, i), i, r),
+        {
+            proof {
+                row(x, r);
+            }
+            put_row(&mut out, d, x, i, x.rows[r], r, quoted);
+            i = x.rows[r];
+        }
+        proof {
+            no_mark(out.as_slice(), d, x);
+        }
+        out
+    }
+}

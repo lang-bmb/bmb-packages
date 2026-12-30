@@ -1,0 +1,3 @@
+# What the origin does not do: a table whose first field begins with the mark of UTF-8 is written in
+# quotes, so that reading does not take the mark away.
+,|\xef\xbb\xbf\xef\xbb\xbfa,b|[\xef\xbb\xbfa][b];>"\xef\xbb\xbfa",b\n
