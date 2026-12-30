@@ -1,13 +1,13 @@
 {
   "name": "percent_encoding",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Percent-encoding of bytes under a set of ASCII bytes and lenient percent-decoding, with exact contracts and a proved round trip",
   "licence": "MIT",
   "units": ["percent_encoding"],
   "deps": {
     "std": [],
     "packages": {
-      "hex": { "path": "../hex" }
+      "hex": { "path": "../hex", "version": "0.1" }
     }
   },
   "origin": {
