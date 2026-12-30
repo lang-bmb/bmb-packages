@@ -101,25 +101,6 @@ mod glob {
         }
     }
 
-    #[summary("The characters of `s`, up to where none begins: its end")]
-    #[effects(alloc)]
-    #[uses(is_at)]
-    fn chars_of(s: &str) -> (r: Vec<char>)
-        ensures spelled(r.as_slice(), s), std::utf8::seq_len(s.as_bytes(), place(s, r.len())) == 0,
-    {
-        let mut cs: Vec<char> = Vec::with_capacity(room(s.len()));
-        let mut i: usize = 0;
-        loop
-            invariant i == place(s, cs.len()), spelled(cs.as_slice(), s),
-            decreases s.len() - i,
-        {
-            match std::str::decode_utf8(s, i) {
-                None => { return cs; },
-                Some(d) => { cs.push(d.ch); i = d.next; },
-            }
-        }
-    }
-
     #[summary("The place of the first ] at k or after, or the end")]
     #[effects(pure)]
     fn close(p: &[char], k: usize) -> (r: usize)
@@ -327,11 +308,6 @@ mod glob {
         }
     }
 
-    #[summary("`c` is the character that begins at byte `i` of `s`")]
-    spec fn is_at(c: char, s: &str, i: usize) -> bool {
-        std::str::decoded(Some(std::str::Decoded { ch: c, next: i + std::utf8::seq_len(s.as_bytes(), i) }), s, i)
-    }
-
     #[summary("Whether the token matches path components")]
     #[effects(pure)]
     fn is_deep(t: &Token) -> (r: bool)
@@ -439,8 +415,8 @@ mod glob {
     #[summary("What new gives for a text: the pattern of its characters, or what is wrong with it first")]
     spec fn made(s: &str, r: Result<Pattern, Error>) -> bool {
         match r {
-            Ok(p) => alike(p.text.as_slice(), chars_of(s).as_slice()) && good(&p),
-            Err(e) => broken(chars_of(s).as_slice(), 0) == Some(e),
+            Ok(p) => alike(p.text.as_slice(), std::str::char_vec(s).as_slice()) && good(&p),
+            Err(e) => broken(std::str::char_vec(s).as_slice(), 0) == Some(e),
         }
     }
 
@@ -462,7 +438,7 @@ mod glob {
     #[effects(alloc)]
     fn matches(p: &Pattern, name: &str) -> (r: bool)
         requires good(p),
-        ensures r == fits(p.text.as_slice(), p.tokens.as_slice(), 0, chars_of(name).as_slice(), 0, &options()),
+        ensures r == fits(p.text.as_slice(), p.tokens.as_slice(), 0, std::str::char_vec(name).as_slice(), 0, &options()),
     {
         matches_with(p, name, &options())
     }
@@ -493,9 +469,9 @@ mod glob {
     #[effects(alloc)]
     fn matches_with(p: &Pattern, name: &str, o: &Options) -> (r: bool)
         requires good(p),
-        ensures r == fits(p.text.as_slice(), p.tokens.as_slice(), 0, chars_of(name).as_slice(), 0, o),
+        ensures r == fits(p.text.as_slice(), p.tokens.as_slice(), 0, std::str::char_vec(name).as_slice(), 0, o),
     {
-        matches_of(p.text.as_slice(), p.tokens.as_slice(), chars_of(name).as_slice(), o)
+        matches_of(p.text.as_slice(), p.tokens.as_slice(), std::str::char_vec(name).as_slice(), o)
     }
 
     #[summary("Whether escaping puts the character in brackets")]
@@ -525,7 +501,7 @@ mod glob {
     fn new(s: &str) -> (r: Result<Pattern, Error>)
         ensures made(s, r),
     {
-        let text: Vec<char> = chars_of(s);
+        let text: Vec<char> = std::str::char_vec(s);
         match tokens_of(text.as_slice()) {
             Ok(tokens) => Ok(Pattern { text: text, tokens: tokens }),
             Err(e) => Err(e),
@@ -596,17 +572,6 @@ mod glob {
         }
     }
 
-    #[summary("Where the character `k` of `s` begins, in bytes")]
-    spec fn place(s: &str, k: usize) -> usize
-        decreases k,
-    {
-        if k == 0 {
-            0
-        } else {
-            place(s, k - 1) + std::utf8::seq_len(s.as_bytes(), place(s, k - 1))
-        }
-    }
-
     #[summary("Every set the tokens name lies in the pattern")]
     spec fn placed(p: &[char], t: &[Token]) -> bool {
         forall|k: usize| k < t.len() ==> bounded(p, #[trigger] t[k])
@@ -669,18 +634,6 @@ mod glob {
         Ok(Token { kind: if c == '?' { Kind::Any } else { Kind::One(c) }, next: i + 1 })
     }
 
-    #[summary("How many elements to make room for at first when `n` are to come and perhaps one more; past this a vector grows as it fills")]
-    #[effects(pure)]
-    fn room(n: usize) -> (r: usize)
-        ensures r <= 65537,
-    {
-        if n < 65536 {
-            n + 1
-        } else {
-            65537
-        }
-    }
-
     #[summary("Bytes that are not put in brackets keep their distance")]
     #[uses(shift)]
     proof fn runs(s: &[u8], a: usize, b: usize)
@@ -739,11 +692,6 @@ mod glob {
     #[summary("Whether c is a small letter of ASCII")]
     spec fn small(c: u32) -> bool {
         97 <= c && c <= 122
-    }
-
-    #[summary("`cs` are the first characters of `s`, in order")]
-    spec fn spelled(cs: &[char], s: &str) -> bool {
-        forall|k: usize| k < cs.len() ==> is_at(#[trigger] cs[k], s, place(s, k))
     }
 
     #[summary("What is read at the place of an escaped character")]

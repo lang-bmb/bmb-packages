@@ -23,9 +23,9 @@
 - `escape` puts each `?`, `*`, `[` and `]` in brackets and keeps every other byte (`quoted`).
 - A law is proved for whoever needs it: where case counts, the tokens of an escaped name match that name and nothing else (`only_itself`). It speaks of characters (`escape_of`, `tokens_of`, `matches_of`). That `escape` of a text gives the same characters as `escape_of` is not proved; the tests compare the texts.
 
-**Proof cost** (the compiler of 2026-12-30, Z3 4.15.4): 41 definitions and 27 of the standard library, 420 obligations, total rlimit 5,367,499, the largest single query 500,644.
+**Proof cost** (the compiler of 2026-12-30, Z3 4.15.4): 38 definitions and 29 of the standard library, 408 obligations, total rlimit 5,148,242, the largest single query 466,533.
 
-**Wrong versions.** Of the 324 one-place changes `bmb mutate` makes, 288 give a wrong answer or end the program on the tests below, and the proof refuses every one. 4 are proved and give the same answers: the room reserved at first, and a `[!` that ends the pattern, which is an error either way. The other 32 are refused by the proof while the tests do not see them; most are in functions the test program does not call (`escape_of`, `options`).
+**Wrong versions.** Counted on 0.1.0, which held what is now `std::str::char_vec`: of the 324 one-place changes `bmb mutate` makes, 288 give a wrong answer or end the program on the tests below, and the proof refuses every one. 4 are proved and give the same answers: the room reserved at first, and a `[!` that ends the pattern, which is an error either way. The other 32 are refused by the proof while the tests do not see them; most are in functions the test program does not call (`escape_of`, `options`).
 
 ## What was changed, and why
 

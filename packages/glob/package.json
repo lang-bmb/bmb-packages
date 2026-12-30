@@ -1,6 +1,6 @@
 {
   "name": "glob",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Names matched against shell patterns with *, **, ? and [a-z], proved to answer what the pattern says",
   "licence": "MIT",
   "units": ["glob"],
