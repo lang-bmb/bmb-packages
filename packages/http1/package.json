@@ -1,0 +1,18 @@
+{
+  "name": "http1",
+  "version": "0.1.0",
+  "summary": "Requests of HTTP/1.1 read whole (RFC 9112): where the body ends, proved to be one place that no later byte changes, and whether the connection stays open",
+  "licence": "MIT",
+  "units": ["http1"],
+  "deps": { "std": ["bytes"], "packages": { "chunked_transfer": { "path": "../chunked_transfer", "version": "0.1.0" }, "httparse": { "path": "../httparse", "version": "0.2.2" } } },
+  "origin": {
+    "crate": "hyper",
+    "version": "1.13.1",
+    "repository": "https://github.com/hyperium/hyper",
+    "commit": "16ac4b5f42b0933d95ae9782c635d5d4c7173afc",
+    "licence": "MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

@@ -1,0 +1,24 @@
+# Where this package differs from the origin, as ORIGIN.md says, and the ends of its rules.
+# Both lengths at once (RFC 9112, section 6.3, case 3): the origin takes the chunks. Here it is refused, since a reader before this one may have taken the number.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nContent-Length: 3\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n0\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n\x1e|!\n
+# A list of forms: the origin looks at the last one only.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nTransfer-Encoding: gzip, chunked\x0d\n\x0d\n0\x0d\n\x0d\n\x1e|!\n
+# Chunked twice, which RFC 9112 forbids: the origin takes it as once.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nTransfer-Encoding: chunked, chunked\x0d\n\x0d\n0\x0d\n\x0d\n\x1e|!\n
+# The same in two lines.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nTransfer-Encoding: chunked\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n0\x0d\n\x0d\n\x1e|!\n
+# Trailer fields behind the last chunk: the origin reads them.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n0\x0d\nT: 1\x0d\n\x0d\n\x1e|!\n
+# The largest length: more bytes are needed. The origin refuses it at once.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nContent-Length: 18446744073709551615\x0d\n\x0d\nabc\x1e|?\n
+# One more than the largest: no number, as in the origin.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nContent-Length: 18446744073709551616\x0d\n\x0d\nabc\x1e|!\n
+# A sign is no digit, as in the origin.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nContent-Length: +3\x0d\n\x0d\nabc\x1e|!\n
+# The same length twice is one length, as in the origin; two lengths are none.
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nContent-Length: 3\x0d\nContent-Length: 3\x0d\n\x0d\nabcGET /b HTTP/1.1\x0d\n\x0d\n\x1e|POST /[abc]GET /b[]\n
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nContent-Length: 3\x0d\nContent-Length: 4\x0d\n\x0d\nabcd\x1e|!\n
+# A form of transfer in HTTP/1.0 is refused, as in the origin.
+r|POST / HTTP/1.0\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n0\x0d\n\x0d\n\x1e|!\n
+# `close` in a list ends the connection: the second request is not read.
+r|GET /a HTTP/1.1\x0d\nConnection: x , CLOSE\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n\x1e|GET /a[]\n

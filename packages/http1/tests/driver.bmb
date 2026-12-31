@@ -1,0 +1,101 @@
+#[summary("Reads connections, each up to a byte 30, and writes the requests of each: the method, the target and the body")]
+mod driver {
+    #[effects(pure)]
+    fn blank(s: &[u8]) -> bool {
+        for i in 0..s.len() {
+            if s[i] != 10 && s[i] != 13 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("Writes the requests of one connection. At the end stands nothing where the bytes end with a request or the connection closes, `?` where more bytes are needed, `!` where the bytes are wrong")]
+    #[effects(alloc)]
+    fn connection(out: &mut Vec<u8>, s: &[u8]) -> () {
+        let mut i: usize = 0;
+        while i < s.len()
+            decreases s.len() - i,
+        {
+            let n: usize = one(out, &s[i..s.len()]);
+            if n == 0 || s.len() - i < n {
+                return;
+            }
+            i = i + n;
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 && a <= i {
+                connection(&mut out, &s[a..i]);
+                out.push(10);
+                a = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[summary("Writes a request, and says whether the connection stays open")]
+    #[effects(alloc)]
+    fn message(out: &mut Vec<u8>, s: &[u8], m: &http1::Message) -> bool
+        requires httparse::is_request(s, &m.head),
+    {
+        span(out, s, &m.head.method);
+        out.push(b' ');
+        span(out, s, &m.head.target);
+        out.push(b'[');
+        match &m.data {
+            None => { if m.head.end <= m.end && m.end <= s.len() { put(out, &s[m.head.end..m.end]); } },
+            Some(v) => put(out, v.as_slice()),
+        }
+        out.push(b']');
+        http1::stays(s, &m.head)
+    }
+
+    #[summary("Writes the request that starts the bytes, and gives where the next one starts, or 0 when there is none")]
+    #[effects(alloc)]
+    fn one(out: &mut Vec<u8>, s: &[u8]) -> usize {
+        let c: u8 = match http1::read(s, 100) {
+            http1::Got::Whole(m) => { return if message(out, s, &m) { m.end } else { 0 }; },
+            http1::Got::Part => if blank(s) { 0 } else { b'?' },
+            http1::Got::Head(h) => b'?',
+            http1::Got::Bad(f, at) => b'!',
+            http1::Got::Refused(h, e) => b'!',
+            http1::Got::Broken(h, w) => b'!',
+        };
+        if c != 0 {
+            out.push(c);
+        }
+        0
+    }
+
+    #[effects(alloc)]
+    fn put(out: &mut Vec<u8>, s: &[u8]) -> () {
+        for i in 0..s.len() {
+            if s[i] < 32 {
+                out.push(b'^');
+                out.push(s[i] + 64);
+            } else {
+                out.push(s[i]);
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn span(out: &mut Vec<u8>, s: &[u8], x: &httparse::Span) -> () {
+        if x.from <= x.to && x.to <= s.len() {
+            put(out, &s[x.from..x.to]);
+        }
+    }
+}

@@ -1,0 +1,101 @@
+# Connections drawn at random, with what the server of the origin hands on of each.
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\nZ:\x1e|?\n
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\ntransfeR-EncodiNg: ChunkEd\x0d\n\x0d\n015 \x0d\nab\n\n\x0da\x0d\x0d aba\x0d0bc b\x0da\x0d\x0d\nf;a=b\x0d\nc\x0d0\nba\x0d\x0d\nbca\x0d\na\x0d\n1 \x0d\n\x0d\x0d\n03\x0d\na\x0db\x0d\n0\x0d\n\x0d\n\x1e|GET /[ab^J^J^Ma^M^M aba^M0bc b^Ma^Mc^M0^Jba^M^M^Jbca^M^Ja^Ma^Mb]\n
+r|X /a HTTP/1.1\x0d\nHost: a\x0d\nConTent-lenGTh: 0\x0d\n\x0d\nPOST /a?b HTTP/1.1\x0d\nHost: a\x0d\nconTent-leNgth:40\x0d\nconnection: x,keep-alive\x0d\n\x0d\n\x0dcb\n0\x0d\x0d\n\n\na 000\n0\x0d    a \n abab bac\x0daaa\x0dbPUT / HTTP/1.1\x0d\nHost: a\x0d\ntransfEr-eNcodinG: chunkeD\x0d\n\x0d\n1\x0d\n0\x0d\n01 \x0d\nbx1 \x0d\n\x0d\x0d\n0\x0d\n\x0d\n\x1e|X /a[]POST /a?b[^Mcb^J0^M^M^J^J^Ja 000^J0^M    a ^J abab bac^Maaa^Mb]!\n
+r|X /a HTTP/1.1\x0d\nHost: a\x0d\nZ: \x01\x0d\n\x0d\nGET /a HTTP/1.1\x0d\nHost: a\x0d\ncoNtEnt-lenGth: 40\x0d\n\x0d\nc\x0daa0baacca0bc0b0 0\n0c b\x0d\x0d\x0d \ncaca0\nb aca\x1e|!\n
+r|X /a HTTP/1.1\x0d\nHost: a\x0d\ntRAnsfer-encoding: ChuNked\x0d\n\x0d\n1 \x0d\nc\x0d\n1;a=b\x0d\n0\x0d\n01 \x0d\na\x0d\n0\x0d\n\x0d\n\x1e|X /a[c0a]\n
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\nCoNtent-lEngth: 1 \x0d\n\x0d\ncPUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ntrAnsfer-encoding: chUNkEd\x0d\n\x0d\n1 \x0d\nc\x0d\n0\x0d\n\x0d\n\x1e|GET /[c]PUT /a?b[c]\n
+r|GET /a HTTP/1.0\x0d\nHost: a\x0d\ntransfer-encODing: cHUnk\x1e|?\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\ncontenT-leng\x1e|?\n
+r|X / HTTP/1.1\x0d\nHost: a\x0d\n\x0d\nPOST / HTTP/1.1\x0d\nHost: a\x0d\ntRansfer-eNcoDIng: Chunked\x0d\n\x0d\n06\x0d\n\n0aaac\x0d\n6 \x0d\n\x0d\x0db cb\x0d\n0\x0d\n\nPUT /a?b HTTP/1.1\nHost: a\nconNectION: x, close\n\n\x1e|X /[]!\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\nContEnt-lenGth:1\x0d\n\x0d\naX / HTTP/1.1\x0d\nHost: a\x0d\n\x0d\n\x1e|PUT /a[a]X /[]\n
+r|PUT / HTTP/1.1\nHost: a\ncontEnt-lEngth:0\n\nPOST /a HTTP/1.1\x0d\nHos\x1e|PUT /[]?\n
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\ncontEnt-lEnGTh:  3\x0d\n\x0d\nb\x0d\x0d\x1e|POST /[b^M^M]\n
+r|GET /a?b HTTP/1.1\nHost: a\ntRaNsfer-enCOding: cHunked\nX : y\n\n03\x0d\nbac\x0d\n0;x\x0d\n\x0d\nX /a HTTP/1.1\x0d\nHost: a\x0d\ntRANsfeR-EncodiNg: CHUnked\x0d\nY:\x0d\n\x0d\n0\x0d\n\x0d\nX /a HTTP/1.1\nHost: a\n\n\x1e|!\n
+r|GET / HTTP/\x1e|?\n
+r|X /a?b HTTP/1.1\x0d\nHost: a\x0d\nCONnEctIon: close,\x0d\n\x0d\nPOST / HTTP/1.1\x0d\nHost: a\x0d\ntrAnsfer-EnCoding: chunked\x0d\n\x0d\n1\x0d\n\n\x0d\n1;a=b\x0d\na\x0d\n01 \x0d\n\n\n0\x0d\n\x0d\n\x1e|X /a?b[]\n
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\ncOntent-lEngTh:3 \x0d\ncoNneCtion: close,\x0d\n\x0d\n\nabPOST /a\x1e|POST /[^Jab]\n
+r|POST /a HTTP/1.1\x0d\nHost: a\x0d\ncontent-length: 3\x0d\n\x0d\n\nb\nX /a HTTP/1.1\x0d\nHost: a\x0d\ncontent-lengTh: 40\x0d\n\x0d\n0b0 c\naccc b\x0d000ac0b00\x0dbc000\x0d\n0 c\x0da\x0d\x0d 0 PUT /a?b HTTP/1.0\nHost: a\ncOntent-length: 1\nX : y\n\nb\x1e|POST /a[^Jb^J]X /a[0b0 c^Jaccc b^M000ac0b00^Mbc000^M^J0 c^Ma^M^M 0 ]!\n
+r|X / HTTP/1.1\x0d\nHost: a\x0d\nTranSfer-ENcoding: chuNkeD\x0d\n\x0d\n03 \x0d\n0c \x0d\n0\x0d\n\x0d\n\x1e|X /[0c ]\n
+r|GET /a HTTP/1.0\x0d\nHost: a\x0d\nCOntent-LenGtH: 0003\x0d\n\x0d\n0\x0d\n\x1e|GET /a[0^M^J]\n
+r|POST / HTTP/1.1\nHost: a\nY:\n\n\x1e|POST /[]\n
+r|POST /a?b HTTP/1.1\x0d\nHost: a\x0d\ncOntEnt-LengTh:1\x0d\n\x0d\ncPOST /a?b HTTP/1.1\x0d\nHost: a\x0d\ntransfEr-EncoDinG: ChuNked\x0d\nConNECtion: x\x09close\x0d\n\x0d\n0;x\x0d\n\x0d\n\x1e|POST /a?b[c]POST /a?b[]\n
+r|\x0d\nGET /a HTTP/1.1\x0d\nHost: a\x0d\ncoNnectIon: close\x0d\n\x0d\nGET / HTTP/1.0\x0d\nHost: a\x0d\n\x0d\n\x1e|GET /a[]\n
+r|X /a?b HTTP/1.1\x0d\nHost: a\x0d\ntraNsFer-enCoding: chunked\x0d\n\x0d\n01C\x0d\nbabab\x0dbbacc\x0d0aaa\n\nbca0\x0d\n\x0d \x0db\x0d\n9\x0d\n\n ac0a\nba\x0d\n3\x0d\nca \x0d\n0\x0d\n\x0d\nPOST / HTTP/1.1\x0d\nHost: a\x0d\n\x0d\nPUT /a?b HTTP/1.1\x0d\nHost: a\x0d\nZ: \x01\x0d\n\x0d\n\x1e|X /a?b[babab^Mbbacc^M0aaa^J^Jbca0^M^J^M ^Mb^J ac0a^Jbaca ]POST /[]!\n
+r|POST /a?b HTTP/1.1\x0d\nHost: a\x0d\nconnEction: x\x09close\x0d\n\x0d\nX / HTTP/1.0\x0d\nHost: a\x0d\nconteNt-length:  0 \x0d\n\x0d\nPUT /a?\x1e|POST /a?b[]X /[]\n
+r|\x0d\nGET /a HTTP/1.1\x0d\nHost: a\x0d\n\x0d\nPUT /a HTTP/1.1\x0d\nHost: a\x0d\ncoNtenT-length: \x0d\n\x0d\na\x1e|GET /a[]!\n
+r|POST /a?b HTTP\x1e|?\n
+r|GET /a HTTP/1.1\nHost: a\nConTenT-length: 1\n\n GET /a?b HTTP/1.1\x0d\nHost: a\x0d\ncontEnt-leNgth:  0 \x0d\n\x0d\nGET / HTTP/1.1\x0d\nHost: a\x0d\ntRAnsfeR-EnCodinG: cHunKed\x0d\n\x0d\n04 \x0d\n\n\x0d00\x0d\n03\x0d\nb 0\x0d\n3 \x0d\nba\n\x0d\n1;a=b\x0d\n0\x0d\n01\x0d\n0\x0d\n0\x0d\n\x0d\n\x1e|GET /a[ ]GET /a?b[]GET /[^J^M00b 0ba^J00]\n
+r|X / HTTP/1.1\x0d\nHost: a\x0d\nconnectIon: close\x1e|?\n
+r|X /a?b HTTP/1.1\x0d\nHost: a\x0d\nCoNteNT-LeNgth:3\x0d\n\x0d\n\x0d\x0d\n\x1e|X /a?b[^M^M^J]\n
+r|GET /a?b HTTP/1.1\x0d\nHost: a\x0d\ntranSFer-encodiNg: chunked\x0d\n\x0d\n1\x0d\n \x0d\n0\x0d\n\x0d\n\x1e|GET /a?b[ ]\n
+r|X /a?b HTTP/1.1\x0d\nHost: a\x0d\ncontenT-length:  1 \x0d\ncOnnectIon: keep-alive\x0d\n\x0d\nbPOST /a HTTP/1.1\x0d\nHost: a\x0d\ncoNtent-lEngTh:  40\x0d\n\x0d\n 0abc0\x0da bacaa\n\x0db ca\nb a\x0d0b\x0da\n0cbc\n0c00\nX /a HTTP/1.1\x0d\nHost: a\x0d\n\x0d\n\x1e|X /a?b[b]POST /a[ 0abc0^Ma bacaa^J^Mb ca^Jb a^M0b^Ma^J0cbc^J0c00^J]X /a[]\n
+r|GET /a HTTP/1.1\x0d\nHost: a\x0d\nconTent-LengtH: 12\x0d\n\x0d\n\x0d 0a00aab\x0d0\nPUT /a HTTP/1.1\x0d\nHost: a\x0d\ncontent-lengtH:40 \x0d\n\x0d\n cbab \x0da\nb\n\nbc ca\x0dcc\x0d\x0d\x0d\x0db\na\x0d0a0b0 \n\x0d\nac0\x1e|GET /a[^M 0a00aab^M0^J]PUT /a[ cbab ^Ma^Jb^J^Jbc ca^Mcc^M^M^M^Mb^Ja^M0a0b0 ^J^M^Jac0]\n
+r|POST /a?b HTTP/1.1\x0d\nHost: a\x0d\n\x0d\n\x1e|POST /a?b[]\n
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\nt\x1e|?\n
+r|PUT /a?b HTTP/1.1\x0d\nHost: a\x0d\nContent-length:  18446744073709551616\x0d\nConnectiON: Close\x0d\n\x0d\n\x0d\n\x0dPOST /a HTTP/1.0\x0d\nHost: a\x0d\nTRanSFer-encodinG: cHunkEd\x0d\n\x0d\n02\x0d\n\x0dc\x0d\n01\x0d\n\n\x0d\n0\x0d\n\x0d\nX /a HTTP/1.1\nHost: a\n\n\x1e|!\n
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\ncontEnt-LengTh:  1\x1e|?\n
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nconnEcTIon: keep-alive ,x\x0d\n\x0d\nPOST / HTTP/1.1\x0d\nHost: a\x0d\ntransfer-eNcOding: chUNked\x0d\n\x0d\n04 \x0d\na\x0dc0\x0d\n015 \x0d\n acb0b\nac\nbaccaab\x0da 0x0E \x0d\n\x0dccac\na\n \x0dc\x0dc\n\x0d\n01 \x0d\n \x0d\n0\x0d\n\x0d\n\x1e|POST /[]!\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\ncoNtenT-lEnGth:  3\x0d\n\x0d\n\x0d\x0d \x1e|PUT /a[^M^M ]\n
+r|PUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ntrAnsfEr-encoDinG: chunked\x0d\n\x0d\n09;a=b\x0d\naab0a\x0d0aa\x0d\n01;a=b\x0d\n \x0d\n1\x0d\na\x0d\n01\x0d\n0\x0d\n0\x0d\n\x0d\nPUT /a HTTP/1.1\x0d\nHost: a\x0d\n\x0d\nX /a?b HTTP/1.1\x0d\nHost: a\x0d\ncONnecTioN: x, close\x0d\n\x0d\n\x1e|PUT /a?b[aab0a^M0aa a0]PUT /a[]X /a?b[]\n
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\ncOnteNt-leNgth:  40\x0d\nContenT-Length:40 \x0d\n\x0d\na ab0aa b\n0c\n \n b0a\nbab0 c0b0\x0d0c\n\x0d\nbccc\x0dX / HTTP/1.1\x0d\nHost: a\x0d\nCOntent-lengTH:  40\x0d\n\x0d\nca\x0d\x0daacbb\ncabcc  bc\ncba00c0a\n\x0d a\n\x0da0b\x0d  GET / HTTP/1.1\x0d\nHost: a\x0d\ncOnnecTion: x,keep-alive\x0d\n\x0d\n\x1e|POST /[a ab0aa b^J0c^J ^J b0a^Jbab0 c0b0^M0c^J^M^Jbccc^M]X /[ca^M^Maacbb^Jcabcc  bc^Jcba00c0a^J^M a^J^Ma0b^M  ]GET /[]\n
+r|GET /a?b HTTP/1.1\nHost: a\nY:\n\nGET / HTTP/1.1\x0d\nHost: a\x0d\nconteNT-LenGtH:  12\x0d\n\x0d\naa0bb\n\x0d\nbb0cPOST /a HTTP/1.1\x0d\nHost: a\x0d\ncontent-Length: 1x \x0d\n\x0d\nbc0\nca\n 000\n\x1e|GET /a?b[]GET /[aa0bb^J^M^Jbb0c]!\n
+r|PUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ncontenT-LEngth: \x0d\nconnEction: keep-alive\x0d\n\x0d\nX /a?b HTTP/1.1\x0d\nHost: a\x0d\nconTeNt-Length: 99999999999999999999 \x0d\n\x0d\nccbcbbc0\x0d c \x1e|!\n
+r|GET / HTTP/1.1\nHost: a\n\nGET /a HTTP/1.0\x0d\nHost: a\x0d\ncONteNt-length:  0\x0d\ncontent-Length:  3\x0d\nconnectioN: \x0d\n\x0d\n\x1e|GET /[]!\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\ntrANsFer-encodiNg: chunked\x0d\n\x0d\n3\x0d\nac\n\x0d\n0\x0d\n\x0d\nPUT / HTTP/1.1\nHost: a\ntransfer-eNcOding: cHunKed\ncOnnection: \nX : y\n\n0\x0d\n\nGET /a HTTP/1.1\x0d\nHost: a\x0d\nconTent-length:1x\x0d\n\x0d\n\x0dc\n\x1e|PUT /a[ac^J]!\n
+r|PUT / HTTP/1.0\x0d\n\x1e|?\n
+r|X /a H\x1e|?\n
+r|X /a?b HTTP/1.1\x0d\nHost: a\x0d\nconTENt-length:  40\x0d\n\x0d\n\nbab0\x0d00 ba\n\n\nb\n a\x0da\x0d\x0dc\naa\nb00aacccc0cb POST / HTTP\x1e|X /a?b[^Jbab0^M00 ba^J^J^Jb^J a^Ma^M^Mc^Jaa^Jb00aacccc0cb ]?\n
+r|GET /a?b HTTP/1.1\x0d\nHost: a\x0d\nTransfER-encoDing: Chunked\x0d\nX : y\x0d\n\x0d\n1\x0d\na\x0d\n02\x0d\x1e|!\n
+r|PUT / HTTP/1.1\x0d\nHost: a\x0d\nconNectIon: close\x0d\n\x0d\n\x1e|PUT /[]\n
+r|X /a HTTP/1.1\x0d\nHost: a\x0d\nContenT-length: 0\x0d\nconnEction: xclose\x0d\n\x0d\nGET / HTTP/1.0\x0d\nHost: a\x0d\n\x0d\n\x1e|X /a[]GET /[]\n
+r|\x0d\nPOST /a?b HTTP/1.1\x0d\nH\x1e|?\n
+r|X /a HTTP/1.1\x0d\nHost: a\x0d\ncOntent-LEngth: 1\x0d\nconnection: keep-alive ,x\x0d\n\x0d\n\x0d\x1e|X /a[^M]\n
+r|X /a?b HTTP/1.1\nHost: a\nconnEcTIOn: close , x\n\n\x1e|X /a?b[]\n
+r|\x0d\nPOST /a HTTP/1.1\x0d\nHost: a\x0d\x1e|?\n
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\ntraNSfer-encoDinG: cHUnkeD\x0d\nY:\x0d\n\x0d\n6\x0d\n \na \x0d \x0d\n16;a=b\x0d\nc\x0d\x0dcc\n0 cb0 \na\n\n0b ca\n\x0d\n07;a=b\x0d\n0c0\x0d\nb\n\x0d\n01;a=b\x0d\nb\x0d\n1\x0d\n\n\x0d\n02\x0d\n\x0d0\x0d\n1 \x0d\nb\x0d\n0\x0d\n\x0d\nPOST / HTTP/1.1\x0d\nHost: a\x0d\ncOnnectiOn: x, close\x0d\n\x0d\n\x1e|GET /[ ^Ja ^M c^M^Mcc^J0 cb0 ^Ja^J^J0b ca^J0c0^M^Jb^Jb^J^M0b]POST /[]\n
+r|POST /a HTTP/1.1\x0d\nHost: a\x0d\nconnectiOn: keep-alive\x0d\n\x0d\nPOST / HTTP/1.0\x0d\nHost: a\x0d\n\x0d\nGET /a?b HTTP/1.1\x0d\nHost: a\x0d\ntransfEr-eNcoDing: ChunKeD\x0d\n\x0d\nc;a=b\x0d\nac0\n\x0db c0 \n \x0d\n0\x0d\n\x0d\n\x1e|POST /a[]POST /[]\n
+r|POST /a?b HTTP/1.1\x0d\nHost: a\x0d\ncoNtent-Length:  3\x0d\n\x0d\ncab\x1e|POST /a?b[cab]\n
+r|X / HTTP/1.1\x0d\nHost: a\x0d\nContent-LeNGth:\x0d\n\x0d\nccb\n\n0c\nb\n a0a0b\x0dca00c\x0daacb0c0cccc\x0dc  ca\x1e|!\n
+r|GET / HTTP/1.1\x0d\nHost\x1e|?\n
+r|POST / HTTP/1.\x1e|?\n
+r|GET /a HTTP/1.1\x0d\nHost: a\x0d\ncontent-\x1e|?\n
+r|X /a?b HTTP/1.1\x0d\nHost: a\x0d\ncontent-lEngTH: 12\x0d\n\x0d\n\x0dcc \x0d\x0dbc0acb\x1e|X /a?b[^Mcc ^M^Mbc0acb]\n
+r|POST / HTTP/1.1\x0d\nHost: a\x0d\nTransfer-EncOdiNg: chunkeD\x0d\nX : y\x0d\n\x0d\n18;a=b\x0d\n\x0d\na00b\na\ncab\n\x0d\n\naca acc\x0d\x0d\n5\x0d\n\na\x0d c\x0d\n2;a=b\x0d\n\n\x0d\x0d\n02 \x0d\n\x0d0\x0d\n7\x0d\nba\x0dbb0b\x0d\n0\x0d\n\x0d\nX /a HTTP/1.1\x0d\nHost: a\x0d\ntransfeR-EnCoding: cHunked\x0d\nconnecTion: closed\x0d\n\x0d\n1\x0d\n x1\x0d\n0\x0d\n1 \x0d\na\x0d\n0\x0d\n\x0d\n\x1e|!\n
+r|X / HTTP/1.1\x0d\nHost: a\x0d\nCOnteNt-Length:0\x0d\ncOnnecTioN: closed\x0d\n\x0d\n\x1e|X /[]\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\ncONtenT-lEngTH:1\x0d\n\x0d\n X / HTTP/1.0\nHost: a\ncontenT-length: 40\n\nbc\x0db \ncbcc\x0d\x0d\x0db\x0dc\n\x0db\x0da  \n\x0dba\x0dcca0\n\n 0c\x0d b\x1e|PUT /a[ ]X /[bc^Mb ^Jcbcc^M^M^Mb^Mc^J^Mb^Ma  ^J^Mba^Mcca0^J^J 0c^M b]\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\ntrANsfer-enCodIng: chuNkeD\x0d\nconNectioN: x, close\x0d\n\x0d\n18;a=b\x0d\nacc a \x0d\x0d\n0c00bcc a\n0\n\nb \x0d\n2\x0d\nac\x0d\nB\x0d\nbc a\nbc0 0 \x0d\n3 \x0d\nc b\x0d\n0;x\x0d\n\x0d\nX /a?b HTTP/1.1\nHost: a\n\nPUT /a HTTP/1.1\x0d\nHost: a\x0d\ncoNtent-lengTh: 12\x0d\nconnecTiOn: keep-alive ,x\x0d\n\x0d\naa\n  b\x0d\x0db0\x0d0\x1e|PUT /a[acc a ^M^M^J0c00bcc a^J0^J^Jb acbc a^Jbc0 0 c b]\n
+r|PUT /a?b HTTP/1.0\x0d\nHost: a\x0d\ncOntent-LEngth: 40 \x0d\n\x0d\n\nc0ac\n\x0d\ncbc\n0acb acb ab\nb\n\x0d c cbb0\n b0c0PUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ntransfer-encOdIng: chuNke\x1e|PUT /a?b[^Jc0ac^J^M^Jcbc^J0acb acb ab^Jb^J^M c cbb0^J b0c0]\n
+r|PUT / HTTP/1.1\x0d\nHost: a\x0d\nConteNt-length: 3\x0d\n\x0d\nc00POST / HTTP/1.1\x0d\nHost: a\x0d\nTraNsfer-EncodinG: cHunKed\x0d\ncOnnectioN: x, close\x0d\n\x0d\nc\x0d\ncbab\n\x0d0bb \x0d\x0d\x0d\n0\x0d\n\x0d\nGET /a HTTP/1.1\x0d\nHost: a\x0d\ncoNtent-Length:0\x0d\nconnection: keep-alive\x0d\n\x0d\n\x1e|PUT /[c00]POST /[cbab^J^M0bb ^M^M]\n
+r|POST /a HTTP/1.1\x0d\nHost: a\x0d\nt\x1e|?\n
+r|POST / HTTP/1.1\x0d\nHost:\x1e|?\n
+r|POST /a HTTP/1.0\x0d\nHost: a\x0d\ncontent-lEngth:40\x0d\n\x0d\nbb\n\x0db00c0ccacb a b  a 0\n 0aab cba\x0da \n \x0d\nPOST /a HTTP/1.1\nHost: a\n\nPUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ntransfer-EncodiNG: chunked\x0d\n\x0d\n1 \x0d\nc\x0d\n01\x0d\n\n\x0d\n1\x0d\n\n\x0d\n0\x0d\n\x0d\n\x1e|POST /a[bb^J^Mb00c0ccacb a b  a 0^J 0aab cba^Ma ^J ^M^J]\n
+r|GET /a?b HTTP/1.0\nHost: a\nconTent-lengTH:  12\n\nbbcaaa0a0 00\x1e|GET /a?b[bbcaaa0a0 00]\n
+r|X /a?b HTTP/1.1\x0d\nHost: a\x0d\nY:\x0d\n\x0d\nGET /a HTTP/1.1\x0d\nHost: a\x0d\n\x0d\nPUT /a HTTP/1.1\x0d\nHost: a\x0d\nTransFER-encodinG: Chunked\x0d\nconnectiOn: keep-alive ,x\x0d\n\x0d\nC\x0d\nac cc\nab c c\x0d\n0\x0d\n\x0d\n\x1e|X /a?b[]GET /a[]PUT /a[ac cc^Jab c c]\n
+r|X / HTTP/1.0\x0d\nHost: a\x0d\ncontent-lengTh:12 \x0d\n\x0d\n0a  \nb\n0\n\naaX / HTTP/1.1\x0d\nHost: a\x0d\nConteNt-lengtH:  3\x0d\ncONnecTioN: keep-alive\x0d\n\x0d\n \n \x1e|X /[0a  ^Jb^J0^J^Jaa]\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\nConteNt-lEngth: 3 \x0d\n\x0d\nb bGET /a HTTP/1.1\x0d\nHost: a\x0d\ncontent-lEngth:  3\x0d\n\x0d\nc bX / HTTP/1.1\x0d\nHost: a\x0d\nconTeNt-Length:40 \x0d\nconteNt-LenGth: 3 \x0d\n\x0d\n0b a 0bc 0a\ncc\n\n0b\n0 0\n\x0d\n0bc\x0d \x0db\nbc caac\x1e|PUT /a[b b]GET /a[c b]!\n
+r|POST /a HTTP/1.1\x0d\nHost: a\x0d\ncoNtent-lEngth:  40\x0d\n\x0d\n  cc\x0d\x0d00\nac \x0d0c\x0db  cbbc\x0d\nabbbab\n\x0dbb\x0d\n0 cPUT /a HTTP/1.1\x0d\nHost: a\x0d\nconnectiON: keep-alive ,x\x0d\n\x0d\n\x1e|POST /a[  cc^M^M00^Jac ^M0c^Mb  cbbc^M^Jabbbab^J^Mbb^M^J0 c]PUT /a[]\n
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\nContent-lenGth:  12 \x0d\n\x0d\n c0cc0\x0d0ab bPUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ntraNsfeR-eNcOdIng: cHunkEd\x0d\n\x0d\n01;a=b\x0d\n \x0d\n\x1e|GET /[ c0cc0^M0ab b]?\n
+r|POST /a?b HTTP/1.1\x0d\nHost: a\x0d\ncOnnection: x, close\x0d\n\x0d\nX /a HTTP/1.1\x0d\nHost: a\x0d\n\x0d\nX / HTTP/1.0\x0d\nHost: a\x0d\n\x0d\n\x1e|POST /a?b[]\n
+r|PUT /a HTTP/1.1\nHost: a\nConnection: x,keep-alive\n\n\x1e|PUT /a[]\n
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\ncontent-LeNgth: 1 \x0d\nconneCt\x1e|?\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\n\x0d\n\x1e|PUT /a[]\n
+r|GET /a HTTP/1.1\nHost: a\n\nPOST / HTTP/1.1\x0d\nHost: a\x0d\nconTent-LEngth:3\x0d\nA: b\x0d\n\x0d\n a0PUT / HTTP/1.1\x0d\nHost: a\x0d\nTranSfER-encodiNg: ChUnkEd\x0d\n\x0d\n3 \x0d\ncb\nx0\x0d\n\x0d\n\x1e|GET /a[]POST /[ a0]!\n
+r|POST /a HTTP/1.1\x0d\nHost: a\x0d\nconTenT-lengTh:  40 \x0d\ncOnnectioN: keep-alive\x0d\n\x0d\nc\x0db c00a\x0dc\x0d 0\na00\x0d\x0d0\n\x0d0a\x0dc\x0dabcc0 a\x0daab\n0POST / HTTP/1.1\x0d\nHost: a\x0d\nTranSfeR-encodIng: chunkEd\x0d\n\x0d\n0;x\x0d\n\x0d\n\x1e|POST /a[c^Mb c00a^Mc^M 0^Ja00^M^M0^J^M0a^Mc^Mabcc0 a^Maab^J0]POST /[]\n
+r|PUT / HTTP/1.1\x0d\nHost: a\x0d\ntransfer-encoDing: chuNKEd\x0d\n\x0d\n0\x0d\n\x0d\nX / HTTP/1.1\x0d\nHost: a\x0d\ntransfeR-eNcodinG: chuNKed\x0d\n\x0d\n27;a=b\x0d\n\x0dc 0\nb0 a a\x0dc\nb\x0d \n0bbbbbca ccaa\x0d c\n0\x0d \x0d\x0d\n1\x0d\n\n\x0d\n0\x0d\n\x0d\nGET /a?b HTTP/1.0\x0d\nHost: a\x0d\n\x0d\n\x1e|PUT /[]X /[^Mc 0^Jb0 a a^Mc^Jb^M ^J0bbbbbca ccaa^M c^J0^M ^M^J]GET /a?b[]\n
+r|\x0d\nPUT /a HTTP/1.1\x0d\nHost: a\x0d\ncontEnT-lENgth: 3\x0d\n\x0d\nacaPUT / HTTP/1.0\x0d\nHost: a\x0d\ncoNtenT-lengtH:  3\x0d\n\x0d\n \x0d\x0d\x1e|PUT /a[aca]PUT /[ ^M^M]\n
+r|PUT / HTTP\x1e|?\n
+r|PUT / HTTP/1.1\x0d\nHost: a\x0d\ncOnteNt-lengTh:  12\x0d\nCoNnectIon: close , x\x0d\nA: b\x0d\n\x0d\na0c\nb0cb cccPUT / HTTP/1.1\nHost: a\ncONnection: keep-alive ,x\n\nPOST /a?b HTTP/1.1\x0d\nHost: a\x0d\n\x0d\n\x1e|PUT /[a0c^Jb0cb ccc]\n
+r|X / HTTP/1.1\x0d\nHost: a\x0d\ntransfer-encoding: chunked\x0d\n\x0d\n03\x0d\n\n \x0d\x0d\n0\x0d\n\x0d\nPUT /a?b HTTP/1.0\x0d\nHost: a\x0d\nconTeNt-lenGth: 12\x0d\n\x0d\naab  c \x0dc\x0dc \x1e|X /[^J ^M]PUT /a?b[aab  c ^Mc^Mc ]\n
+r|\x0d\nPOST / HTTP/1.1\x0d\nHost: a\x0d\ncontent-lengTh:  1\x0d\n\x0d\n\x0dPUT / HTTP/1.1\x0d\nHost: a\x0d\ncontenT-LEngtH:0\x0d\nConte\x1e|POST /[^M]?\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\ncontEnt-LenGtH: 1\x0d\nconTENt-leNgtH:  1 \x0d\n\x0d\nbGET /a?b HTTP/1.1\x0d\nHost: a\x0d\nconTent-length: 0 \x0d\nconNEctiOn: x, close\x0d\n\x0d\n\x1e|PUT /a[b]GET /a?b[]\n
+r|X /a?b HTTP/1.1\x0d\nHost: a\x0d\nConTEnt-length:0 \x0d\ncontEnt-Length:  0\x0d\n\x0d\nPOST /a HTTP/1.1\x0d\nHost: a\x0d\ncOntent-Length:1\x0d\nConNection: \x0d\n\x0d\ncPUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ncoNtEnt-leNGth:  0 \x0d\nY:\x0d\n\x0d\n\x1e|X /a?b[]POST /a[c]PUT /a?b[]\n
+r|\x0d\nPUT / HTTP/1.1\x0d\nHost: a\x0d\n\x0d\n\x1e|PUT /[]\n
+r|GET / HTTP/1.0\x0d\nHost: a\x0d\ncOntEnt-lenGTh:  1 \x0d\nY:\x0d\n\x0d\n\nX /a?b HTTP/1.1\x0d\nHost: a\x0d\ntranSFeR-enc\x1e|GET /[^J]\n
+r|POST / HTTP/1.0\x0d\nHost: a\x0d\nconnEcTioN: \x0d\n\x0d\n\x1e|POST /[]\n
+r|PUT /a HTTP/1.1\x0d\nHost: a\x0d\ntransfeR-encoding: chuNkeD\x0d\n\x0d\n09;a=b\x0d\n\x0d\n\x0dcbbc00\x0d\n03\x0d\n0ab\x0d\n0\x0d\n\x0d\n\x1e|PUT /a[^M^J^Mcbbc000ab]\n
+r|GET / HTTP/1.1\x0d\nHost: a\x0d\nconTenT-Length: 18446744073709551616\x0d\n\x0d\n 0c\x0db\n\x0d\n \x0d \x0dPUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ncontenT-leNgth: 1 \x0d\ncoNtent-LengTh:3\x0d\nCoNnEction: x\x09close\x0d\n\x0d\nc\x1e|!\n
+r|GET /a HTTP/1.1\x0d\nHost: a\x0d\ncontent-leNgth:1\x0d\n\x0d\n\x0d\x1e|GET /a[^M]\n
+r|PUT /a?b HTTP/1.1\x0d\nHost: a\x0d\ncOntent-leNgTh: 40\x0d\n\x0d\na00c\nb 0\x0d  cc 0\n  \x0d0cbcbaabccb\n  b\n\n\n bbGET / HTTP/1.1\x0d\nHost: a\x0d\ncOntenT-LENgTh:1\x0d\nconTEnt-LengtH:  1\x0d\n\x0d\nb\x1e|PUT /a?b[a00c^Jb 0^M  cc 0^J  ^M0cbcbaabccb^J  b^J^J^J bb]GET /[b]\n
+r|GET /a HTTP/1.1\x0d\nHost: a\x0d\nconTent-length: 12\x0d\n\x0d\nab00\x0dc\x0db\n \n\n\x1e|GET /a[ab00^Mc^Mb^J ^J^J]\n
+r|\x0d\nGET /a HTTP/1.1\x0d\nHost: a\x0d\ntraNsfer-encodiNg: chunkeD\x0d\nconnEction: Close\x0d\n\x0d\n8\x0d\nc\x0d \x0d\n0\n0\x0d\n02\x0d\n  \x0d\n2\x0d\nba\n0\x0d\n\n\x1e|!\n
