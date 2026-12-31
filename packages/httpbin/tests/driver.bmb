@@ -1,0 +1,23 @@
+#[summary("Answers the requests of one connection, as the program does")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(1); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        while i < s.len()
+            decreases s.len() - i,
+        {
+            let n: usize = httpbin::serve(&mut out, &s[i..s.len()]);
+            if n == 0 || n > s.len() - i {
+                break;
+            }
+            i = i + n;
+        }
+        print_bytes(out.as_slice());
+    }
+}

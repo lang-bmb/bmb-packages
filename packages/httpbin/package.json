@@ -1,0 +1,31 @@
+{
+  "name": "httpbin",
+  "version": "0.1.0",
+  "summary": "A server for one connection that tells each request back as JSON, as httpbin.org does: its query, headers, cookies, forms, files and body",
+  "licence": "MIT",
+  "units": ["httpbin", "httpbin_json", "main"],
+  "deps": {
+    "std": ["base64", "bytes", "json", "slice", "str", "utf8"],
+    "packages": {
+      "cookie": { "path": "../cookie", "version": "0.1.0" },
+      "form_urlencoded": { "path": "../form_urlencoded", "version": "0.1.0" },
+      "gzip": { "path": "../gzip", "version": "0.2.4" },
+      "http1": { "path": "../http1", "version": "0.1.0" },
+      "httparse": { "path": "../httparse", "version": "0.2.2" },
+      "mime": { "path": "../mime", "version": "0.1.0" },
+      "multer": { "path": "../multer", "version": "0.2.0" }
+    }
+  },
+  "origin": {
+    "crate": "httpbin (Python)",
+    "version": "0.10.4",
+    "repository": "https://github.com/psf/httpbin",
+    "licence": "MIT OR ISC"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "httpbin": "main"
+  }
+}

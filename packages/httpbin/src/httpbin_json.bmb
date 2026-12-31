@@ -1,5 +1,9 @@
 #[summary("JSON as httpbin writes it: members in the order of their names, two spaces for each level")]
 mod httpbin_json {
+    const ARRAY: u8 = 5;
+    const OBJECT: u8 = 6;
+    const STRING: u8 = 4;
+
     #[summary("A name and a value")]
     struct Pair { name: String, value: String }
 
@@ -45,78 +49,6 @@ mod httpbin_json {
             line(out, at);
         }
         out.push('}');
-    }
-
-    #[effects(alloc)]
-    fn put_run(out: &mut String, v: &[Pair], o: &[usize], at: usize) -> ()
-        requires at <= 1001,
-    {
-        for k in 0..o.len() {
-            if o[k] >= v.len() {
-                return;
-            }
-            if k == 0 {
-                std::json::push_string(out, v[o[0]].name.as_str());
-                out.push_str(": ");
-                if o.len() > 1 {
-                    out.push('[');
-                }
-            } else {
-                out.push(',');
-            }
-            if o.len() > 1 {
-                line(out, at + 1);
-            }
-            std::json::push_string(out, v[o[k]].value.as_str());
-        }
-        if o.len() > 1 {
-            line(out, at);
-            out.push(']');
-        }
-    }
-
-    #[summary("Where the run of the name that stands at `k` ends")]
-    #[effects(alloc)]
-    fn run(v: &[Pair], o: &[usize], k: usize) -> (r: usize)
-        requires k < o.len(),
-        ensures k < r, r <= o.len(),
-    {
-        let mut e: usize = k + 1;
-        while e < o.len() && o[k] < v.len() && o[e] < v.len() && v[o[k]].name == v[o[e]].name
-            invariant k < e, e <= o.len(), k < o.len(),
-            decreases o.len() - e,
-        {
-            e = e + 1;
-        }
-        e
-    }
-
-    #[summary("Writes the node `i` of a JSON text anew. False when it lies too deep")]
-    #[effects(alloc)]
-    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::span_end, std::json::span_start)]
-    fn put_node(out: &mut String, d: &std::json::Doc, t: &[u8], i: usize, at: usize, depth: usize) -> bool
-        requires std::json::node_pos(d, i), std::json::of_text(d, t), depth <= 900, at <= 1000 - depth,
-        decreases depth,
-    {
-        let k: u8 = d.kind(i);
-        if k == STRING {
-            match d.string_value(t, i) {
-                None => { return false; },
-                Some(s) => std::json::push_string(out, s.as_str()),
-            }
-            return true;
-        }
-        if k != ARRAY && k != OBJECT {
-            out.push_str(std::utf8::from_utf8_lossy(&t[d.start(i)..d.end(i)]).as_str());
-            return true;
-        }
-        if depth < 2 {
-            return false;
-        }
-        if k == ARRAY {
-            return put_items(out, d, t, i, at, depth - 1);
-        }
-        put_members(out, d, t, i, at, depth - 1)
     }
 
     #[effects(alloc)]
@@ -201,7 +133,75 @@ mod httpbin_json {
         true
     }
 
-    const STRING: u8 = 4;
-    const ARRAY: u8 = 5;
-    const OBJECT: u8 = 6;
+    #[summary("Writes the node `i` of a JSON text anew. False when it lies too deep")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::span_end, std::json::span_start)]
+    fn put_node(out: &mut String, d: &std::json::Doc, t: &[u8], i: usize, at: usize, depth: usize) -> bool
+        requires std::json::node_pos(d, i), std::json::of_text(d, t), depth <= 900, at <= 1000 - depth,
+        decreases depth,
+    {
+        let k: u8 = d.kind(i);
+        if k == STRING {
+            match d.string_value(t, i) {
+                None => { return false; },
+                Some(s) => std::json::push_string(out, s.as_str()),
+            }
+            return true;
+        }
+        if k != ARRAY && k != OBJECT {
+            out.push_str(std::utf8::from_utf8_lossy(&t[d.start(i)..d.end(i)]).as_str());
+            return true;
+        }
+        if depth < 2 {
+            return false;
+        }
+        if k == ARRAY {
+            return put_items(out, d, t, i, at, depth - 1);
+        }
+        put_members(out, d, t, i, at, depth - 1)
+    }
+
+    #[effects(alloc)]
+    fn put_run(out: &mut String, v: &[Pair], o: &[usize], at: usize) -> ()
+        requires at <= 1001,
+    {
+        for k in 0..o.len() {
+            if o[k] >= v.len() {
+                return;
+            }
+            if k == 0 {
+                std::json::push_string(out, v[o[0]].name.as_str());
+                out.push_str(": ");
+                if o.len() > 1 {
+                    out.push('[');
+                }
+            } else {
+                out.push(',');
+            }
+            if o.len() > 1 {
+                line(out, at + 1);
+            }
+            std::json::push_string(out, v[o[k]].value.as_str());
+        }
+        if o.len() > 1 {
+            line(out, at);
+            out.push(']');
+        }
+    }
+
+    #[summary("Where the run of the name that stands at `k` ends")]
+    #[effects(alloc)]
+    fn run(v: &[Pair], o: &[usize], k: usize) -> (r: usize)
+        requires k < o.len(),
+        ensures k < r, r <= o.len(),
+    {
+        let mut e: usize = k + 1;
+        while e < o.len() && o[k] < v.len() && o[e] < v.len() && v[o[k]].name == v[o[e]].name
+            invariant k < e, e <= o.len(), k < o.len(),
+            decreases o.len() - e,
+        {
+            e = e + 1;
+        }
+        e
+    }
 }
