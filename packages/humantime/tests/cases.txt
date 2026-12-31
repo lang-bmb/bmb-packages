@@ -1,0 +1,7 @@
+# Texts that the origin takes for moments in UTC though they do not say so (see ORIGIN.md).
+t|2018-02-14T00:28:07.5+99:99Z\n2018-02-14T00:28:07ZabcZ\n|-\n-\n
+l|2018-02-14T00:28:07.5+01:00\n2018-02-14T00:28:07Zabc\n|-\n-\n
+# The origin ends the program on the first; it refuses the second, whose nanoseconds do not fit in 64 bits together.
+s|18446744073709551615s 1000000000ns\n9ns 18446744073709551615ns\n|-\n18446744073 709551624,584years 6months 15days 8h 12m 57s 709ms 551us 624ns\n
+# A space that is not ASCII, which the origin passes over.
+s|1\xc2\xa0s\n|-\n

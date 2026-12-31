@@ -1,0 +1,108 @@
+#[summary("Reads lines. With `t` or `l` (loose) each is a moment as text, with `s` a length of time as text, with `w` seconds and nanoseconds as two numbers. Writes for each line the seconds and the nanoseconds, and texts of them after commas; `-` for a line that is none")]
+mod driver {
+    #[effects(alloc)]
+    fn add_moment(out: &mut String, m: &humantime::Moment) -> ()
+        requires m.nanos <= 999999999,
+    {
+        one(out, m, humantime::Precision::Smart);
+        one(out, m, humantime::Precision::Seconds);
+        one(out, m, humantime::Precision::Millis);
+        one(out, m, humantime::Precision::Micros);
+        one(out, m, humantime::Precision::Nanos);
+    }
+
+    #[effects(alloc)]
+    fn add_span(out: &mut String, a: humantime::Span) -> ()
+        requires a.nanos <= 999999999,
+    {
+        out.push(',');
+        out.push_str(humantime::write_span(a).as_str());
+    }
+
+    #[effects(alloc)]
+    fn line(out: &mut String, s: &[u8], mode: u8) -> () {
+        if mode == b's' {
+            match humantime::read_span(s) {
+                None => out.push('-'),
+                Some(a) => { numbers(out, a.secs, a.nanos); add_span(out, a); },
+            }
+        } else if mode == b'w' {
+            match two_numbers(s) {
+                None => out.push('-'),
+                Some(m) => { if m.nanos <= 999999999 { add_moment(out, &m); add_span(out, humantime::Span { secs: m.secs, nanos: m.nanos }); } },
+            }
+        } else {
+            match humantime::read(s, mode == b'l') {
+                Ok(m) => { numbers(out, m.secs, m.nanos); if m.nanos <= 999999999 { add_moment(out, &m); } },
+                Err(e) => out.push('-'),
+            }
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        if args.len() != 2 || args[1].len() != 1 {
+            std::process::exit(2);
+        }
+        let mode: u8 = args[1].as_bytes()[0];
+        let mut out: String = String::new();
+        let mut from: usize = 0;
+        for i in 0..s.len()
+            invariant from <= i,
+        {
+            if s[i] == 10 {
+                line(&mut out, &s[from..i], mode);
+                out.push('\n');
+                from = i + 1;
+            }
+        }
+        print_str(out.as_str());
+    }
+
+    #[effects(alloc)]
+    fn numbers(out: &mut String, secs: u64, nanos: u32) -> () {
+        std::num::push_u64(out, secs);
+        out.push(' ');
+        std::num::push_u64(out, nanos as u64);
+    }
+
+    #[effects(alloc)]
+    fn one(out: &mut String, m: &humantime::Moment, p: humantime::Precision) -> ()
+        requires m.nanos <= 999999999,
+    {
+        out.push(',');
+        match humantime::write(humantime::Moment { secs: m.secs, nanos: m.nanos }, p) {
+            None => out.push('-'),
+            Some(t) => out.push_str(t.as_str()),
+        }
+    }
+
+    #[effects(pure)]
+    fn two_numbers(s: &[u8]) -> (r: Option<humantime::Moment>) {
+        let mut i: usize = 0;
+        let mut a: u64 = 0;
+        while i < s.len() && s[i] != 32
+            decreases s.len() - i,
+        {
+            a = a.wrapping_mul(10).wrapping_add(s[i].wrapping_sub(48) as u64);
+            i = i + 1;
+        }
+        if i < s.len() {
+            i = i + 1;
+        }
+        let mut b: u32 = 0;
+        while i < s.len()
+            decreases s.len() - i,
+        {
+            b = b.wrapping_mul(10).wrapping_add(s[i].wrapping_sub(48) as u32);
+            i = i + 1;
+        }
+        Some(humantime::Moment { secs: a, nanos: b })
+    }
+}

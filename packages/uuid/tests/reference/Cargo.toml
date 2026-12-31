@@ -1,0 +1,10 @@
+[package]
+name = "reference"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+uuid = "=1.30.0"
+
+[workspace]

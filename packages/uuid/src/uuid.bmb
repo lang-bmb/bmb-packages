@@ -1,0 +1,455 @@
+#[summary("uuid: universally unique identifiers (RFC 9562) as text and as 16 bytes: reading each of the four forms, and writing proved to be read back as the same, ported from the Rust crate uuid 1.30.0")]
+mod uuid {
+    #[summary("What each byte is worth as a digit, 255 for one that is none")]
+    const VALUES: [u8; 256] = [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255];
+
+    #[summary("How an identifier stands as text: 32 digits, the same in five groups with hyphens between them, that in braces, and that after `urn:uuid:`")]
+    enum Form { Simple, Hyphenated, Braced, Urn }
+
+    #[summary("An identifier: its 16 bytes, the first the most significant")]
+    struct Uuid { bytes: [u8; 16] }
+
+    #[summary("Who laid out the identifier, by the first bits of its byte 8")]
+    enum Variant { Ncs, Rfc4122, Microsoft, Future }
+
+    #[summary("How many bytes stand before the digits")]
+    spec fn before(f: Form) -> usize {
+        match f {
+            Form::Simple => 0,
+            Form::Hyphenated => 0,
+            Form::Braced => 1,
+            Form::Urn => 9,
+        }
+    }
+
+    #[summary("The hyphens before byte `j` are written")]
+    spec fn dashed(s: &[u8], f: Form, j: usize) -> bool {
+        f == Form::Simple || (4 < j ==> s[before(f) + 8] == 45) && (6 < j ==> s[before(f) + 13] == 45) && (8 < j ==> s[before(f) + 18] == 45) && (10 < j ==> s[before(f) + 23] == 45)
+    }
+
+    #[summary("The byte is a hexadecimal digit")]
+    spec fn digit(c: u8) -> bool {
+        48 <= c && c <= 57 || 97 <= c && c <= 102 || 65 <= c && c <= 70
+    }
+
+    #[summary("The byte is the small letter `c` or its capital")]
+    spec fn either(b: u8, c: u8) -> bool {
+        b == c || b == c - 32
+    }
+
+    #[summary("The form of texts that are as long as this one; `Simple` for a length that no form has")]
+    spec fn form_of(s: &[u8]) -> Form {
+        if s.len() == 36 {
+            Form::Hyphenated
+        } else if s.len() == 38 {
+            Form::Braced
+        } else if s.len() == 45 {
+            Form::Urn
+        } else {
+            Form::Simple
+        }
+    }
+
+    #[summary("The text is an identifier in the form")]
+    spec fn formed(s: &[u8], f: Form) -> bool {
+        s.len() == length(f) && framed(s, f) && (forall|j: usize| j < 16 ==> #[trigger] hexed(s, f, j))
+    }
+
+    #[effects(pure)]
+    #[uses(either)]
+    fn frame(s: &[u8], f: &Form) -> (r: bool)
+        requires s.len() == length(*f),
+        ensures r == framed(s, *f),
+    {
+        match *f {
+            Form::Simple => true,
+            Form::Hyphenated => has_hyphens(s, 0),
+            Form::Braced => s[0] == b'{' && s[37] == b'}' && has_hyphens(s, 1),
+            Form::Urn => (s[0] == b'u' || s[0] == b'U') && (s[1] == b'r' || s[1] == b'R') && (s[2] == b'n' || s[2] == b'N') && s[3] == b':' && (s[4] == b'u' || s[4] == b'U') && (s[5] == b'u' || s[5] == b'U') && (s[6] == b'i' || s[6] == b'I') && (s[7] == b'd' || s[7] == b'D') && s[8] == b':' && has_hyphens(s, 9),
+        }
+    }
+
+    #[summary("What is not a digit in a text of the form: hyphens, braces and `urn:uuid:` in small or capital letters")]
+    spec fn framed(s: &[u8], f: Form) -> bool {
+        match f {
+            Form::Simple => true,
+            Form::Hyphenated => hyphens(s, 0),
+            Form::Braced => s[0] == 123 && s[37] == 125 && hyphens(s, 1),
+            Form::Urn => either(s[0], 117) && either(s[1], 114) && either(s[2], 110) && s[3] == 58 && either(s[4], 117) && either(s[5], 117) && either(s[6], 105) && either(s[7], 100) && s[8] == 58 && hyphens(s, 9),
+        }
+    }
+
+    #[summary("The identifier of version 4 with these random bytes: six of their 128 bits give way to the version and the variant")]
+    #[effects(pure)]
+    fn from_random_bytes(bytes: [u8; 16]) -> (r: Uuid)
+        ensures r.bytes[6] / 16 == 4, r.bytes[6] % 16 == bytes[6] % 16, variant_of(r.bytes[8]) == Variant::Rfc4122, r.bytes[8] % 64 == bytes[8] % 64, same_rest(r.bytes, bytes),
+    {
+        let mut u: Uuid = Uuid { bytes: bytes };
+        u.bytes[6] = 64 + bytes[6] % 16;
+        u.bytes[8] = 128 + bytes[8] % 64;
+        u
+    }
+
+    #[effects(pure)]
+    fn grouped(f: &Form) -> (r: bool)
+        ensures r == (*f != Form::Simple),
+    {
+        match *f {
+            Form::Simple => false,
+            Form::Hyphenated => true,
+            Form::Braced => true,
+            Form::Urn => true,
+        }
+    }
+
+    #[summary("The text after byte `j` with what stands before byte `j + 1`")]
+    #[uses(place)]
+    proof fn grown(s: &[u8], f: Form, u: &Uuid, j: usize)
+        requires j < 16, s.len() == before(f) + reached(f, j + 1), headed(s, f), dashed(s, f, j + 1), told(s, f, u, j), stands(s, f, j, u.bytes[j]),
+        ensures written(s, f, u, j + 1),
+    {}
+
+    #[effects(pure)]
+    fn has_hyphens(s: &[u8], at: usize) -> (r: bool)
+        requires at + 23 < s.len(),
+        ensures r == hyphens(s, at),
+    {
+        s[at + 8] == b'-' && s[at + 13] == b'-' && s[at + 18] == b'-' && s[at + 23] == b'-'
+    }
+
+    #[summary("The text begins as the form does")]
+    spec fn headed(s: &[u8], f: Form) -> bool {
+        match f {
+            Form::Simple => true,
+            Form::Hyphenated => true,
+            Form::Braced => 1 <= s.len() && s[0] == 123,
+            Form::Urn => 9 <= s.len() && s[0] == 117 && s[1] == 114 && s[2] == 110 && s[3] == 58 && s[4] == 117 && s[5] == 117 && s[6] == 105 && s[7] == 100 && s[8] == 58,
+        }
+    }
+
+    #[summary("The two bytes for byte `j` of the identifier are digits")]
+    spec fn hexed(s: &[u8], f: Form, j: usize) -> bool {
+        digit(s[before(f) + place(f, j)]) && digit(s[before(f) + place(f, j) + 1])
+    }
+
+    spec fn hyphens(s: &[u8], at: usize) -> bool {
+        s[at + 8] == 45 && s[at + 13] == 45 && s[at + 18] == 45 && s[at + 23] == 45
+    }
+
+    #[summary("How many bytes a text of the form has")]
+    spec fn length(f: Form) -> usize {
+        match f {
+            Form::Simple => 32,
+            Form::Hyphenated => 36,
+            Form::Braced => 38,
+            Form::Urn => 45,
+        }
+    }
+
+    #[summary("A text says one identifier only")]
+    #[uses(length)]
+    proof fn one(s: &[u8], f: Form, a: Uuid, b: Uuid, j: usize)
+        requires says(s, f, a), says(s, f, b), j < 16,
+        ensures a.bytes[j] == b.bytes[j],
+    {
+        assert(stands(s, f, j, a.bytes[j]));
+        assert(stands(s, f, j, b.bytes[j]));
+    }
+
+    #[summary("A text of one form has none of the others, so what `read` tells is about every form")]
+    #[uses(length)]
+    proof fn one_form(s: &[u8], f: Form)
+        requires formed(s, f),
+        ensures f == form_of(s),
+    {}
+
+    #[summary("Where the two digits of byte `j` begin, counted from the first digit")]
+    spec fn place(f: Form, j: usize) -> usize {
+        if f == Form::Simple {
+            2 * j
+        } else {
+            2 * j + (if 4 <= j { 1 } else { 0 }) + (if 6 <= j { 1 } else { 0 }) + (if 8 <= j { 1 } else { 0 }) + (if 10 <= j { 1 } else { 0 })
+        }
+    }
+
+    #[summary("The text with the two digits of a byte more")]
+    #[effects(alloc)]
+    fn put_byte(text: String, b: u8, upper: bool) -> (r: String)
+        ensures starts(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 2, digit(r.as_bytes()[text.len()]), digit(r.as_bytes()[text.len() + 1]), b == 16 * worth(r.as_bytes()[text.len()]) + worth(r.as_bytes()[text.len() + 1]),
+    {
+        let mut out: String = text;
+        out.push(sign(b / 16, upper));
+        out.push(sign(b % 16, upper));
+        out
+    }
+
+    #[summary("The text with the brace that ends the form")]
+    #[effects(alloc)]
+    #[uses(either, framed, hyphens, length)]
+    fn put_end(text: String, f: &Form, u: &Uuid) -> (r: String)
+        requires written(text.as_bytes(), *f, u, 16),
+        ensures says(r.as_bytes(), *f, *u),
+    {
+        let mut out: String = text;
+        match *f {
+            Form::Simple => {},
+            Form::Hyphenated => {},
+            Form::Braced => out.push('}'),
+            Form::Urn => {},
+        }
+        proof {
+            still(text.as_bytes(), out.as_bytes(), *f, u, 16);
+            still_framed(text.as_bytes(), out.as_bytes(), *f, u, 16);
+        }
+        out
+    }
+
+    #[summary("The text with byte `j` of the identifier more, after a hyphen where one stands")]
+    #[effects(alloc)]
+    #[uses(place)]
+    fn put_next(text: String, f: &Form, u: &Uuid, j: usize, upper: bool) -> (r: String)
+        requires j < 16, written(text.as_bytes(), *f, u, j),
+        ensures written(r.as_bytes(), *f, u, j + 1),
+    {
+        let mut out: String = text;
+        if grouped(f) && (j == 4 || j == 6 || j == 8 || j == 10) {
+            out.push('-');
+        }
+        out = put_byte(out, u.bytes[j], upper);
+        proof {
+            still(text.as_bytes(), out.as_bytes(), *f, u, j);
+            still_framed(text.as_bytes(), out.as_bytes(), *f, u, j);
+            grown(out.as_bytes(), *f, u, j);
+        }
+        out
+    }
+
+    #[summary("How many bytes from the first digit on are written before byte `j`, and the hyphen that may stand there")]
+    spec fn reached(f: Form, j: usize) -> usize {
+        if f == Form::Simple {
+            2 * j
+        } else {
+            2 * j + (if 4 < j { 1 } else { 0 }) + (if 6 < j { 1 } else { 0 }) + (if 8 < j { 1 } else { 0 }) + (if 10 < j { 1 } else { 0 })
+        }
+    }
+
+    #[summary("The identifier that the text says in any of the four forms; nothing if it says none")]
+    #[effects(pure)]
+    #[uses(length)]
+    fn read(s: &[u8]) -> (r: Option<Uuid>)
+        ensures match r { None => !formed(s, form_of(s)), Some(u) => says(s, form_of(s), u), },
+    {
+        if s.len() == 32 {
+            read_as(s, Form::Simple)
+        } else if s.len() == 36 {
+            read_as(s, Form::Hyphenated)
+        } else if s.len() == 38 {
+            read_as(s, Form::Braced)
+        } else if s.len() == 45 {
+            read_as(s, Form::Urn)
+        } else {
+            None
+        }
+    }
+
+    #[summary("The identifier that the text says in the form; nothing if it says none")]
+    #[effects(pure)]
+    fn read_as(s: &[u8], f: Form) -> (r: Option<Uuid>)
+        ensures match r { None => !formed(s, f), Some(u) => says(s, f, u), },
+    {
+        let mut u: Uuid = Uuid { bytes: [0; 16] };
+        if s.len() != size(&f) || !frame(s, &f) {
+            return None;
+        }
+        let hyphenated: bool = s.len() != 32;
+        let mut at: usize = start(&f);
+        for j in 0..u.bytes.len()
+            invariant s.len() == length(f), hyphenated == (f != Form::Simple), before(f) + place(f, j) == (if hyphenated && (j == 4 || j == 6 || j == 8 || j == 10) { at + 1 } else { at }), forall|k: usize| k < j ==> #[trigger] stands(s, f, k, u.bytes[k]),
+        {
+            if hyphenated && (j == 4 || j == 6 || j == 8 || j == 10) {
+                at = at + 1;
+            }
+            let a: u8 = value(s[at]);
+            let b: u8 = value(s[at + 1]);
+            if a > 15 || b > 15 {
+                proof {
+                    assert(!hexed(s, f, j));
+                }
+                return None;
+            }
+            u.bytes[j] = 16 * a + b;
+            at = at + 2;
+        }
+        Some(u)
+    }
+
+    #[summary("All bytes but 6 and 8 are the same")]
+    spec fn same_rest(a: [u8; 16], b: [u8; 16]) -> bool {
+        forall|j: usize| j < 16 && j != 6 && j != 8 ==> #[trigger] a[j] == b[j]
+    }
+
+    #[summary("The text says the identifier in the form")]
+    spec fn says(s: &[u8], f: Form, u: Uuid) -> bool {
+        s.len() == length(f) && framed(s, f) && (forall|j: usize| j < 16 ==> #[trigger] stands(s, f, j, u.bytes[j]))
+    }
+
+    #[summary("The digit of a value, a small letter or a capital one from ten on")]
+    #[effects(pure)]
+    fn sign(v: u8, upper: bool) -> (r: char)
+        requires v <= 15,
+        ensures u32::from(r) < 128, digit(u32::from(r)), worth(u32::from(r)) == v,
+    {
+        let c: u8 = if v < 10 {
+            48 + v
+        } else if upper {
+            55 + v
+        } else {
+            87 + v
+        };
+        match char::from_u32(c as u32) {
+            None => '0',
+            Some(k) => k,
+        }
+    }
+
+    #[effects(pure)]
+    fn size(f: &Form) -> (r: usize)
+        ensures r == length(*f),
+    {
+        match *f {
+            Form::Simple => 32,
+            Form::Hyphenated => 36,
+            Form::Braced => 38,
+            Form::Urn => 45,
+        }
+    }
+
+    #[summary("Byte `j` of the identifier stands at its place in the text")]
+    spec fn stands(s: &[u8], f: Form, j: usize, b: u8) -> bool {
+        digit(s[before(f) + place(f, j)]) && digit(s[before(f) + place(f, j) + 1]) && b == 16 * worth(s[before(f) + place(f, j)]) + worth(s[before(f) + place(f, j) + 1])
+    }
+
+    #[effects(pure)]
+    fn start(f: &Form) -> (r: usize)
+        ensures r == before(*f),
+    {
+        match *f {
+            Form::Simple => 0,
+            Form::Hyphenated => 0,
+            Form::Braced => 1,
+            Form::Urn => 9,
+        }
+    }
+
+    #[summary("`b` begins with `a`")]
+    spec fn starts(a: &[u8], b: &[u8]) -> bool {
+        a.len() <= b.len() && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
+    }
+
+    #[summary("What a text tells it still tells when more is written")]
+    #[uses(place)]
+    proof fn still(a: &[u8], b: &[u8], f: Form, u: &Uuid, j: usize)
+        requires starts(a, b), told(a, f, u, j), j <= 16, before(f) + reached(f, j) <= a.len(),
+        ensures told(b, f, u, j),
+        decreases j,
+    {
+        if j > 0 {
+            assert(stands(a, f, j - 1, u.bytes[j - 1]));
+            still(a, b, f, u, j - 1);
+            assert(stands(b, f, j - 1, u.bytes[j - 1]));
+        }
+    }
+
+    #[uses(before, reached)]
+    proof fn still_framed(a: &[u8], b: &[u8], f: Form, u: &Uuid, j: usize)
+        requires starts(a, b), written(a, f, u, j), j <= 16,
+        ensures headed(b, f), dashed(b, f, j),
+    {}
+
+    #[summary("The first `j` bytes of the identifier stand at their places")]
+    spec fn told(s: &[u8], f: Form, u: &Uuid, j: usize) -> bool {
+        forall|k: usize| k < j ==> #[trigger] stands(s, f, k, u.bytes[k])
+    }
+
+    #[effects(pure)]
+    fn value(c: u8) -> (r: u8)
+        ensures if digit(c) { r == worth(c) && r <= 15 } else { r == 255 },
+    {
+        VALUES[c as usize]
+    }
+
+    #[summary("Who laid out the identifier")]
+    #[effects(pure)]
+    fn variant(u: &Uuid) -> (r: Variant)
+        ensures r == variant_of(u.bytes[8]),
+    {
+        let b: u8 = u.bytes[8];
+        if b < 128 {
+            Variant::Ncs
+        } else if b < 192 {
+            Variant::Rfc4122
+        } else if b < 224 {
+            Variant::Microsoft
+        } else {
+            Variant::Future
+        }
+    }
+
+    #[summary("The first bits 0, 10, 110 and 111 of a byte")]
+    spec fn variant_of(b: u8) -> Variant {
+        if b < 128 {
+            Variant::Ncs
+        } else if b < 192 {
+            Variant::Rfc4122
+        } else if b < 224 {
+            Variant::Microsoft
+        } else {
+            Variant::Future
+        }
+    }
+
+    #[summary("The number of the version: the first four bits of byte 6")]
+    #[effects(pure)]
+    fn version(u: &Uuid) -> (r: u8)
+        ensures r == u.bytes[6] / 16,
+    {
+        u.bytes[6] / 16
+    }
+
+    #[summary("What the digit is worth")]
+    spec fn worth(c: u8) -> i64 {
+        if c <= 57 {
+            c - 48
+        } else if c <= 70 {
+            c - 55
+        } else {
+            c - 87
+        }
+    }
+
+    #[summary("The identifier as text in the form, with small or capital digits. Reading it gives the same identifier")]
+    #[effects(alloc)]
+    #[uses(before, dashed, headed, reached, told)]
+    fn write(u: &Uuid, f: &Form, upper: bool) -> (r: String)
+        ensures says(r.as_bytes(), *f, *u),
+    {
+        let mut out: String = String::with_capacity(size(f));
+        match *f {
+            Form::Simple => {},
+            Form::Hyphenated => {},
+            Form::Braced => out.push('{'),
+            Form::Urn => out.push_str("urn:uuid:"),
+        }
+        for j in 0..u.bytes.len()
+            invariant written(out.as_bytes(), *f, u, j),
+        {
+            out = put_next(out, f, u, j, upper);
+        }
+        put_end(out, f, u)
+    }
+
+    #[summary("Of a text of the form, what comes before byte `j` of the identifier is written")]
+    spec fn written(s: &[u8], f: Form, u: &Uuid, j: usize) -> bool {
+        s.len() == before(f) + reached(f, j) && headed(s, f) && dashed(s, f, j) && told(s, f, u, j)
+    }
+}

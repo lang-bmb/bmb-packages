@@ -1,0 +1,52 @@
+#[summary("Reads lines, each an identifier as text. Writes for each its version, its variant, its eight texts (four forms, small and capital digits), and the text of the version 4 identifier of the same bytes; `-` for a line that is none")]
+mod driver {
+    #[effects(alloc)]
+    fn both(out: &mut String, u: &uuid::Uuid, f: &uuid::Form) -> () {
+        out.push(' ');
+        out.push_str(uuid::write(u, f, false).as_str());
+        out.push(' ');
+        out.push_str(uuid::write(u, f, true).as_str());
+    }
+
+    #[effects(alloc)]
+    fn line(out: &mut String, u: &uuid::Uuid) -> () {
+        std::num::push_u64(out, uuid::version(u) as u64);
+        match uuid::variant(u) {
+            uuid::Variant::Ncs => out.push_str(" ncs"),
+            uuid::Variant::Rfc4122 => out.push_str(" rfc4122"),
+            uuid::Variant::Microsoft => out.push_str(" microsoft"),
+            uuid::Variant::Future => out.push_str(" future"),
+        }
+        both(out, u, &uuid::Form::Simple);
+        both(out, u, &uuid::Form::Hyphenated);
+        both(out, u, &uuid::Form::Braced);
+        both(out, u, &uuid::Form::Urn);
+        let four: uuid::Uuid = uuid::from_random_bytes(u.bytes);
+        out.push(' ');
+        out.push_str(uuid::write(&four, &uuid::Form::Hyphenated, false).as_str());
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: String = String::new();
+        let mut from: usize = 0;
+        for i in 0..s.len()
+            invariant from <= i,
+        {
+            if s[i] == 10 {
+                match uuid::read(&s[from..i]) {
+                    None => out.push('-'),
+                    Some(u) => line(&mut out, &u),
+                }
+                out.push('\n');
+                from = i + 1;
+            }
+        }
+        print_str(out.as_str());
+    }
+}

@@ -1,0 +1,1133 @@
+#[summary("Moments as text (RFC 3339): reading, and writing proved to be read back as the same moment")]
+mod humantime {
+    #[summary("Why a text is no moment")]
+    enum Error { OutOfRange, InvalidDigit, InvalidFormat }
+
+    #[summary("A moment: the seconds since 1970-01-01T00:00:00Z, without leap seconds, and the nanoseconds after them")]
+    struct Moment { secs: u64, nanos: u32 }
+
+    #[summary("Where a reader of spans is: before the first number, in a number, in the digits after its point, in the name of a unit, after a unit, or past something that is no span")]
+    enum Place { Before, Number, Part, Name, After, Bad }
+
+    #[summary("How many digits follow the seconds; `Smart` writes none for a whole second and nine otherwise")]
+    enum Precision { Smart, Seconds, Millis, Micros, Nanos }
+
+    #[summary("A length of time: seconds, and the nanoseconds after them")]
+    struct Span { secs: u64, nanos: u32 }
+
+    #[summary("What a reader of spans knows: its place, the number, the digits after the point and the power of ten that they are over, the bytes of the unit's name as one number, and the sum of the units before")]
+    struct State { place: Place, whole: u64, part: u64, over: u64, name: u64, secs: u64, nanos: u64 }
+
+    #[summary("The seconds and the nanoseconds of a unit and what its parts are counted in")]
+    struct Unit { secs: u64, nanos: u64, parts: u64 }
+
+    #[effects(pure)]
+    fn add(t: &State, secs: u64, nanos: u64) -> (r: State)
+        requires t.nanos <= 999999999,
+        ensures r == plus(*t, secs, nanos), r.nanos <= 999999999,
+    {
+        let more: u64 = nanos / 1000000000;
+        let rest: u64 = t.nanos + nanos % 1000000000;
+        let carry: u64 = if rest >= 1000000000 {
+            more + 1
+        } else {
+            more
+        };
+        let left: u64 = 18446744073709551615 - t.secs;
+        if secs > left || carry > left - secs {
+            return no_state();
+        }
+        State { place: Place::After, whole: 0, part: 0, over: 1, name: 0, secs: t.secs + secs + carry, nanos: if rest >= 1000000000 { rest - 1000000000 } else { rest } }
+    }
+
+    #[effects(pure)]
+    fn after_place(p: &Place) -> (r: bool)
+        ensures r == (*p == Place::After),
+    {
+        match *p {
+            Place::Before => false,
+            Place::Number => false,
+            Place::Part => false,
+            Place::Name => false,
+            Place::After => true,
+            Place::Bad => false,
+        }
+    }
+
+    #[effects(pure)]
+    fn all_digits(s: &[u8], i: usize, j: usize) -> (r: bool)
+        requires j <= s.len(),
+        ensures r == digits(s, i, j),
+    {
+        for k in i..j
+            invariant i <= k, j <= s.len(), digits(s, i, k),
+        {
+            if s[k] < 48 || s[k] > 57 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("Digit `i` of the text as a number, 0 after the last")]
+    spec fn at(s: &[u8], i: usize) -> i64 {
+        if i < end(s) {
+            s[i] - 48
+        } else {
+            0
+        }
+    }
+
+    spec fn at_name(t: State, w: u64) -> State {
+        State { place: Place::Name, whole: t.whole, part: t.part, over: t.over, name: w, secs: t.secs, nanos: t.nanos }
+    }
+
+    spec fn at_number(t: State, n: u64) -> State {
+        State { place: Place::Number, whole: n, part: 0, over: 1, name: 0, secs: t.secs, nanos: t.nanos }
+    }
+
+    spec fn at_part(t: State, n: u64, d: u64) -> State {
+        State { place: Place::Part, whole: t.whole, part: n, over: d, name: 0, secs: t.secs, nanos: t.nanos }
+    }
+
+    spec fn at_sum(secs: u64, nanos: u64) -> State {
+        State { place: Place::After, whole: 0, part: 0, over: 1, name: 0, secs: secs, nanos: nanos }
+    }
+
+    spec fn bad() -> State {
+        State { place: Place::Bad, whole: 0, part: 0, over: 1, name: 0, secs: 0, nanos: 0 }
+    }
+
+    #[summary("A new number begins with the digit `c`")]
+    spec fn begun(t: State, c: u8) -> State {
+        at_number(t, c - 48)
+    }
+
+    #[summary("What follows the first 19 bytes does not change what they say")]
+    #[uses(dig, ranged, secs_of, shaped, year)]
+    proof fn carried(a: &[u8], b: &[u8])
+        requires starts(a, b), a.len() == 19, shaped(a),
+        ensures shaped(b), ranged(b) == ranged(a), secs_of(b) == secs_of(a), b[10] == a[10],
+    {
+        same_two(a, b, 0);
+        same_two(a, b, 2);
+        same_two(a, b, 5);
+        same_two(a, b, 8);
+        same_two(a, b, 11);
+        same_two(a, b, 14);
+        same_two(a, b, 17);
+    }
+
+    #[summary("The character of a digit")]
+    #[effects(pure)]
+    fn char_of(d: u8) -> (r: char)
+        requires d <= 9,
+        ensures u32::from(r) == 48 + d,
+    {
+        match char::from_u32(48 + d as u32) {
+            None => '0',
+            Some(c) => c,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(counted, long)]
+    fn close(t: &State) -> (r: State)
+        requires t.nanos <= 999999999, 1 <= t.over,
+        ensures r == closed(*t), r.nanos <= 999999999, 1 <= r.over,
+    {
+        let u: Unit = unit(t.name);
+        if u.secs == 0 && u.nanos == 0 {
+            return no_state();
+        }
+        match times(t.whole, u.secs) {
+            None => no_state(),
+            Some(secs) => match times(t.whole, u.nanos) { None => no_state(), Some(nanos) => { let a: State = add(t, secs, nanos); if t.over == 1 { return a; } if !after_place(&a.place) { return no_state(); } match times(t.part, u.parts) { None => no_state(), Some(p) => if u.parts == 0 || p % t.over != 0 { no_state() } else if u.secs >= 3600 { add(&a, p / t.over, 0) } else { add(&a, 0, p / t.over) }, } }, },
+        }
+    }
+
+    #[uses(bad, counted, plus)]
+    proof fn close_fair(t: State)
+        requires t.nanos <= 999999999, 1 <= t.over,
+        ensures 0 <= closed(t).whole, closed(t).whole <= 18446744073709551615, 0 <= closed(t).part, closed(t).part <= 18446744073709551615, 1 <= closed(t).over, closed(t).over <= 18446744073709551615, 0 <= closed(t).name, closed(t).name <= 18446744073709551615, 0 <= closed(t).secs, closed(t).secs <= 18446744073709551615, 0 <= closed(t).nanos, closed(t).nanos <= 999999999,
+    {
+        units_fair(t.name);
+        if parts_in(t.name) != 0 {
+            assert(0 <= t.part * parts_in(t.name) / t.over && t.part * parts_in(t.name) / t.over <= t.part * parts_in(t.name));
+        }
+    }
+
+    #[summary("The unit's name is over: the number of them is added to the sum. `Bad` for a name that is no unit, a number too large, and a part that is not whole in what parts of the unit are counted in")]
+    spec fn closed(t: State) -> State {
+        if seconds_in(t.name) == 0 && nanos_in(t.name) == 0 || t.whole * seconds_in(t.name) > 18446744073709551615 || t.whole * nanos_in(t.name) > 18446744073709551615 {
+            bad()
+        } else if t.over == 1 {
+            counted(t)
+        } else if parts_in(t.name) == 0 || t.part * parts_in(t.name) > 18446744073709551615 || t.part * parts_in(t.name) % t.over != 0 || counted(t).place == Place::Bad {
+            bad()
+        } else if long(t.name) {
+            plus(counted(t), t.part * parts_in(t.name) / t.over, 0)
+        } else {
+            plus(counted(t), 0, t.part * parts_in(t.name) / t.over)
+        }
+    }
+
+    #[effects(pure)]
+    fn count_places(p: Precision, nanos: u32) -> (r: u8)
+        ensures r == places(p, nanos),
+    {
+        match p {
+            Precision::Smart => if nanos == 0 { 0 } else { 9 },
+            Precision::Seconds => 0,
+            Precision::Millis => 3,
+            Precision::Micros => 6,
+            Precision::Nanos => 9,
+        }
+    }
+
+    #[summary("The whole units are added to the sum")]
+    spec fn counted(t: State) -> State {
+        plus(t, t.whole * seconds_in(t.name), t.whole * nanos_in(t.name))
+    }
+
+    #[summary("The date that is `n` days after 1970-01-01")]
+    #[effects(pure)]
+    fn date_of(n: i64) -> (r: calendar::CalendarDate)
+        requires 0 <= n, n <= 2932896,
+        ensures 1970 <= r.year, r.year <= 9999, 1 <= r.day, r.day <= 31, r.day <= month_len(r.year, calendar::month_number(r.month)), n == days(r.year, calendar::month_number(r.month), r.day),
+    {
+        match calendar::Date::from_julian_day((n + 2440588) as i32) {
+            Ok(a) => { proof { calendar::epoch(); if a.year < 1970 { calendar::later(a, calendar::Date { year: 1970, ordinal: 1 }); } day_fits(calendar::leap(a.year), a.ordinal); } a.to_calendar_date() },
+            Err(why) => calendar::CalendarDate { year: 1970, month: calendar::Month::January, day: 1 },
+        }
+    }
+
+    #[summary("The day of the month of a day of the year is one of that month")]
+    proof fn day_fits(l: bool, o: u16)
+        requires 1 <= o, o <= calendar::year_len(l),
+        ensures 1 <= calendar::month_of(l, o), calendar::month_of(l, o) <= 12, 1 <= calendar::day_of(l, o), calendar::day_of(l, o) <= calendar::month_len(l, calendar::month_of(l, o)),
+    {
+        calendar::months(l);
+    }
+
+    #[summary("The days from 1970-01-01 to a date")]
+    spec fn days(y: i32, m: u8, d: u8) -> i64 {
+        calendar::new_year(y) + calendar::before_month(calendar::leap(y), m) + d - 2440589
+    }
+
+    #[summary("Byte `i` is a decimal digit")]
+    spec fn dig(s: &[u8], i: usize) -> bool {
+        48 <= s[i] && s[i] <= 57
+    }
+
+    #[effects(pure)]
+    fn digit(s: &[u8], i: usize, e: usize) -> (r: u32)
+        requires e == end(s), 20 <= i, digits(s, 20, e),
+        ensures r == at(s, i), r <= 9,
+    {
+        if i < e {
+            (s[i] - 48) as u32
+        } else {
+            0
+        }
+    }
+
+    spec fn digit_byte(c: u8) -> bool {
+        48 <= c && c <= 57
+    }
+
+    spec fn digits(s: &[u8], i: usize, j: usize) -> bool {
+        forall|k: usize| i <= k && k < j ==> 48 <= #[trigger] s[k] && s[k] <= 57
+    }
+
+    #[effects(pure)]
+    #[uses(zero_offset)]
+    fn digits_end(s: &[u8]) -> (r: usize)
+        ensures r == end(s), r <= s.len(),
+    {
+        let n: usize = s.len();
+        if n > 0 && s[n - 1] == 90 {
+            return n - 1;
+        }
+        if n >= 25 && s[n - 6] == 43 && s[n - 5] == 48 && s[n - 4] == 48 && s[n - 3] == 58 && s[n - 2] == 48 && s[n - 1] == 48 {
+            return n - 6;
+        }
+        n
+    }
+
+    #[summary("Where the digits end: before `Z` or `+00:00` at the end of the text, or with it")]
+    spec fn end(s: &[u8]) -> usize {
+        if 0 < s.len() && s[s.len() - 1] == 90 {
+            s.len() - 1
+        } else {
+            if zero_offset(s) {
+                s.len() - 6
+            } else {
+                s.len()
+            }
+        }
+    }
+
+    #[summary("What a reader knows at the end of the text, where a name is over too")]
+    spec fn ended(s: &[u8]) -> State {
+        if known(s, s.len()).place == Place::Name {
+            closed(known(s, s.len()))
+        } else {
+            known(s, s.len())
+        }
+    }
+
+    #[summary("The numbers of a reader fit where they are kept")]
+    spec fn fair(s: &[u8], j: usize) -> bool {
+        0 <= known(s, j).whole && known(s, j).whole <= 18446744073709551615 && 0 <= known(s, j).part && known(s, j).part <= 18446744073709551615 && 1 <= known(s, j).over && known(s, j).over <= 18446744073709551615 && 0 <= known(s, j).name && known(s, j).name <= 18446744073709551615 && 0 <= known(s, j).secs && known(s, j).secs <= 18446744073709551615 && 0 <= known(s, j).nanos && known(s, j).nanos <= 999999999
+    }
+
+    #[summary("The part has the digit `c` more")]
+    spec fn finer(t: State, c: u8) -> State {
+        if 10 * t.over > 18446744073709551615 || 10 * t.part + (c - 48) > 18446744073709551615 {
+            bad()
+        } else {
+            at_part(t, 10 * t.part + (c - 48), 10 * t.over)
+        }
+    }
+
+    spec fn first() -> State {
+        State { place: Place::Before, whole: 0, part: 0, over: 1, name: 0, secs: 0, nanos: 0 }
+    }
+
+    #[summary("What `v` units more make of the sum")]
+    #[uses(counted, plus)]
+    proof fn grown(t: State, v: u64, w: u64)
+        requires seconds_in(w) != 0 || nanos_in(w) != 0, t.secs + v * seconds_in(w) <= 18446744073709551615, t.nanos + v * nanos_in(w) <= 999999999,
+        ensures closed(at_name(at_number(t, v), w)) == at_sum(t.secs + v * seconds_in(w), t.nanos + v * nanos_in(w)),
+    {
+        units_fair(w);
+        assert(0 <= v * seconds_in(w) && 0 <= v * nanos_in(w));
+    }
+
+    #[summary("The nanoseconds that `n` digits keep")]
+    spec fn kept(nanos: u32, n: u8) -> u32 {
+        if n == 0 {
+            0
+        } else if n == 3 {
+            nanos - nanos % 1000000
+        } else if n == 6 {
+            nanos - nanos % 1000
+        } else {
+            nanos
+        }
+    }
+
+    #[summary("What a reader knows after the first `j` bytes")]
+    spec fn known(s: &[u8], j: usize) -> State
+        decreases j,
+    {
+        if j <= 0 {
+            first()
+        } else {
+            step(known(s, j - 1), s[j - 1])
+        }
+    }
+
+    #[uses(first)]
+    proof fn known_fair(s: &[u8], j: usize)
+        requires j <= s.len(),
+        ensures fair(s, j),
+        decreases j,
+    {
+        if j > 0 {
+            known_fair(s, j - 1);
+            step_fair(known(s, j - 1), s[j - 1]);
+        }
+    }
+
+    #[summary("A letter from `a` to `z` or `A` to `Z`, or one of the two bytes of the micro sign")]
+    spec fn letter(c: u8) -> bool {
+        97 <= c && c <= 122 || 65 <= c && c <= 90 || c == 194 || c == 181
+    }
+
+    #[summary("The unit is an hour or longer")]
+    spec fn long(w: u64) -> bool {
+        seconds_in(w) >= 3600
+    }
+
+    #[summary("The number has the digit `c` more")]
+    spec fn longer(t: State, c: u8) -> State {
+        if 10 * t.whole + (c - 48) > 18446744073709551615 {
+            bad()
+        } else {
+            at_number(t, 10 * t.whole + (c - 48))
+        }
+    }
+
+    #[summary("The units written so far make this sum")]
+    spec fn made(s: &[u8], secs: u64, nanos: u64) -> bool {
+        if s.len() == 0 {
+            secs == 0 && nanos == 0
+        } else {
+            now(s).place == Place::Name && closed(now(s)) == at_sum(secs, nanos)
+        }
+    }
+
+    #[summary("The text is a moment in UTC. `loose`: it need not say so, and a space may stand for the `T`")]
+    spec fn moment(s: &[u8], loose: bool) -> bool {
+        shaped(s) && ranged(s) && tailed(s) && (loose || s[10] == 84 && end(s) < s.len())
+    }
+
+    #[effects(pure)]
+    fn month(m: u8) -> (r: calendar::Month)
+        requires 1 <= m, m <= 12,
+        ensures calendar::month_number(r) == m,
+    {
+        if m == 1 {
+            calendar::Month::January
+        } else if m == 2 {
+            calendar::Month::February
+        } else if m == 3 {
+            calendar::Month::March
+        } else if m == 4 {
+            calendar::Month::April
+        } else if m == 5 {
+            calendar::Month::May
+        } else if m == 6 {
+            calendar::Month::June
+        } else if m == 7 {
+            calendar::Month::July
+        } else if m == 8 {
+            calendar::Month::August
+        } else if m == 9 {
+            calendar::Month::September
+        } else if m == 10 {
+            calendar::Month::October
+        } else if m == 11 {
+            calendar::Month::November
+        } else {
+            calendar::Month::December
+        }
+    }
+
+    spec fn month_len(y: i32, m: u8) -> u8 {
+        calendar::month_len(calendar::leap(y), m)
+    }
+
+    #[effects(pure)]
+    #[uses(at_name)]
+    fn name_on(t: &State, c: u8) -> (r: State)
+        requires t.nanos <= 999999999, 1 <= t.over,
+        ensures r == named(*t, c), r.nanos <= 999999999, 1 <= r.over,
+    {
+        if t.name >= 281474976710656 {
+            return no_state();
+        }
+        State { place: Place::Name, whole: t.whole, part: t.part, over: t.over, name: 256 * t.name + c as u64, secs: t.secs, nanos: t.nanos }
+    }
+
+    #[summary("The unit's name goes on with the byte `c`; no unit has more than seven")]
+    spec fn named(t: State, c: u8) -> State {
+        if t.name >= 281474976710656 {
+            bad()
+        } else {
+            at_name(t, 256 * t.name + c)
+        }
+    }
+
+    #[effects(pure)]
+    fn named_place(p: &Place) -> (r: bool)
+        ensures r == (*p == Place::Name),
+    {
+        match *p {
+            Place::Before => false,
+            Place::Number => false,
+            Place::Part => false,
+            Place::Name => true,
+            Place::After => false,
+            Place::Bad => false,
+        }
+    }
+
+    #[summary("The nanoseconds of a unit shorter than a second, 0 for any other")]
+    spec fn nanos_in(w: u64) -> u64 {
+        if w == 474081030003 || w == 1853056355 || w == 28275 {
+            1
+        } else if w == 1970496867 || w == 30067 || w == 12760435 {
+            1000
+        } else if w == 120299558037875 || w == 1836279139 || w == 28019 {
+            1000000
+        } else if w == 32481100067398771 || w == 126879297138276 || w == 1936024435 || w == 7562595 || w == 115 {
+            0
+        } else if w == 30796695599342963 || w == 120299592184933 || w == 7170414 || w == 1835626099 || w == 109 {
+            0
+        } else if w == 448546566771 || w == 1752135026 || w == 26738 || w == 6845043 || w == 104 {
+            0
+        } else if w == 1684109683 || w == 6578553 || w == 100 {
+            0
+        } else if w == 512802253683 || w == 2003133803 || w == 30571 || w == 7826291 || w == 119 {
+            0
+        } else if w == 120325361920115 || w == 470020945000 || w == 77 {
+            0
+        } else if w == 521391927923 || w == 2036687218 || w == 31090 || w == 7959155 || w == 121 {
+            0
+        } else {
+            0
+        }
+    }
+
+    #[summary("The nanoseconds that the text says: the first nine digits after the point")]
+    spec fn nanos_of(s: &[u8]) -> i64 {
+        100000000 * at(s, 20) + 10000000 * at(s, 21) + 1000000 * at(s, 22) + 100000 * at(s, 23) + 10000 * at(s, 24) + 1000 * at(s, 25) + 100 * at(s, 26) + 10 * at(s, 27) + at(s, 28)
+    }
+
+    #[effects(pure)]
+    #[uses(at_name, at_number, at_part, digit_byte, finer, letter, longer, space)]
+    fn next(t: State, c: u8) -> (r: State)
+        requires t.nanos <= 999999999, 1 <= t.over,
+        ensures r == step(t, c), r.nanos <= 999999999, 1 <= r.over,
+    {
+        let digit: bool = 48 <= c && c <= 57;
+        let blank: bool = c == 32 || 9 <= c && c <= 13;
+        let sign: bool = 97 <= c && c <= 122 || 65 <= c && c <= 90 || c == 194 || c == 181;
+        match t.place {
+            Place::Before => if blank { t } else if digit { start(&t, c) } else { no_state() },
+            Place::Number => if blank { t } else if digit { match one_more(t.whole, c) { None => no_state(), Some(n) => State { place: Place::Number, whole: n, part: 0, over: 1, name: 0, secs: t.secs, nanos: t.nanos }, } } else if c == 46 { State { place: Place::Part, whole: t.whole, part: 0, over: 1, name: 0, secs: t.secs, nanos: t.nanos } } else if sign { name_on(&t, c) } else { no_state() },
+            Place::Part => if blank { t } else if digit { if t.over > 1844674407370955161 { return no_state(); } match one_more(t.part, c) { None => no_state(), Some(m) => State { place: Place::Part, whole: t.whole, part: m, over: 10 * t.over, name: 0, secs: t.secs, nanos: t.nanos }, } } else if sign && t.over > 1 { name_on(&t, c) } else { no_state() },
+            Place::Name => if sign { name_on(&t, c) } else if blank { close(&t) } else if digit { let done: State = close(&t); if after_place(&done.place) { start(&done, c) } else { no_state() } } else { no_state() },
+            Place::After => if blank { t } else if digit { start(&t, c) } else { no_state() },
+            Place::Bad => no_state(),
+        }
+    }
+
+    #[effects(pure)]
+    fn no_state() -> (r: State)
+        ensures r == bad(),
+    {
+        State { place: Place::Bad, whole: 0, part: 0, over: 1, name: 0, secs: 0, nanos: 0 }
+    }
+
+    #[summary("What a reader knows after the whole text")]
+    spec fn now(s: &[u8]) -> State {
+        known(s, s.len())
+    }
+
+    #[effects(pure)]
+    fn number(m: calendar::Month) -> (r: u8)
+        ensures r == calendar::month_number(m), 1 <= r, r <= 12,
+    {
+        match m {
+            calendar::Month::January => 1,
+            calendar::Month::February => 2,
+            calendar::Month::March => 3,
+            calendar::Month::April => 4,
+            calendar::Month::May => 5,
+            calendar::Month::June => 6,
+            calendar::Month::July => 7,
+            calendar::Month::August => 8,
+            calendar::Month::September => 9,
+            calendar::Month::October => 10,
+            calendar::Month::November => 11,
+            calendar::Month::December => 12,
+        }
+    }
+
+    #[summary("The number with one digit more")]
+    #[effects(pure)]
+    fn one_more(n: u64, c: u8) -> (r: Option<u64>)
+        requires 48 <= c, c <= 57,
+        ensures match r { None => 10 * n + (c - 48) > 18446744073709551615, Some(v) => v == 10 * n + (c - 48), },
+    {
+        let d: u64 = (c - 48) as u64;
+        if n > 1844674407370955161 || n == 1844674407370955161 && d > 5 {
+            return None;
+        }
+        Some(10 * n + d)
+    }
+
+    #[summary("What a part of a unit is counted in: nanoseconds up to a minute, seconds from an hour on; a nanosecond has no parts")]
+    spec fn parts_in(w: u64) -> u64 {
+        if w == 474081030003 || w == 1853056355 || w == 28275 {
+            0
+        } else if w == 1970496867 || w == 30067 || w == 12760435 {
+            1000
+        } else if w == 120299558037875 || w == 1836279139 || w == 28019 {
+            1000000
+        } else if w == 32481100067398771 || w == 126879297138276 || w == 1936024435 || w == 7562595 || w == 115 {
+            1000000000
+        } else if w == 30796695599342963 || w == 120299592184933 || w == 7170414 || w == 1835626099 || w == 109 {
+            60000000000
+        } else if w == 448546566771 || w == 1752135026 || w == 26738 || w == 6845043 || w == 104 {
+            3600
+        } else if w == 1684109683 || w == 6578553 || w == 100 {
+            86400
+        } else if w == 512802253683 || w == 2003133803 || w == 30571 || w == 7826291 || w == 119 {
+            604800
+        } else if w == 120325361920115 || w == 470020945000 || w == 77 {
+            2630016
+        } else if w == 521391927923 || w == 2036687218 || w == 31090 || w == 7959155 || w == 121 {
+            31557600
+        } else {
+            0
+        }
+    }
+
+    #[summary("How many digits are written after the seconds")]
+    spec fn places(p: Precision, nanos: u32) -> u8 {
+        match p {
+            Precision::Smart => if nanos == 0 { 0 } else { 9 },
+            Precision::Seconds => 0,
+            Precision::Millis => 3,
+            Precision::Micros => 6,
+            Precision::Nanos => 9,
+        }
+    }
+
+    #[summary("The sum with so many seconds and nanoseconds more, `Bad` when the seconds do not fit in 64 bits")]
+    spec fn plus(t: State, secs: u64, nanos: u64) -> State {
+        if t.secs + secs + (t.nanos + nanos) / 1000000000 > 18446744073709551615 {
+            bad()
+        } else {
+            State { place: Place::After, whole: 0, part: 0, over: 1, name: 0, secs: t.secs + secs + (t.nanos + nanos) / 1000000000, nanos: (t.nanos + nanos) % 1000000000 }
+        }
+    }
+
+    #[summary("The text with the ASCII character `c` more")]
+    #[effects(alloc)]
+    fn put(text: String, c: u8) -> (r: String)
+        requires c < 128,
+        ensures fair(text.as_bytes(), text.len()), r.len() == text.len() + 1, now(r.as_bytes()) == step(now(text.as_bytes()), c),
+    {
+        let mut out: String = text;
+        match char::from_u32(c as u32) {
+            None => {},
+            Some(k) => out.push(k),
+        }
+        proof {
+            same(text.as_bytes(), out.as_bytes(), text.len());
+            known_fair(text.as_bytes(), text.len());
+        }
+        out
+    }
+
+    #[summary("A date and a time of the day in the shape `0000-00-00T00:00:00`")]
+    #[effects(alloc)]
+    #[uses(dig)]
+    fn put_date(y: u16, m: u8, d: u8, h: u8, i: u8, c: u8) -> (r: String)
+        requires y <= 9999, m <= 99, d <= 99, h <= 99, i <= 99, c <= 99,
+        ensures r.len() == 19, shaped(r.as_bytes()), r.as_bytes()[10] == 84, two(r.as_bytes(), 0) == y / 100, two(r.as_bytes(), 2) == y % 100, two(r.as_bytes(), 5) == m, two(r.as_bytes(), 8) == d, two(r.as_bytes(), 11) == h, two(r.as_bytes(), 14) == i, two(r.as_bytes(), 17) == c,
+    {
+        let mut out: String = put_two(String::with_capacity(35), (y / 100) as u8);
+        out = put_two(out, (y % 100) as u8);
+        out.push('-');
+        out = put_two(out, m);
+        out.push('-');
+        out = put_two(out, d);
+        out.push('T');
+        out = put_two(out, h);
+        out.push(':');
+        out = put_two(out, i);
+        out.push(':');
+        put_two(out, c)
+    }
+
+    #[summary("The text with a point, `n` digits of the nanoseconds and `Z`; only `Z` for no digits")]
+    #[effects(alloc)]
+    #[uses(at)]
+    fn put_end(text: String, nanos: u32, n: u8) -> (r: String)
+        requires text.len() == 19, nanos <= 999999999, n == 0 || n == 3 || n == 6 || n == 9,
+        ensures starts(text.as_bytes(), r.as_bytes()), r.len() == (if n == 0 { 20 } else { 21 + n }), tailed(r.as_bytes()), end(r.as_bytes()) == r.len() - 1, nanos_of(r.as_bytes()) == kept(nanos, n),
+    {
+        let mut out: String = text;
+        if n > 0 {
+            out.push('.');
+            out = put_three(out, nanos / 1000000);
+            if n > 3 {
+                out = put_three(out, nanos / 1000 % 1000);
+            }
+            if n > 6 {
+                out = put_three(out, nanos % 1000);
+            }
+        }
+        out.push('Z');
+        out
+    }
+
+    #[summary("The text with a space more, if it has units")]
+    #[effects(alloc)]
+    #[uses(known, letter, space)]
+    fn put_gap(text: String, secs: u64, nanos: u64) -> (r: String)
+        requires made(text.as_bytes(), secs, nanos),
+        ensures now(r.as_bytes()) == at_sum(secs, nanos) || secs == 0 && nanos == 0 && now(r.as_bytes()) == first(),
+    {
+        if text.len() == 0 {
+            return text;
+        }
+        put(text, 32)
+    }
+
+    #[summary("The years, months and days of so many seconds as text")]
+    #[effects(alloc)]
+    fn put_long(secs: u64) -> (r: String)
+        ensures made(r.as_bytes(), secs - secs % 31557600 % 2630016 % 86400, 0),
+    {
+        let y: u64 = secs / 31557600;
+        let left: u64 = secs % 31557600;
+        let m: u64 = left / 2630016;
+        let d: u64 = left % 2630016 / 86400;
+        let mut out: String = String::with_capacity(32);
+        out = put_units(out, 0, 0, y, if y > 1 { 521391927923 } else { 2036687218 });
+        out = put_units(out, 31557600 * y, 0, m, if m > 1 { 120325361920115 } else { 470020945000 });
+        put_units(out, 31557600 * y + 2630016 * m, 0, d, if d > 1 { 1684109683 } else { 6578553 })
+    }
+
+    #[summary("The text with the name of a unit more, which is given as the number that its bytes make")]
+    #[effects(alloc)]
+    #[uses(digit_byte, letter, named, space)]
+    fn put_name(text: String, w: u64) -> (r: String)
+        requires now(text.as_bytes()).place == Place::Number, now(text.as_bytes()).name == 0, word(w), w < 72057594037927936,
+        ensures fair(text.as_bytes(), text.len()), now(r.as_bytes()) == at_name(now(text.as_bytes()), w), r.len() > text.len(),
+        decreases w,
+    {
+        if w < 256 {
+            return put(text, w as u8);
+        }
+        let out: String = put_name(text, w / 256);
+        put(out, (w % 256) as u8)
+    }
+
+    #[summary("The text with a number more")]
+    #[effects(alloc)]
+    #[uses(begun, digit_byte, longer, space)]
+    fn put_number(text: String, v: u64) -> (r: String)
+        requires now(text.as_bytes()).place == Place::Before || now(text.as_bytes()).place == Place::After,
+        ensures fair(text.as_bytes(), text.len()), now(r.as_bytes()) == at_number(now(text.as_bytes()), v), r.len() > text.len(),
+        decreases v,
+    {
+        if v < 10 {
+            return put(text, 48 + v as u8);
+        }
+        let out: String = put_number(text, v / 10);
+        put(out, 48 + (v % 10) as u8)
+    }
+
+    #[summary("The second as text, without what follows the seconds")]
+    #[effects(alloc)]
+    #[uses(ranged, secs_of, year)]
+    fn put_second(secs: u64) -> (r: String)
+        requires secs <= 253402300799,
+        ensures r.len() == 19, shaped(r.as_bytes()), ranged(r.as_bytes()), r.as_bytes()[10] == 84, secs_of(r.as_bytes()) == secs,
+    {
+        let d: calendar::CalendarDate = date_of((secs / 86400) as i64);
+        let c: u32 = (secs % 86400) as u32;
+        put_date(d.year as u16, number(d.month), d.day, (c / 3600) as u8, (c / 60 % 60) as u8, (c % 60) as u8)
+    }
+
+    #[summary("The text of the days before, with the rest of the length of time")]
+    #[effects(alloc)]
+    fn put_short(text: String, a: Span) -> (r: String)
+        requires a.nanos <= 999999999, made(text.as_bytes(), a.secs - a.secs % 31557600 % 2630016 % 86400, 0),
+        ensures made(r.as_bytes(), a.secs, a.nanos),
+    {
+        let left: u64 = a.secs % 31557600 % 2630016 % 86400;
+        let days: u64 = a.secs - left;
+        let h: u64 = left / 3600;
+        let m: u64 = left / 60 % 60;
+        let s: u64 = left % 60;
+        let n: u64 = a.nanos as u64;
+        let mut out: String = put_units(text, days, 0, h, 104);
+        out = put_units(out, days + 3600 * h, 0, m, 109);
+        out = put_units(out, days + 3600 * h + 60 * m, 0, s, 115);
+        out = put_units(out, a.secs, 0, n / 1000000, 28019);
+        out = put_units(out, a.secs, n / 1000000 * 1000000, n / 1000 % 1000, 30067);
+        put_units(out, a.secs, n / 1000 * 1000, n % 1000, 28275)
+    }
+
+    #[summary("The text with three digits more")]
+    #[effects(alloc)]
+    fn put_three(text: String, v: u32) -> (r: String)
+        requires v <= 999, text.len() <= 100,
+        ensures starts(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 3, digits(r.as_bytes(), text.len(), r.len()), 100 * (r.as_bytes()[text.len()] - 48) + 10 * (r.as_bytes()[text.len() + 1] - 48) + (r.as_bytes()[text.len() + 2] - 48) == v,
+    {
+        let mut out: String = text;
+        out.push(char_of((v / 100) as u8));
+        out.push(char_of((v / 10 % 10) as u8));
+        out.push(char_of((v % 10) as u8));
+        out
+    }
+
+    #[summary("The text with two digits more")]
+    #[effects(alloc)]
+    #[uses(dig)]
+    fn put_two(text: String, v: u8) -> (r: String)
+        requires v <= 99, text.len() <= 100,
+        ensures starts(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 2, dig(r.as_bytes(), text.len()), dig(r.as_bytes(), text.len() + 1), two(r.as_bytes(), text.len()) == v,
+    {
+        let mut out: String = text;
+        out.push(char_of(v / 10));
+        out.push(char_of(v % 10));
+        out
+    }
+
+    #[summary("The text, which makes the sum of `secs` and `nanos`, with `v` units more after a space; as it was when `v` is 0")]
+    #[effects(alloc)]
+    fn put_units(text: String, secs: u64, nanos: u64, v: u64, w: u64) -> (r: String)
+        requires made(text.as_bytes(), secs, nanos), word(w), w < 72057594037927936, seconds_in(w) != 0 || nanos_in(w) != 0, secs + v * seconds_in(w) <= 18446744073709551615, nanos + v * nanos_in(w) <= 999999999,
+        ensures made(r.as_bytes(), secs + v * seconds_in(w), nanos + v * nanos_in(w)),
+    {
+        if v == 0 {
+            return text;
+        }
+        let gap: String = put_gap(text, secs, nanos);
+        proof {
+            grown(now(gap.as_bytes()), v, w);
+        }
+        put_name(put_number(gap, v), w)
+    }
+
+    #[summary("The numbers are a date from 1970 on and a time of the day; 60 seconds are let through for a leap second")]
+    spec fn ranged(s: &[u8]) -> bool {
+        1970 <= year(s) && 1 <= two(s, 5) && two(s, 5) <= 12 && 1 <= two(s, 8) && two(s, 8) <= month_len(year(s), two(s, 5)) && two(s, 11) <= 23 && two(s, 14) <= 59 && two(s, 17) <= 60
+    }
+
+    #[summary("The moment that the text says. `loose`: the text need not say that it is in UTC, and a space may stand for the `T`")]
+    #[effects(pure)]
+    #[uses(calendar::leap, ranged, secs_of, shaped, tailed, year)]
+    fn read(s: &[u8], loose: bool) -> (r: Result<Moment, Error>)
+        ensures match r { Ok(t) => says(s, loose, t), Err(why) => !moment(s, loose), },
+    {
+        let e: usize = digits_end(s);
+        if s.len() < 19 || !loose && (s[10] != 84 || e == s.len()) {
+            return Err(Error::InvalidFormat);
+        }
+        if s[4] != 45 || s[7] != 45 || s[10] != 84 && s[10] != 32 || s[13] != 58 || s[16] != 58 {
+            return Err(Error::InvalidFormat);
+        }
+        let c: i32 = read_two(s, 0)? as i32;
+        let y: i32 = 100 * c + read_two(s, 2)? as i32;
+        let m: u8 = read_two(s, 5)?;
+        let d: u8 = read_two(s, 8)?;
+        let h: u8 = read_two(s, 11)?;
+        let i: u8 = read_two(s, 14)?;
+        let c60: u8 = read_two(s, 17)?;
+        if y < 1970 || h > 23 || i > 59 || c60 > 60 || m < 1 || m > 12 {
+            return Err(Error::OutOfRange);
+        }
+        let n: i64 = read_days(y, m, d)?;
+        if e != 19 {
+            if e < 20 || s[19] != 46 {
+                return Err(Error::InvalidFormat);
+            }
+            if !all_digits(s, 20, e) {
+                return Err(Error::InvalidDigit);
+            }
+        }
+        let c59: i64 = if c60 == 60 {
+            59
+        } else {
+            c60 as i64
+        };
+        Ok(Moment { secs: (86400 * n + 3600 * h as i64 + 60 * i as i64 + c59) as u64, nanos: read_nanos(s, e) })
+    }
+
+    #[summary("The days from 1970-01-01 to a date, when there is such a date")]
+    #[effects(pure)]
+    #[uses(calendar::day_of)]
+    fn read_days(y: i32, m: u8, d: u8) -> (r: Result<i64, Error>)
+        requires 1970 <= y, y <= 9999, 1 <= m, m <= 12,
+        ensures match r { Ok(n) => 1 <= d && d <= month_len(y, m) && n == days(y, m, d) && 0 <= n && n <= 2932896, Err(why) => d < 1 || d > month_len(y, m), },
+    {
+        if d < 1 || d > calendar::days_in_month(month(m), y) {
+            return Err(Error::OutOfRange);
+        }
+        match calendar::Date::from_calendar_date(y, month(m), d) {
+            Ok(a) => { proof { since(a); } Ok(a.to_julian_day() as i64 - 2440588) },
+            Err(odd) => Err(Error::OutOfRange),
+        }
+    }
+
+    #[effects(pure)]
+    fn read_nanos(s: &[u8], e: usize) -> (r: u32)
+        requires e == end(s), e <= s.len(), digits(s, 20, e),
+        ensures r == nanos_of(s), r <= 999999999,
+    {
+        100000000 * digit(s, 20, e) + 10000000 * digit(s, 21, e) + 1000000 * digit(s, 22, e) + 100000 * digit(s, 23, e) + 10000 * digit(s, 24, e) + 1000 * digit(s, 25, e) + 100 * digit(s, 26, e) + 10 * digit(s, 27, e) + digit(s, 28, e)
+    }
+
+    #[summary("The length of time that the text says, as in `2h 37min`, `1year 2months` or `4.2s`; nothing if it says none")]
+    #[effects(pure)]
+    fn read_span(s: &[u8]) -> (r: Option<Span>)
+        ensures match r { None => !span(s), Some(a) => tells(s, a) && a.nanos <= 999999999, },
+    {
+        if s.len() == 1 && s[0] == 48 {
+            proof {
+                zero(s);
+            }
+            return Some(Span { secs: 0, nanos: 0 });
+        }
+        let t: State = run(s);
+        if !after_place(&t.place) {
+            return None;
+        }
+        Some(Span { secs: t.secs, nanos: t.nanos as u32 })
+    }
+
+    #[summary("The number that the two digits from `i` on make, if they are digits")]
+    #[effects(pure)]
+    fn read_two(s: &[u8], i: usize) -> (r: Result<u8, Error>)
+        requires i + 1 < s.len(),
+        ensures match r { Ok(v) => dig(s, i) && dig(s, i + 1) && v == two(s, i) && v <= 99, Err(why) => !(dig(s, i) && dig(s, i + 1)), },
+    {
+        if s[i] < 48 || s[i] > 57 || s[i + 1] < 48 || s[i + 1] > 57 {
+            return Err(Error::InvalidDigit);
+        }
+        Ok(10 * (s[i] - 48) + (s[i + 1] - 48))
+    }
+
+    #[summary("What a reader knows at the end of the text")]
+    #[effects(pure)]
+    #[uses(first)]
+    fn run(s: &[u8]) -> (r: State)
+        ensures r == ended(s), r.nanos <= 999999999,
+    {
+        let mut t: State = State { place: Place::Before, whole: 0, part: 0, over: 1, name: 0, secs: 0, nanos: 0 };
+        for i in 0..s.len()
+            invariant i <= s.len(), t == known(s, i), t.nanos <= 999999999, 1 <= t.over,
+        {
+            t = next(t, s[i]);
+        }
+        if named_place(&t.place) {
+            return close(&t);
+        }
+        t
+    }
+
+    #[summary("What a reader knows after `j` bytes does not depend on the bytes after them")]
+    proof fn same(a: &[u8], b: &[u8], j: usize)
+        requires starts(a, b), j <= a.len(),
+        ensures known(a, j) == known(b, j),
+        decreases j,
+    {
+        if j > 0 {
+            same(a, b, j - 1);
+        }
+    }
+
+    proof fn same_two(a: &[u8], b: &[u8], i: usize)
+        requires starts(a, b), i + 1 < a.len(),
+        ensures two(a, i) == two(b, i), dig(a, i) == dig(b, i), dig(a, i + 1) == dig(b, i + 1),
+    {}
+
+    #[summary("The text says the moment")]
+    spec fn says(s: &[u8], loose: bool, t: Moment) -> bool {
+        moment(s, loose) && t.secs == secs_of(s) && t.nanos == nanos_of(s)
+    }
+
+    #[summary("The seconds of a unit by the bytes of its name, 0 for one shorter than a second and for no unit")]
+    spec fn seconds_in(w: u64) -> u64 {
+        if w == 474081030003 || w == 1853056355 || w == 28275 {
+            0
+        } else if w == 1970496867 || w == 30067 || w == 12760435 {
+            0
+        } else if w == 120299558037875 || w == 1836279139 || w == 28019 {
+            0
+        } else if w == 32481100067398771 || w == 126879297138276 || w == 1936024435 || w == 7562595 || w == 115 {
+            1
+        } else if w == 30796695599342963 || w == 120299592184933 || w == 7170414 || w == 1835626099 || w == 109 {
+            60
+        } else if w == 448546566771 || w == 1752135026 || w == 26738 || w == 6845043 || w == 104 {
+            3600
+        } else if w == 1684109683 || w == 6578553 || w == 100 {
+            86400
+        } else if w == 512802253683 || w == 2003133803 || w == 30571 || w == 7826291 || w == 119 {
+            604800
+        } else if w == 120325361920115 || w == 470020945000 || w == 77 {
+            2630016
+        } else if w == 521391927923 || w == 2036687218 || w == 31090 || w == 7959155 || w == 121 {
+            31557600
+        } else {
+            0
+        }
+    }
+
+    #[summary("The seconds that the text says; the leap second is the one before it")]
+    spec fn secs_of(s: &[u8]) -> i64 {
+        86400 * days(year(s), two(s, 5), two(s, 8)) + 3600 * two(s, 11) + 60 * two(s, 14) + (if two(s, 17) == 60 { 59 } else { two(s, 17) })
+    }
+
+    #[summary("The first 19 bytes have the shape `0000-00-00T00:00:00`, or that with a space for the `T`")]
+    spec fn shaped(s: &[u8]) -> bool {
+        19 <= s.len() && dig(s, 0) && dig(s, 1) && dig(s, 2) && dig(s, 3) && s[4] == 45 && dig(s, 5) && dig(s, 6) && s[7] == 45 && dig(s, 8) && dig(s, 9) && (s[10] == 84 || s[10] == 32) && dig(s, 11) && dig(s, 12) && s[13] == 58 && dig(s, 14) && dig(s, 15) && s[16] == 58 && dig(s, 17) && dig(s, 18)
+    }
+
+    #[summary("The first of 1970 is no later than any date from 1970 on")]
+    #[uses(calendar::year_len)]
+    proof fn since(d: calendar::Date)
+        requires calendar::valid(&d), 1970 <= d.year,
+        ensures 2440588 <= calendar::day_number(d),
+    {
+        calendar::epoch();
+        if d.year > 1970 || d.ordinal > 1 {
+            calendar::later(calendar::Date { year: 1970, ordinal: 1 }, d);
+        }
+    }
+
+    spec fn space(c: u8) -> bool {
+        c == 32 || 9 <= c && c <= 13
+    }
+
+    #[summary("The text is a length of time: `0`, or numbers with units and spaces between them")]
+    spec fn span(s: &[u8]) -> bool {
+        s.len() == 1 && s[0] == 48 || ended(s).place == Place::After
+    }
+
+    #[effects(pure)]
+    #[uses(at_number)]
+    fn start(t: &State, c: u8) -> (r: State)
+        requires 48 <= c, c <= 57,
+        ensures r == begun(*t, c),
+    {
+        State { place: Place::Number, whole: (c - 48) as u64, part: 0, over: 1, name: 0, secs: t.secs, nanos: t.nanos }
+    }
+
+    #[summary("`b` begins with `a`")]
+    spec fn starts(a: &[u8], b: &[u8]) -> bool {
+        a.len() <= b.len() && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
+    }
+
+    #[summary("What a reader knows after the byte `c` more")]
+    spec fn step(t: State, c: u8) -> State {
+        match t.place {
+            Place::Before => if space(c) { t } else if digit_byte(c) { begun(t, c) } else { bad() },
+            Place::Number => if space(c) { t } else if digit_byte(c) { longer(t, c) } else if c == 46 { at_part(t, 0, 1) } else if letter(c) { named(t, c) } else { bad() },
+            Place::Part => if space(c) { t } else if digit_byte(c) { finer(t, c) } else if letter(c) && t.over > 1 { named(t, c) } else { bad() },
+            Place::Name => if letter(c) { named(t, c) } else if space(c) { closed(t) } else if digit_byte(c) && closed(t).place == Place::After { begun(closed(t), c) } else { bad() },
+            Place::After => if space(c) { t } else if digit_byte(c) { begun(t, c) } else { bad() },
+            Place::Bad => bad(),
+        }
+    }
+
+    #[uses(at_name, at_number, at_part, bad, begun, digit_byte, finer, letter, longer, named, space)]
+    proof fn step_fair(t: State, c: u8)
+        requires t.nanos <= 999999999, 1 <= t.over,
+        ensures 0 <= step(t, c).whole, step(t, c).whole <= 18446744073709551615, 0 <= step(t, c).part, step(t, c).part <= 18446744073709551615, 1 <= step(t, c).over, step(t, c).over <= 18446744073709551615, 0 <= step(t, c).name, step(t, c).name <= 18446744073709551615, 0 <= step(t, c).secs, step(t, c).secs <= 18446744073709551615, 0 <= step(t, c).nanos, step(t, c).nanos <= 999999999,
+    {
+        close_fair(t);
+    }
+
+    #[summary("After the seconds there is nothing, or a point and digits")]
+    spec fn tailed(s: &[u8]) -> bool {
+        end(s) == 19 || 20 <= end(s) && s[19] == 46 && digits(s, 20, end(s))
+    }
+
+    #[summary("The text says the length of time")]
+    spec fn tells(s: &[u8], a: Span) -> bool {
+        span(s) && a.secs == ended(s).secs && a.nanos == ended(s).nanos
+    }
+
+    #[effects(pure)]
+    fn times(a: u64, b: u64) -> (r: Option<u64>)
+        ensures match r { None => a * b > 18446744073709551615, Some(v) => v == a * b, },
+    {
+        a.checked_mul(b)
+    }
+
+    #[summary("The number that the two digits from `i` on make")]
+    spec fn two(s: &[u8], i: usize) -> i64 {
+        10 * (s[i] - 48) + (s[i + 1] - 48)
+    }
+
+    #[effects(pure)]
+    fn unit(w: u64) -> (r: Unit)
+        ensures r.secs == seconds_in(w), r.nanos == nanos_in(w), r.parts == parts_in(w), r.secs <= 31557600, r.nanos <= 1000000, r.parts <= 60000000000,
+    {
+        if w == 474081030003 || w == 1853056355 || w == 28275 {
+            Unit { secs: 0, nanos: 1, parts: 0 }
+        } else if w == 1970496867 || w == 30067 || w == 12760435 {
+            Unit { secs: 0, nanos: 1000, parts: 1000 }
+        } else if w == 120299558037875 || w == 1836279139 || w == 28019 {
+            Unit { secs: 0, nanos: 1000000, parts: 1000000 }
+        } else if w == 32481100067398771 || w == 126879297138276 || w == 1936024435 || w == 7562595 || w == 115 {
+            Unit { secs: 1, nanos: 0, parts: 1000000000 }
+        } else if w == 30796695599342963 || w == 120299592184933 || w == 7170414 || w == 1835626099 || w == 109 {
+            Unit { secs: 60, nanos: 0, parts: 60000000000 }
+        } else if w == 448546566771 || w == 1752135026 || w == 26738 || w == 6845043 || w == 104 {
+            Unit { secs: 3600, nanos: 0, parts: 3600 }
+        } else if w == 1684109683 || w == 6578553 || w == 100 {
+            Unit { secs: 86400, nanos: 0, parts: 86400 }
+        } else if w == 512802253683 || w == 2003133803 || w == 30571 || w == 7826291 || w == 119 {
+            Unit { secs: 604800, nanos: 0, parts: 604800 }
+        } else if w == 120325361920115 || w == 470020945000 || w == 77 {
+            Unit { secs: 2630016, nanos: 0, parts: 2630016 }
+        } else if w == 521391927923 || w == 2036687218 || w == 31090 || w == 7959155 || w == 121 {
+            Unit { secs: 31557600, nanos: 0, parts: 31557600 }
+        } else {
+            Unit { secs: 0, nanos: 0, parts: 0 }
+        }
+    }
+
+    proof fn units_fair(w: u64)
+        ensures 0 <= seconds_in(w), seconds_in(w) <= 31557600, 0 <= nanos_in(w), nanos_in(w) <= 1000000, 0 <= parts_in(w), parts_in(w) <= 60000000000,
+    {}
+
+    #[summary("The bytes of `w`, the last of them the lowest eight bits, are letters from `a` to `z`")]
+    spec fn word(w: u64) -> bool
+        decreases w,
+    {
+        97 <= w % 256 && w % 256 <= 122 && (w < 256 || word(w / 256))
+    }
+
+    #[summary("The moment as text, as in `2018-02-14T00:28:07.133Z`; nothing after the year 9999. Digits that are not written are dropped, not rounded")]
+    #[effects(alloc)]
+    #[uses(moment)]
+    fn write(t: Moment, p: Precision) -> (r: Option<String>)
+        requires t.nanos <= 999999999,
+        ensures match r { None => t.secs > 253402300799, Some(text) => t.secs <= 253402300799 && says(text.as_bytes(), false, Moment { secs: t.secs, nanos: kept(t.nanos, places(p, t.nanos)) }) && text.len() == (if places(p, t.nanos) == 0 { 20 } else { 21 + places(p, t.nanos) }), },
+    {
+        if t.secs > 253402300799 {
+            return None;
+        }
+        let day: String = put_second(t.secs);
+        let out: String = put_end(day, t.nanos, count_places(p, t.nanos));
+        proof {
+            carried(day.as_bytes(), out.as_bytes());
+        }
+        Some(out)
+    }
+
+    #[summary("The length of time as text, as in `1year 2months 3h 7ms`; `0s` for none. Reading it gives the same length")]
+    #[effects(alloc)]
+    #[uses(at_sum, ended, nanos_in, now, seconds_in, span, word)]
+    fn write_span(a: Span) -> (r: String)
+        requires a.nanos <= 999999999,
+        ensures tells(r.as_bytes(), a),
+    {
+        if a.secs == 0 && a.nanos == 0 {
+            return zero_span();
+        }
+        put_short(put_long(a.secs), a)
+    }
+
+    spec fn year(s: &[u8]) -> i64 {
+        100 * two(s, 0) + two(s, 2)
+    }
+
+    #[summary("The text `0` says no time")]
+    #[uses(at_number, begun, digit_byte, space)]
+    proof fn zero(s: &[u8])
+        requires s.len() == 1, s[0] == 48,
+        ensures ended(s).secs == 0, ended(s).nanos == 0,
+    {
+        assert(known(s, 0) == first());
+        assert(known(s, 1) == step(first(), 48));
+    }
+
+    #[summary("The text says that it is in UTC with `+00:00` at its end")]
+    spec fn zero_offset(s: &[u8]) -> bool {
+        25 <= s.len() && s[s.len() - 6] == 43 && s[s.len() - 5] == 48 && s[s.len() - 4] == 48 && s[s.len() - 3] == 58 && s[s.len() - 2] == 48 && s[s.len() - 1] == 48
+    }
+
+    #[effects(alloc)]
+    #[uses(at_name, bad, begun, closed, counted, digit_byte, ended, first, known, letter, named, nanos_in, plus, seconds_in, space, span)]
+    fn zero_span() -> (r: String)
+        ensures tells(r.as_bytes(), Span { secs: 0, nanos: 0 }),
+    {
+        put(put_number(String::new(), 0), 115)
+    }
+}
