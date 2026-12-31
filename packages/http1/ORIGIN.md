@@ -35,7 +35,7 @@ The origin is a server that waits for bytes and hands the body on as it comes. H
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 84 definitions, 797 obligations, total rlimit 10,612,283, the largest single query 500,747.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 98 definitions, 938 obligations, total rlimit 16,365,517, the largest single query 500,747.
 
 **What the proof refuses.** 221 programs were made from the reader's functions by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed). The proof refuses all 221. Built without the proof and run on the cases, 136 of them give other answers, 41 stop with a trap, and 44 answer as before. Of the functions that came with 0.2.0 another 101 were made: the proof refuses all of them, and without it 56 give other answers on a sample of connections and responses, 14 stop with a trap, and 31 answer as before. Of the functions that write requests 91 were made, and all are refused: without the proof 44 give other answers, 10 stop with a trap, and 37 answer as before.
 
