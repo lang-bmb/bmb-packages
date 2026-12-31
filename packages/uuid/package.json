@@ -1,6 +1,6 @@
 {
   "name": "uuid",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "summary": "Universally unique identifiers (RFC 9562) as text: reading each of the four forms, and writing proved to be read back as the same",
   "licence": "MIT",
   "units": ["uuid"],

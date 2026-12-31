@@ -1,6 +1,6 @@
 {
   "name": "shlex",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "summary": "Splitting a line into words as the POSIX shell does, and quoting words so that they read back, with exact contracts",
   "licence": "MIT",
   "units": ["shlex"],
