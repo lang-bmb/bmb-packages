@@ -1,0 +1,57 @@
+#[summary("Reads lines. With `r` each is a date as text, with `w` a number of seconds. Writes for each line the seconds that the date says and the date written again, or the date of the seconds, and `-` for nothing")]
+mod driver {
+    #[effects(alloc)]
+    fn line(out: &mut String, s: &[u8], mode: u8) -> () {
+        if mode == b'w' {
+            written(out, number(s));
+        } else {
+            match httpdate::read(s) {
+                None => out.push('-'),
+                Some(t) => { std::num::push_u64(out, t); out.push(','); written(out, t); },
+            }
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        if args.len() != 2 || args[1].len() != 1 {
+            std::process::exit(2);
+        }
+        let mode: u8 = args[1].as_bytes()[0];
+        let mut out: String = String::new();
+        let mut from: usize = 0;
+        for i in 0..s.len()
+            invariant from <= i,
+        {
+            if s[i] == 10 {
+                line(&mut out, &s[from..i], mode);
+                out.push('\n');
+                from = i + 1;
+            }
+        }
+        print_str(out.as_str());
+    }
+
+    #[effects(pure)]
+    fn number(s: &[u8]) -> (r: u64) {
+        let mut a: u64 = 0;
+        for i in 0..s.len() {
+            a = a.wrapping_mul(10).wrapping_add(s[i].wrapping_sub(48) as u64);
+        }
+        a
+    }
+
+    #[effects(alloc)]
+    fn written(out: &mut String, t: u64) -> () {
+        match httpdate::write(t) {
+            None => out.push('-'),
+            Some(text) => out.push_str(text.as_str()),
+        }
+    }
+}

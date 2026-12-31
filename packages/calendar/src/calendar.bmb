@@ -734,6 +734,14 @@ mod calendar {
         d * 3853261555 >> 15
     }
 
+    #[summary("The day of the month of a day of the year is one of that month")]
+    proof fn day_fits(l: bool, o: u16)
+        requires 1 <= o, o <= year_len(l),
+        ensures 1 <= month_of(l, o), month_of(l, o) <= 12, 1 <= day_of(l, o), day_of(l, o) <= month_len(l, month_of(l, o)),
+    {
+        months(l);
+    }
+
     #[summary("The day dd of the month m is the day of the year before_month(m) + dd, and that day is in the month m and no other")]
     proof fn day_in_month(l: bool, m: u8, dd: u8, o: u16)
         requires m >= 1, m <= 12, dd >= 1, dd <= month_len(l, m), o == before_month(l, m) + dd,
@@ -819,12 +827,23 @@ mod calendar {
 
     #[summary("The day of the week of January 1, 0 for Monday")]
     #[effects(pure)]
-    #[uses(new_year)]
     fn first_weekday(year: i32) -> (r: i64)
         ensures r == weekday_of(new_year(year)), new_year(year) >= -7000000000000, new_year(year) <= 7000000000000,
     {
         let a: i64 = year as i64 + 2399999999;
         (365 * a + a / 4 - a / 100 + a / 400) % 7
+    }
+
+    #[summary("The date n days after 1970-01-01, up to the last of the year 9999")]
+    #[effects(pure)]
+    fn from_unix_day(n: i64) -> (r: CalendarDate)
+        requires 0 <= n, n <= 2932896,
+        ensures 1970 <= r.year, r.year <= 9999, 1 <= r.day, r.day <= 31, r.day <= month_len(leap(r.year), month_number(r.month)), n == unix_day(r.year, month_number(r.month), r.day),
+    {
+        match Date::from_julian_day((n + 2440588) as i32) {
+            Ok(a) => { proof { epoch(); if a.year < 1970 { later(a, Date { year: 1970, ordinal: 1 }); } day_fits(leap(a.year), a.ordinal); } a.to_calendar_date() },
+            Err(why) => CalendarDate { year: 1970, month: Month::January, day: 1 },
+        }
     }
 
     #[summary("d is in the week w of the ISO year y")]
@@ -1039,6 +1058,40 @@ mod calendar {
     {
         assert(day_number(a) == day_number(b));
         same_day(a, b);
+    }
+
+    #[summary("The first of 1970 is no later than any date from 1970 on")]
+    #[uses(year_len)]
+    proof fn since(d: Date)
+        requires valid(&d), 1970 <= d.year,
+        ensures 2440588 <= day_number(d),
+    {
+        epoch();
+        if d.year > 1970 || d.ordinal > 1 {
+            later(Date { year: 1970, ordinal: 1 }, d);
+        }
+    }
+
+    #[summary("The days from 1970-01-01 to a date from 1970 on, when there is such a date")]
+    #[effects(pure)]
+    #[uses(day_of)]
+    fn to_unix_day(year: i32, month: u8, day: u8) -> (r: Option<i64>)
+        requires 1970 <= year, year <= 9999, 1 <= month, month <= 12,
+        ensures match r { None => day < 1 || day > month_len(leap(year), month), Some(n) => 1 <= day && day <= month_len(leap(year), month) && n == unix_day(year, month, day) && 0 <= n && n <= 2932896, },
+    {
+        let m: Month = Month::at(month);
+        if day < 1 || day > days_in_month(m, year) {
+            return None;
+        }
+        match Date::from_calendar_date(year, m, day) {
+            Ok(a) => { proof { since(a); } Some(a.to_julian_day() as i64 - 2440588) },
+            Err(odd) => None,
+        }
+    }
+
+    #[summary("The days from 1970-01-01 to the day d of the month m of the year y")]
+    spec fn unix_day(y: i32, m: u8, d: u8) -> i64 {
+        new_year(y) + before_month(leap(y), m) + d - 2440589
     }
 
     #[summary("What a date is: a year of the range and a day of that year")]

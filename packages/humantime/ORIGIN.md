@@ -28,9 +28,9 @@ The days are those of the package `calendar`: the origin has its own arithmetic 
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 53 definitions, 675 obligations, total rlimit 20,997,752, the largest single query 1,822,870.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 47 definitions, 638 obligations, total rlimit 20,841,169, the largest single query 1,822,870.
 
-**Wrong versions.** Of the 818 one-place changes `bmb mutate` makes, 732 give another answer or end the program on the tests below, and the proof refuses 723. The 9 that it takes write `1years` or `2month`: which name of a unit is written is not promised, only tested. Of the other 86, which give the same answers, 77 are refused.
+**Wrong versions.** Of the 818 one-place changes `bmb mutate` made of version 0.2.0, before its arithmetic of days since 1970 moved to `calendar`, 732 give another answer or end the program on the tests below, and the proof refuses 723. The 9 that it takes write `1years` or `2month`: which name of a unit is written is not promised, only tested. Of the other 86, which give the same answers, 77 are refused.
 
 ## What was changed, and why
 

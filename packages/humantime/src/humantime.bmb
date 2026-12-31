@@ -104,7 +104,7 @@ mod humantime {
     }
 
     #[summary("What follows the first 19 bytes does not change what they say")]
-    #[uses(dig, ranged, secs_of, shaped, year)]
+    #[uses(year)]
     proof fn carried(a: &[u8], b: &[u8])
         requires std::bytes::prefix(a, b), a.len() == 19, shaped(a),
         ensures shaped(b), ranged(b) == ranged(a), secs_of(b) == secs_of(a), b[10] == a[10],
@@ -188,31 +188,6 @@ mod humantime {
     #[summary("The whole units are added to the sum")]
     spec fn counted(t: State) -> State {
         plus(t, t.whole * seconds_in(t.name), t.whole * nanos_in(t.name))
-    }
-
-    #[summary("The date that is `n` days after 1970-01-01")]
-    #[effects(pure)]
-    fn date_of(n: i64) -> (r: calendar::CalendarDate)
-        requires 0 <= n, n <= 2932896,
-        ensures 1970 <= r.year, r.year <= 9999, 1 <= r.day, r.day <= 31, r.day <= month_len(r.year, calendar::month_number(r.month)), n == days(r.year, calendar::month_number(r.month), r.day),
-    {
-        match calendar::Date::from_julian_day((n + 2440588) as i32) {
-            Ok(a) => { proof { calendar::epoch(); if a.year < 1970 { calendar::later(a, calendar::Date { year: 1970, ordinal: 1 }); } day_fits(calendar::leap(a.year), a.ordinal); } a.to_calendar_date() },
-            Err(why) => calendar::CalendarDate { year: 1970, month: calendar::Month::January, day: 1 },
-        }
-    }
-
-    #[summary("The day of the month of a day of the year is one of that month")]
-    proof fn day_fits(l: bool, o: u16)
-        requires 1 <= o, o <= calendar::year_len(l),
-        ensures 1 <= calendar::month_of(l, o), calendar::month_of(l, o) <= 12, 1 <= calendar::day_of(l, o), calendar::day_of(l, o) <= calendar::month_len(l, calendar::month_of(l, o)),
-    {
-        calendar::months(l);
-    }
-
-    #[summary("The days from 1970-01-01 to a date")]
-    spec fn days(y: i32, m: u8, d: u8) -> i64 {
-        calendar::new_year(y) + calendar::before_month(calendar::leap(y), m) + d - 2440589
     }
 
     #[summary("Byte `i` is a decimal digit")]
@@ -375,42 +350,6 @@ mod humantime {
     }
 
     #[effects(pure)]
-    fn month(m: u8) -> (r: calendar::Month)
-        requires 1 <= m, m <= 12,
-        ensures calendar::month_number(r) == m,
-    {
-        if m == 1 {
-            calendar::Month::January
-        } else if m == 2 {
-            calendar::Month::February
-        } else if m == 3 {
-            calendar::Month::March
-        } else if m == 4 {
-            calendar::Month::April
-        } else if m == 5 {
-            calendar::Month::May
-        } else if m == 6 {
-            calendar::Month::June
-        } else if m == 7 {
-            calendar::Month::July
-        } else if m == 8 {
-            calendar::Month::August
-        } else if m == 9 {
-            calendar::Month::September
-        } else if m == 10 {
-            calendar::Month::October
-        } else if m == 11 {
-            calendar::Month::November
-        } else {
-            calendar::Month::December
-        }
-    }
-
-    spec fn month_len(y: i32, m: u8) -> u8 {
-        calendar::month_len(calendar::leap(y), m)
-    }
-
-    #[effects(pure)]
     #[uses(at_name)]
     fn name_on(t: &State, c: u8) -> (r: State)
         requires t.nanos <= 999999999, 1 <= t.over,
@@ -508,26 +447,6 @@ mod humantime {
         known(s, s.len())
     }
 
-    #[effects(pure)]
-    fn number(m: calendar::Month) -> (r: u8)
-        ensures r == calendar::month_number(m), 1 <= r, r <= 12,
-    {
-        match m {
-            calendar::Month::January => 1,
-            calendar::Month::February => 2,
-            calendar::Month::March => 3,
-            calendar::Month::April => 4,
-            calendar::Month::May => 5,
-            calendar::Month::June => 6,
-            calendar::Month::July => 7,
-            calendar::Month::August => 8,
-            calendar::Month::September => 9,
-            calendar::Month::October => 10,
-            calendar::Month::November => 11,
-            calendar::Month::December => 12,
-        }
-    }
-
     #[summary("The number with one digit more")]
     #[effects(pure)]
     fn one_more(n: u64, c: u8) -> (r: Option<u64>)
@@ -608,7 +527,6 @@ mod humantime {
 
     #[summary("A date and a time of the day in the shape `0000-00-00T00:00:00`")]
     #[effects(alloc)]
-    #[uses(dig)]
     fn put_date(y: u16, m: u8, d: u8, h: u8, i: u8, c: u8) -> (r: String)
         requires y <= 9999, m <= 99, d <= 99, h <= 99, i <= 99, c <= 99,
         ensures r.len() == 19, shaped(r.as_bytes()), r.as_bytes()[10] == 84, two(r.as_bytes(), 0) == y / 100, two(r.as_bytes(), 2) == y % 100, two(r.as_bytes(), 5) == m, two(r.as_bytes(), 8) == d, two(r.as_bytes(), 11) == h, two(r.as_bytes(), 14) == i, two(r.as_bytes(), 17) == c,
@@ -709,14 +627,14 @@ mod humantime {
 
     #[summary("The second as text, without what follows the seconds")]
     #[effects(alloc)]
-    #[uses(ranged, secs_of, year)]
+    #[uses(year)]
     fn put_second(secs: u64) -> (r: String)
         requires secs <= 253402300799,
         ensures r.len() == 19, shaped(r.as_bytes()), ranged(r.as_bytes()), r.as_bytes()[10] == 84, secs_of(r.as_bytes()) == secs,
     {
-        let d: calendar::CalendarDate = date_of((secs / 86400) as i64);
+        let d: calendar::CalendarDate = calendar::from_unix_day((secs / 86400) as i64);
         let c: u32 = (secs % 86400) as u32;
-        put_date(d.year as u16, number(d.month), d.day, (c / 3600) as u8, (c / 60 % 60) as u8, (c % 60) as u8)
+        put_date(d.year as u16, d.month.number(), d.day, (c / 3600) as u8, (c / 60 % 60) as u8, (c % 60) as u8)
     }
 
     #[summary("The text of the days before, with the rest of the length of time")]
@@ -754,7 +672,6 @@ mod humantime {
 
     #[summary("The text with two digits more")]
     #[effects(alloc)]
-    #[uses(dig)]
     fn put_two(text: String, v: u8) -> (r: String)
         requires v <= 99, text.len() <= 100,
         ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 2, dig(r.as_bytes(), text.len()), dig(r.as_bytes(), text.len() + 1), two(r.as_bytes(), text.len()) == v,
@@ -783,12 +700,12 @@ mod humantime {
 
     #[summary("The numbers are a date from 1970 on and a time of the day; 60 seconds are let through for a leap second")]
     spec fn ranged(s: &[u8]) -> bool {
-        1970 <= year(s) && 1 <= two(s, 5) && two(s, 5) <= 12 && 1 <= two(s, 8) && two(s, 8) <= month_len(year(s), two(s, 5)) && two(s, 11) <= 23 && two(s, 14) <= 59 && two(s, 17) <= 60
+        1970 <= year(s) && 1 <= two(s, 5) && two(s, 5) <= 12 && 1 <= two(s, 8) && two(s, 8) <= calendar::month_len(calendar::leap(year(s)), two(s, 5)) && two(s, 11) <= 23 && two(s, 14) <= 59 && two(s, 17) <= 60
     }
 
     #[summary("The moment that the text says. `loose`: the text need not say that it is in UTC, and a space may stand for the `T`")]
     #[effects(pure)]
-    #[uses(calendar::leap, ranged, secs_of, shaped, tailed, year)]
+    #[uses(ranged, secs_of, shaped, tailed, year)]
     fn read(s: &[u8], loose: bool) -> (r: Result<Moment, Error>)
         ensures match r { Ok(t) => says(s, loose, t), Err(why) => !moment(s, loose), },
     {
@@ -809,7 +726,10 @@ mod humantime {
         if y < 1970 || h > 23 || i > 59 || c60 > 60 || m < 1 || m > 12 {
             return Err(Error::OutOfRange);
         }
-        let n: i64 = read_days(y, m, d)?;
+        let n: i64 = match calendar::to_unix_day(y, m, d) {
+            None => { return Err(Error::OutOfRange); },
+            Some(k) => k,
+        };
         if e != 19 {
             if e < 20 || s[19] != 46 {
                 return Err(Error::InvalidFormat);
@@ -824,22 +744,6 @@ mod humantime {
             c60 as i64
         };
         Ok(Moment { secs: (86400 * n + 3600 * h as i64 + 60 * i as i64 + c59) as u64, nanos: read_nanos(s, e) })
-    }
-
-    #[summary("The days from 1970-01-01 to a date, when there is such a date")]
-    #[effects(pure)]
-    #[uses(calendar::day_of)]
-    fn read_days(y: i32, m: u8, d: u8) -> (r: Result<i64, Error>)
-        requires 1970 <= y, y <= 9999, 1 <= m, m <= 12,
-        ensures match r { Ok(n) => 1 <= d && d <= month_len(y, m) && n == days(y, m, d) && 0 <= n && n <= 2932896, Err(why) => d < 1 || d > month_len(y, m), },
-    {
-        if d < 1 || d > calendar::days_in_month(month(m), y) {
-            return Err(Error::OutOfRange);
-        }
-        match calendar::Date::from_calendar_date(y, month(m), d) {
-            Ok(a) => { proof { since(a); } Ok(a.to_julian_day() as i64 - 2440588) },
-            Err(odd) => Err(Error::OutOfRange),
-        }
     }
 
     #[effects(pure)]
@@ -948,24 +852,12 @@ mod humantime {
 
     #[summary("The seconds that the text says; the leap second is the one before it")]
     spec fn secs_of(s: &[u8]) -> i64 {
-        86400 * days(year(s), two(s, 5), two(s, 8)) + 3600 * two(s, 11) + 60 * two(s, 14) + (if two(s, 17) == 60 { 59 } else { two(s, 17) })
+        86400 * calendar::unix_day(year(s), two(s, 5), two(s, 8)) + 3600 * two(s, 11) + 60 * two(s, 14) + (if two(s, 17) == 60 { 59 } else { two(s, 17) })
     }
 
     #[summary("The first 19 bytes have the shape `0000-00-00T00:00:00`, or that with a space for the `T`")]
     spec fn shaped(s: &[u8]) -> bool {
         19 <= s.len() && dig(s, 0) && dig(s, 1) && dig(s, 2) && dig(s, 3) && s[4] == 45 && dig(s, 5) && dig(s, 6) && s[7] == 45 && dig(s, 8) && dig(s, 9) && (s[10] == 84 || s[10] == 32) && dig(s, 11) && dig(s, 12) && s[13] == 58 && dig(s, 14) && dig(s, 15) && s[16] == 58 && dig(s, 17) && dig(s, 18)
-    }
-
-    #[summary("The first of 1970 is no later than any date from 1970 on")]
-    #[uses(calendar::year_len)]
-    proof fn since(d: calendar::Date)
-        requires calendar::valid(&d), 1970 <= d.year,
-        ensures 2440588 <= calendar::day_number(d),
-    {
-        calendar::epoch();
-        if d.year > 1970 || d.ordinal > 1 {
-            calendar::later(calendar::Date { year: 1970, ordinal: 1 }, d);
-        }
     }
 
     spec fn space(c: u8) -> bool {

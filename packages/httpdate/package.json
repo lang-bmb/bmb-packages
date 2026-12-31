@@ -1,0 +1,18 @@
+{
+  "name": "httpdate",
+  "version": "0.1.0",
+  "summary": "The dates of HTTP (RFC 9110) as text: reading the three forms, and writing proved to be read back as the same moment",
+  "licence": "MIT",
+  "units": ["httpdate"],
+  "deps": { "std": ["bytes"], "packages": { "calendar": { "path": "../calendar", "version": "0.1.1" } } },
+  "origin": {
+    "crate": "httpdate",
+    "version": "1.0.4",
+    "repository": "https://github.com/pyfisch/httpdate",
+    "commit": "6b44e51cc14940487fca0a12b86efab6ff082f88",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

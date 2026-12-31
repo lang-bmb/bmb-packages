@@ -1,10 +1,10 @@
 {
   "name": "humantime",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "summary": "Moments (RFC 3339) and lengths of time (`2h 37min`) as text: reading, and writing proved to be read back as the same",
   "licence": "MIT",
   "units": ["humantime"],
-  "deps": { "std": ["bytes"], "packages": { "calendar": { "path": "../calendar", "version": "0.1" } } },
+  "deps": { "std": ["bytes"], "packages": { "calendar": { "path": "../calendar", "version": "0.1.1" } } },
   "origin": {
     "crate": "humantime",
     "version": "2.4.0",

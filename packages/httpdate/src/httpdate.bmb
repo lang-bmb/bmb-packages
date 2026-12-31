@@ -1,0 +1,699 @@
+#[summary("The dates of HTTP (RFC 9110, section 5.6.7) as text: reading all three forms, and writing proved to be read back as the same moment")]
+mod httpdate {
+    #[summary("What a text says: the date, the time of the day and the day of the week, 0 for Monday")]
+    struct Parts { year: i32, month: i32, day: i32, hour: i32, minute: i32, second: i32, weekday: i32 }
+
+    #[summary("A date in the form to write has no spaces around it")]
+    #[uses(day_named, gmt, shaped_fixed, space, word)]
+    proof fn bare(s: &[u8])
+        requires s.len() == 29, shaped(s, 0, 29),
+        ensures lead(s, 0) == 0, trail(s, 29, 0) == 29,
+    {}
+
+    #[summary("A date stays when more is written after it")]
+    #[uses(dig, digits, two, word)]
+    proof fn carried(a: &[u8], b: &[u8], p: Parts)
+        requires std::bytes::prefix(a, b), dated(a, p), a.len() == 17,
+        ensures dated(b, p),
+    {}
+
+    #[summary("The ASCII character `c`")]
+    #[effects(pure)]
+    fn char_of(c: u8) -> (r: char)
+        requires c < 128,
+        ensures u32::from(r) == c,
+    {
+        match char::from_u32(c as u32) {
+            None => '0',
+            Some(k) => k,
+        }
+    }
+
+    #[summary("From `i` on is a time of the day in the shape `08:49:37`")]
+    spec fn clock(s: &[u8], i: usize) -> bool {
+        digits(s, i) && s[i + 2] == 58 && digits(s, i + 3) && s[i + 5] == 58 && digits(s, i + 6)
+    }
+
+    #[summary("The text from `i` to `e` is a date of HTTP: one of the three forms, a date that there is, a time of the day, and the day of the week that the date falls on")]
+    spec fn date(s: &[u8], i: usize, e: usize) -> bool {
+        shaped(s, i, e) && real(parts(s, i, e))
+    }
+
+    #[summary("The first 17 bytes say the date, as in `Sun, 06 Nov 1994 `")]
+    spec fn dated(s: &[u8], p: Parts) -> bool {
+        17 <= s.len() && day_named(word(s, 0)) == p.weekday && s[3] == 44 && s[4] == 32 && digits(s, 5) && two(s, 5) == p.day && s[7] == 32 && month_named(word(s, 8)) == p.month && s[11] == 32 && digits(s, 12) && digits(s, 14) && 100 * two(s, 12) + two(s, 14) == p.year && s[16] == 32
+    }
+
+    #[summary("The number of the day of the week with the short name `w`, 0 for Monday, and 7 for no day")]
+    spec fn day_named(w: u32) -> i32 {
+        if w == 5074798 {
+            0
+        } else if w == 5535077 {
+            1
+        } else if w == 5727588 {
+            2
+        } else if w == 5531765 {
+            3
+        } else if w == 4616809 {
+            4
+        } else if w == 5464436 {
+            5
+        } else if w == 5469550 {
+            6
+        } else {
+            7
+        }
+    }
+
+    #[effects(pure)]
+    fn day_of_name(w: u32) -> (r: i32)
+        ensures r == day_named(w),
+    {
+        if w == 5074798 {
+            0
+        } else if w == 5535077 {
+            1
+        } else if w == 5727588 {
+            2
+        } else if w == 5531765 {
+            3
+        } else if w == 4616809 {
+            4
+        } else if w == 5464436 {
+            5
+        } else if w == 5469550 {
+            6
+        } else {
+            7
+        }
+    }
+
+    #[summary("The day of the month at `i`: two digits, or a space and one")]
+    spec fn day_or_space(s: &[u8], i: usize) -> i32 {
+        if s[i] == 32 {
+            s[i + 1] - 48
+        } else {
+            two(s, i)
+        }
+    }
+
+    spec fn dig(s: &[u8], i: usize) -> bool {
+        48 <= s[i] && s[i] <= 57
+    }
+
+    #[summary("The two bytes from `i` on are digits")]
+    spec fn digits(s: &[u8], i: usize) -> bool {
+        dig(s, i) && dig(s, i + 1)
+    }
+
+    #[summary("From `i` to `f` is the full name of a day of the week, a comma and a space")]
+    spec fn full_day(s: &[u8], i: usize, f: usize) -> bool {
+        let d: i32 = day_named(word(s, i));
+        d < 7 && word(s, f - 5) == 6578553 && s[f - 2] == 44 && s[f - 1] == 32 && (if d == 1 { f - i == 9 && s[i + 3] == 115 } else if d == 2 { f - i == 11 && word(s, i + 3) == 7234931 } else if d == 3 { f - i == 10 && s[i + 3] == 114 && s[i + 4] == 115 } else if d == 5 { f - i == 10 && s[i + 3] == 117 && s[i + 4] == 114 } else { f - i == 8 })
+    }
+
+    #[effects(pure)]
+    #[uses(dig)]
+    fn get_two(s: &[u8], i: usize) -> (r: i32)
+        requires i + 1 < s.len(), digits(s, i),
+        ensures r == two(s, i), 0 <= r, r <= 99,
+    {
+        (10 * (s[i] - 48) + (s[i + 1] - 48)) as i32
+    }
+
+    #[effects(pure)]
+    fn get_word(s: &[u8], i: usize) -> (r: u32)
+        requires i + 2 < s.len(),
+        ensures r == word(s, i),
+    {
+        65536 * s[i] as u32 + 256 * s[i + 1] as u32 + s[i + 2] as u32
+    }
+
+    #[summary("From `i` on is ` GMT`")]
+    spec fn gmt(s: &[u8], i: usize) -> bool {
+        s[i] == 32 && word(s, i + 1) == 4672852
+    }
+
+    #[effects(pure)]
+    fn has_clock(s: &[u8], i: usize) -> (r: bool)
+        requires i + 7 < s.len(),
+        ensures r == clock(s, i),
+    {
+        has_digits(s, i) && s[i + 2] == 58 && has_digits(s, i + 3) && s[i + 5] == 58 && has_digits(s, i + 6)
+    }
+
+    #[effects(pure)]
+    #[uses(dig)]
+    fn has_digits(s: &[u8], i: usize) -> (r: bool)
+        requires i + 1 < s.len(),
+        ensures r == digits(s, i),
+    {
+        48 <= s[i] && s[i] <= 57 && 48 <= s[i + 1] && s[i + 1] <= 57
+    }
+
+    #[effects(pure)]
+    fn has_gmt(s: &[u8], i: usize) -> (r: bool)
+        requires i + 3 < s.len(),
+        ensures r == gmt(s, i),
+    {
+        s[i] == 32 && get_word(s, i + 1) == 4672852
+    }
+
+    #[effects(pure)]
+    fn is_space(c: u8) -> (r: bool)
+        ensures r == space(c),
+    {
+        c == 32 || 9 <= c && c <= 13
+    }
+
+    #[summary("The first place from `i` on with no space")]
+    spec fn lead(s: &[u8], i: usize) -> usize
+        decreases s.len() - i,
+    {
+        if i < s.len() && space(s[i]) {
+            lead(s, i + 1)
+        } else {
+            i
+        }
+    }
+
+    #[summary("The year that two digits say")]
+    #[effects(pure)]
+    fn long_year(y: i32) -> (r: i32)
+        requires 0 <= y, y <= 99,
+        ensures r == short_year(y), 0 <= r, r <= 9999,
+    {
+        if y < 70 {
+            2000 + y
+        } else {
+            1900 + y
+        }
+    }
+
+    #[summary("The number of the month with the short name `w`, and 0 for no month")]
+    spec fn month_named(w: u32) -> i32 {
+        if w == 4874606 {
+            1
+        } else if w == 4613474 {
+            2
+        } else if w == 5071218 {
+            3
+        } else if w == 4288626 {
+            4
+        } else if w == 5071225 {
+            5
+        } else if w == 4879726 {
+            6
+        } else if w == 4879724 {
+            7
+        } else if w == 4289895 {
+            8
+        } else if w == 5465456 {
+            9
+        } else if w == 5202804 {
+            10
+        } else if w == 5140342 {
+            11
+        } else if w == 4482403 {
+            12
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    fn month_of_name(w: u32) -> (r: i32)
+        ensures r == month_named(w), 0 <= r, r <= 12,
+    {
+        if w == 4874606 {
+            1
+        } else if w == 4613474 {
+            2
+        } else if w == 5071218 {
+            3
+        } else if w == 4288626 {
+            4
+        } else if w == 5071225 {
+            5
+        } else if w == 4879726 {
+            6
+        } else if w == 4879724 {
+            7
+        } else if w == 4289895 {
+            8
+        } else if w == 5465456 {
+            9
+        } else if w == 5202804 {
+            10
+        } else if w == 5140342 {
+            11
+        } else if w == 4482403 {
+            12
+        } else {
+            0
+        }
+    }
+
+    #[summary("The short name of a day of the week")]
+    #[effects(pure)]
+    fn name_of_day(d: u8) -> (r: u32)
+        requires d <= 6,
+        ensures day_named(r) == d, r < 8388608, r / 256 % 256 < 128, r % 256 < 128,
+    {
+        if d == 0 {
+            5074798
+        } else if d == 1 {
+            5535077
+        } else if d == 2 {
+            5727588
+        } else if d == 3 {
+            5531765
+        } else if d == 4 {
+            4616809
+        } else if d == 5 {
+            5464436
+        } else {
+            5469550
+        }
+    }
+
+    #[summary("The short name of a month")]
+    #[effects(pure)]
+    fn name_of_month(m: u8) -> (r: u32)
+        requires 1 <= m, m <= 12,
+        ensures month_named(r) == m, r < 8388608, r / 256 % 256 < 128, r % 256 < 128,
+    {
+        if m == 1 {
+            4874606
+        } else if m == 2 {
+            4613474
+        } else if m == 3 {
+            5071218
+        } else if m == 4 {
+            4288626
+        } else if m == 5 {
+            5071225
+        } else if m == 6 {
+            4879726
+        } else if m == 7 {
+            4879724
+        } else if m == 8 {
+            4289895
+        } else if m == 9 {
+            5465456
+        } else if m == 10 {
+            5202804
+        } else if m == 11 {
+            5140342
+        } else {
+            4482403
+        }
+    }
+
+    #[summary("What there is to say of a moment up to the end of the year 9999")]
+    #[effects(pure)]
+    #[uses(calendar::weekday_of)]
+    fn of_seconds(t: u64) -> (r: Parts)
+        requires t <= 253402300799,
+        ensures real(r), small(r), seconds(r) == t,
+    {
+        let n: i64 = (t / 86400) as i64;
+        let c: i32 = (t % 86400) as i32;
+        let d: calendar::CalendarDate = calendar::from_unix_day(n);
+        Parts { year: d.year, month: d.month.number() as i32, day: d.day as i32, hour: c / 3600, minute: c / 60 % 60, second: c % 60, weekday: ((n + 3) % 7) as i32 }
+    }
+
+    #[summary("What the text from `i` to `e` says in the form that its length gives: `Sun, 06 Nov 1994 08:49:37 GMT` has 29 bytes, `Sun Nov  6 08:49:37 1994` has 24, and `Sunday, 06-Nov-94 08:49:37 GMT` has 30 to 33")]
+    spec fn parts(s: &[u8], i: usize, e: usize) -> Parts {
+        if e - i == 29 {
+            Parts { year: 100 * two(s, i + 12) + two(s, i + 14), month: month_named(word(s, i + 8)), day: two(s, i + 5), hour: two(s, i + 17), minute: two(s, i + 20), second: two(s, i + 23), weekday: day_named(word(s, i)) }
+        } else if e - i == 24 {
+            Parts { year: 100 * two(s, i + 20) + two(s, i + 22), month: month_named(word(s, i + 4)), day: day_or_space(s, i + 8), hour: two(s, i + 11), minute: two(s, i + 14), second: two(s, i + 17), weekday: day_named(word(s, i)) }
+        } else {
+            Parts { year: short_year(two(s, e - 15)), month: month_named(word(s, e - 19)), day: two(s, e - 22), hour: two(s, e - 12), minute: two(s, e - 9), second: two(s, e - 6), weekday: day_named(word(s, i)) }
+        }
+    }
+
+    #[summary("The text with a time of the day and ` GMT` more")]
+    #[effects(alloc)]
+    #[uses(dig)]
+    fn put_clock(text: String, h: u8, i: u8, c: u8) -> (r: String)
+        requires text.len() == 17, h <= 99, i <= 99, c <= 99,
+        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == 29, clock(r.as_bytes(), 17), two(r.as_bytes(), 17) == h, two(r.as_bytes(), 20) == i, two(r.as_bytes(), 23) == c, gmt(r.as_bytes(), 25),
+    {
+        let mut out: String = put_two(text, h);
+        out.push(':');
+        out = put_two(out, i);
+        out.push(':');
+        out = put_two(out, c);
+        out.push(' ');
+        put_name(out, 4672852)
+    }
+
+    #[summary("The text as far as the year, as in `Sun, 06 Nov 1994 `")]
+    #[effects(alloc)]
+    #[uses(dig)]
+    fn put_date(p: &Parts) -> (r: String)
+        requires small(*p), 1 <= p.month, 0 <= p.weekday, p.weekday <= 6,
+        ensures r.len() == 17, dated(r.as_bytes(), *p),
+    {
+        let mut out: String = put_name(String::with_capacity(29), name_of_day(p.weekday as u8));
+        out.push(',');
+        out.push(' ');
+        out = put_two(out, p.day as u8);
+        out.push(' ');
+        out = put_name(out, name_of_month(p.month as u8));
+        out.push(' ');
+        out = put_two(out, (p.year / 100) as u8);
+        out = put_two(out, (p.year % 100) as u8);
+        out.push(' ');
+        out
+    }
+
+    #[summary("The text with a short name more, given by its bytes as one number")]
+    #[effects(alloc)]
+    fn put_name(text: String, w: u32) -> (r: String)
+        requires w < 8388608, w / 256 % 256 < 128, w % 256 < 128, text.len() <= 100,
+        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 3, word(r.as_bytes(), text.len()) == w,
+    {
+        let mut out: String = text;
+        out.push(char_of((w / 65536) as u8));
+        out.push(char_of((w / 256 % 256) as u8));
+        out.push(char_of((w % 256) as u8));
+        out
+    }
+
+    #[summary("The text in the form to write that says `p`")]
+    #[effects(alloc)]
+    fn put_parts(p: &Parts) -> (r: String)
+        requires small(*p), 1 <= p.month, 0 <= p.weekday, p.weekday <= 6,
+        ensures r.len() == 29, shaped(r.as_bytes(), 0, 29), parts(r.as_bytes(), 0, 29) == *p,
+    {
+        let day: String = put_date(p);
+        let out: String = put_clock(day, p.hour as u8, p.minute as u8, p.second as u8);
+        proof {
+            carried(day.as_bytes(), out.as_bytes(), *p);
+            whole(out.as_bytes(), *p);
+        }
+        out
+    }
+
+    #[summary("The text with the two digits of `v` more")]
+    #[effects(alloc)]
+    #[uses(dig)]
+    fn put_two(text: String, v: u8) -> (r: String)
+        requires v <= 99, text.len() <= 100,
+        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 2, digits(r.as_bytes(), text.len()), two(r.as_bytes(), text.len()) == v,
+    {
+        let mut out: String = text;
+        out.push(char_of(48 + v / 10));
+        out.push(char_of(48 + v % 10));
+        out
+    }
+
+    #[summary("The moment that a date of HTTP says, in seconds since 1970-01-01T00:00:00Z; nothing for a text that is none. Spaces around the date do not matter")]
+    #[effects(pure)]
+    fn read(s: &[u8]) -> (r: Option<u64>)
+        ensures match r { None => !date(s, lead(s, 0), trail(s, s.len(), lead(s, 0))), Some(t) => says(s, t), },
+    {
+        let i: usize = skip(s);
+        read_at(s, i, skip_back(s, i))
+    }
+
+    #[effects(pure)]
+    fn read_asctime(s: &[u8], i: usize) -> (r: Option<Parts>)
+        requires i <= s.len(), 24 <= s.len() - i,
+        ensures match r { None => !shaped_asctime(s, i), Some(p) => shaped_asctime(s, i) && p == parts(s, i, i + 24) && small(p), },
+    {
+        if s[i + 3] != 32 || s[i + 7] != 32 || s[i + 10] != 32 || s[i + 19] != 32 {
+            return None;
+        }
+        if !has_clock(s, i + 11) || !has_digits(s, i + 20) || !has_digits(s, i + 22) {
+            return None;
+        }
+        let w: i32 = day_of_name(get_word(s, i));
+        let m: i32 = month_of_name(get_word(s, i + 4));
+        if w == 7 || m == 0 {
+            return None;
+        }
+        let d: i32 = match read_day(s, i + 8) {
+            None => { return None; },
+            Some(k) => k,
+        };
+        Some(Parts { year: 100 * get_two(s, i + 20) + get_two(s, i + 22), month: m, day: d, hour: get_two(s, i + 11), minute: get_two(s, i + 14), second: get_two(s, i + 17), weekday: w })
+    }
+
+    #[summary("The moment that the text from `i` to `e` says, if it is a date of HTTP")]
+    #[effects(pure)]
+    fn read_at(s: &[u8], i: usize, e: usize) -> (r: Option<u64>)
+        requires i <= e, e <= s.len(),
+        ensures match r { None => !date(s, i, e), Some(t) => date(s, i, e) && t == seconds(parts(s, i, e)), },
+    {
+        match read_parts(s, i, e) {
+            None => None,
+            Some(p) => to_seconds(&p),
+        }
+    }
+
+    #[summary("The day of the month at `i`: two digits, or a space and one")]
+    #[effects(pure)]
+    fn read_day(s: &[u8], i: usize) -> (r: Option<i32>)
+        requires i + 1 < s.len(),
+        ensures match r { None => !((s[i] == 32 || dig(s, i)) && dig(s, i + 1)), Some(d) => (s[i] == 32 || dig(s, i)) && dig(s, i + 1) && d == day_or_space(s, i) && 0 <= d && d <= 99, },
+    {
+        if s[i] == 32 && 48 <= s[i + 1] && s[i + 1] <= 57 {
+            Some((s[i + 1] - 48) as i32)
+        } else if has_digits(s, i) {
+            Some(get_two(s, i))
+        } else {
+            None
+        }
+    }
+
+    #[effects(pure)]
+    fn read_fixed(s: &[u8], i: usize) -> (r: Option<Parts>)
+        requires i <= s.len(), 29 <= s.len() - i,
+        ensures match r { None => !shaped_fixed(s, i), Some(p) => shaped_fixed(s, i) && p == parts(s, i, i + 29) && small(p), },
+    {
+        if s[i + 3] != 44 || s[i + 4] != 32 || s[i + 7] != 32 || s[i + 11] != 32 || s[i + 16] != 32 {
+            return None;
+        }
+        if !has_digits(s, i + 5) || !has_digits(s, i + 12) || !has_digits(s, i + 14) || !has_clock(s, i + 17) || !has_gmt(s, i + 25) {
+            return None;
+        }
+        let w: i32 = day_of_name(get_word(s, i));
+        let m: i32 = month_of_name(get_word(s, i + 8));
+        if w == 7 || m == 0 {
+            return None;
+        }
+        Some(Parts { year: 100 * get_two(s, i + 12) + get_two(s, i + 14), month: m, day: get_two(s, i + 5), hour: get_two(s, i + 17), minute: get_two(s, i + 20), second: get_two(s, i + 23), weekday: w })
+    }
+
+    #[summary("The number of the day of the week whose full name, a comma and a space are from `i` to `f`, and 7 for none")]
+    #[effects(pure)]
+    fn read_full_day(s: &[u8], i: usize, f: usize) -> (r: i32)
+        requires i + 8 <= f, f <= i + 11, f <= s.len(),
+        ensures 0 <= r, r <= 7, (r < 7) == full_day(s, i, f), r == 7 || r == day_named(word(s, i)),
+    {
+        if get_word(s, f - 5) != 6578553 || s[f - 2] != 44 || s[f - 1] != 32 {
+            return 7;
+        }
+        let d: i32 = day_of_name(get_word(s, i));
+        let good: bool = if d == 1 {
+            f - i == 9 && s[i + 3] == 115
+        } else if d == 2 {
+            f - i == 11 && get_word(s, i + 3) == 7234931
+        } else if d == 3 {
+            f - i == 10 && s[i + 3] == 114 && s[i + 4] == 115
+        } else if d == 5 {
+            f - i == 10 && s[i + 3] == 117 && s[i + 4] == 114
+        } else {
+            f - i == 8
+        };
+        if good {
+            d
+        } else {
+            7
+        }
+    }
+
+    #[effects(pure)]
+    fn read_old(s: &[u8], i: usize, e: usize) -> (r: Option<Parts>)
+        requires i <= e, e <= s.len(), 30 <= e - i, e - i <= 33,
+        ensures match r { None => !shaped_old(s, i, e), Some(p) => shaped_old(s, i, e) && p == parts(s, i, e) && small(p), },
+    {
+        if s[e - 20] != 45 || s[e - 16] != 45 || s[e - 13] != 32 {
+            return None;
+        }
+        if !has_digits(s, e - 22) || !has_digits(s, e - 15) || !has_clock(s, e - 12) || !has_gmt(s, e - 4) {
+            return None;
+        }
+        let w: i32 = read_full_day(s, i, e - 22);
+        let m: i32 = month_of_name(get_word(s, e - 19));
+        if w == 7 || m == 0 {
+            return None;
+        }
+        Some(Parts { year: long_year(get_two(s, e - 15)), month: m, day: get_two(s, e - 22), hour: get_two(s, e - 12), minute: get_two(s, e - 9), second: get_two(s, e - 6), weekday: w })
+    }
+
+    #[summary("What the text says in the form that its length gives, if it has the shape of it")]
+    #[effects(pure)]
+    fn read_parts(s: &[u8], i: usize, e: usize) -> (r: Option<Parts>)
+        requires i <= e, e <= s.len(),
+        ensures match r { None => !shaped(s, i, e), Some(p) => shaped(s, i, e) && p == parts(s, i, e) && small(p), },
+    {
+        if e - i == 29 {
+            read_fixed(s, i)
+        } else if e - i == 24 {
+            read_asctime(s, i)
+        } else if 30 <= e - i && e - i <= 33 {
+            read_old(s, i, e)
+        } else {
+            None
+        }
+    }
+
+    #[summary("There is such a date from 1970 on and such a time of the day, and the date falls on that day of the week")]
+    spec fn real(p: Parts) -> bool {
+        1970 <= p.year && p.year <= 9999 && 1 <= p.month && p.month <= 12 && 1 <= p.day && p.day <= calendar::month_len(calendar::leap(p.year), p.month) && 0 <= p.hour && p.hour <= 23 && 0 <= p.minute && p.minute <= 59 && 0 <= p.second && p.second <= 59 && calendar::weekday_of(calendar::unix_day(p.year, p.month, p.day) + 2440588) == p.weekday
+    }
+
+    #[summary("The text, without the spaces around it, is a date of HTTP and says the moment")]
+    spec fn says(s: &[u8], t: u64) -> bool {
+        date(s, lead(s, 0), trail(s, s.len(), lead(s, 0))) && t == seconds(parts(s, lead(s, 0), trail(s, s.len(), lead(s, 0))))
+    }
+
+    spec fn seconds(p: Parts) -> i64 {
+        86400 * calendar::unix_day(p.year, p.month, p.day) + 3600 * p.hour + 60 * p.minute + p.second
+    }
+
+    #[summary("The text from `i` to `e` has the shape of the form that its length gives")]
+    spec fn shaped(s: &[u8], i: usize, e: usize) -> bool {
+        i <= e && e <= s.len() && (if e - i == 29 { shaped_fixed(s, i) } else if e - i == 24 { shaped_asctime(s, i) } else { 30 <= e - i && e - i <= 33 && shaped_old(s, i, e) })
+    }
+
+    #[summary("From `i` on is a text as `Sun Nov  6 08:49:37 1994`")]
+    spec fn shaped_asctime(s: &[u8], i: usize) -> bool {
+        day_named(word(s, i)) < 7 && s[i + 3] == 32 && 1 <= month_named(word(s, i + 4)) && s[i + 7] == 32 && (s[i + 8] == 32 || dig(s, i + 8)) && dig(s, i + 9) && s[i + 10] == 32 && clock(s, i + 11) && s[i + 19] == 32 && digits(s, i + 20) && digits(s, i + 22)
+    }
+
+    #[summary("From `i` on is a text as `Sun, 06 Nov 1994 08:49:37 GMT`")]
+    spec fn shaped_fixed(s: &[u8], i: usize) -> bool {
+        day_named(word(s, i)) < 7 && s[i + 3] == 44 && s[i + 4] == 32 && digits(s, i + 5) && s[i + 7] == 32 && 1 <= month_named(word(s, i + 8)) && s[i + 11] == 32 && digits(s, i + 12) && digits(s, i + 14) && s[i + 16] == 32 && clock(s, i + 17) && gmt(s, i + 25)
+    }
+
+    #[summary("From `i` to `e` is a text as `Sunday, 06-Nov-94 08:49:37 GMT`")]
+    spec fn shaped_old(s: &[u8], i: usize, e: usize) -> bool {
+        full_day(s, i, e - 22) && digits(s, e - 22) && s[e - 20] == 45 && 1 <= month_named(word(s, e - 19)) && s[e - 16] == 45 && digits(s, e - 15) && s[e - 13] == 32 && clock(s, e - 12) && gmt(s, e - 4)
+    }
+
+    #[summary("The year that two digits say: from 1970 to 2069")]
+    spec fn short_year(y: i32) -> i32 {
+        if y < 70 {
+            2000 + y
+        } else {
+            1900 + y
+        }
+    }
+
+    #[effects(pure)]
+    fn skip(s: &[u8]) -> (r: usize)
+        ensures r == lead(s, 0), r <= s.len(),
+    {
+        let mut i: usize = 0;
+        while i < s.len() && is_space(s[i])
+            invariant i <= s.len(), lead(s, i) == lead(s, 0),
+            decreases s.len() - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[effects(pure)]
+    fn skip_back(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures r == trail(s, s.len(), i), i <= r, r <= s.len(),
+    {
+        let mut e: usize = s.len();
+        while i < e && is_space(s[e - 1])
+            invariant i <= e, e <= s.len(), trail(s, e, i) == trail(s, s.len(), i),
+            decreases e,
+        {
+            e = e - 1;
+        }
+        e
+    }
+
+    #[summary("No part has more digits than it can have in a text")]
+    spec fn small(p: Parts) -> bool {
+        0 <= p.year && p.year <= 9999 && 0 <= p.month && p.month <= 12 && 0 <= p.day && p.day <= 99 && 0 <= p.hour && p.hour <= 99 && 0 <= p.minute && p.minute <= 99 && 0 <= p.second && p.second <= 99
+    }
+
+    spec fn space(c: u8) -> bool {
+        c == 32 || 9 <= c && c <= 13
+    }
+
+    #[effects(pure)]
+    #[uses(calendar::weekday_of)]
+    fn to_seconds(p: &Parts) -> (r: Option<u64>)
+        requires small(*p),
+        ensures match r { None => !real(*p), Some(t) => real(*p) && t == seconds(*p), },
+    {
+        if p.year < 1970 || p.month < 1 || p.hour > 23 || p.minute > 59 || p.second > 59 {
+            return None;
+        }
+        let n: i64 = match calendar::to_unix_day(p.year, p.month as u8, p.day as u8) {
+            None => { return None; },
+            Some(k) => k,
+        };
+        if (n + 3) % 7 != p.weekday as i64 {
+            return None;
+        }
+        Some((86400 * n + 3600 * p.hour as i64 + 60 * p.minute as i64 + p.second as i64) as u64)
+    }
+
+    #[summary("The end of the text from `i` on without the spaces before `e`")]
+    spec fn trail(s: &[u8], e: usize, i: usize) -> usize
+        decreases e,
+    {
+        if i < e && space(s[e - 1]) {
+            trail(s, e - 1, i)
+        } else {
+            e
+        }
+    }
+
+    #[summary("The number that the two digits from `i` on make")]
+    spec fn two(s: &[u8], i: usize) -> i32 {
+        10 * (s[i] - 48) + (s[i + 1] - 48)
+    }
+
+    #[summary("A date, a time of the day and ` GMT` make the form to write")]
+    #[uses(shaped_fixed)]
+    proof fn whole(s: &[u8], p: Parts)
+        requires s.len() == 29, dated(s, p), 1 <= p.month, p.weekday <= 6, clock(s, 17), two(s, 17) == p.hour, two(s, 20) == p.minute, two(s, 23) == p.second, gmt(s, 25),
+        ensures shaped(s, 0, 29), parts(s, 0, 29) == p,
+    {}
+
+    #[summary("The three bytes from `i` on as one number")]
+    spec fn word(s: &[u8], i: usize) -> u32 {
+        65536 * s[i] + 256 * s[i + 1] + s[i + 2]
+    }
+
+    #[summary("The moment, in seconds since 1970-01-01T00:00:00Z, as a date of HTTP in the form to write, `Sun, 06 Nov 1994 08:49:37 GMT`; nothing after the year 9999. Reading it gives the same moment")]
+    #[effects(alloc)]
+    #[uses(calendar::weekday_of, date)]
+    fn write(t: u64) -> (r: Option<String>)
+        ensures match r { None => t > 253402300799, Some(text) => t <= 253402300799 && text.len() == 29 && says(text.as_bytes(), t), },
+    {
+        if t > 253402300799 {
+            return None;
+        }
+        let out: String = put_parts(&of_seconds(t));
+        proof {
+            bare(out.as_bytes());
+        }
+        Some(out)
+    }
+}

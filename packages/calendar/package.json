@@ -1,6 +1,6 @@
 {
   "name": "calendar",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Dates of the proleptic Gregorian calendar from the year -9999 to 9999: calendar dates, ordinal dates, ISO week dates and Julian day numbers, with every conversion proved exact and its own inverse",
   "licence": "MIT",
   "units": ["calendar"],

@@ -24,6 +24,7 @@ The date arithmetic: no time of day, no time zone, no text. The names are the or
 | `replace_year`, `replace_month`, `replace_day`, `replace_ordinal` | the same |
 | `Month`, `Weekday` and their `next`, `previous`, `nth_next`, `nth_prev`, numbers; `Month::length`; `TryFrom<u8> for Month` | the same; `Month::from_number` |
 | `util::is_leap_year`, `days_in_year`, `days_in_month`, `weeks_in_year` | the same |
+| none: `from_unix_day`, `to_unix_day` | the date a number of days after 1970-01-01, and back, for texts that say a moment; `humantime` and `httpdate` use them |
 | `error::ComponentRange` (`name`, `is_conditional`, `Display`) | `ComponentRange` with the component as an enum, `name`, `message` |
 
 ## Contracts
@@ -53,7 +54,7 @@ What is proved with them:
 
 ## Proof cost
 
-74 definitions, 450 obligations, 10.8 million units of solver resource, about 12 seconds without a cache on one machine. All 74 are proved with each of five solver seeds (`bmb stability`). The dearest are `from_iso_week_date` (3.3 million), `from_julian_day` (1.9) and `to_iso_week_date` (1.9).
+78 definitions, 481 obligations, 11.2 million units of solver resource, about 12 seconds without a cache on one machine. The 74 of version 0.1.0 are proved with each of five solver seeds (`bmb stability`). The dearest are `from_iso_week_date` (3.3 million), `from_julian_day` (1.9) and `to_iso_week_date` (1.9).
 
 An earlier proof of `weeks_in_year` held with three of the five seeds only. Splitting it (`first_weekday`, `weekday_moves`) made it stable and took a third off the cost of the package.
 
