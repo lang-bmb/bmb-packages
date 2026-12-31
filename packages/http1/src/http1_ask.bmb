@@ -1,0 +1,229 @@
+#[summary("Requests of HTTP/1.1 written so that they are read back: the method, the target, the fields and the body that were given, and one line Host")]
+mod http1_ask {
+    #[summary("A request as bytes, with the head that every reader finds in them")]
+    struct Ask { bytes: Vec<u8>, head: httparse::Request }
+
+    #[summary("Writes a request without a body, and says nothing of its length, as a request with GET ought to; None when a part of it cannot be written so that it is read back, or there is not one field Host")]
+    #[effects(alloc)]
+    #[uses(can_ask, can_start, http1_write::fielded, is_head)]
+    fn ask(method: &[u8], target: &[u8], fs: &[http1_write::Field]) -> (r: Option<Ask>)
+        ensures match r { None => !can_ask(method, target, fs), Some(a) => can_ask(method, target, fs) && gives_bare(&a, method, target, fs), },
+    {
+        if !is_ask(method, target, fs) {
+            return None;
+        }
+        let line: Vec<u8> = begin(method, target);
+        let first: usize = line.len();
+        let mut out: Vec<u8> = Vec::new();
+        out.extend_from_slice(line.as_slice());
+        let v: Vec<httparse::Header> = http1_write::fields(&mut out, first, fs);
+        let at: usize = out.len();
+        http1_write::shut(&mut out, v.as_slice(), first, fs);
+        let a: Ask = Ask { bytes: out, head: httparse::Request { method: httparse::Span { from: 0, to: method.len() }, target: httparse::Span { from: method.len() + 1, to: method.len() + 1 + target.len() }, minor: 1, headers: v, end: at + 2 } };
+        proof {
+            begun_later(line.as_slice(), a.bytes.as_slice(), method, target);
+            fielded_gives(&a, method, target, at, fs);
+        }
+        Some(a)
+    }
+
+    #[summary("What `ask` wrote is read back: a whole request in its bytes has the method, the target and the fields that were given, no body, and nothing is left behind it")]
+    #[uses(can_ask, gives_bare, http1::holds_body, http1::is_body, http1::is_got, http1::length_of, http1::unsaid, http1::verdict, httparse::is_request, starts)]
+    proof fn bare_back(a: &Ask, method: &[u8], target: &[u8], fs: &[http1_write::Field], max: usize, m: &http1::Message)
+        requires can_ask(method, target, fs), gives_bare(a, method, target, fs), http1::is_got(a.bytes.as_slice(), &http1::Got::Whole(*m), max),
+        ensures http1_write::text(a.bytes.as_slice(), m.head.method, method), http1_write::text(a.bytes.as_slice(), m.head.target, target), m.head.headers.len() == fs.len(), httparse::same_rows(a.head.headers.as_slice(), m.head.headers.as_slice(), fs.len()), m.end == a.bytes.len(), m.end == m.head.end,
+    {
+        httparse::request_only(a.bytes.as_slice(), &a.head, &m.head);
+        http1::said_same(a.bytes.as_slice(), a.head.headers.as_slice(), m.head.headers.as_slice(), fs.len(), fs.len());
+        http1_write::fields_back(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.target.to + 9, a.head.end, fs, fs.len());
+    }
+
+    #[summary("Writes the line that starts a request")]
+    #[effects(alloc)]
+    #[uses(begun, can_start, httparse::letter, httparse::version_at)]
+    fn begin(method: &[u8], target: &[u8]) -> (r: Vec<u8>)
+        requires can_start(method, target),
+        ensures begun(r.as_slice(), method, target), r.len() == method.len() + target.len() + 12,
+    {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(method);
+        v.push(32);
+        v.extend_from_slice(target);
+        v.extend_from_slice(b" HTTP/1.1\r\n");
+        proof {
+            http1_write::name_there(v.as_slice(), 0, method);
+            target_there(v.as_slice(), method.len() + 1, target);
+        }
+        v
+    }
+
+    #[summary("The line that starts a request: the method, the target and the version HTTP/1.1, a space between them")]
+    spec fn begun(s: &[u8], method: &[u8], target: &[u8]) -> bool {
+        let t: usize = method.len() + 1;
+        let e: usize = t + target.len();
+        0 < method.len() && 0 < target.len() && e + 11 <= s.len() && httparse::tokens(s, 0, method.len()) && std::bytes::copied(s, 0, method, method.len()) && s[method.len()] == 32 && httparse::visibles(s, t, e) && std::bytes::copied(s, t, target, target.len()) && std::utf8::valid(&s[t..e]) && s[e] == 32 && httparse::version_at(s, e + 1, 1) && s[e + 9] == 13 && s[e + 10] == 10
+    }
+
+    #[uses(begun, httparse::letter, httparse::token, httparse::tokens, httparse::version_at, httparse::visible, httparse::visibles, std::bytes::copied, std::bytes::kept, std::bytes::prefix, std::utf8::valid, std::utf8::valid_upto)]
+    proof fn begun_later(s: &[u8], t: &[u8], method: &[u8], target: &[u8])
+        requires begun(s, method, target), std::bytes::kept(t, s),
+        ensures begun(t, method, target),
+    {
+        httparse::text_same(&s[method.len() + 1..method.len() + 1 + target.len()], &t[method.len() + 1..method.len() + 1 + target.len()], 0);
+    }
+
+    #[summary("The request can be written: the method is a token, the target has no blank and no control character, every field can stand in its line and says no length, and one of them is Host, without which a server answers 400 (RFC 9112, section 3.2)")]
+    spec fn can_ask(method: &[u8], target: &[u8], fs: &[http1_write::Field]) -> bool {
+        can_start(method, target) && fs.len() <= 1000 && http1_write::can_all(fs, fs.len()) && hosts(fs, fs.len()) == 1
+    }
+
+    spec fn can_start(method: &[u8], target: &[u8]) -> bool {
+        http1_write::can_name(method) && method.len() <= 1048576 && can_target(target) && target.len() <= 1048576
+    }
+
+    #[summary("The target can stand in the first line. A byte that is not ASCII is written with `%` (RFC 3986), by the caller")]
+    spec fn can_target(w: &[u8]) -> bool {
+        0 < w.len() && (forall|k: usize| k < w.len() ==> 33 <= #[trigger] w[k] && w[k] <= 126)
+    }
+
+    #[uses(begun, gives_bare, http1_write::fielded, http1_write::text, is_head, starts, httparse::after, httparse::breaks, httparse::empties, httparse::is_request, httparse::line_end, httparse::rest)]
+    proof fn fielded_gives(a: &Ask, method: &[u8], target: &[u8], at: usize, fs: &[http1_write::Field])
+        requires begun(a.bytes.as_slice(), method, target), http1_write::fielded(a.bytes.as_slice(), a.head.headers.as_slice(), method.len() + target.len() + 12, at, fs), a.bytes.len() == at + 2, a.bytes[at] == 13, a.bytes[at + 1] == 10, is_head(&a.head, method.len(), target.len(), at + 2),
+        ensures gives_bare(a, method, target, fs),
+    {}
+
+    #[uses(begun, gives, http1_write::finished, http1_write::lined, http1_write::text, is_head, starts, httparse::after, httparse::breaks, httparse::empties, httparse::is_request, httparse::line_end, httparse::rest)]
+    proof fn finished_gives(a: &Ask, method: &[u8], target: &[u8], at: usize, fs: &[http1_write::Field], body: &[u8])
+        requires begun(a.bytes.as_slice(), method, target), http1_write::finished(a.bytes.as_slice(), a.head.headers.as_slice(), method.len() + target.len() + 12, at, fs, body), is_head(&a.head, method.len(), target.len(), at + 2),
+        ensures gives(a, method, target, fs, body),
+    {}
+
+    #[summary("The head that `a` holds is the one that its bytes hold: the method, the target, HTTP/1.1, the fields in their order and the length of the body, which follows it to the end")]
+    spec fn gives(a: &Ask, method: &[u8], target: &[u8], fs: &[http1_write::Field], body: &[u8]) -> bool {
+        starts(a, method, target) && a.head.headers.len() == fs.len() + 1 && http1_write::told(a.bytes.as_slice(), a.head.headers.as_slice(), fs, fs.len()) && http1_write::text(a.bytes.as_slice(), a.head.headers[fs.len()].name, b"Content-Length") && http1::number(a.bytes.as_slice(), a.head.headers[fs.len()].value.from, a.head.headers[fs.len()].value.to) == http1::just(body.len()) && a.bytes.len() == a.head.end + body.len() && std::bytes::copied(a.bytes.as_slice(), a.head.end, body, body.len())
+    }
+
+    #[summary("The head that `a` holds is the one that its bytes hold: the method, the target, HTTP/1.1 and the fields in their order. The bytes end with it")]
+    spec fn gives_bare(a: &Ask, method: &[u8], target: &[u8], fs: &[http1_write::Field]) -> bool {
+        starts(a, method, target) && a.head.headers.len() == fs.len() && http1_write::told(a.bytes.as_slice(), a.head.headers.as_slice(), fs, fs.len()) && a.bytes.len() == a.head.end
+    }
+
+    #[summary("How many of the first `n` fields are Host")]
+    spec fn hosts(fs: &[http1_write::Field], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else if is_host(fs[n - 1].name.as_slice()) {
+            hosts(fs, n - 1) + 1
+        } else {
+            hosts(fs, n - 1)
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(can_ask, can_start, hosts, http1_write::can_all, is_host)]
+    fn is_ask(method: &[u8], target: &[u8], fs: &[http1_write::Field]) -> (r: bool)
+        ensures r == can_ask(method, target, fs),
+    {
+        if !http1_write::is_name(method) || method.len() > 1048576 || !is_target(target) || target.len() > 1048576 || fs.len() > 1000 {
+            return false;
+        }
+        let mut c: usize = 0;
+        for k in 0..fs.len()
+            invariant http1_write::can_all(fs, k), c == hosts(fs, k), c <= k,
+        {
+            if !http1_write::is_field(fs[k].name.as_slice(), fs[k].value.as_slice()) {
+                return false;
+            }
+            if names_host(fs[k].name.as_slice()) {
+                c = c + 1;
+            }
+        }
+        c == 1
+    }
+
+    #[summary("Where the parts of the head stand when the method has `m` bytes and the target `t`")]
+    spec fn is_head(h: &httparse::Request, m: usize, t: usize, end: usize) -> bool {
+        h.method.from == 0 && h.method.to == m && h.target.from == m + 1 && h.target.to == m + 1 + t && h.minor == 1 && h.end == end
+    }
+
+    spec fn is_host(w: &[u8]) -> bool {
+        http1::named(w, httparse::Span { from: 0, to: w.len() }, 4, b"host")
+    }
+
+    #[effects(pure)]
+    #[uses(can_target)]
+    fn is_target(w: &[u8]) -> (r: bool)
+        ensures r == can_target(w),
+    {
+        for k in 0..w.len()
+            invariant forall|j: usize| j < k ==> 33 <= #[trigger] w[j] && w[j] <= 126,
+        {
+            if w[k] < 33 || w[k] > 126 {
+                return false;
+            }
+        }
+        0 < w.len()
+    }
+
+    #[effects(pure)]
+    #[uses(is_host)]
+    fn names_host(w: &[u8]) -> (r: bool)
+        ensures r == is_host(w),
+    {
+        let x: httparse::Span = httparse::Span { from: 0, to: w.len() };
+        http1::is_named(w, &x, b"host")
+    }
+
+    #[summary("What `send` wrote is read back: a whole request in its bytes has the method, the target, the fields and the body that were given, and nothing is left behind it")]
+    #[uses(can_ask, gives, http1::holds_body, http1::is_body, http1::is_got, http1::length_of, http1::unsaid, http1::verdict, httparse::is_request, starts)]
+    proof fn read_back(a: &Ask, method: &[u8], target: &[u8], fs: &[http1_write::Field], body: &[u8], max: usize, m: &http1::Message)
+        requires can_ask(method, target, fs), gives(a, method, target, fs, body), http1::is_got(a.bytes.as_slice(), &http1::Got::Whole(*m), max),
+        ensures http1_write::text(a.bytes.as_slice(), m.head.method, method), http1_write::text(a.bytes.as_slice(), m.head.target, target), m.head.headers.len() == fs.len() + 1, httparse::same_rows(a.head.headers.as_slice(), m.head.headers.as_slice(), fs.len() + 1), m.end == a.bytes.len(), m.end == m.head.end + body.len(), std::bytes::copied(a.bytes.as_slice(), m.head.end, body, body.len()),
+    {
+        httparse::request_only(a.bytes.as_slice(), &a.head, &m.head);
+        http1::said_same(a.bytes.as_slice(), a.head.headers.as_slice(), m.head.headers.as_slice(), fs.len() + 1, fs.len() + 1);
+        http1_write::fields_back(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.target.to + 9, a.head.end, fs, fs.len());
+        http1_write::length_back(a.bytes.as_slice(), a.head.headers[fs.len()].name);
+        http1_write::line_sized(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.target.to + 9, a.head.end, fs.len() + 1, body.len());
+    }
+
+    #[summary("Writes a request with the body, whose length it says; None when a part of it cannot be written so that it is read back, or there is not one field Host")]
+    #[effects(alloc)]
+    #[uses(can_ask, can_start, http1_write::fielded, is_head)]
+    fn send(method: &[u8], target: &[u8], fs: &[http1_write::Field], body: &[u8]) -> (r: Option<Ask>)
+        ensures match r { None => !can_ask(method, target, fs) || body.len() > 1152921504606846976, Some(a) => can_ask(method, target, fs) && gives(&a, method, target, fs, body), },
+    {
+        if !is_ask(method, target, fs) || body.len() > 1152921504606846976 {
+            return None;
+        }
+        let line: Vec<u8> = begin(method, target);
+        let first: usize = line.len();
+        let mut out: Vec<u8> = Vec::new();
+        out.extend_from_slice(line.as_slice());
+        let v: Vec<httparse::Header> = http1_write::lines(&mut out, first, fs, body.len());
+        let at: usize = out.len();
+        http1_write::close(&mut out, v.as_slice(), first, fs, body);
+        let a: Ask = Ask { bytes: out, head: httparse::Request { method: httparse::Span { from: 0, to: method.len() }, target: httparse::Span { from: method.len() + 1, to: method.len() + 1 + target.len() }, minor: 1, headers: v, end: at + 2 } };
+        proof {
+            begun_later(line.as_slice(), a.bytes.as_slice(), method, target);
+            finished_gives(&a, method, target, at, fs, body);
+        }
+        Some(a)
+    }
+
+    #[summary("The head stands in the bytes from the first one, with the method, the target and HTTP/1.1")]
+    spec fn starts(a: &Ask, method: &[u8], target: &[u8]) -> bool {
+        httparse::is_request(a.bytes.as_slice(), &a.head) && http1_write::text(a.bytes.as_slice(), a.head.method, method) && http1_write::text(a.bytes.as_slice(), a.head.target, target) && a.head.minor == 1
+    }
+
+    #[uses(can_target, httparse::visible, httparse::visibles, std::bytes::copied, std::utf8::low, std::utf8::parses, std::utf8::valid, std::utf8::valid_upto)]
+    proof fn target_there(s: &[u8], a: usize, w: &[u8])
+        requires can_target(w), std::bytes::copied(s, a, w, w.len()), a <= 1048577, a + w.len() <= s.len(),
+        ensures httparse::visibles(s, a, a + w.len()), std::utf8::valid(&s[a..a + w.len()]),
+    {
+        assert(forall|k: usize| a <= k && k < a + w.len() ==> #[trigger] s[k] == w[k - a]);
+        std::utf8::low_run(&s[a..a + w.len()], 0, w.len());
+    }
+}

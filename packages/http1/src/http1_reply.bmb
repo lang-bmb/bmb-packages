@@ -93,22 +93,6 @@ mod http1_reply {
         ensures ends_of(s, &Asked::Other, h) == Ok(Ends::Is(http1::Length::Sized(n))),
     {}
 
-    #[summary("The fields that `http1_write` takes say nothing about the body")]
-    #[uses(http1::said, http1_write::can_all, http1_write::can_field, http1_write::told)]
-    proof fn fields_back(s: &[u8], v: &[httparse::Header], a: usize, end: usize, fs: &[http1_write::Field], k: usize)
-        requires httparse::rest(s, v, a, end), http1_write::told(s, v, fs, fs.len()), http1_write::can_all(fs, fs.len()), k <= fs.len(),
-        ensures http1::said(s, v, k) == http1::Said { size: http1::Size::Absent, coding: http1::Coding::Plain },
-        decreases k,
-    {
-        if k > 0 {
-            fields_back(s, v, a, end, fs, k - 1);
-            assert(http1_write::can_field(fs[k - 1].name.as_slice(), fs[k - 1].value.as_slice()));
-            assert(http1_write::text(s, v[k - 1].name, fs[k - 1].name.as_slice()));
-            name_back(s, v[k - 1].name, fs[k - 1].name.as_slice());
-            line_silent(s, v, a, end, k);
-        }
-    }
-
     #[summary("Whoever reads what `answer` wrote finds the code and the fields, and that the body is as long as the one that was given")]
     #[uses(http1_write::can_answer, http1_write::gives, httparse::is_response)]
     proof fn head_back(a: &http1_write::Answer, code: u16, reason: &[u8], fs: &[http1_write::Field], body: &[u8], h: &httparse::Response)
@@ -117,9 +101,9 @@ mod http1_reply {
     {
         httparse::response_only(a.bytes.as_slice(), &a.head, h);
         ends_same(a.bytes.as_slice(), &Asked::Other, &a.head, h);
-        fields_back(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.reason.to, a.head.end, fs, fs.len());
-        length_back(a.bytes.as_slice(), a.head.headers[fs.len()].name);
-        line_sized(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.reason.to, a.head.end, fs.len() + 1, body.len());
+        http1_write::fields_back(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.reason.to, a.head.end, fs, fs.len());
+        http1_write::length_back(a.bytes.as_slice(), a.head.headers[fs.len()].name);
+        http1_write::line_sized(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.reason.to, a.head.end, fs.len() + 1, body.len());
         ends_sized(a.bytes.as_slice(), &a.head, body.len());
     }
 
@@ -159,45 +143,6 @@ mod http1_reply {
         match &m.data {
             None => {},
             Some(v) => http1::data_later(s, t, m.head.end, v.as_slice(), m.end),
-        }
-    }
-
-    #[summary("The line that `http1_write` writes says the length")]
-    #[uses(http1::named, http1::small, http1_write::text, std::bytes::copied)]
-    proof fn length_back(s: &[u8], x: httparse::Span)
-        requires http1_write::text(s, x, b"Content-Length"),
-        ensures http1::named(s, x, 14, b"content-length"),
-    {}
-
-    #[summary("A line with another name says nothing about the body")]
-    #[uses(http1::and_then, http1::said)]
-    proof fn line_silent(s: &[u8], v: &[httparse::Header], a: usize, end: usize, k: usize)
-        requires httparse::rest(s, v, a, end), 0 < k, k <= v.len(), !http1::named(s, v[k - 1].name, 14, b"content-length"), !http1::named(s, v[k - 1].name, 17, b"transfer-encoding"),
-        ensures http1::said(s, v, k) == http1::said(s, v, k - 1),
-    {
-        http1::row_in(s, v, a, end, k - 1);
-    }
-
-    #[summary("The first line that says the length gives it")]
-    #[uses(http1::and_then, http1::joined, http1::just, http1::said)]
-    proof fn line_sized(s: &[u8], v: &[httparse::Header], a: usize, end: usize, k: usize, n: u64)
-        requires httparse::rest(s, v, a, end), 0 < k, k <= v.len(), http1::named(s, v[k - 1].name, 14, b"content-length"), http1::number(s, v[k - 1].value.from, v[k - 1].value.to) == http1::just(n), http1::said(s, v, k - 1) == http1::Said { size: http1::Size::Absent, coding: http1::Coding::Plain },
-        ensures http1::said(s, v, k) == http1::Said { size: http1::Size::Is(n), coding: http1::Coding::Plain },
-    {
-        http1::row_in(s, v, a, end, k - 1);
-    }
-
-    #[summary("The name of a field that says no length says none where it stands in the bytes")]
-    #[uses(http1::named, http1_write::says_length, http1_write::text, std::bytes::copied)]
-    proof fn name_back(s: &[u8], x: httparse::Span, w: &[u8])
-        requires http1_write::text(s, x, w), !http1_write::says_length(w),
-        ensures !http1::named(s, x, 14, b"content-length"), !http1::named(s, x, 17, b"transfer-encoding"),
-    {
-        if http1::named(s, x, 14, b"content-length") {
-            assert(forall|k: usize| k < w.len() ==> #[trigger] w[k] == s[x.from + k]);
-        }
-        if http1::named(s, x, 17, b"transfer-encoding") {
-            assert(forall|k: usize| k < w.len() ==> #[trigger] w[k] == s[x.from + k]);
         }
     }
 

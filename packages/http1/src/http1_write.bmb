@@ -69,12 +69,15 @@ mod http1_write {
         ensures gives_bare(&r, code, fs),
     {
         let z: usize = 13 + reason.len();
-        let mut out: Vec<u8> = begin(code, reason);
-        let v: Vec<httparse::Header> = fields(&mut out, code, z, fs);
+        let line: Vec<u8> = begin(code, reason);
+        let mut out: Vec<u8> = Vec::new();
+        out.extend_from_slice(line.as_slice());
+        let v: Vec<httparse::Header> = fields(&mut out, z + 2, fs);
         let at: usize = out.len();
-        shut(&mut out, v.as_slice(), code, z, fs);
+        shut(&mut out, v.as_slice(), z + 2, fs);
         let a: Answer = Answer { bytes: out, head: httparse::Response { start: 0, minor: 1, code: code, reason: httparse::Span { from: 13, to: z }, headers: v, end: at + 2 } };
         proof {
+            begun_later(line.as_slice(), a.bytes.as_slice(), code, z);
             fielded_gives(&a, code, z, at, fs);
         }
         a
@@ -144,14 +147,14 @@ mod http1_write {
     #[summary("Writes the empty line and the body")]
     #[effects(alloc)]
     #[uses(finished, std::bytes::copied, std::bytes::kept)]
-    fn close(out: &mut Vec<u8>, v: &[httparse::Header], code: u16, z: usize, fs: &[Field], body: &[u8]) -> ()
-        requires lined(out.as_slice(), v, code, z, out.len(), fs, body.len()), out.len() <= 2200000000, body.len() <= 1152921504606846976,
-        ensures finished(out.as_slice(), v, code, z, old(out).len(), fs, body),
+    fn close(out: &mut Vec<u8>, v: &[httparse::Header], first: usize, fs: &[Field], body: &[u8]) -> ()
+        requires lined(out.as_slice(), v, first, out.len(), fs, body.len()), out.len() <= 2200000000, body.len() <= 1152921504606846976,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), finished(out.as_slice(), v, first, old(out).len(), fs, body),
     {
         out.extend_from_slice(b"\r\n");
         out.extend_from_slice(body);
         proof {
-            lined_later(old(out).as_slice(), out.as_slice(), v, code, z, fs, body.len());
+            lined_later(old(out).as_slice(), out.as_slice(), v, first, fs, body.len());
         }
     }
 
@@ -170,49 +173,61 @@ mod http1_write {
         s
     }
 
-    #[summary("The first line, and behind it the lines of the fields, which end at `at`")]
-    spec fn fielded(s: &[u8], v: &[httparse::Header], code: u16, z: usize, at: usize, fs: &[Field]) -> bool {
-        begun(s, code, z) && z + 2 <= at && at <= s.len() && httparse::rows(s, v, z + 2, at) && v.len() == fs.len() && told(s, v, fs, fs.len())
+    #[summary("The lines of the fields, from `first` up to `at`")]
+    spec fn fielded(s: &[u8], v: &[httparse::Header], first: usize, at: usize, fs: &[Field]) -> bool {
+        first <= at && at <= s.len() && httparse::rows(s, v, first, at) && v.len() == fs.len() && told(s, v, fs, fs.len())
     }
 
     #[uses(begun, fielded, gives_bare, httparse::after, httparse::breaks, httparse::empties, httparse::is_response, httparse::line_end, httparse::reasoned, httparse::rest)]
     proof fn fielded_gives(a: &Answer, code: u16, z: usize, at: usize, fs: &[Field])
-        requires fielded(a.bytes.as_slice(), a.head.headers.as_slice(), code, z, at, fs), a.bytes.len() == at + 2, a.bytes[at] == 13, a.bytes[at + 1] == 10, a.head.start == 0, a.head.minor == 1, a.head.code == code, a.head.reason.from == 13, a.head.reason.to == z, a.head.end == at + 2,
+        requires begun(a.bytes.as_slice(), code, z), fielded(a.bytes.as_slice(), a.head.headers.as_slice(), z + 2, at, fs), a.bytes.len() == at + 2, a.bytes[at] == 13, a.bytes[at + 1] == 10, a.head.start == 0, a.head.minor == 1, a.head.code == code, a.head.reason.from == 13, a.head.reason.to == z, a.head.end == at + 2,
         ensures gives_bare(a, code, fs),
     {}
 
     #[uses(fielded, httparse::same_first)]
-    proof fn fielded_later(s: &[u8], t: &[u8], v: &[httparse::Header], code: u16, z: usize, at: usize, fs: &[Field])
-        requires fielded(s, v, code, z, at, fs), std::bytes::kept(t, s),
-        ensures fielded(t, v, code, z, at, fs),
+    proof fn fielded_later(s: &[u8], t: &[u8], v: &[httparse::Header], first: usize, at: usize, fs: &[Field])
+        requires fielded(s, v, first, at, fs), std::bytes::kept(t, s),
+        ensures fielded(t, v, first, at, fs),
     {
         is_prefix(s, t);
-        begun_later(s, t, code, z);
-        httparse::rows_later(s, t, v, z + 2, at, v.len());
+        httparse::rows_later(s, t, v, first, at, v.len());
         told_later(s, t, v, v, fs, fs.len());
     }
 
     #[effects(alloc)]
     #[uses(fielded)]
-    fn fields(out: &mut Vec<u8>, code: u16, z: usize, fs: &[Field]) -> (v: Vec<httparse::Header>)
-        requires begun(out.as_slice(), code, z), out.len() == z + 2, z <= 1048600, can_all(fs, fs.len()), fs.len() <= 1000,
-        ensures fielded(out.as_slice(), v.as_slice(), code, z, out.len(), fs), out.len() <= 2100000000,
+    fn fields(out: &mut Vec<u8>, first: usize, fs: &[Field]) -> (v: Vec<httparse::Header>)
+        requires out.len() == first, first <= 2097664, can_all(fs, fs.len()), fs.len() <= 1000,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), fielded(out.as_slice(), v.as_slice(), first, out.len(), fs), out.len() <= 2100000000,
     {
         let w: Vec<httparse::Header> = put_all(out, fs);
-        proof {
-            begun_later(old(out).as_slice(), out.as_slice(), code, z);
-        }
         w
     }
 
+    #[summary("The fields that `http1_write` takes say nothing about the body")]
+    #[uses(can_all, can_field, http1::said, told)]
+    proof fn fields_back(s: &[u8], v: &[httparse::Header], a: usize, end: usize, fs: &[Field], k: usize)
+        requires httparse::rest(s, v, a, end), told(s, v, fs, fs.len()), can_all(fs, fs.len()), k <= fs.len(),
+        ensures http1::said(s, v, k) == http1::Said { size: http1::Size::Absent, coding: http1::Coding::Plain },
+        decreases k,
+    {
+        if k > 0 {
+            fields_back(s, v, a, end, fs, k - 1);
+            assert(can_field(fs[k - 1].name.as_slice(), fs[k - 1].value.as_slice()));
+            assert(text(s, v[k - 1].name, fs[k - 1].name.as_slice()));
+            name_back(s, v[k - 1].name, fs[k - 1].name.as_slice());
+            line_silent(s, v, a, end, k);
+        }
+    }
+
     #[summary("The lines end at `at`, and behind them stand the empty line and the body")]
-    spec fn finished(s: &[u8], v: &[httparse::Header], code: u16, z: usize, at: usize, fs: &[Field], body: &[u8]) -> bool {
-        lined(s, v, code, z, at, fs, body.len()) && s.len() == at + 2 + body.len() && s[at] == 13 && s[at + 1] == 10 && std::bytes::copied(s, at + 2, body, body.len())
+    spec fn finished(s: &[u8], v: &[httparse::Header], first: usize, at: usize, fs: &[Field], body: &[u8]) -> bool {
+        lined(s, v, first, at, fs, body.len()) && s.len() == at + 2 + body.len() && s[at] == 13 && s[at + 1] == 10 && std::bytes::copied(s, at + 2, body, body.len())
     }
 
     #[uses(begun, finished, gives, httparse::after, httparse::breaks, httparse::empties, httparse::is_response, httparse::line_end, httparse::reasoned, httparse::rest, lined)]
     proof fn finished_gives(a: &Answer, code: u16, z: usize, at: usize, fs: &[Field], body: &[u8])
-        requires finished(a.bytes.as_slice(), a.head.headers.as_slice(), code, z, at, fs, body), a.head.start == 0, a.head.minor == 1, a.head.code == code, a.head.reason.from == 13, a.head.reason.to == z, a.head.end == at + 2,
+        requires begun(a.bytes.as_slice(), code, z), finished(a.bytes.as_slice(), a.head.headers.as_slice(), z + 2, at, fs, body), a.head.start == 0, a.head.minor == 1, a.head.code == code, a.head.reason.from == 13, a.head.reason.to == z, a.head.end == at + 2,
         ensures gives(a, code, fs, body),
     {}
 
@@ -271,53 +286,87 @@ mod http1_write {
         w.len() == 0 || w[0] != 32 && w[0] != 9 && w[w.len() - 1] != 32 && w[w.len() - 1] != 9
     }
 
+    #[summary("The line that `http1_write` writes says the length")]
+    #[uses(http1::named, http1::small, std::bytes::copied, text)]
+    proof fn length_back(s: &[u8], x: httparse::Span)
+        requires text(s, x, b"Content-Length"),
+        ensures http1::named(s, x, 14, b"content-length"),
+    {}
+
     #[effects(alloc)]
     #[uses(can_name, httparse::same_first, httparse::token, httparse::tokens, lined)]
-    fn length_line(out: &mut Vec<u8>, v: &mut Vec<httparse::Header>, code: u16, z: usize, fs: &[Field], n: usize) -> ()
-        requires begun(out.as_slice(), code, z), z + 2 <= out.len(), out.len() <= 2100000000, v.len() == fs.len(), httparse::rows(out.as_slice(), v.as_slice(), z + 2, out.len()), told(out.as_slice(), v.as_slice(), fs, fs.len()),
-        ensures lined(out.as_slice(), v.as_slice(), code, z, out.len(), fs, n), out.len() <= 2200000000,
+    fn length_line(out: &mut Vec<u8>, v: &mut Vec<httparse::Header>, first: usize, fs: &[Field], n: usize) -> ()
+        requires first <= out.len(), out.len() <= 2100000000, v.len() == fs.len(), httparse::rows(out.as_slice(), v.as_slice(), first, out.len()), told(out.as_slice(), v.as_slice(), fs, fs.len()),
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), lined(out.as_slice(), v.as_slice(), first, out.len(), fs, n), out.len() <= 2200000000,
     {
         let d: String = decimal(n as u64);
-        add(out, v, z + 2, b"Content-Length", d.as_bytes());
+        add(out, v, first, b"Content-Length", d.as_bytes());
         proof {
-            begun_later(old(out).as_slice(), out.as_slice(), code, z);
             told_later(old(out).as_slice(), out.as_slice(), old(v).as_slice(), v.as_slice(), fs, fs.len());
             number_in(out.as_slice(), v[fs.len()].value, d.as_bytes(), n as u64);
         }
     }
 
-    #[summary("The first line, and behind it the lines of the fields and that of the length, which end at `at`")]
-    spec fn lined(s: &[u8], v: &[httparse::Header], code: u16, z: usize, at: usize, fs: &[Field], n: usize) -> bool {
-        begun(s, code, z) && z + 2 <= at && at <= s.len() && httparse::rows(s, v, z + 2, at) && v.len() == fs.len() + 1 && told(s, v, fs, fs.len()) && text(s, v[fs.len()].name, b"Content-Length") && http1::number(s, v[fs.len()].value.from, v[fs.len()].value.to) == http1::just(n)
+    #[summary("A line with another name says nothing about the body")]
+    #[uses(http1::and_then, http1::said)]
+    proof fn line_silent(s: &[u8], v: &[httparse::Header], a: usize, end: usize, k: usize)
+        requires httparse::rest(s, v, a, end), 0 < k, k <= v.len(), !http1::named(s, v[k - 1].name, 14, b"content-length"), !http1::named(s, v[k - 1].name, 17, b"transfer-encoding"),
+        ensures http1::said(s, v, k) == http1::said(s, v, k - 1),
+    {
+        http1::row_in(s, v, a, end, k - 1);
+    }
+
+    #[summary("The first line that says the length gives it")]
+    #[uses(http1::and_then, http1::joined, http1::just, http1::said)]
+    proof fn line_sized(s: &[u8], v: &[httparse::Header], a: usize, end: usize, k: usize, n: u64)
+        requires httparse::rest(s, v, a, end), 0 < k, k <= v.len(), http1::named(s, v[k - 1].name, 14, b"content-length"), http1::number(s, v[k - 1].value.from, v[k - 1].value.to) == http1::just(n), http1::said(s, v, k - 1) == http1::Said { size: http1::Size::Absent, coding: http1::Coding::Plain },
+        ensures http1::said(s, v, k) == http1::Said { size: http1::Size::Is(n), coding: http1::Coding::Plain },
+    {
+        http1::row_in(s, v, a, end, k - 1);
+    }
+
+    #[summary("The lines of the fields and that of the length, from `first` up to `at`")]
+    spec fn lined(s: &[u8], v: &[httparse::Header], first: usize, at: usize, fs: &[Field], n: usize) -> bool {
+        first <= at && at <= s.len() && httparse::rows(s, v, first, at) && v.len() == fs.len() + 1 && told(s, v, fs, fs.len()) && text(s, v[fs.len()].name, b"Content-Length") && http1::number(s, v[fs.len()].value.from, v[fs.len()].value.to) == http1::just(n)
     }
 
     #[uses(httparse::same_first, lined, text)]
-    proof fn lined_later(s: &[u8], t: &[u8], v: &[httparse::Header], code: u16, z: usize, fs: &[Field], n: usize)
-        requires lined(s, v, code, z, s.len(), fs, n), std::bytes::kept(t, s),
-        ensures lined(t, v, code, z, s.len(), fs, n),
+    proof fn lined_later(s: &[u8], t: &[u8], v: &[httparse::Header], first: usize, fs: &[Field], n: usize)
+        requires lined(s, v, first, s.len(), fs, n), std::bytes::kept(t, s),
+        ensures lined(t, v, first, s.len(), fs, n),
     {
         is_prefix(s, t);
-        begun_later(s, t, code, z);
-        httparse::rows_later(s, t, v, z + 2, s.len(), v.len());
+        httparse::rows_later(s, t, v, first, s.len(), v.len());
         told_later(s, t, v, v, fs, fs.len());
         text_later(s, t, v[fs.len()].name, b"Content-Length");
-        httparse::row_in(s, v, z + 2, s.len(), fs.len());
+        httparse::row_in(s, v, first, s.len(), fs.len());
         http1::number_later(s, t, v[fs.len()].value.from, v[fs.len()].value.to);
     }
 
     #[summary("The lines of the fields and that of the length")]
     #[effects(alloc)]
     #[uses(can_answer, can_name, httparse::same_first, httparse::token, httparse::tokens, text)]
-    fn lines(out: &mut Vec<u8>, code: u16, z: usize, fs: &[Field], n: usize) -> (v: Vec<httparse::Header>)
-        requires begun(out.as_slice(), code, z), out.len() == z + 2, z <= 1048600, can_all(fs, fs.len()), fs.len() <= 1000,
-        ensures lined(out.as_slice(), v.as_slice(), code, z, out.len(), fs, n), out.len() <= 2200000000,
+    fn lines(out: &mut Vec<u8>, first: usize, fs: &[Field], n: usize) -> (v: Vec<httparse::Header>)
+        requires out.len() == first, first <= 2097664, can_all(fs, fs.len()), fs.len() <= 1000,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), lined(out.as_slice(), v.as_slice(), first, out.len(), fs, n), out.len() <= 2200000000,
     {
         let mut w: Vec<httparse::Header> = put_all(out, fs);
-        proof {
-            begun_later(old(out).as_slice(), out.as_slice(), code, z);
-        }
-        length_line(out, &mut w, code, z, fs, n);
+        length_line(out, &mut w, first, fs, n);
         w
+    }
+
+    #[summary("The name of a field that says no length says none where it stands in the bytes")]
+    #[uses(http1::named, says_length, std::bytes::copied, text)]
+    proof fn name_back(s: &[u8], x: httparse::Span, w: &[u8])
+        requires text(s, x, w), !says_length(w),
+        ensures !http1::named(s, x, 14, b"content-length"), !http1::named(s, x, 17, b"transfer-encoding"),
+    {
+        if http1::named(s, x, 14, b"content-length") {
+            assert(forall|k: usize| k < w.len() ==> #[trigger] w[k] == s[x.from + k]);
+        }
+        if http1::named(s, x, 17, b"transfer-encoding") {
+            assert(forall|k: usize| k < w.len() ==> #[trigger] w[k] == s[x.from + k]);
+        }
     }
 
     #[uses(can_name, httparse::tokens, std::bytes::copied)]
@@ -387,13 +436,13 @@ mod http1_write {
     #[effects(alloc)]
     #[uses(can_all, can_field, httparse::rows, told)]
     fn put_all(out: &mut Vec<u8>, fs: &[Field]) -> (r: Vec<httparse::Header>)
-        requires can_all(fs, fs.len()), fs.len() <= 1000, out.len() <= 2097152,
+        requires can_all(fs, fs.len()), fs.len() <= 1000, out.len() <= 2097664,
         ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), r.len() == fs.len(), httparse::rows(out.as_slice(), r.as_slice(), old(out).len(), out.len()), told(out.as_slice(), r.as_slice(), fs, fs.len()), out.len() <= 2100000000,
     {
         let first: usize = out.len();
         let mut v: Vec<httparse::Header> = Vec::new();
         for k in 0..fs.len()
-            invariant can_all(fs, fs.len()), fs.len() <= 1000, v.len() == k, first == old(out).len(), first <= out.len(), out.len() <= 2097152 + 2097156 * k, std::bytes::kept(out.as_slice(), old(out).as_slice()), httparse::rows(out.as_slice(), v.as_slice(), first, out.len()), told(out.as_slice(), v.as_slice(), fs, k),
+            invariant can_all(fs, fs.len()), fs.len() <= 1000, v.len() == k, first == old(out).len(), first <= out.len(), out.len() <= 2097664 + 2097156 * k, std::bytes::kept(out.as_slice(), old(out).as_slice()), httparse::rows(out.as_slice(), v.as_slice(), first, out.len()), told(out.as_slice(), v.as_slice(), fs, k),
         {
             one_more(out, &mut v, first, fs, k);
         }
@@ -429,13 +478,13 @@ mod http1_write {
     #[summary("Writes the empty line that ends the head")]
     #[effects(alloc)]
     #[uses(std::bytes::kept)]
-    fn shut(out: &mut Vec<u8>, v: &[httparse::Header], code: u16, z: usize, fs: &[Field]) -> ()
-        requires fielded(out.as_slice(), v, code, z, out.len(), fs), out.len() <= 2100000000,
-        ensures fielded(out.as_slice(), v, code, z, old(out).len(), fs), out.len() == old(out).len() + 2, out[old(out).len()] == 13, out[old(out).len() + 1] == 10,
+    fn shut(out: &mut Vec<u8>, v: &[httparse::Header], first: usize, fs: &[Field]) -> ()
+        requires fielded(out.as_slice(), v, first, out.len(), fs), out.len() <= 2100000000,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), fielded(out.as_slice(), v, first, old(out).len(), fs), out.len() == old(out).len() + 2, out[old(out).len()] == 13, out[old(out).len() + 1] == 10,
     {
         out.extend_from_slice(b"\r\n");
         proof {
-            fielded_later(old(out).as_slice(), out.as_slice(), v, code, z, old(out).len(), fs);
+            fielded_later(old(out).as_slice(), out.as_slice(), v, first, old(out).len(), fs);
         }
     }
 
@@ -495,12 +544,15 @@ mod http1_write {
         ensures gives(&r, code, fs, body),
     {
         let z: usize = 13 + reason.len();
-        let mut out: Vec<u8> = begin(code, reason);
-        let v: Vec<httparse::Header> = lines(&mut out, code, z, fs, body.len());
+        let line: Vec<u8> = begin(code, reason);
+        let mut out: Vec<u8> = Vec::new();
+        out.extend_from_slice(line.as_slice());
+        let v: Vec<httparse::Header> = lines(&mut out, z + 2, fs, body.len());
         let at: usize = out.len();
-        close(&mut out, v.as_slice(), code, z, fs, body);
+        close(&mut out, v.as_slice(), z + 2, fs, body);
         let a: Answer = Answer { bytes: out, head: httparse::Response { start: 0, minor: 1, code: code, reason: httparse::Span { from: 13, to: z }, headers: v, end: at + 2 } };
         proof {
+            begun_later(line.as_slice(), a.bytes.as_slice(), code, z);
             finished_gives(&a, code, z, at, fs, body);
         }
         a
