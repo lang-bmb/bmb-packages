@@ -1,0 +1,71 @@
+#[summary("Reads lines of Set-Cookie and writes the cookie of each, the line that is written for it, and what the line says as a Cookie line of a request")]
+mod driver {
+    #[effects(alloc)]
+    fn fault(out: &mut Vec<u8>, f: cookie::Fault) -> () {
+        match f {
+            cookie::Fault::NoPair => out.extend_from_slice(b"no pair"),
+            cookie::Fault::NoName => out.extend_from_slice(b"no name"),
+            cookie::Fault::Disguised => out.extend_from_slice(b"disguised"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn flag(out: &mut Vec<u8>, b: bool) -> () {
+        out.push(if b { 49 } else { 48 });
+    }
+
+    #[effects(alloc)]
+    fn line(out: &mut Vec<u8>, t: &[u8]) -> () {
+        if t.len() > 1000000 {
+            return;
+        }
+        match cookie::read(t) {
+            Ok(c) => { out.push(91); out.extend_from_slice(c.name.as_slice()); out.extend_from_slice(b"] ["); out.extend_from_slice(c.value.as_slice()); out.extend_from_slice(b"] "); flag(out, c.secure); flag(out, c.http_only); flag(out, c.partitioned); text(out, &c.path); text(out, &c.domain); match c.max_age { None => out.extend_from_slice(b" -"), Some(a) => { out.push(32); std::bytes::push_u64(out, a); }, } match c.same_site { None => out.extend_from_slice(b" -"), Some(w) => match w { cookie::SameSite::Strict => out.extend_from_slice(b" s"), cookie::SameSite::Lax => out.extend_from_slice(b" l"), cookie::SameSite::None => out.extend_from_slice(b" n"), }, } text(out, &c.expires); match cookie::expires_at(&c) { None => out.extend_from_slice(b" -"), Some(a) => { out.push(32); std::bytes::push_u64(out, a); }, } out.push(32); match cookie::write(&c) { None => out.extend_from_slice(b"no line"), Some(l) => out.extend_from_slice(l.as_slice()), } },
+            Err(f) => fault(out, f),
+        }
+        pieces(out, t);
+        out.push(10);
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(got) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut from: usize = 0;
+        for i in 0..s.len()
+            invariant from <= i,
+        {
+            if s[i] == 10 {
+                line(&mut out, &s[from..i]);
+                from = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[summary("The pieces of a Cookie line, each with ` / ` before it")]
+    #[effects(alloc)]
+    fn pieces(out: &mut Vec<u8>, t: &[u8]) -> () {
+        let mut i: usize = 0;
+        while i <= t.len()
+            decreases t.len() + 1 - i,
+        {
+            match cookie::next(t, i) {
+                None => { return; },
+                Some(p) => { out.extend_from_slice(b" / "); match p.pair { Ok(q) => { out.extend_from_slice(q.name.as_slice()); out.push(126); out.extend_from_slice(q.value.as_slice()); }, Err(f) => fault(out, f), } i = p.end + 1; },
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn text(out: &mut Vec<u8>, o: &Option<Vec<u8>>) -> () {
+        match o {
+            None => out.extend_from_slice(b" -"),
+            Some(v) => { out.extend_from_slice(b" ["); out.extend_from_slice(v.as_slice()); out.push(93); },
+        }
+    }
+}

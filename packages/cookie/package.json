@@ -1,0 +1,18 @@
+{
+  "name": "cookie",
+  "version": "0.1.0",
+  "summary": "The Set-Cookie lines of HTTP (RFC 6265): reading the cookie of a line, and writing proved to be read back as the same cookie",
+  "licence": "MIT",
+  "units": ["cookie"],
+  "deps": { "std": [], "packages": { "httpdate": { "path": "../httpdate", "version": "0.1.0" } } },
+  "origin": {
+    "crate": "cookie",
+    "version": "0.18.4",
+    "repository": "https://github.com/SergioBenitez/cookie-rs",
+    "commit": "583059dead6d14ccbc31ce4941047a7bb8c7601e",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

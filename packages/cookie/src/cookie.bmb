@@ -1,0 +1,1848 @@
+#[summary("cookie: the line of a Set-Cookie header (RFC 6265), ported from the Rust crate cookie 0.18.4")]
+mod cookie {
+    #[summary("A cookie: what the attributes say, and its name and value as they were written")]
+    struct Cookie { name: Vec<u8>, value: Vec<u8>, secure: bool, http_only: bool, partitioned: bool, path: Option<Vec<u8>>, domain: Option<Vec<u8>>, max_age: Option<u64>, same_site: Option<SameSite>, expires: Option<Vec<u8>> }
+
+    #[summary("Why a line holds no cookie: no `=` before the first `;`, no name, or a name that begins with a prefix such as `__Host-` behind a line break or another control character")]
+    enum Fault { NoPair, NoName, Disguised }
+
+    #[summary("A name and a value")]
+    struct Pair { name: Vec<u8>, value: Vec<u8> }
+
+    #[summary("One piece of the Cookie line of a request: its name and value, or why it has none, and where it ends")]
+    struct Piece { pair: Result<Pair, Fault>, end: usize }
+
+    #[summary("When a cookie goes with a request from another site")]
+    enum SameSite { Strict, Lax, None }
+
+    #[summary("The bytes from `from` to `to` of a text")]
+    struct Span { from: usize, to: usize }
+
+    #[uses(is_age, more)]
+    proof fn age_kept(o: Option<u64>, a: &[u8], b: &[u8], s: usize)
+        requires more(a, b), s <= a.len(), is_age(o, a, s), seconds(a, value_from(a, s, ends(a, s)), value_to(a, s, ends(a, s))),
+        ensures is_age(o, b, s),
+    {
+        spot_same(a, b, s);
+        worth_same(a, b, value_from(a, s, ends(a, s)), value_to(a, s, ends(a, s)));
+    }
+
+    #[uses(is_age)]
+    proof fn age_once(a: Option<u64>, b: Option<u64>, t: &[u8], s: usize)
+        requires is_age(a, t, s), is_age(b, t, s),
+        ensures a == b,
+    {}
+
+    #[summary("d has all that c has, and Secure when c needs it")]
+    spec fn alike(c: &Cookie, d: &Cookie) -> bool {
+        same_bytes(c.name.as_slice(), d.name.as_slice()) && same_bytes(c.value.as_slice(), d.value.as_slice()) && d.secure == secured(c) && c.http_only == d.http_only && c.partitioned == d.partitioned && same_text(&c.path, &d.path) && same_text(&c.domain, &d.domain) && c.max_age == d.max_age && c.same_site == d.same_site && same_text(&c.expires, &d.expires)
+    }
+
+    #[summary("s holds the seat of every k below 8 among the attributes from i on")]
+    spec fn all_seats(t: &[u8], i: usize, s: &[usize]) -> bool {
+        s.len() == 8 && (forall|k: u8| k < 8 ==> #[trigger] s[k] == seat(t, i, k))
+    }
+
+    #[summary("Where what t[i..n] says ends: after the last byte that is no blank")]
+    spec fn back(t: &[u8], i: usize, n: usize) -> usize
+        decreases n - i,
+    {
+        if i < n && blank(t[n - 1]) {
+            back(t, i, n - 1)
+        } else {
+            n
+        }
+    }
+
+    proof fn back_in(t: &[u8], i: usize, n: usize)
+        requires i <= n, n <= t.len(),
+        ensures i <= back(t, i, n), back(t, i, n) <= n,
+        decreases n - i,
+    {
+        if i < n && blank(t[n - 1]) {
+            back_in(t, i, n - 1);
+        }
+    }
+
+    proof fn back_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures back(a, i, n) == back(b, i, n),
+        decreases n - i,
+    {
+        if i < n && blank(a[n - 1]) {
+            back_same(a, b, i, n - 1);
+        }
+    }
+
+    #[summary("No attribute is written yet")]
+    #[uses(clean, done, headed, pair_end, stage)]
+    proof fn begun(t: &[u8], c: &Cookie)
+        requires headed(t, t.len() + 1, c), t.len() == c.name.len() + 1 + c.value.len(), clean(c.name.as_slice()), clean(c.value.as_slice()),
+        ensures done(t, t.len() + 1, c, 0),
+    {
+        none_yet(t, 0);
+        none_yet(t, 1);
+        none_yet(t, 2);
+        none_yet(t, 3);
+        none_yet(t, 4);
+        none_yet(t, 5);
+        none_yet(t, 6);
+        none_yet(t, 7);
+    }
+
+    #[summary("White space in ASCII, as Rust's `char::is_whitespace`: 9 to 13 and the space")]
+    spec fn blank(b: u8) -> bool {
+        b == 32 || 9 <= b && b <= 13
+    }
+
+    #[summary("Whether a line break or another control character that counts as a blank stands in t[i..n]")]
+    spec fn broken(t: &[u8], i: usize, n: usize) -> bool
+        decreases n - i,
+    {
+        i < n && (10 <= t[i] && t[i] <= 13 || broken(t, i + 1, n))
+    }
+
+    #[summary("Whether `write` takes the cookie")]
+    #[effects(pure)]
+    #[uses(writable)]
+    fn can_write(c: &Cookie) -> (r: bool)
+        ensures r == writable(c),
+    {
+        let short: bool = match c.max_age {
+            None => true,
+            Some(a) => a <= 9223372036854775807,
+        };
+        short && c.name.len() > 0 && is_clean(c.name.as_slice()) && is_without(c.name.as_slice(), 61) && is_clean(c.value.as_slice()) && is_clean_or_none(&c.path) && is_clean_or_none(&c.domain) && is_filled(&c.domain) && is_clean_or_none(&c.expires)
+    }
+
+    #[summary("Every byte is a digit")]
+    spec fn ciphers(v: &[u8]) -> bool {
+        forall|x: usize| x < v.len() ==> 48 <= #[trigger] v[x] && v[x] <= 57
+    }
+
+    #[summary("v can be written and is read back as it is: every byte of it is `safe`, no space stands at its ends, and it is no longer than 2 to the 58th")]
+    spec fn clean(v: &[u8]) -> bool {
+        v.len() <= 288230376151711744 && (v.len() == 0 || v[0] != 32 && v[v.len() - 1] != 32) && (forall|x: usize| x < v.len() ==> safe(#[trigger] v[x]))
+    }
+
+    #[summary("o is absent, or a text that can be written")]
+    spec fn clean_or_none(o: &Option<Vec<u8>>) -> bool {
+        match o {
+            None => true,
+            Some(v) => clean(v.as_slice()),
+        }
+    }
+
+    #[summary("o is a date of HTTP that says s")]
+    spec fn dated(o: &Option<Vec<u8>>, s: u64) -> bool {
+        match o {
+            None => false,
+            Some(v) => httpdate::says(v.as_slice(), s),
+        }
+    }
+
+    #[summary("v in digits")]
+    #[effects(alloc)]
+    #[uses(ciphers)]
+    fn decimal(v: u64) -> (r: Vec<u8>)
+        requires v <= 9223372036854775807,
+        ensures 0 < r.len(), r.len() <= 2 + v / 100, v < 10 ==> r.len() == 1, ciphers(r.as_slice()), digits(r.as_slice(), 0, r.len()), number(r.as_slice(), 0, r.len(), 0) == v,
+        decreases v,
+    {
+        let mut o: Vec<u8> = if v < 10 {
+            Vec::new()
+        } else {
+            decimal(v / 10)
+        };
+        digit_on(&mut o, v % 10);
+        o
+    }
+
+    #[summary("One digit more")]
+    #[uses(grown)]
+    proof fn digit_more(a: &[u8], b: &[u8], i: usize, c: u64)
+        requires grown(a, b), b.len() == a.len() + 1, i <= a.len(), digits(a, i, a.len()), 48 <= b[a.len()], b[a.len()] <= 57, c <= 9223372036854775807, number(a, i, a.len(), c) * 10 + (b[a.len()] - 48) <= 9223372036854775807,
+        ensures digits(b, i, b.len()), number(b, i, b.len(), c) == number(a, i, a.len(), c) * 10 + (b[a.len()] - 48),
+        decreases a.len() - i,
+    {
+        if i < a.len() {
+            assert(a[i] == b[i]);
+            if c * 10 + (a[i] - 48) > 9223372036854775807 {
+                digit_more(a, b, i + 1, 9223372036854775807);
+            } else {
+                digit_more(a, b, i + 1, c * 10 + (a[i] - 48));
+            }
+        }
+    }
+
+    #[summary("Appends the digit d to the number o")]
+    #[effects(alloc)]
+    #[uses(ciphers, grown)]
+    fn digit_on(o: &mut Vec<u8>, d: u64) -> ()
+        requires d < 10, o.len() < 9223372036854775807, ciphers(o.as_slice()), digits(o.as_slice(), 0, o.len()), number(o.as_slice(), 0, o.len(), 0) * 10 + d <= 9223372036854775807,
+        ensures o.len() == old(o).len() + 1, ciphers(o.as_slice()), digits(o.as_slice(), 0, o.len()), number(o.as_slice(), 0, o.len(), 0) == number(old(o).as_slice(), 0, old(o).len(), 0) * 10 + d,
+    {
+        o.push(48 + d as u8);
+        proof {
+            digit_more(old(o).as_slice(), o.as_slice(), 0, 0);
+        }
+    }
+
+    #[summary("t[i..n] is digits only")]
+    spec fn digits(t: &[u8], i: usize, n: usize) -> bool
+        decreases n - i,
+    {
+        i >= n || 48 <= t[i] && t[i] <= 57 && digits(t, i + 1, n)
+    }
+
+    #[uses(is_part)]
+    proof fn digits_moved(t: &[u8], i: usize, n: usize, w: &[u8], j: usize)
+        requires is_part(w, t, i, n), i <= n, n <= t.len(), j <= w.len(),
+        ensures digits(t, i + j, n) == digits(w, j, w.len()),
+        decreases w.len() - j,
+    {
+        if j < w.len() {
+            assert(w[j] == t[i + j]);
+            digits_moved(t, i, n, w, j + 1);
+        }
+    }
+
+    proof fn digits_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures digits(a, i, n) == digits(b, i, n),
+        decreases n - i,
+    {
+        if i < n {
+            digits_same(a, b, i + 1, n);
+        }
+    }
+
+    #[summary("Whether the name of t[i..e] looks like one with a prefix that browsers hold to rules, but for a line break before it")]
+    spec fn disguised(t: &[u8], i: usize, e: usize) -> bool {
+        prefixed(t, name_from(t, i, e), name_to(t, i, e)) && broken(t, i, name_from(t, i, e))
+    }
+
+    #[summary("The first m attributes of c are written after i")]
+    spec fn done(t: &[u8], i: usize, c: &Cookie, m: u8) -> bool {
+        headed(t, i, c) && i <= t.len() + 1 && t.len() <= (m + 2) * 300000000000000000 && stage(t, i, c, 0, m) && stage(t, i, c, 1, m) && stage(t, i, c, 2, m) && stage(t, i, c, 3, m) && stage(t, i, c, 4, m) && stage(t, i, c, 5, m) && stage(t, i, c, 6, m) && stage(t, i, c, 7, m)
+    }
+
+    #[effects(alloc)]
+    fn dress(t: &[u8], i: usize, p: Pair) -> (c: Cookie)
+        requires i <= t.len() + 1, t.len() < 9223372036854775807,
+        ensures dressed(t, i, &c), same_bytes(c.name.as_slice(), p.name.as_slice()), same_bytes(c.value.as_slice(), p.value.as_slice()),
+    {
+        let s: Vec<usize> = seats(t, i);
+        proof {
+            fit(t, i);
+        }
+        Cookie { name: p.name, value: p.value, secure: s[3] <= t.len(), http_only: s[0] <= t.len(), partitioned: s[2] <= t.len(), path: read_text(t, s[4]), domain: read_text(t, s[5]), max_age: read_age(t, s[6]), same_site: read_site(t, s[1]), expires: read_text(t, s[7]) }
+    }
+
+    #[summary("The attributes of c are what the ones from i on say")]
+    spec fn dressed(t: &[u8], i: usize, c: &Cookie) -> bool {
+        c.secure == (seat(t, i, 3) <= t.len()) && c.http_only == (seat(t, i, 0) <= t.len()) && c.partitioned == (seat(t, i, 2) <= t.len()) && is_value(&c.path, t, seat(t, i, 4)) && is_value(&c.domain, t, seat(t, i, 5)) && is_age(c.max_age, t, seat(t, i, 6)) && is_site(c.same_site, t, seat(t, i, 1)) && is_value(&c.expires, t, seat(t, i, 7))
+    }
+
+    #[summary("Where the attribute that begins at s ends")]
+    spec fn ends(t: &[u8], s: usize) -> usize {
+        first(t, s, t.len(), 59)
+    }
+
+    #[uses(ends, first, grown)]
+    proof fn ends_same(a: &[u8], b: &[u8], s: usize)
+        requires more(a, b), s <= a.len(),
+        ensures ends(a, s) == ends(b, s), s <= ends(a, s), ends(a, s) <= a.len(),
+        decreases a.len() - s,
+    {
+        if s < a.len() && a[s] != 59 {
+            ends_same(a, b, s + 1);
+        }
+    }
+
+    #[summary("The first `=` of t[i..e], or e")]
+    spec fn equals_at(t: &[u8], i: usize, e: usize) -> usize {
+        first(t, i, e, 61)
+    }
+
+    #[summary("The moment at which c ends by its Expires, in seconds since 1970-01-01T00:00:00Z; nothing without Expires, or when its text is no date of HTTP (Rust: `Cookie::expires`)")]
+    #[effects(pure)]
+    fn expires_at(c: &Cookie) -> (r: Option<u64>)
+        ensures match r { None => undated(&c.expires), Some(s) => dated(&c.expires, s), },
+    {
+        match &c.expires {
+            None => None,
+            Some(v) => httpdate::read(v.as_slice()),
+        }
+    }
+
+    #[summary("Why t holds no cookie, if it holds none")]
+    spec fn fails(t: &[u8], f: Fault) -> bool {
+        unpaired(t, 0, pair_end(t), f)
+    }
+
+    #[summary("What c has for the attribute m, one of Path, Domain and Expires, is o")]
+    spec fn field(c: &Cookie, m: u8, o: &Option<Vec<u8>>) -> bool {
+        m == 4 && same_text(&c.path, o) || m == 5 && same_text(&c.domain, o) || m == 7 && same_text(&c.expires, o)
+    }
+
+    #[uses(field, stands)]
+    proof fn field_stands(t: &[u8], i: usize, c: &Cookie, m: u8, o: &Option<Vec<u8>>)
+        requires t.len() < 9223372036854775807, field(c, m, o), is_value(o, t, seat(t, i, m)),
+        ensures stands(t, i, c, m),
+    {
+        seat_in(t, i, m);
+        if m == 4 {
+            value_of_same(&c.path, o, t, seat(t, i, 4));
+        } else if m == 5 {
+            value_of_same(&c.domain, o, t, seat(t, i, 5));
+        } else {
+            value_of_same(&c.expires, o, t, seat(t, i, 7));
+        }
+    }
+
+    #[uses(field, same_text)]
+    proof fn fields(c: &Cookie)
+        ensures field(c, 4, &c.path), field(c, 5, &c.domain), field(c, 7, &c.expires),
+    {}
+
+    #[summary("o is absent, or not empty")]
+    spec fn filled(o: &Option<Vec<u8>>) -> bool {
+        match o {
+            None => true,
+            Some(v) => 0 < v.len(),
+        }
+    }
+
+    #[effects(pure)]
+    fn find(t: &[u8], i: usize, n: usize, b: u8) -> (r: usize)
+        requires i <= n, n <= t.len(),
+        ensures r == first(t, i, n, b), i <= r, r <= n,
+    {
+        let mut j: usize = i;
+        while j < n && t[j] != b
+            invariant i <= j, j <= n, n <= t.len(), first(t, i, n, b) == first(t, j, n, b),
+            decreases n - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    fn find_back(t: &[u8], i: usize, n: usize) -> (r: usize)
+        requires i <= n, n <= t.len(),
+        ensures r == back(t, i, n), i <= r, r <= n,
+    {
+        let mut j: usize = n;
+        while j > i && is_blank(t[j - 1])
+            invariant i <= j, j <= n, n <= t.len(), back(t, i, n) == back(t, i, j),
+            decreases j,
+        {
+            j = j - 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    fn find_front(t: &[u8], i: usize, n: usize) -> (r: usize)
+        requires i <= n, n <= t.len(),
+        ensures r == front(t, i, n), i <= r, r <= n,
+    {
+        let mut j: usize = i;
+        while j < n && is_blank(t[j])
+            invariant i <= j, j <= n, n <= t.len(), front(t, i, n) == front(t, j, n),
+            decreases n - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The first position from i to n where b stands, or n")]
+    spec fn first(t: &[u8], i: usize, n: usize, b: u8) -> usize
+        decreases n - i,
+    {
+        if i >= n || t[i] == b {
+            i
+        } else {
+            first(t, i + 1, n, b)
+        }
+    }
+
+    proof fn first_in(t: &[u8], i: usize, n: usize, b: u8)
+        requires i <= n, n <= t.len(),
+        ensures i <= first(t, i, n, b), first(t, i, n, b) <= n,
+        decreases n - i,
+    {
+        if i < n && t[i] != b {
+            first_in(t, i + 1, n, b);
+        }
+    }
+
+    proof fn first_none(t: &[u8], i: usize, n: usize, b: u8)
+        requires i <= n, n <= t.len(), without(t, i, n, b),
+        ensures first(t, i, n, b) == n,
+        decreases n - i,
+    {
+        if i < n {
+            first_none(t, i + 1, n, b);
+        }
+    }
+
+    proof fn first_one(t: &[u8], i: usize, q: usize, n: usize, b: u8)
+        requires i <= q, q < n, n <= t.len(), without(t, i, q, b), t[q] == b,
+        ensures first(t, i, n, b) == q,
+        decreases q - i,
+    {
+        if i < q {
+            first_one(t, i + 1, q, n, b);
+        }
+    }
+
+    proof fn first_same(a: &[u8], b: &[u8], i: usize, n: usize, c: u8)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures first(a, i, n, c) == first(b, i, n, c),
+        decreases n - i,
+    {
+        if i < n && a[i] != c {
+            first_same(a, b, i + 1, n, c);
+        }
+    }
+
+    #[summary("The attributes that take a value of some kind have one")]
+    #[uses(ends, sited)]
+    proof fn fit(t: &[u8], i: usize)
+        requires t.len() < 9223372036854775807,
+        ensures seat(t, i, 6) <= t.len() ==> seconds(t, value_from(t, seat(t, i, 6), ends(t, seat(t, i, 6))), value_to(t, seat(t, i, 6), ends(t, seat(t, i, 6)))), seat(t, i, 1) <= t.len() ==> sited(t, seat(t, i, 1)),
+    {
+        seat_in(t, i, 6);
+        seat_in(t, i, 1);
+        if seat(t, i, 6) <= t.len() {
+            first_in(t, seat(t, i, 6), t.len(), 59);
+            sets_fits(t, seat(t, i, 6), ends(t, seat(t, i, 6)));
+        }
+        if seat(t, i, 1) <= t.len() {
+            first_in(t, seat(t, i, 1), t.len(), 59);
+            sets_fits(t, seat(t, i, 1), ends(t, seat(t, i, 1)));
+        }
+    }
+
+    #[summary("Where what t[i..n] says begins: at the first byte that is no blank")]
+    spec fn front(t: &[u8], i: usize, n: usize) -> usize
+        decreases n - i,
+    {
+        if i < n && blank(t[i]) {
+            front(t, i + 1, n)
+        } else {
+            i
+        }
+    }
+
+    proof fn front_in(t: &[u8], i: usize, n: usize)
+        requires i <= n, n <= t.len(),
+        ensures i <= front(t, i, n), front(t, i, n) <= n,
+        decreases n - i,
+    {
+        if i < n && blank(t[i]) {
+            front_in(t, i + 1, n);
+        }
+    }
+
+    proof fn front_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures front(a, i, n) == front(b, i, n),
+        decreases n - i,
+    {
+        if i < n && blank(a[i]) {
+            front_same(a, b, i + 1, n);
+        }
+    }
+
+    #[summary("b begins with a")]
+    spec fn grown(a: &[u8], b: &[u8]) -> bool {
+        a.len() <= b.len() && (forall|x: usize| x < a.len() ==> a[x] == #[trigger] b[x])
+    }
+
+    #[uses(clean, holds, safe, without)]
+    proof fn head_apart(t: &[u8], n: &[u8], v: &[u8])
+        requires t.len() == n.len() + 1 + v.len(), t[n.len()] == 61, holds(t, 0, n.len(), n), holds(t, n.len() + 1, t.len(), v), clean(n), clean(v), without(n, 0, n.len(), 61),
+        ensures without(t, 0, t.len(), 59), without(t, 0, n.len(), 61),
+    {}
+
+    #[uses(pair_end)]
+    proof fn head_in(t: &[u8])
+        ensures 0 <= pair_end(t), pair_end(t) <= t.len(), 0 <= name_from(t, 0, pair_end(t)), name_from(t, 0, pair_end(t)) <= name_to(t, 0, pair_end(t)), name_to(t, 0, pair_end(t)) <= equals_at(t, 0, pair_end(t)), equals_at(t, 0, pair_end(t)) <= pair_end(t),
+    {
+        first_in(t, 0, t.len(), 59);
+        pair_in(t, 0, pair_end(t));
+    }
+
+    #[uses(ends, equals_at, grown, headed, is_part, more, name_from, name_to, pair_end)]
+    proof fn head_kept(a: &[u8], b: &[u8], i: usize, c: &Cookie)
+        requires more(a, b), headed(a, i, c),
+        ensures headed(b, i, c),
+    {
+        ends_same(a, b, 0);
+        first_in(a, 0, pair_end(a), 61);
+        first_same(a, b, 0, pair_end(a), 61);
+        front_in(a, 0, equals_at(a, 0, pair_end(a)));
+        front_same(a, b, 0, equals_at(a, 0, pair_end(a)));
+        back_in(a, 0, equals_at(a, 0, pair_end(a)));
+        back_same(a, b, 0, equals_at(a, 0, pair_end(a)));
+        value_in(a, 0, pair_end(a));
+        value_same(a, b, 0, pair_end(a));
+    }
+
+    #[uses(back, blank, clean, front, holds, safe)]
+    proof fn head_reads(t: &[u8], n: &[u8], v: &[u8])
+        requires 0 < n.len(), t.len() == n.len() + 1 + v.len(), t[n.len()] == 61, holds(t, 0, n.len(), n), holds(t, n.len() + 1, t.len(), v), clean(n), clean(v), without(n, 0, n.len(), 61),
+        ensures first(t, 0, t.len(), 59) == t.len(), first(t, 0, t.len(), 61) == n.len(), front(t, 0, n.len()) == 0, back(t, 0, n.len()) == n.len(), value_from(t, 0, t.len()) == n.len() + 1, value_to(t, 0, t.len()) == t.len(),
+    {
+        head_apart(t, n, v);
+        first_none(t, 0, t.len(), 59);
+        first_one(t, 0, n.len(), t.len(), 61);
+    }
+
+    #[summary("The line begins with the name and the value of c, and its attributes begin at i")]
+    spec fn headed(t: &[u8], i: usize, c: &Cookie) -> bool {
+        i == pair_end(t) + 1 && equals_at(t, 0, pair_end(t)) < pair_end(t) && name_from(t, 0, pair_end(t)) == 0 && 0 < name_to(t, 0, pair_end(t)) && is_part(c.name.as_slice(), t, 0, name_to(t, 0, pair_end(t))) && is_part(c.value.as_slice(), t, value_from(t, 0, pair_end(t)), value_to(t, 0, pair_end(t)))
+    }
+
+    #[summary("t[i..n] is v, said from the side of t")]
+    spec fn holds(t: &[u8], i: usize, n: usize, v: &[u8]) -> bool {
+        n - i == v.len() && (forall|x: usize| i <= x && x < n ==> #[trigger] t[x] == v[x - i])
+    }
+
+    #[summary("o is the seconds of the attribute that begins at s, or nothing when s is past the end")]
+    spec fn is_age(o: Option<u64>, t: &[u8], s: usize) -> bool {
+        match o {
+            None => s > t.len(),
+            Some(a) => s <= t.len() && a == worth(t, value_from(t, s, ends(t, s)), value_to(t, s, ends(t, s))),
+        }
+    }
+
+    #[effects(pure)]
+    fn is_blank(b: u8) -> (r: bool)
+        ensures r == blank(b),
+    {
+        b == 32 || b >= 9 && b <= 13
+    }
+
+    #[effects(pure)]
+    fn is_broken(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires n <= t.len(),
+        ensures r == broken(t, i, n),
+    {
+        for j in i..n
+            invariant broken(t, i, n) == broken(t, j, n),
+        {
+            if t[j] >= 10 && t[j] <= 13 {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[effects(pure)]
+    #[uses(clean, safe)]
+    fn is_clean(v: &[u8]) -> (r: bool)
+        ensures r == clean(v),
+    {
+        if v.len() > 288230376151711744 || v.len() > 0 && (v[0] == 32 || v[v.len() - 1] == 32) {
+            return false;
+        }
+        for x in 0..v.len()
+            invariant forall|y: usize| y < x ==> safe(#[trigger] v[y]),
+        {
+            if v[x] < 32 || v[x] == 127 || v[x] == 59 {
+                assert(!safe(v[x]));
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(clean_or_none)]
+    fn is_clean_or_none(o: &Option<Vec<u8>>) -> (r: bool)
+        ensures r == clean_or_none(o),
+    {
+        match o {
+            None => true,
+            Some(v) => is_clean(v.as_slice()),
+        }
+    }
+
+    #[effects(pure)]
+    fn is_digits(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires n <= t.len(),
+        ensures r == digits(t, i, n),
+    {
+        for j in i..n
+            invariant digits(t, i, n) == digits(t, j, n),
+        {
+            if t[j] < 48 || t[j] > 57 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(filled)]
+    fn is_filled(o: &Option<Vec<u8>>) -> (r: bool)
+        ensures r == filled(o),
+    {
+        match o {
+            None => true,
+            Some(v) => v.len() > 0,
+        }
+    }
+
+    #[summary("v is t[i..n]")]
+    spec fn is_part(v: &[u8], t: &[u8], i: usize, n: usize) -> bool {
+        v.len() == n - i && (forall|x: usize| x < v.len() ==> #[trigger] v[x] == t[i + x])
+    }
+
+    #[effects(pure)]
+    fn is_prefixed(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == prefixed(t, i, n),
+    {
+        is_start(t, i, n, b"__host-") || is_start(t, i, n, b"__secure-") || is_start(t, i, n, b"__http-")
+    }
+
+    #[effects(pure)]
+    fn is_seconds(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == seconds(t, i, n),
+    {
+        if i < n && t[i] == 45 {
+            return i + 1 < n && is_digits(t, i + 1, n);
+        }
+        i < n && is_digits(t, i, n)
+    }
+
+    #[effects(pure)]
+    #[uses(secured)]
+    fn is_secured(c: &Cookie) -> (r: bool)
+        ensures r == secured(c),
+    {
+        c.secure || c.partitioned || (match c.same_site { None => false, Some(w) => match w { SameSite::Strict => false, SameSite::Lax => false, SameSite::None => true, }, })
+    }
+
+    #[summary("o is the word of the attribute that begins at s, or nothing when s is past the end")]
+    spec fn is_site(o: Option<SameSite>, t: &[u8], s: usize) -> bool {
+        match o {
+            None => s > t.len(),
+            Some(w) => s <= t.len() && (match w { SameSite::Strict => word(t, value_from(t, s, ends(t, s)), value_to(t, s, ends(t, s)), b"strict"), SameSite::Lax => word(t, value_from(t, s, ends(t, s)), value_to(t, s, ends(t, s)), b"lax"), SameSite::None => word(t, value_from(t, s, ends(t, s)), value_to(t, s, ends(t, s)), b"none"), }),
+        }
+    }
+
+    #[effects(pure)]
+    fn is_site_word(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == site_word(t, i, n),
+    {
+        is_word(t, i, n, b"strict") || is_word(t, i, n, b"lax") || is_word(t, i, n, b"none")
+    }
+
+    #[effects(pure)]
+    fn is_start(t: &[u8], i: usize, n: usize, w: &[u8]) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == starts(t, i, n, w),
+    {
+        n - i >= w.len() && is_word(t, i, i + w.len(), w)
+    }
+
+    #[summary("o is the value of the attribute that begins at s, or nothing when s is past the end")]
+    spec fn is_value(o: &Option<Vec<u8>>, t: &[u8], s: usize) -> bool {
+        match o {
+            None => s > t.len(),
+            Some(v) => s <= t.len() && v.len() == value_to(t, s, ends(t, s)) - value_from(t, s, ends(t, s)) && (forall|x: usize| x < v.len() ==> #[trigger] v[x] == t[value_from(t, s, ends(t, s)) + x]),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(without)]
+    fn is_without(v: &[u8], b: u8) -> (r: bool)
+        ensures r == without(v, 0, v.len(), b),
+    {
+        for x in 0..v.len()
+            invariant without(v, 0, x, b),
+        {
+            if v[x] == b {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    fn is_word(t: &[u8], i: usize, n: usize, w: &[u8]) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == word(t, i, n, w),
+    {
+        if n - i != w.len() {
+            return false;
+        }
+        for x in 0..w.len()
+            invariant n <= t.len(), n - i == w.len(), forall|y: usize| y < x ==> small(t[i + y]) == #[trigger] w[y],
+        {
+            let b: u8 = t[i + x];
+            if (if b >= 65 && b <= 90 { b + 32 } else { b }) != w[x] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("An attribute that is not k, written at the end, leaves k as it stood")]
+    #[uses(is_age, is_site, is_value, more, stands)]
+    proof fn kept(a: &[u8], b: &[u8], i: usize, c: &Cookie, k: u8)
+        requires more(a, b), i <= a.len() + 1, b.len() < 9223372036854775807, k < 8, seat(b, a.len() + 1, k) > b.len(),
+        ensures stands(a, i, c, k) ==> stands(b, i, c, k), seat(a, i, k) > a.len() ==> seat(b, i, k) > b.len(),
+    {
+        seat_same(a, b, i, k);
+        fit(a, i);
+        seat_in(a, i, k);
+        if stands(a, i, c, k) && seat(a, i, k) <= a.len() {
+            if k == 1 {
+                site_kept(c.same_site, a, b, seat(a, i, 1));
+            } else if k == 4 {
+                value_kept(&c.path, a, b, seat(a, i, 4));
+            } else if k == 5 {
+                value_kept(&c.domain, a, b, seat(a, i, 5));
+            } else if k == 6 {
+                age_kept(c.max_age, a, b, seat(a, i, 6));
+            } else if k == 7 {
+                value_kept(&c.expires, a, b, seat(a, i, 7));
+            }
+        }
+    }
+
+    #[summary("What the attribute with the name t[i..e] and the value t[v..n] sets, by the numbers of `named`: 8 is nothing")]
+    spec fn kind(t: &[u8], i: usize, e: usize, bare: bool, v: usize, n: usize) -> u8 {
+        if takes(t, named(t, i, e), bare, v, n) {
+            named(t, i, e)
+        } else {
+            8
+        }
+    }
+
+    #[uses(kind, takes)]
+    proof fn kind_fits(t: &[u8], i: usize, e: usize, bare: bool, v: usize, n: usize)
+        ensures kind(t, i, e, bare, v, n) == 6 ==> seconds(t, v, n), kind(t, i, e, bare, v, n) == 1 ==> site_word(t, v, n),
+    {}
+
+    #[uses(kind, takes)]
+    proof fn kind_same(a: &[u8], b: &[u8], i: usize, e: usize, bare: bool, v: usize, n: usize)
+        requires grown(a, b), i <= e, e <= a.len(), v <= n, n <= a.len(),
+        ensures kind(a, i, e, bare, v, n) == kind(b, i, e, bare, v, n),
+    {
+        named_same(a, b, i, e);
+        site_word_same(a, b, v, n);
+        seconds_same(a, b, v, n);
+    }
+
+    #[summary("t from p to its end is a space, the name w and, unless `bare`, `=` and the value v")]
+    spec fn laid(t: &[u8], p: usize, w: &[u8], bare: bool, v: &[u8]) -> bool {
+        p < t.len() && t[p] == 32 && is_part(w, t, p + 1, name_end(p, w)) && (if bare { t.len() == name_end(p, w) } else { name_end(p, w) + 1 + v.len() == t.len() && t[name_end(p, w)] == 61 && is_part(v, t, name_end(p, w) + 1, t.len()) })
+    }
+
+    #[uses(clean, holds, laid, lettered, name_end, safe, without)]
+    proof fn laid_ends(t: &[u8], p: usize, w: &[u8], bare: bool, v: &[u8])
+        requires laid(t, p, w, bare, v), lettered(w), clean(v),
+        ensures without(t, p, t.len(), 59), without(t, p, name_end(p, w), 61),
+    {
+        part_holds(w, t, p + 1, name_end(p, w));
+        if !bare {
+            part_holds(v, t, name_end(p, w) + 1, t.len());
+        }
+    }
+
+    #[summary("What is laid is read as the name w and the value v")]
+    #[uses(back, blank, front, is_part, safe)]
+    proof fn laid_reads(t: &[u8], p: usize, w: &[u8], bare: bool, v: &[u8])
+        requires laid(t, p, w, bare, v), lettered(w), clean(v),
+        ensures first(t, p, t.len(), 59) == t.len(), first(t, p, t.len(), 61) == name_end(p, w), front(t, p, name_end(p, w)) == p + 1, back(t, p + 1, name_end(p, w)) == name_end(p, w), !bare ==> value_from(t, p, t.len()) == name_end(p, w) + 1 && value_to(t, p, t.len()) == t.len(),
+    {
+        laid_ends(t, p, w, bare, v);
+        first_none(t, p, t.len(), 59);
+        if bare {
+            first_none(t, p, t.len(), 61);
+        } else {
+            first_one(t, p, name_end(p, w), t.len(), 61);
+        }
+        assert(t[p + 1] == w[0]);
+        assert(t[name_end(p, w) - 1] == w[w.len() - 1]);
+        if !bare && 0 < v.len() {
+            assert(t[name_end(p, w) + 1] == v[0]);
+            assert(t[t.len() - 1] == v[v.len() - 1]);
+        }
+    }
+
+    #[summary("What is laid sets k when w is the name k and the value is one that k takes")]
+    #[uses(kind, sets)]
+    proof fn laid_sets(t: &[u8], p: usize, w: &[u8], bare: bool, v: &[u8], k: u8)
+        requires laid(t, p, w, bare, v), lettered(w), clean(v), named(t, p + 1, name_end(p, w)) == k, if bare { k == 0 || k == 2 || k == 3 } else { takes(t, k, false, name_end(p, w) + 1, t.len()) },
+        ensures sets(t, p, t.len()) == k,
+    {
+        laid_reads(t, p, w, bare, v);
+    }
+
+    #[summary("The last attribute of b is the seat of what it sets and of nothing else")]
+    proof fn last_seat(b: &[u8], p: usize, j: u8, k: u8)
+        requires p <= b.len(), b.len() < 9223372036854775807, first(b, p, b.len(), 59) == b.len(), sets(b, p, b.len()) == j,
+        ensures seat(b, p, k) == (if k == j { p } else { b.len() + 1 }),
+    {}
+
+    #[summary("Appends `; w` and, unless `bare`, `=v`")]
+    #[effects(alloc)]
+    #[uses(grown, is_part, laid, more, name_end)]
+    fn lay(out: &mut Vec<u8>, w: &[u8], bare: bool, v: &[u8]) -> ()
+        ensures more(old(out).as_slice(), out.as_slice()), laid(out.as_slice(), old(out).len() + 1, w, bare, v),
+    {
+        out.push(59);
+        out.push(32);
+        out.extend_from_slice(w);
+        if !bare {
+            out.push(61);
+            out.extend_from_slice(v);
+        }
+    }
+
+    #[summary("w is the name of an attribute: letters and `-`")]
+    spec fn lettered(w: &[u8]) -> bool {
+        0 < w.len() && (forall|x: usize| x < w.len() ==> 65 <= #[trigger] w[x] && w[x] <= 122 || w[x] == 45)
+    }
+
+    #[summary("b is a with more attributes: `;` follows")]
+    spec fn more(a: &[u8], b: &[u8]) -> bool {
+        grown(a, b) && a.len() < b.len() && b[a.len()] == 59
+    }
+
+    #[summary("Where the name of an attribute ends that is written from p on")]
+    spec fn name_end(p: usize, w: &[u8]) -> usize {
+        p + 1 + w.len()
+    }
+
+    #[summary("Where the name of t[i..e] begins")]
+    spec fn name_from(t: &[u8], i: usize, e: usize) -> usize {
+        front(t, i, equals_at(t, i, e))
+    }
+
+    #[summary("Where the name of t[i..e] ends")]
+    spec fn name_to(t: &[u8], i: usize, e: usize) -> usize {
+        back(t, name_from(t, i, e), equals_at(t, i, e))
+    }
+
+    #[summary("Which name t[i..e] is: 0 HttpOnly, 1 SameSite, 2 Partitioned, 3 Secure, 4 Path, 5 Domain, 6 Max-Age, 7 Expires (the order in which `write` puts them), 8 none of these")]
+    spec fn named(t: &[u8], i: usize, e: usize) -> u8 {
+        if word(t, i, e, b"httponly") {
+            0
+        } else if word(t, i, e, b"samesite") {
+            1
+        } else if word(t, i, e, b"partitioned") {
+            2
+        } else if word(t, i, e, b"secure") {
+            3
+        } else if word(t, i, e, b"path") {
+            4
+        } else if word(t, i, e, b"domain") {
+            5
+        } else if word(t, i, e, b"max-age") {
+            6
+        } else if word(t, i, e, b"expires") {
+            7
+        } else {
+            8
+        }
+    }
+
+    #[uses(named)]
+    proof fn named_moved(t: &[u8], i: usize, n: usize, w: &[u8])
+        requires is_part(w, t, i, n), i <= n, n <= t.len(),
+        ensures named(t, i, n) == named(w, 0, w.len()),
+    {
+        word_moved(t, i, n, w, b"httponly");
+        word_moved(t, i, n, w, b"samesite");
+        word_moved(t, i, n, w, b"partitioned");
+        word_moved(t, i, n, w, b"secure");
+        word_moved(t, i, n, w, b"path");
+        word_moved(t, i, n, w, b"domain");
+        word_moved(t, i, n, w, b"max-age");
+        word_moved(t, i, n, w, b"expires");
+    }
+
+    #[uses(named)]
+    proof fn named_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures named(a, i, n) == named(b, i, n),
+    {
+        word_same(a, b, i, n, b"httponly");
+        word_same(a, b, i, n, b"samesite");
+        word_same(a, b, i, n, b"partitioned");
+        word_same(a, b, i, n, b"secure");
+        word_same(a, b, i, n, b"path");
+        word_same(a, b, i, n, b"domain");
+        word_same(a, b, i, n, b"max-age");
+        word_same(a, b, i, n, b"expires");
+    }
+
+    #[summary("The next cookie of the Cookie line of a request (`a=1; b=2`) from i on, or nothing when no more follow; the one after it is read from its end and one (Rust: `Cookie::split_parse`)")]
+    #[effects(alloc)]
+    #[uses(ends, piece)]
+    fn next(t: &[u8], i: usize) -> (r: Option<Piece>)
+        ensures match r { None => turn(t, i) == t.len(), Some(p) => piece(t, i, &p) && i <= p.end && p.end <= t.len(), },
+    {
+        let mut j: usize = i;
+        while j < t.len()
+            invariant i <= j, turn(t, i) == turn(t, j),
+            decreases t.len() - j,
+        {
+            let e: usize = find(t, j, t.len(), 59);
+            if find_front(t, j, e) < e {
+                return Some(Piece { pair: read_pair(t, j, e), end: e });
+            }
+            if e == t.len() {
+                return None;
+            }
+            j = e + 1;
+        }
+        None
+    }
+
+    proof fn none_yet(t: &[u8], k: u8)
+        ensures seat(t, t.len() + 1, k) == t.len() + 1,
+    {}
+
+    #[summary("The number that the digits t[i..n] go on to from a, or the most seconds when it is more")]
+    spec fn number(t: &[u8], i: usize, n: usize, a: u64) -> u64
+        decreases n - i,
+    {
+        if i >= n {
+            a
+        } else if a * 10 + (t[i] - 48) > 9223372036854775807 {
+            number(t, i + 1, n, 9223372036854775807)
+        } else {
+            number(t, i + 1, n, a * 10 + (t[i] - 48))
+        }
+    }
+
+    #[uses(is_part)]
+    proof fn number_moved(t: &[u8], i: usize, n: usize, w: &[u8], j: usize, c: u64)
+        requires is_part(w, t, i, n), i <= n, n <= t.len(), j <= w.len(), digits(w, j, w.len()), c <= 9223372036854775807,
+        ensures number(t, i + j, n, c) == number(w, j, w.len(), c),
+        decreases w.len() - j,
+    {
+        if j < w.len() {
+            assert(w[j] == t[i + j]);
+            if c * 10 + (w[j] - 48) > 9223372036854775807 {
+                number_moved(t, i, n, w, j + 1, 9223372036854775807);
+            } else {
+                number_moved(t, i, n, w, j + 1, c * 10 + (w[j] - 48));
+            }
+        }
+    }
+
+    proof fn number_same(a: &[u8], b: &[u8], i: usize, n: usize, c: u64)
+        requires grown(a, b), i <= n, n <= a.len(), c <= 9223372036854775807, digits(a, i, n),
+        ensures number(a, i, n, c) == number(b, i, n, c),
+        decreases n - i,
+    {
+        if i < n && c <= 9223372036854775807 && 48 <= a[i] {
+            if c * 10 + (a[i] - 48) > 9223372036854775807 {
+                number_same(a, b, i + 1, n, 9223372036854775807);
+            } else {
+                number_same(a, b, i + 1, n, c * 10 + (a[i] - 48));
+            }
+        }
+    }
+
+    #[summary("Where the pair at the beginning ends, and its `=`")]
+    spec fn pair_end(t: &[u8]) -> usize {
+        first(t, 0, t.len(), 59)
+    }
+
+    #[summary("The name and the value stand in t[i..e]")]
+    #[uses(equals_at, name_from, name_to)]
+    proof fn pair_in(t: &[u8], i: usize, e: usize)
+        requires i <= e, e <= t.len(),
+        ensures i <= name_from(t, i, e), name_from(t, i, e) <= name_to(t, i, e), name_to(t, i, e) <= equals_at(t, i, e), equals_at(t, i, e) <= e,
+    {
+        first_in(t, i, e, 61);
+        front_in(t, i, equals_at(t, i, e));
+        back_in(t, name_from(t, i, e), equals_at(t, i, e));
+    }
+
+    #[summary("t[i..e] is the name n and the value v: what stands on the two sides of its first `=`, without the blanks around them")]
+    spec fn paired(t: &[u8], i: usize, e: usize, n: &[u8], v: &[u8]) -> bool {
+        equals_at(t, i, e) < e && name_from(t, i, e) < name_to(t, i, e) && !disguised(t, i, e) && is_part(n, t, name_from(t, i, e), name_to(t, i, e)) && is_part(v, t, value_from(t, i, e), value_to(t, i, e))
+    }
+
+    #[effects(alloc)]
+    fn part(t: &[u8], i: usize, n: usize) -> (v: Vec<u8>)
+        requires i <= n, n <= t.len(),
+        ensures is_part(v.as_slice(), t, i, n),
+    {
+        let mut r: Vec<u8> = Vec::new();
+        r.extend_from_slice(&t[i..n]);
+        r
+    }
+
+    #[uses(is_part)]
+    proof fn part_holds(v: &[u8], t: &[u8], i: usize, n: usize)
+        requires is_part(v, t, i, n), i <= n, n <= t.len(),
+        ensures holds(t, i, n, v),
+    {}
+
+    #[uses(is_part, same_bytes)]
+    proof fn part_once(a: &[u8], b: &[u8], t: &[u8], i: usize, n: usize)
+        requires is_part(a, t, i, n), is_part(b, t, i, n),
+        ensures same_bytes(a, b),
+    {}
+
+    #[summary("p is the first piece from i on")]
+    spec fn piece(t: &[u8], i: usize, p: &Piece) -> bool {
+        turn(t, i) < t.len() && p.end == ends(t, turn(t, i)) && (match p.pair { Ok(q) => paired(t, turn(t, i), p.end, q.name.as_slice(), q.value.as_slice()), Err(f) => unpaired(t, turn(t, i), p.end, f), })
+    }
+
+    #[summary("The attribute that `lay` writes with a name of m and a value that m takes is the seat of m")]
+    #[uses(laid, name_end)]
+    proof fn placed(a: &[u8], b: &[u8], i: usize, m: u8, w: &[u8], bare: bool, v: &[u8])
+        requires more(a, b), b.len() < 9223372036854775807, i <= a.len() + 1, laid(b, a.len() + 1, w, bare, v), lettered(w), clean(v), named(w, 0, w.len()) == m, m < 8, if bare { m == 0 || m == 2 || m == 3 } else { takes(b, m, false, name_end(a.len() + 1, w) + 1, b.len()) },
+        ensures first(b, a.len() + 1, b.len(), 59) == b.len(), sets(b, a.len() + 1, b.len()) == m, seat(b, i, m) == a.len() + 1, !bare ==> is_part(v, b, value_from(b, a.len() + 1, b.len()), value_to(b, a.len() + 1, b.len())) && value_to(b, a.len() + 1, b.len()) == b.len() && a.len() < value_from(b, a.len() + 1, b.len()) && value_from(b, a.len() + 1, b.len()) <= b.len(),
+    {
+        named_moved(b, a.len() + 2, name_end(a.len() + 1, w), w);
+        laid_reads(b, a.len() + 1, w, bare, v);
+        laid_sets(b, a.len() + 1, w, bare, v, m);
+        last_seat(b, a.len() + 1, m, m);
+        seat_same(a, b, i, m);
+    }
+
+    #[summary("Whether the name t[i..n] begins with a prefix that browsers hold to rules (RFC 6265bis section 4.1.3)")]
+    spec fn prefixed(t: &[u8], i: usize, n: usize) -> bool {
+        starts(t, i, n, b"__host-") || starts(t, i, n, b"__secure-") || starts(t, i, n, b"__http-")
+    }
+
+    #[summary("Writes Max-Age when c has it")]
+    #[effects(alloc)]
+    #[uses(ciphers, clean, done, ends, is_age, is_part, laid, name_end, safe, seconds, spells, stands, takes, worth)]
+    fn put_age(out: &mut Vec<u8>, i: usize, c: &Cookie, w: &[u8]) -> ()
+        requires done(out.as_slice(), i, c, 6), spells(w, 6), match c.max_age { None => true, Some(a) => a <= 9223372036854775807, },
+        ensures done(out.as_slice(), i, c, 7),
+    {
+        match c.max_age {
+            None => { proof { skip(out.as_slice(), i, c, 6); } },
+            Some(a) => { let v: Vec<u8> = decimal(a); lay(out, w, false, v.as_slice()); proof { digits_moved(out.as_slice(), name_end(old(out).len() + 1, w) + 1, out.len(), v.as_slice(), 0); number_moved(out.as_slice(), name_end(old(out).len() + 1, w) + 1, out.len(), v.as_slice(), 0, 0); placed(old(out).as_slice(), out.as_slice(), i, 6, w, false, v.as_slice()); step(old(out).as_slice(), out.as_slice(), i, c, 6); } },
+        }
+    }
+
+    #[summary("Writes the attribute m, which takes no value, when c has it")]
+    #[effects(alloc)]
+    #[uses(done, laid, name_end, spells, stands)]
+    fn put_flag(out: &mut Vec<u8>, i: usize, c: &Cookie, m: u8, w: &[u8], on: bool) -> ()
+        requires done(out.as_slice(), i, c, m), spells(w, m), m == 0 && on == c.http_only || m == 2 && on == c.partitioned || m == 3 && on == secured(c),
+        ensures done(out.as_slice(), i, c, m + 1),
+    {
+        if on {
+            lay(out, w, true, b"");
+            proof {
+                placed(old(out).as_slice(), out.as_slice(), i, m, w, true, b"");
+                step(old(out).as_slice(), out.as_slice(), i, c, m);
+            }
+        } else {
+            proof {
+                skip(out.as_slice(), i, c, m);
+            }
+        }
+    }
+
+    #[summary("Writes the name and the value")]
+    #[effects(alloc)]
+    #[uses(clean, equals_at, headed, is_part, name_from, name_to, pair_end, safe, without)]
+    fn put_head(c: &Cookie) -> (out: Vec<u8>)
+        requires 0 < c.name.len(), clean(c.name.as_slice()), without(c.name.as_slice(), 0, c.name.len(), 61), clean(c.value.as_slice()),
+        ensures headed(out.as_slice(), out.len() + 1, c), out.len() == c.name.len() + 1 + c.value.len(),
+    {
+        let mut t: Vec<u8> = Vec::new();
+        t.extend_from_slice(c.name.as_slice());
+        t.push(61);
+        t.extend_from_slice(c.value.as_slice());
+        proof {
+            part_holds(c.name.as_slice(), t.as_slice(), 0, c.name.len());
+            part_holds(c.value.as_slice(), t.as_slice(), c.name.len() + 1, t.len());
+            head_reads(t.as_slice(), c.name.as_slice(), c.value.as_slice());
+        }
+        t
+    }
+
+    #[summary("Writes SameSite when c has it")]
+    #[effects(alloc)]
+    #[uses(done, ends, headed, is_part, is_site, laid, name_end, site_word, spells, stage, stands, takes)]
+    fn put_site(out: &mut Vec<u8>, i: usize, c: &Cookie, w: &[u8]) -> ()
+        requires done(out.as_slice(), i, c, 1), spells(w, 1),
+        ensures done(out.as_slice(), i, c, 2),
+    {
+        match c.same_site {
+            None => { proof { skip(out.as_slice(), i, c, 1); } },
+            Some(k) => { let v: Vec<u8> = site_name(k); lay(out, w, false, v.as_slice()); proof { word_moved(out.as_slice(), name_end(old(out).len() + 1, w) + 1, out.len(), v.as_slice(), b"strict"); word_moved(out.as_slice(), name_end(old(out).len() + 1, w) + 1, out.len(), v.as_slice(), b"lax"); word_moved(out.as_slice(), name_end(old(out).len() + 1, w) + 1, out.len(), v.as_slice(), b"none"); placed(old(out).as_slice(), out.as_slice(), i, 1, w, false, v.as_slice()); step(old(out).as_slice(), out.as_slice(), i, c, 1); } },
+        }
+    }
+
+    #[summary("Writes the attribute m, one of Path, Domain and Expires, when c has it")]
+    #[effects(alloc)]
+    #[uses(clean_or_none, done, ends, filled, headed, is_part, is_value, laid, name_end, spells, stage, takes)]
+    fn put_text(out: &mut Vec<u8>, i: usize, c: &Cookie, m: u8, w: &[u8], o: &Option<Vec<u8>>) -> ()
+        requires done(out.as_slice(), i, c, m), spells(w, m), m == 4 || m == 5 || m == 7, field(c, m, o), clean_or_none(o), m == 5 ==> filled(o),
+        ensures done(out.as_slice(), i, c, m + 1),
+    {
+        match o {
+            None => { proof { if seat(out.as_slice(), i, m) > out.len() { field_stands(out.as_slice(), i, c, m, o); } skip(out.as_slice(), i, c, m); } },
+            Some(v) => { lay(out, w, false, v.as_slice()); proof { placed(old(out).as_slice(), out.as_slice(), i, m, w, false, v.as_slice()); field_stands(out.as_slice(), i, c, m, o); step(old(out).as_slice(), out.as_slice(), i, c, m); } },
+        }
+    }
+
+    #[summary("The cookie of a Set-Cookie line, or why there is none (Rust: `Cookie::parse`)")]
+    #[effects(alloc)]
+    #[uses(fails, is_part, pair_end, paired, same_bytes, says)]
+    fn read(t: &[u8]) -> (r: Result<Cookie, Fault>)
+        requires t.len() < 9223372036854775807,
+        ensures match r { Ok(c) => says(t, &c), Err(f) => fails(t, f), },
+    {
+        let e: usize = find(t, 0, t.len(), 59);
+        proof {
+            head_in(t);
+            value_in(t, 0, pair_end(t));
+        }
+        match read_pair(t, 0, e) {
+            Ok(p) => Ok(dress(t, e + 1, p)),
+            Err(f) => Err(f),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(worth)]
+    fn read_age(t: &[u8], s: usize) -> (o: Option<u64>)
+        requires s <= t.len() ==> seconds(t, value_from(t, s, ends(t, s)), value_to(t, s, ends(t, s))),
+        ensures is_age(o, t, s),
+    {
+        if s > t.len() {
+            return None;
+        }
+        let v: Span = value_at(t, s);
+        Some(if v.from < v.to && t[v.from] == 45 { 0 } else { read_number(t, v.from, v.to) })
+    }
+
+    #[effects(pure)]
+    #[uses(takes)]
+    fn read_kind(t: &[u8], i: usize, e: usize, bare: bool, v: usize, n: usize) -> (r: u8)
+        requires i <= e, e <= t.len(), v <= n, n <= t.len(),
+        ensures r == kind(t, i, e, bare, v, n), r <= 8,
+    {
+        let k: u8 = read_named(t, i, e);
+        if k == 0 || k == 2 || k == 3 || !bare && (k != 1 || is_site_word(t, v, n)) && (k != 5 || v < n) && (k != 6 || is_seconds(t, v, n)) {
+            k
+        } else {
+            8
+        }
+    }
+
+    #[effects(pure)]
+    fn read_named(t: &[u8], i: usize, e: usize) -> (r: u8)
+        requires i <= e, e <= t.len(),
+        ensures r == named(t, i, e), r <= 8,
+    {
+        if is_word(t, i, e, b"httponly") {
+            return 0;
+        }
+        if is_word(t, i, e, b"samesite") {
+            return 1;
+        }
+        if is_word(t, i, e, b"partitioned") {
+            return 2;
+        }
+        if is_word(t, i, e, b"secure") {
+            return 3;
+        }
+        if is_word(t, i, e, b"path") {
+            return 4;
+        }
+        if is_word(t, i, e, b"domain") {
+            return 5;
+        }
+        if is_word(t, i, e, b"max-age") {
+            return 6;
+        }
+        if is_word(t, i, e, b"expires") {
+            7
+        } else {
+            8
+        }
+    }
+
+    #[effects(pure)]
+    fn read_number(t: &[u8], i: usize, n: usize) -> (r: u64)
+        requires i <= n, n <= t.len(), digits(t, i, n),
+        ensures r == number(t, i, n, 0),
+    {
+        let mut a: u64 = 0;
+        for j in i..n
+            invariant a <= 9223372036854775807, n <= t.len(), digits(t, j, n), number(t, i, n, 0) == number(t, j, n, a),
+        {
+            let d: u64 = (t[j] - 48) as u64;
+            a = if a > (9223372036854775807 - d) / 10 {
+                9223372036854775807
+            } else {
+                a * 10 + d
+            };
+        }
+        a
+    }
+
+    #[effects(alloc)]
+    #[uses(disguised, equals_at, name_from, name_to, paired, unpaired)]
+    fn read_pair(t: &[u8], i: usize, e: usize) -> (r: Result<Pair, Fault>)
+        requires i <= e, e <= t.len(),
+        ensures match r { Ok(p) => paired(t, i, e, p.name.as_slice(), p.value.as_slice()), Err(f) => unpaired(t, i, e, f), },
+    {
+        let q: usize = find(t, i, e, 61);
+        if q == e {
+            return Err(Fault::NoPair);
+        }
+        let a: usize = find_front(t, i, q);
+        let b: usize = find_back(t, a, q);
+        if a == b {
+            return Err(Fault::NoName);
+        }
+        if is_prefixed(t, a, b) && is_broken(t, i, a) {
+            return Err(Fault::Disguised);
+        }
+        let v: Span = read_value(t, i, e);
+        Ok(Pair { name: part(t, a, b), value: part(t, v.from, v.to) })
+    }
+
+    #[effects(pure)]
+    fn read_sets(t: &[u8], i: usize, e: usize) -> (r: u8)
+        requires i <= e, e <= t.len(),
+        ensures r == sets(t, i, e), r <= 8,
+    {
+        let q: usize = find(t, i, e, 61);
+        let a: usize = find_front(t, i, q);
+        let b: usize = find_back(t, a, q);
+        let v: Span = read_value(t, i, e);
+        read_kind(t, a, b, q == e, v.from, v.to)
+    }
+
+    #[effects(pure)]
+    #[uses(site_word)]
+    fn read_site(t: &[u8], s: usize) -> (o: Option<SameSite>)
+        requires s <= t.len() ==> sited(t, s),
+        ensures is_site(o, t, s),
+    {
+        if s > t.len() {
+            return None;
+        }
+        let v: Span = value_at(t, s);
+        Some(if is_word(t, v.from, v.to, b"strict") { SameSite::Strict } else if is_word(t, v.from, v.to, b"lax") { SameSite::Lax } else { SameSite::None })
+    }
+
+    #[effects(alloc)]
+    #[uses(ends, is_part)]
+    fn read_text(t: &[u8], s: usize) -> (o: Option<Vec<u8>>)
+        ensures is_value(&o, t, s),
+    {
+        if s > t.len() {
+            return None;
+        }
+        let v: Span = value_at(t, s);
+        Some(part(t, v.from, v.to))
+    }
+
+    #[effects(pure)]
+    fn read_value(t: &[u8], i: usize, e: usize) -> (r: Span)
+        requires i <= e, e <= t.len(),
+        ensures r.from == value_from(t, i, e), r.to == value_to(t, i, e), i <= r.from, r.from <= r.to, r.to <= e,
+    {
+        let q: usize = find(t, i, e, 61);
+        let a: usize = if q < e {
+            find_front(t, q + 1, e)
+        } else {
+            e
+        };
+        Span { from: a, to: find_back(t, a, e) }
+    }
+
+    #[summary("The line of c does not fail to be read")]
+    #[uses(broken, disguised, done, fails, headed, unpaired, writes)]
+    proof fn reads(t: &[u8], c: &Cookie, f: Fault)
+        requires writes(t, c),
+        ensures !fails(t, f),
+    {
+        head_in(t);
+    }
+
+    #[summary("A byte that a line may hold in a name, a value or an attribute: no control character, no `;`")]
+    spec fn safe(b: u8) -> bool {
+        32 <= b && b != 127 && b != 59
+    }
+
+    spec fn same_bytes(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && (forall|k: usize| k < a.len() ==> #[trigger] a[k] == b[k])
+    }
+
+    #[summary("a and b are both absent, or the same bytes")]
+    spec fn same_text(a: &Option<Vec<u8>>, b: &Option<Vec<u8>>) -> bool {
+        match a {
+            None => match b { None => true, Some(y) => false, },
+            Some(x) => match b { None => false, Some(y) => x.len() == y.len() && (forall|k: usize| k < x.len() ==> #[trigger] x[k] == y[k]), },
+        }
+    }
+
+    #[summary("c is what the line t says: its name and value before the first `;`, and of every attribute the last one that has a value of its kind")]
+    spec fn says(t: &[u8], c: &Cookie) -> bool {
+        paired(t, 0, pair_end(t), c.name.as_slice(), c.value.as_slice()) && dressed(t, pair_end(t) + 1, c)
+    }
+
+    #[summary("Where the last attribute from i on that sets k begins, or past the end of t when none does")]
+    spec fn seat(t: &[u8], i: usize, k: u8) -> usize
+        decreases t.len() + 1 - i,
+    {
+        if i > t.len() || first(t, i, t.len(), 59) < i {
+            t.len() + 1
+        } else if seat(t, first(t, i, t.len(), 59) + 1, k) <= t.len() {
+            seat(t, first(t, i, t.len(), 59) + 1, k)
+        } else if sets(t, i, first(t, i, t.len(), 59)) == k {
+            i
+        } else {
+            t.len() + 1
+        }
+    }
+
+    #[summary("What stands at a seat sets what it is the seat of")]
+    #[uses(ends)]
+    proof fn seat_in(t: &[u8], i: usize, k: u8)
+        requires t.len() < 9223372036854775807,
+        ensures seat(t, i, k) <= t.len() + 1, seat(t, i, k) <= t.len() ==> i <= seat(t, i, k) && sets(t, seat(t, i, k), ends(t, seat(t, i, k))) == k,
+        decreases t.len() + 1 - i,
+    {
+        if i <= t.len() {
+            first_in(t, i, t.len(), 59);
+            seat_in(t, first(t, i, t.len(), 59) + 1, k);
+        }
+    }
+
+    #[summary("Seats the attribute t[j..e]")]
+    #[effects(pure)]
+    fn seat_one(s: &mut Vec<usize>, t: &[u8], i: usize, j: usize, e: usize) -> ()
+        requires i <= j, j <= t.len(), t.len() < 9223372036854775807, e == first(t, j, t.len(), 59), j <= e, e <= t.len(), seated(t, i, j, s.as_slice()),
+        ensures seated(t, i, e + 1, s.as_slice()),
+    {
+        let k: u8 = read_sets(t, j, e);
+        if k < 8 {
+            s[k as usize] = j;
+        }
+        proof {
+            steps(t, j, e);
+        }
+    }
+
+    #[summary("The seat in b: among what is new, or else where it was in a")]
+    #[uses(ends)]
+    proof fn seat_same(a: &[u8], b: &[u8], i: usize, k: u8)
+        requires more(a, b), i <= a.len() + 1, b.len() < 9223372036854775807,
+        ensures seat(b, i, k) == (if seat(b, a.len() + 1, k) <= b.len() { seat(b, a.len() + 1, k) } else if seat(a, i, k) <= a.len() { seat(a, i, k) } else { b.len() + 1 }),
+        decreases a.len() + 1 - i,
+    {
+        seat_in(b, a.len() + 1, k);
+        if i <= a.len() {
+            ends_same(a, b, i);
+            sets_same(a, b, i, ends(a, i));
+            seat_same(a, b, ends(a, i) + 1, k);
+        }
+    }
+
+    #[summary("s holds, for every k below 8, the last seat from i on, unless one follows from j on")]
+    spec fn seated(t: &[u8], i: usize, j: usize, s: &[usize]) -> bool {
+        s.len() == 8 && (forall|k: u8| k < 8 ==> seat(t, i, k) == (if seat(t, j, k) <= t.len() { seat(t, j, k) } else { #[trigger] s[k] }))
+    }
+
+    #[summary("The seats of the attributes from i on: what each of them holds is in `seat`")]
+    #[effects(alloc)]
+    #[uses(seat)]
+    fn seats(t: &[u8], i: usize) -> (s: Vec<usize>)
+        requires i <= t.len() + 1, t.len() < 9223372036854775807,
+        ensures all_seats(t, i, s.as_slice()),
+    {
+        let n: usize = t.len();
+        let mut r: Vec<usize> = Vec::new();
+        r.resize(8, n + 1);
+        let mut j: usize = i;
+        while j <= n
+            invariant n == t.len(), i <= j, j <= n + 1, n < 9223372036854775807, seated(t, i, j, r.as_slice()),
+            decreases n + 1 - j,
+        {
+            let e: usize = find(t, j, n, 59);
+            seat_one(&mut r, t, i, j, e);
+            j = e + 1;
+        }
+        r
+    }
+
+    #[summary("Whether t[i..n] is a number of seconds: digits, after `-` perhaps")]
+    spec fn seconds(t: &[u8], i: usize, n: usize) -> bool {
+        if i < n && t[i] == 45 {
+            i + 1 < n && digits(t, i + 1, n)
+        } else {
+            i < n && digits(t, i, n)
+        }
+    }
+
+    #[uses(seconds)]
+    proof fn seconds_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures seconds(a, i, n) == seconds(b, i, n),
+    {
+        digits_same(a, b, i, n);
+        if i < n {
+            digits_same(a, b, i + 1, n);
+        }
+    }
+
+    #[summary("What stands in the line of c for Secure: browsers take a cookie with Partitioned or SameSite=None only with it")]
+    spec fn secured(c: &Cookie) -> bool {
+        c.secure || c.partitioned || (match c.same_site { None => false, Some(w) => w == SameSite::None, })
+    }
+
+    #[summary("What the attribute t[i..e] sets, as in `kind`: its name before the first `=`, its value after it, without the blanks around them")]
+    spec fn sets(t: &[u8], i: usize, e: usize) -> u8 {
+        kind(t, front(t, i, first(t, i, e, 61)), back(t, front(t, i, first(t, i, e, 61)), first(t, i, e, 61)), first(t, i, e, 61) == e, value_from(t, i, e), value_to(t, i, e))
+    }
+
+    #[uses(sets)]
+    proof fn sets_fits(t: &[u8], i: usize, e: usize)
+        requires i <= e, e <= t.len(),
+        ensures sets(t, i, e) == 6 ==> seconds(t, value_from(t, i, e), value_to(t, i, e)), sets(t, i, e) == 1 ==> site_word(t, value_from(t, i, e), value_to(t, i, e)),
+    {
+        value_in(t, i, e);
+        first_in(t, i, e, 61);
+        front_in(t, i, first(t, i, e, 61));
+        back_in(t, front(t, i, first(t, i, e, 61)), first(t, i, e, 61));
+        kind_fits(t, front(t, i, first(t, i, e, 61)), back(t, front(t, i, first(t, i, e, 61)), first(t, i, e, 61)), first(t, i, e, 61) == e, value_from(t, i, e), value_to(t, i, e));
+    }
+
+    #[uses(sets)]
+    proof fn sets_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures sets(a, i, n) == sets(b, i, n),
+    {
+        value_same(a, b, i, n);
+        value_in(a, i, n);
+        first_same(a, b, i, n, 61);
+        first_in(a, i, n, 61);
+        front_same(a, b, i, first(a, i, n, 61));
+        front_in(a, i, first(a, i, n, 61));
+        back_same(a, b, front(a, i, first(a, i, n, 61)), first(a, i, n, 61));
+        back_in(a, front(a, i, first(a, i, n, 61)), first(a, i, n, 61));
+        kind_same(a, b, front(a, i, first(a, i, n, 61)), back(a, front(a, i, first(a, i, n, 61)), first(a, i, n, 61)), first(a, i, n, 61) == n, value_from(a, i, n), value_to(a, i, n));
+    }
+
+    #[uses(is_site, more)]
+    proof fn site_kept(o: Option<SameSite>, a: &[u8], b: &[u8], s: usize)
+        requires more(a, b), s <= a.len(), is_site(o, a, s),
+        ensures is_site(o, b, s),
+    {
+        spot_same(a, b, s);
+        word_same(a, b, value_from(a, s, ends(a, s)), value_to(a, s, ends(a, s)), b"strict");
+        word_same(a, b, value_from(a, s, ends(a, s)), value_to(a, s, ends(a, s)), b"lax");
+        word_same(a, b, value_from(a, s, ends(a, s)), value_to(a, s, ends(a, s)), b"none");
+    }
+
+    #[uses(site_word)]
+    proof fn site_moved(t: &[u8], i: usize, n: usize, w: &[u8])
+        requires is_part(w, t, i, n), i <= n, n <= t.len(),
+        ensures site_word(t, i, n) == site_word(w, 0, w.len()),
+    {
+        word_moved(t, i, n, w, b"strict");
+        word_moved(t, i, n, w, b"lax");
+        word_moved(t, i, n, w, b"none");
+    }
+
+    #[summary("How a word of SameSite is written")]
+    #[effects(alloc)]
+    #[uses(safe, small)]
+    fn site_name(k: SameSite) -> (r: Vec<u8>)
+        ensures clean(r.as_slice()), r.len() <= 6, match k { SameSite::Strict => word(r.as_slice(), 0, r.len(), b"strict"), SameSite::Lax => word(r.as_slice(), 0, r.len(), b"lax"), SameSite::None => word(r.as_slice(), 0, r.len(), b"none"), },
+    {
+        let mut o: Vec<u8> = Vec::new();
+        match k {
+            SameSite::Strict => o.extend_from_slice(b"Strict"),
+            SameSite::Lax => o.extend_from_slice(b"Lax"),
+            SameSite::None => o.extend_from_slice(b"None"),
+        }
+        o
+    }
+
+    #[uses(ends, is_site, word)]
+    proof fn site_once(a: Option<SameSite>, b: Option<SameSite>, t: &[u8], s: usize)
+        requires is_site(a, t, s), is_site(b, t, s),
+        ensures a == b,
+    {
+        if s <= t.len() {
+            first_in(t, s, t.len(), 59);
+            value_in(t, s, ends(t, s));
+        }
+    }
+
+    #[summary("Whether t[i..n] is a word that SameSite takes")]
+    spec fn site_word(t: &[u8], i: usize, n: usize) -> bool {
+        word(t, i, n, b"strict") || word(t, i, n, b"lax") || word(t, i, n, b"none")
+    }
+
+    #[uses(site_word)]
+    proof fn site_word_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures site_word(a, i, n) == site_word(b, i, n),
+    {
+        word_same(a, b, i, n, b"strict");
+        word_same(a, b, i, n, b"lax");
+        word_same(a, b, i, n, b"none");
+    }
+
+    #[summary("Whether the value of the attribute that begins at s is a word that SameSite takes")]
+    spec fn sited(t: &[u8], s: usize) -> bool {
+        site_word(t, value_from(t, s, ends(t, s)), value_to(t, s, ends(t, s)))
+    }
+
+    #[summary("One stage more: the cookie has no attribute m")]
+    #[uses(done, stage)]
+    proof fn skip(a: &[u8], i: usize, c: &Cookie, m: u8)
+        requires done(a, i, c, m), m < 8, seat(a, i, m) > a.len() ==> stands(a, i, c, m),
+        ensures done(a, i, c, m + 1),
+    {}
+
+    #[summary("The small letter of a capital one")]
+    spec fn small(b: u8) -> u8 {
+        if 65 <= b && b <= 90 {
+            b + 32
+        } else {
+            b
+        }
+    }
+
+    #[summary("The names of the attributes")]
+    #[uses(lettered, named, small, spells, word)]
+    proof fn spelled()
+        ensures spells(b"HttpOnly", 0), spells(b"SameSite", 1), spells(b"Partitioned", 2), spells(b"Secure", 3), spells(b"Path", 4), spells(b"Domain", 5), spells(b"Max-Age", 6), spells(b"Expires", 7),
+    {}
+
+    #[summary("w is a way to write the name of the attribute m")]
+    spec fn spells(w: &[u8], m: u8) -> bool {
+        lettered(w) && w.len() <= 11 && named(w, 0, w.len()) == m
+    }
+
+    #[summary("The value that begins at s is the same in the longer line")]
+    #[uses(more)]
+    proof fn spot_same(a: &[u8], b: &[u8], s: usize)
+        requires more(a, b), s <= a.len(),
+        ensures ends(a, s) == ends(b, s), value_from(a, s, ends(a, s)) == value_from(b, s, ends(b, s)), value_to(a, s, ends(a, s)) == value_to(b, s, ends(b, s)), s <= value_from(a, s, ends(a, s)), value_from(a, s, ends(a, s)) <= value_to(a, s, ends(a, s)), value_to(a, s, ends(a, s)) <= a.len(),
+    {
+        ends_same(a, b, s);
+        value_same(a, b, s, ends(a, s));
+        value_in(a, s, ends(a, s));
+    }
+
+    #[summary("The attribute k stands in the line when it is one of the first m, and else is not there yet")]
+    spec fn stage(t: &[u8], i: usize, c: &Cookie, k: u8, m: u8) -> bool {
+        if k < m {
+            stands(t, i, c, k)
+        } else {
+            seat(t, i, k) > t.len()
+        }
+    }
+
+    #[summary("The attribute k of c is what the ones from i on say")]
+    spec fn stands(t: &[u8], i: usize, c: &Cookie, k: u8) -> bool {
+        if k == 0 {
+            c.http_only == (seat(t, i, 0) <= t.len())
+        } else if k == 1 {
+            is_site(c.same_site, t, seat(t, i, 1))
+        } else if k == 2 {
+            c.partitioned == (seat(t, i, 2) <= t.len())
+        } else if k == 3 {
+            secured(c) == (seat(t, i, 3) <= t.len())
+        } else if k == 4 {
+            is_value(&c.path, t, seat(t, i, 4))
+        } else if k == 5 {
+            is_value(&c.domain, t, seat(t, i, 5))
+        } else if k == 6 {
+            is_age(c.max_age, t, seat(t, i, 6))
+        } else {
+            is_value(&c.expires, t, seat(t, i, 7))
+        }
+    }
+
+    #[summary("Whether t[i..n] begins with the small letters w, whatever the case")]
+    spec fn starts(t: &[u8], i: usize, n: usize, w: &[u8]) -> bool {
+        i + w.len() <= n && word(t, i, i + w.len(), w)
+    }
+
+    #[summary("One stage more: the attribute m is written at the end")]
+    #[uses(done, stage)]
+    proof fn step(a: &[u8], b: &[u8], i: usize, c: &Cookie, m: u8)
+        requires done(a, i, c, m), more(a, b), m < 8, b.len() <= a.len() + 300000000000000000, first(b, a.len() + 1, b.len(), 59) == b.len(), sets(b, a.len() + 1, b.len()) == m, stands(b, i, c, m),
+        ensures done(b, i, c, m + 1),
+    {
+        head_kept(a, b, i, c);
+        last_seat(b, a.len() + 1, m, 0);
+        if m != 0 {
+            kept(a, b, i, c, 0);
+        }
+        last_seat(b, a.len() + 1, m, 1);
+        if m != 1 {
+            kept(a, b, i, c, 1);
+        }
+        last_seat(b, a.len() + 1, m, 2);
+        if m != 2 {
+            kept(a, b, i, c, 2);
+        }
+        last_seat(b, a.len() + 1, m, 3);
+        if m != 3 {
+            kept(a, b, i, c, 3);
+        }
+        last_seat(b, a.len() + 1, m, 4);
+        if m != 4 {
+            kept(a, b, i, c, 4);
+        }
+        last_seat(b, a.len() + 1, m, 5);
+        if m != 5 {
+            kept(a, b, i, c, 5);
+        }
+        last_seat(b, a.len() + 1, m, 6);
+        if m != 6 {
+            kept(a, b, i, c, 6);
+        }
+        last_seat(b, a.len() + 1, m, 7);
+        if m != 7 {
+            kept(a, b, i, c, 7);
+        }
+    }
+
+    #[summary("The definition of `seat` at j for every k, said once")]
+    spec fn stepped(t: &[u8], j: usize, e: usize) -> bool {
+        forall|k: u8| k < 8 ==> #[trigger] seat(t, j, k) == (if seat(t, e + 1, k) <= t.len() { seat(t, e + 1, k) } else if sets(t, j, e) == k { j } else { t.len() + 1 })
+    }
+
+    #[uses(seat)]
+    proof fn steps(t: &[u8], j: usize, e: usize)
+        requires j <= e, e <= t.len(), e == first(t, j, t.len(), 59),
+        ensures stepped(t, j, e),
+    {}
+
+    #[summary("Whether an attribute of the name k takes the value t[v..n]; `bare` says that there is none")]
+    spec fn takes(t: &[u8], k: u8, bare: bool, v: usize, n: usize) -> bool {
+        k == 0 || k == 2 || k == 3 || !bare && (k == 1 ==> site_word(t, v, n)) && (k == 5 ==> v < n) && (k == 6 ==> seconds(t, v, n))
+    }
+
+    #[summary("What is written is read back: the cookie that the line of c says is c")]
+    #[uses(alike, done, dressed, headed, paired, says, stage, stands, writes)]
+    proof fn trip(t: &[u8], c: &Cookie, d: &Cookie)
+        requires writes(t, c), says(t, d),
+        ensures alike(c, d),
+    {
+        head_in(t);
+        value_in(t, 0, pair_end(t));
+        part_once(c.name.as_slice(), d.name.as_slice(), t, 0, name_to(t, 0, pair_end(t)));
+        part_once(c.value.as_slice(), d.value.as_slice(), t, value_from(t, 0, pair_end(t)), value_to(t, 0, pair_end(t)));
+        seat_in(t, pair_end(t) + 1, 1);
+        seat_in(t, pair_end(t) + 1, 4);
+        seat_in(t, pair_end(t) + 1, 5);
+        seat_in(t, pair_end(t) + 1, 6);
+        seat_in(t, pair_end(t) + 1, 7);
+        age_once(c.max_age, d.max_age, t, seat(t, pair_end(t) + 1, 6));
+        value_once(&c.path, &d.path, t, seat(t, pair_end(t) + 1, 4));
+        value_once(&c.domain, &d.domain, t, seat(t, pair_end(t) + 1, 5));
+        value_once(&c.expires, &d.expires, t, seat(t, pair_end(t) + 1, 7));
+        site_once(c.same_site, d.same_site, t, seat(t, pair_end(t) + 1, 1));
+    }
+
+    #[summary("Where the first piece from i on begins that is not all blanks, or the end of t when there is none; `;` stands between two pieces")]
+    spec fn turn(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i >= t.len() || ends(t, i) < i {
+            t.len()
+        } else if front(t, i, ends(t, i)) < ends(t, i) {
+            i
+        } else {
+            turn(t, ends(t, i) + 1)
+        }
+    }
+
+    #[summary("o is absent, or no date of HTTP")]
+    spec fn undated(o: &Option<Vec<u8>>) -> bool {
+        match o {
+            None => true,
+            Some(v) => !httpdate::date(v.as_slice(), httpdate::lead(v.as_slice(), 0), httpdate::trail(v.as_slice(), v.len(), httpdate::lead(v.as_slice(), 0))),
+        }
+    }
+
+    #[summary("Why t[i..e] is no name and value, if it is none")]
+    spec fn unpaired(t: &[u8], i: usize, e: usize, f: Fault) -> bool {
+        match f {
+            Fault::NoPair => equals_at(t, i, e) == e,
+            Fault::NoName => equals_at(t, i, e) < e && name_from(t, i, e) == name_to(t, i, e),
+            Fault::Disguised => equals_at(t, i, e) < e && disguised(t, i, e),
+        }
+    }
+
+    #[effects(pure)]
+    fn value_at(t: &[u8], s: usize) -> (r: Span)
+        requires s <= t.len(),
+        ensures r.from == value_from(t, s, ends(t, s)), r.to == value_to(t, s, ends(t, s)), r.from <= r.to, r.to <= t.len(),
+    {
+        let e: usize = find(t, s, t.len(), 59);
+        read_value(t, s, e)
+    }
+
+    #[summary("Where the value of the attribute t[i..e] begins")]
+    spec fn value_from(t: &[u8], i: usize, e: usize) -> usize {
+        if first(t, i, e, 61) < e {
+            front(t, first(t, i, e, 61) + 1, e)
+        } else {
+            e
+        }
+    }
+
+    #[summary("The value of an attribute stands in it")]
+    proof fn value_in(t: &[u8], i: usize, e: usize)
+        requires i <= e, e <= t.len(),
+        ensures i <= value_from(t, i, e), value_from(t, i, e) <= value_to(t, i, e), value_to(t, i, e) <= e,
+    {
+        first_in(t, i, e, 61);
+        if first(t, i, e, 61) < e {
+            front_in(t, first(t, i, e, 61) + 1, e);
+        }
+        back_in(t, value_from(t, i, e), e);
+    }
+
+    #[uses(grown, is_value, more)]
+    proof fn value_kept(o: &Option<Vec<u8>>, a: &[u8], b: &[u8], s: usize)
+        requires more(a, b), s <= a.len(), is_value(o, a, s),
+        ensures is_value(o, b, s),
+    {
+        spot_same(a, b, s);
+    }
+
+    #[uses(is_value, same_text)]
+    proof fn value_of_same(a: &Option<Vec<u8>>, b: &Option<Vec<u8>>, t: &[u8], s: usize)
+        requires same_text(a, b), is_value(b, t, s),
+        ensures is_value(a, t, s),
+    {}
+
+    #[uses(is_value, same_text)]
+    proof fn value_once(a: &Option<Vec<u8>>, b: &Option<Vec<u8>>, t: &[u8], s: usize)
+        requires is_value(a, t, s), is_value(b, t, s),
+        ensures same_text(a, b),
+    {}
+
+    proof fn value_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures value_from(a, i, n) == value_from(b, i, n), value_to(a, i, n) == value_to(b, i, n),
+    {
+        first_same(a, b, i, n, 61);
+        first_in(a, i, n, 61);
+        value_in(a, i, n);
+        if first(a, i, n, 61) < n {
+            front_same(a, b, first(a, i, n, 61) + 1, n);
+        }
+        back_same(a, b, value_from(a, i, n), n);
+    }
+
+    #[summary("Where the value of the attribute t[i..e] ends")]
+    spec fn value_to(t: &[u8], i: usize, e: usize) -> usize {
+        back(t, value_from(t, i, e), e)
+    }
+
+    #[summary("t[i..n] holds no b")]
+    spec fn without(t: &[u8], i: usize, n: usize, b: u8) -> bool {
+        forall|x: usize| i <= x && x < n ==> #[trigger] t[x] != b
+    }
+
+    #[summary("t[i..n] is the word w, whatever the case of its letters; w is in small letters")]
+    spec fn word(t: &[u8], i: usize, n: usize, w: &[u8]) -> bool {
+        n - i == w.len() && (forall|x: usize| x < w.len() ==> small(t[i + x]) == #[trigger] w[x])
+    }
+
+    #[summary("A word stands in t[i..n] when it is the text w that stands there")]
+    #[uses(holds, is_part)]
+    proof fn word_moved(t: &[u8], i: usize, n: usize, w: &[u8], u: &[u8])
+        requires is_part(w, t, i, n), i <= n, n <= t.len(),
+        ensures word(t, i, n, u) == word(w, 0, w.len(), u),
+    {
+        part_holds(w, t, i, n);
+    }
+
+    proof fn word_same(a: &[u8], b: &[u8], i: usize, n: usize, w: &[u8])
+        requires grown(a, b), i <= n, n <= a.len(),
+        ensures word(a, i, n, w) == word(b, i, n, w),
+    {}
+
+    #[summary("How many seconds the text t[i..n] says: none when it begins with `-`")]
+    spec fn worth(t: &[u8], i: usize, n: usize) -> u64 {
+        if i < n && t[i] == 45 {
+            0
+        } else {
+            number(t, i, n, 0)
+        }
+    }
+
+    #[uses(grown, worth)]
+    proof fn worth_same(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires grown(a, b), i <= n, n <= a.len(), seconds(a, i, n),
+        ensures worth(a, i, n) == worth(b, i, n),
+    {
+        if i < n && a[i] != 45 {
+            number_same(a, b, i, n, 0);
+        }
+    }
+
+    #[summary("c can be written so that it is read back: its name is not empty and holds no `=`, its texts are `clean`, a domain is not empty, and Max-Age is at most 9223372036854775807")]
+    spec fn writable(c: &Cookie) -> bool {
+        0 < c.name.len() && clean(c.name.as_slice()) && without(c.name.as_slice(), 0, c.name.len(), 61) && clean(c.value.as_slice()) && clean_or_none(&c.path) && clean_or_none(&c.domain) && filled(&c.domain) && clean_or_none(&c.expires) && (match c.max_age { None => true, Some(a) => a <= 9223372036854775807, })
+    }
+
+    #[summary("The Set-Cookie line of c, or nothing when no line is read back as c (Rust: `Cookie::to_string`)")]
+    #[effects(alloc)]
+    #[uses(done, headed, writable, writes)]
+    fn write(c: &Cookie) -> (r: Option<Vec<u8>>)
+        ensures match r { None => !writable(c), Some(t) => writable(c) && writes(t.as_slice(), c), },
+    {
+        if !can_write(c) {
+            return None;
+        }
+        let mut t: Vec<u8> = put_head(c);
+        let i: usize = t.len() + 1;
+        proof {
+            begun(t.as_slice(), c);
+            spelled();
+            fields(c);
+        }
+        put_flag(&mut t, i, c, 0, b"HttpOnly", c.http_only);
+        put_site(&mut t, i, c, b"SameSite");
+        put_flag(&mut t, i, c, 2, b"Partitioned", c.partitioned);
+        put_flag(&mut t, i, c, 3, b"Secure", is_secured(c));
+        put_text(&mut t, i, c, 4, b"Path", &c.path);
+        put_text(&mut t, i, c, 5, b"Domain", &c.domain);
+        put_age(&mut t, i, c, b"Max-Age");
+        put_text(&mut t, i, c, 7, b"Expires", &c.expires);
+        Some(t)
+    }
+
+    #[summary("t is the line of c: it begins with the name and the value, and each attribute stands in it as c has it")]
+    spec fn writes(t: &[u8], c: &Cookie) -> bool {
+        done(t, pair_end(t) + 1, c, 8)
+    }
+}
