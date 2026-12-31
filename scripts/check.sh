@@ -10,7 +10,10 @@
 #                  units use;
 #                  A function with no `ensures` is named, and ORIGIN.md says
 #                  why it has none;
-#   gotgan test    the test suites of package.json, run through their drivers.
+#   gotgan test    the test suites of package.json, run through their drivers;
+#   gotgan compat  with the edition on $BASE (default: origin/main), when it has another one: a version
+#                  that a package asking for the old one would take must be compatible with it.
+# A named package brings the packages that depend on it, which a change of it can break.
 # gotgan is $GOTGAN (default: `gotgan` on PATH) and the compiler $BMB (default:
 # `bmb` on PATH; gotgan reads it too). Exits non-zero if any command fails for
 # any package. The commands run one after another, never two proofs at once.
@@ -30,7 +33,17 @@ if ! command -v "$gotgan" > /dev/null 2>&1; then
 fi
 
 if [ $# -gt 0 ]; then
-    packages=("$@")
+    mapfile -t packages < <(python3 - "$root" "$@" <<'PY'
+import json, pathlib, sys
+
+root, named = pathlib.Path(sys.argv[1]) / 'packages', sys.argv[2:]
+uses = {f.parent.name: json.loads(f.read_text(encoding='utf-8')).get('deps', {}).get('packages', {}) for f in sorted(root.glob('*/package.json'))}
+for n in named:
+    named += [d for d in uses if n in uses[d] and d not in named]
+print('\n'.join(named))
+PY
+    )
+    [ ${#packages[@]} -ge $# ] || exit 2
 else
     packages=()
     for d in "$root"/packages/*/; do
@@ -96,6 +109,29 @@ summary() {
     python3 -c "$summary_py" "$1" "$2" "$3"
 }
 
+base=${BASE:-origin/main}
+old=$(mktemp -d)
+trap 'rm -rf "$old"' EXIT
+git -C "$root" archive "$base" packages 2> /dev/null | tar -x -C "$old" 2> /dev/null
+
+# A version that takes the place of the one on the base keeps its promises.
+edition() {
+    local name=$1 out
+    [ -d "$old/packages/$name" ] || return 0
+    [ "$(git -C "$root" rev-parse -q --verify "$base:packages/$name/src")" = "$(cd "$root" && git rev-parse -q --verify "HEAD:packages/$name/src")" ] \
+        && git -C "$root" diff --quiet HEAD -- "packages/$name" && return 0
+    out=$("$gotgan" compat "$old/packages/$name" "$root/packages/$name" | tail -1)
+    if ! printf '%s\n' "$out" | python3 -c '
+import json, sys
+
+r = json.loads(sys.stdin.read())
+fits = r["ok"] or not r["in_range"]
+print("{}: compat: {} to {}, in range {}, removed {}, weakened {}, undecided {}{}".format(r["package"], r["old"], r["new"], r["in_range"], r["removed"], r["weakened"], r["undecided"], "" if fits else ": raise the version"))
+sys.exit(not fits)'; then
+        return 1
+    fi
+}
+
 failed=0
 for name in "${packages[@]}"; do
     dir="$root/packages/$name"
@@ -111,6 +147,7 @@ for name in "${packages[@]}"; do
             ok=0
         fi
     done
+    edition "$name" || ok=0
     if [ $ok -eq 1 ]; then
         echo "$name: ok"
     else
