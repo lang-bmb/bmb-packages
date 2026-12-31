@@ -1,0 +1,8 @@
+# What the origin does not do: it gives no reason when one byte of it is not ASCII; here the place is given.
+p|HTTP/1.1 200 \xc3\x9cber\n\n|W 1 200 13 18 20
+p|HTTP/1.1 500 a\xff b \x0d\n\x0d\n|W 1 500 13 18 22
+# The size of a chunk has at least one digit (RFC 9112, section 7.1); the origin reads a line without one as 0,
+# which is the size that ends a body.
+c|\x0d\n|ChunkSize
+c|;a=b\x0d\n|ChunkSize
+c| \x0d\n|ChunkSize

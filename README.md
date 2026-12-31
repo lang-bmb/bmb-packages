@@ -26,6 +26,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`csv`](packages/csv) | the Rust crate `csv-core` 0.1.13 | tables as comma-separated text (RFC 4180): reading any text, and writing proved to be read back as the same table |
 | [`humantime`](packages/humantime) | the Rust crate `humantime` 2.4.0 | moments as text (RFC 3339) and lengths of time (`2h 37min`): reading, and writing proved to be read back as the same |
 | [`uuid`](packages/uuid) | the Rust crate `uuid` 1.30.0 | universally unique identifiers (RFC 9562) as text: reading each of the four forms, and writing proved to be read back as the same |
+| [`httparse`](packages/httparse) | the Rust crate `httparse` 1.10.1 | the head of an HTTP/1 request or response, and the line before a chunk, read in place; "wrong" is proved to stay wrong whatever follows |
 | [`tar`](packages/tar) | the Rust crate `tar` 0.4.47 | the members of a tar archive in memory, with their GNU and pax long names, proved to be exactly what a specification of the format gives, and whether a name stays inside a directory; and writing files and directories into one, proved to be read back as what was put in |
 | [`glob`](packages/glob) | the Rust crate `glob` 0.3.3 | names matched against shell patterns with `*`, `**`, `?` and `[a-z]`, proved to answer what the pattern says |
 

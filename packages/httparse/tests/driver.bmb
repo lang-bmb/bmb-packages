@@ -1,0 +1,93 @@
+#[summary("Reads its input as the head of a request (q) or a response (p) with at most 8 headers, or as the line before a chunk (c). Writes where the parts stand, `Part`, or the fault")]
+mod driver {
+    #[effects(alloc)]
+    fn asked(out: &mut String, m: &[u8]) -> () {
+        match httparse::request(m, 8) {
+            httparse::Read::Whole(h) => { out.push('W'); say_span(out, &h.method); say_span(out, &h.target); say(out, h.minor as u64); say_headers(out, h.headers.as_slice(), h.end); },
+            httparse::Read::Part => { out.push_str("Part"); },
+            httparse::Read::Bad(f, at) => { say_fault(out, f); },
+        }
+    }
+
+    #[effects(alloc)]
+    fn chunk(out: &mut String, m: &[u8]) -> () {
+        match httparse::chunk_size(m) {
+            httparse::Read::Whole(c) => { out.push('W'); say(out, c.size); say(out, c.end as u64); },
+            httparse::Read::Part => { out.push_str("Part"); },
+            httparse::Read::Bad(f, at) => { say_fault(out, f); },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        if args.len() != 2 || args[1].len() != 1 {
+            std::process::exit(2);
+        }
+        let mode: u8 = args[1].as_bytes()[0];
+        let mut out: String = String::new();
+        if mode == b'q' {
+            asked(&mut out, s.as_slice());
+        } else if mode == b'p' {
+            replied(&mut out, s.as_slice());
+        } else if mode == b'c' {
+            chunk(&mut out, s.as_slice());
+        } else {
+            std::process::exit(2);
+        }
+        print_str(out.as_str());
+    }
+
+    #[effects(alloc)]
+    fn replied(out: &mut String, m: &[u8]) -> () {
+        match httparse::response(m, 8) {
+            httparse::Read::Whole(h) => { out.push('W'); say(out, h.minor as u64); say(out, h.code as u64); say_span(out, &h.reason); say_headers(out, h.headers.as_slice(), h.end); },
+            httparse::Read::Part => { out.push_str("Part"); },
+            httparse::Read::Bad(f, at) => { say_fault(out, f); },
+        }
+    }
+
+    #[effects(alloc)]
+    fn say(out: &mut String, n: u64) -> () {
+        out.push(' ');
+        std::num::push_u64(out, n);
+    }
+
+    #[effects(alloc)]
+    fn say_fault(out: &mut String, f: httparse::Fault) -> () {
+        match f {
+            httparse::Fault::ChunkSize => out.push_str("ChunkSize"),
+            httparse::Fault::FieldName => out.push_str("HeaderName"),
+            httparse::Fault::FieldValue => out.push_str("HeaderValue"),
+            httparse::Fault::NewLine => out.push_str("NewLine"),
+            httparse::Fault::Status => out.push_str("Status"),
+            httparse::Fault::Token => out.push_str("Token"),
+            httparse::Fault::TooMany => out.push_str("TooManyHeaders"),
+            httparse::Fault::Version => out.push_str("Version"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn say_headers(out: &mut String, v: &[httparse::Header], end: usize) -> () {
+        for i in 0..v.len() {
+            say_span(out, &v[i].name);
+            say_span(out, &v[i].value);
+        }
+        say(out, end as u64);
+    }
+
+    #[effects(alloc)]
+    fn say_span(out: &mut String, t: &httparse::Span) -> () {
+        if t.from < t.to {
+            say(out, t.from as u64);
+            say(out, t.to as u64);
+        } else {
+            out.push_str(" -");
+        }
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "httparse",
+  "version": "0.1.0",
+  "summary": "The head of an HTTP/1 request or response, and the line before a chunk, read in place: whole, cut short, or wrong whatever follows",
+  "licence": "MIT",
+  "units": ["httparse"],
+  "deps": { "std": ["bytes", "utf8"], "packages": {} },
+  "origin": {
+    "crate": "httparse",
+    "version": "1.10.1",
+    "repository": "https://github.com/seanmonstar/httparse",
+    "commit": "9f29e79f9832dbd0ae5220acb17c1866745bdecd",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

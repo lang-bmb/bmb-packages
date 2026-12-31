@@ -1,0 +1,1444 @@
+#[summary("The head of an HTTP/1 message (the Rust crate httparse): where the parts of its first line and of its header lines stand in the bytes, or that the bytes stop before the head does")]
+mod httparse {
+    #[summary("How many bytes a scan looks at at once")]
+    const BLOCK: usize = 16;
+    #[summary("What a byte may be part of, as a sum: 1 a token (RFC 9110 §5.6.2), 2 a request target, 4 a header value")]
+    const CLASSES: [u8; 256] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 7, 6, 7, 7, 7, 7, 7, 6, 6, 7, 7, 6, 7, 7, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 7, 6, 7, 0, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6];
+    #[summary("What stands before the last digit of a version")]
+    const LETTERS: [u8; 7] = [72, 84, 84, 80, 47, 49, 46];
+
+    #[summary("The line before a chunk of a body: how many bytes the chunk has, and `end` is where they start")]
+    struct Chunk { size: u64, end: usize }
+
+    #[summary("Why bytes are no head: what stood where the named part had to go on")]
+    enum Fault { ChunkSize, FieldName, FieldValue, NewLine, Status, Token, TooMany, Version }
+
+    #[summary("A header line: its name, and its value without the blanks around it")]
+    struct Header { name: Span, value: Span }
+
+    #[summary("Where a reader of the head stands before a byte. In `V0` to `V7` that many letters of `HTTP/1.` are read")]
+    enum Mode { Lead, LeadCr, Method, Opened, Target, V0, V1, V2, V3, V4, V5, V6, V7, Spaced, Code0, Code1, Code2, Code3, Reason, Ended, EndedCr, Field, Name, Gap, Value, ValueCr, LastCr, Done, Dead }
+
+    #[summary("What a header line gave")]
+    enum One { Line(Header, usize), Part, Bad(Fault, usize) }
+
+    #[summary("Where the reader of a chunk's line stands before a byte")]
+    enum Place { Start, Size, After, Extension, Cr, Done, Dead }
+
+    #[summary("What the bytes are: a whole head, the start of one, or none, whatever follows")]
+    enum Read<T> { Whole(T), Part, Bad(Fault, usize) }
+
+    #[summary("The head of a request: `HTTP/1.minor`, and `end` is where the body starts")]
+    struct Request { method: Span, target: Span, minor: u8, headers: Vec<Header>, end: usize }
+
+    #[summary("The head of a response: `HTTP/1.minor` stands at `start`, and `end` is where the body starts")]
+    struct Response { start: usize, minor: u8, code: u16, reason: Span, headers: Vec<Header>, end: usize }
+
+    #[summary("What the header lines gave: the headers and where the body starts")]
+    enum Rows { All(Vec<Header>, usize), Part, Bad(Fault, usize) }
+
+    #[summary("The bytes from `from` up to `to`")]
+    struct Span { from: usize, to: usize }
+
+    #[summary("How reading a part went: it ends at a position, the bytes stop inside it, or it is wrong before a position")]
+    enum Step { At(usize), Part, Bad(Fault, usize) }
+
+    #[summary("Where the headers start, after the line that ends at `a`")]
+    spec fn after(s: &[u8], a: usize) -> usize {
+        if s[a] == 10 {
+            a + 1
+        } else {
+            a + 2
+        }
+    }
+
+    proof fn agree(s: &[u8], t: &[u8], response: bool, j: usize)
+        requires std::bytes::prefix(s, t), j <= s.len(),
+        ensures mode(t, response, j) == mode(s, response, j),
+        decreases j,
+    {
+        if j > 0 {
+            agree(s, t, response, j - 1);
+        }
+    }
+
+    #[summary("Whether the 16 bytes from `i` on are all printed. It looks at each of them, so that the compiler can look at all at once")]
+    #[effects(pure)]
+    #[uses(printed)]
+    fn all_printed(s: &[u8], response: bool, i: usize) -> (r: bool)
+        requires i + 16 <= s.len(),
+        ensures r ==> prints(s, i, i + 16), r && mode(s, response, i) == Mode::Reason ==> stood(s, response, i, i + 16), r && mode(s, response, i) == Mode::Value ==> stood(s, response, i, i + 16),
+    {
+        let mut ok: bool = true;
+        for k in 0..BLOCK
+            invariant ok ==> prints(s, i, i + k), ok && mode(s, response, i) == Mode::Reason ==> stood(s, response, i, i + k), ok && mode(s, response, i) == Mode::Value ==> stood(s, response, i, i + k),
+        {
+            proof {
+                on(s, response, i + k);
+            }
+            let b: u8 = s[i + k];
+            if (b < 32 || b == 127) && b != 9 {
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    proof fn along(s: &[u8], j: usize)
+        requires j < s.len(),
+        ensures place(s, 0) == Place::Start, run(s, 0) == 0, place(s, j + 1) == moved(place(s, j), s[j], j), place(s, j + 1) != Place::Size ==> run(s, j + 1) == run(s, j), place(s, j + 1) == Place::Size ==> run(s, j + 1) == j + 1,
+    {}
+
+    #[summary("What the bytes are, for a reader of requests")]
+    spec fn answers(s: &[u8], r: Read<Request>, max: usize) -> bool {
+        match r {
+            Read::Whole(h) => is_request(s, &h) && h.headers.len() <= max && mode(s, false, h.end) == Mode::Done,
+            Read::Part => open(s, false),
+            Read::Bad(f, at) => dead(s, false, f, at) || garbled(s, f, at) || crowded(s, false, f, at, max),
+        }
+    }
+
+    #[summary("The fault of a byte that cannot follow where the reader stands")]
+    spec fn blame(m: Mode, response: bool) -> Fault {
+        if m == Mode::Lead {
+            if response {
+                Fault::Version
+            } else {
+                Fault::Token
+            }
+        } else if m == Mode::LeadCr || m == Mode::LastCr || m == Mode::Ended {
+            Fault::NewLine
+        } else if m == Mode::EndedCr {
+            if response {
+                Fault::Status
+            } else {
+                Fault::NewLine
+            }
+        } else if m == Mode::Method || m == Mode::Opened || m == Mode::Target {
+            Fault::Token
+        } else if m == Mode::Code0 || m == Mode::Code1 || m == Mode::Code2 || m == Mode::Code3 || m == Mode::Reason {
+            Fault::Status
+        } else if m == Mode::Field || m == Mode::Name {
+            Fault::FieldName
+        } else if m == Mode::Gap || m == Mode::Value || m == Mode::ValueCr {
+            Fault::FieldValue
+        } else {
+            Fault::Version
+        }
+    }
+
+    #[summary("The fault of a byte after a CR that ends no line")]
+    spec fn blame_cr(m: Mode, response: bool) -> Fault {
+        if m == Mode::Field {
+            Fault::NewLine
+        } else {
+            blame(m, response)
+        }
+    }
+
+    spec fn blank(b: u8) -> bool {
+        b == 32 || b == 9
+    }
+
+    spec fn blanks(s: &[u8], a: usize, b: usize) -> bool {
+        a <= b && b <= s.len() && (forall|k: usize| a <= k && k < b ==> blank(#[trigger] s[k]))
+    }
+
+    #[summary("A line ends at `a`, and the next one starts at `b`")]
+    spec fn breaks(s: &[u8], a: usize, b: usize) -> bool {
+        b <= s.len() && (b == a + 1 && s[a] == 10 || b == a + 2 && s[a] == 13 && s[a + 1] == 10)
+    }
+
+    #[summary("The end of a line, from where one may end")]
+    proof fn broken(s: &[u8], response: bool, a: usize, b: usize)
+        requires breaks(s, a, b), ending(mode(s, response, a)), mode(s, response, a) == Mode::Ended ==> !response, mode(s, response, a) == Mode::Code3 || mode(s, response, a) == Mode::Reason ==> response,
+        ensures mode(s, response, b) == started(mode(s, response, a)),
+    {
+        turns(mode(s, response, a), s[a], response);
+        on(s, response, a);
+        if b == a + 2 {
+            turns(mode(s, response, a), s[a + 1], response);
+            on(s, response, a + 1);
+        }
+    }
+
+    #[summary("The line before a chunk (RFC 9112 §7.1): the size in base 16, which has at least one digit and at most 16, and an extension that is passed over")]
+    #[effects(pure)]
+    #[uses(number)]
+    fn chunk_size(s: &[u8]) -> (r: Read<Chunk>)
+        ensures chunked(s, r),
+    {
+        let d: Chunk = past_digits(s);
+        let n: usize = d.end;
+        if n == 0 {
+            if s.len() == 0 {
+                proof {
+                    empty(s);
+                }
+                return Read::Part;
+            }
+            proof {
+                along(s, 0);
+            }
+            return Read::Bad(Fault::ChunkSize, 1);
+        }
+        let i: usize = past_gap(s, n);
+        if i >= s.len() {
+            return Read::Part;
+        }
+        proof {
+            along(s, i);
+        }
+        if s[i] == b';' {
+            let e: usize = past_extension(s, i + 1);
+            if e >= s.len() {
+                return Read::Part;
+            }
+            proof {
+                with_extension(s, n, i, e);
+            }
+            return ended(s, d.size, n, e);
+        }
+        if s[i] != b'\r' {
+            return Read::Bad(Fault::ChunkSize, i + 1);
+        }
+        proof {
+            plain(s, n, i);
+        }
+        ended(s, d.size, n, i)
+    }
+
+    #[summary("What the bytes are, for a reader of the line before a chunk")]
+    spec fn chunked(s: &[u8], r: Read<Chunk>) -> bool {
+        match r {
+            Read::Whole(c) => place(s, c.end) == Place::Done && is_chunk(s, c, run(s, c.end)),
+            Read::Part => place(s, s.len()) != Place::Done && place(s, s.len()) != Place::Dead,
+            Read::Bad(f, at) => f == Fault::ChunkSize && 0 < at && at <= s.len() && place(s, at - 1) != Place::Dead && place(s, at) == Place::Dead,
+        }
+    }
+
+    #[effects(pure)]
+    fn class(b: u8) -> (r: u8)
+        ensures token(b) == (r % 2 == 1), visible(b) == (r / 2 % 2 == 1), printed(b) == (r / 4 == 1),
+    {
+        CLASSES[b as usize]
+    }
+
+    #[summary("Three digits at `i` say `code`")]
+    spec fn code_at(s: &[u8], i: usize, code: u16) -> bool {
+        i + 3 <= s.len() && number(s[i]) && number(s[i + 1]) && number(s[i + 2]) && code == 100 * (s[i] - 48) + 10 * (s[i + 1] - 48) + (s[i + 2] - 48)
+    }
+
+    #[summary("How many header lines end in the first `j` bytes")]
+    spec fn count(s: &[u8], response: bool, j: usize) -> usize
+        decreases j,
+    {
+        if j == 0 {
+            0
+        } else {
+            count(s, response, j - 1) + counted(mode(s, response, j - 1), s[j - 1])
+        }
+    }
+
+    #[summary("1 where a byte ends a header line")]
+    spec fn counted(m: Mode, b: u8) -> usize {
+        if b == 10 && (m == Mode::Gap || m == Mode::Value || m == Mode::ValueCr) {
+            1
+        } else {
+            0
+        }
+    }
+
+    #[summary("Too many header lines: one more than `max` ends at `at`")]
+    spec fn crowded(s: &[u8], response: bool, f: Fault, at: usize, max: usize) -> bool {
+        f == Fault::TooMany && at <= s.len() && mode(s, response, at) == Mode::Field && count(s, response, at) == max + 1
+    }
+
+    #[summary("The byte before `at` is the first that no head can have there, and `f` is its fault")]
+    spec fn dead(s: &[u8], response: bool, f: Fault, at: usize) -> bool {
+        0 < at && at <= s.len() && mode(s, response, at - 1) != Mode::Dead && mode(s, response, at) == Mode::Dead && f == blame(mode(s, response, at - 1), response)
+    }
+
+    #[effects(pure)]
+    #[uses(number)]
+    fn digit(b: u8) -> (r: u8)
+        ensures r == worth(b),
+    {
+        if b >= b'0' && b <= b'9' {
+            b - b'0'
+        } else if b >= b'A' && b <= b'F' {
+            b - 55
+        } else if b >= b'a' && b <= b'f' {
+            b - 87
+        } else {
+            16
+        }
+    }
+
+    #[summary("The first `n` bytes are digits, 1 to 16 of them")]
+    spec fn digits(s: &[u8], n: usize) -> bool {
+        0 < n && n <= 16 && n <= s.len() && (forall|k: usize| k < n ==> worth(#[trigger] s[k]) < 16)
+    }
+
+    #[summary("Only empty lines stand before `i`")]
+    spec fn empties(s: &[u8], i: usize) -> bool {
+        forall|k: usize| k < i ==> #[trigger] s[k] == 10 || s[k] == 13 && s[k + 1] == 10
+    }
+
+    proof fn empty(s: &[u8])
+        ensures place(s, 0) == Place::Start,
+    {}
+
+    #[summary("The CR at `e` and the LF after it, which end the line of a chunk")]
+    #[effects(pure)]
+    #[uses(blank, is_chunk, number, worth)]
+    fn ended(s: &[u8], size: u64, n: usize, e: usize) -> (r: Read<Chunk>)
+        requires extended(s, n, e), digits(s, n), size == number_of(s, n), run(s, e) == n, place(s, e) == Place::Size || place(s, e) == Place::After || place(s, e) == Place::Extension,
+        ensures chunked(s, r),
+    {
+        proof {
+            along(s, e);
+        }
+        if e + 1 >= s.len() {
+            return Read::Part;
+        }
+        proof {
+            along(s, e + 1);
+        }
+        if s[e + 1] != b'\n' {
+            return Read::Bad(Fault::ChunkSize, e + 2);
+        }
+        Read::Whole(Chunk { size: size, end: e + 2 })
+    }
+
+    #[summary("Where the reader may stand at the end of a line")]
+    spec fn ending(m: Mode) -> bool {
+        m == Mode::Code3 || m == Mode::Reason || m == Mode::Ended || m == Mode::Field || m == Mode::Gap || m == Mode::Value
+    }
+
+    #[summary("What follows the `n` digits up to the CR at `e`: blanks, and then nothing or a semicolon and an extension without a CR")]
+    spec fn extended(s: &[u8], n: usize, e: usize) -> bool {
+        n <= e && e < s.len() && s[e] == 13 && unbroken(s, n, e) && (blanks(s, n, e) || (exists|m: usize| n <= m && m < e && #[trigger] s[m] == 59 && blanks(s, n, m)))
+    }
+
+    #[summary("The headers of a request whose first line ends at `a`, and the head they complete")]
+    #[effects(alloc)]
+    #[uses(after, is_request, rest)]
+    fn finished(s: &[u8], method: Span, target: Span, minor: u8, e: usize, max: usize) -> (r: Read<Request>)
+        requires breaks(s, target.to + 9, e), mode(s, false, e) == Mode::Field, count(s, false, e) == 0, empties(s, method.from), method.from < method.to, tokens(s, method.from, method.to), s[method.to] == 32, target.from == method.to + 1, target.from < target.to, visibles(s, target.from, target.to), std::utf8::valid(&s[target.from..target.to]), s[target.to] == 32, version_at(s, target.to + 1, minor),
+        ensures answers(s, r, max),
+    {
+        match past_headers(s, false, e, max) {
+            Rows::All(headers, end) => Read::Whole(Request { method: method, target: target, minor: minor, headers: headers, end: end }),
+            Rows::Part => Read::Part,
+            Rows::Bad(f, at) => Read::Bad(f, at),
+        }
+    }
+
+    #[summary("The target that ends before the space at `at - 1` is not UTF-8")]
+    spec fn garbled(s: &[u8], f: Fault, at: usize) -> bool {
+        f == Fault::Token && 0 < at && at <= s.len() && mode(s, false, at - 1) == Mode::Target && s[at - 1] == 32 && !std::utf8::valid(&s[opened(s, false, at - 1)..at - 1])
+    }
+
+    #[summary("Every byte from `i` up to `j` leaves a reader in `m` where it stands")]
+    spec fn holds(s: &[u8], response: bool, m: Mode, i: usize, j: usize) -> bool {
+        i <= j && j <= s.len() && (forall|k: usize| i <= k && k < j ==> next(m, #[trigger] s[k], response) == m)
+    }
+
+    #[summary("The line of a chunk stands in the first `c.end` bytes")]
+    spec fn is_chunk(s: &[u8], c: Chunk, n: usize) -> bool {
+        2 <= c.end && c.end <= s.len() && digits(s, n) && c.size == number_of(s, n) && extended(s, n, c.end - 2) && s[c.end - 1] == 10
+    }
+
+    #[effects(pure)]
+    fn is_printed(b: u8) -> (r: bool)
+        ensures r == printed(b),
+    {
+        class(b) / 4 == 1
+    }
+
+    #[summary("The head of a request stands in the first `h.end` bytes: its parts are where `h` says and nothing else stands there")]
+    spec fn is_request(s: &[u8], h: &Request) -> bool {
+        let t: Span = h.target;
+        empties(s, h.method.from) && h.method.from < h.method.to && tokens(s, h.method.from, h.method.to) && s[h.method.to] == 32 && t.from == h.method.to + 1 && t.from < t.to && visibles(s, t.from, t.to) && std::utf8::valid(&s[t.from..t.to]) && s[t.to] == 32 && version_at(s, t.to + 1, h.minor) && rest(s, h.headers.as_slice(), t.to + 9, h.end)
+    }
+
+    #[summary("The head of a response stands in the first `h.end` bytes: its parts are where `h` says and nothing else stands there")]
+    spec fn is_response(s: &[u8], h: &Response) -> bool {
+        let t: Span = h.reason;
+        empties(s, h.start) && version_at(s, h.start, h.minor) && s[h.start + 8] == 32 && code_at(s, h.start + 9, h.code) && t.from == reasoned(s, h.start + 12) && prints(s, t.from, t.to) && (t.from == h.start + 12 ==> t.to == t.from) && rest(s, h.headers.as_slice(), t.to, h.end)
+    }
+
+    #[effects(pure)]
+    fn is_token(b: u8) -> (r: bool)
+        ensures r == token(b),
+    {
+        class(b) % 2 == 1
+    }
+
+    #[effects(pure)]
+    fn is_visible(b: u8) -> (r: bool)
+        ensures r == visible(b),
+    {
+        class(b) / 2 % 2 == 1
+    }
+
+    #[summary("The headers with one more, the line from `at` up to `b`")]
+    #[effects(alloc)]
+    fn keep(s: &[u8], v: &mut Vec<Header>, h: Header, first: usize, at: usize, b: usize) -> ()
+        requires rows(s, v.as_slice(), first, at), line(s, h, at, b),
+        ensures rows(s, v.as_slice(), first, b), v.len() == old(v).len() + 1,
+    {
+        v.push(h);
+        proof {
+            rows_on(s, old(v).as_slice(), v.as_slice(), first, at, b);
+        }
+    }
+
+    #[summary("Empty lines leave the reader at the start, or between a CR and its LF")]
+    proof fn led(s: &[u8], response: bool, i: usize, j: usize)
+        requires empties(s, i), i < s.len(), j <= i,
+        ensures mode(s, response, j) == Mode::Lead || mode(s, response, j) == Mode::LeadCr && s[j] == 10,
+        decreases j,
+    {
+        if j > 0 {
+            led(s, response, i, j - 1);
+            on(s, response, j - 1);
+        }
+    }
+
+    #[summary("The letter `k` of `HTTP/1.`")]
+    spec fn letter(k: usize) -> u8 {
+        if k == 0 {
+            72
+        } else if k == 1 || k == 2 {
+            84
+        } else if k == 3 {
+            80
+        } else if k == 4 {
+            47
+        } else if k == 5 {
+            49
+        } else {
+            46
+        }
+    }
+
+    #[summary("The bytes from `a` up to `b` are the line of the header `h`: a token, a colon, the value between blanks, and the end of the line")]
+    spec fn line(s: &[u8], h: Header, a: usize, b: usize) -> bool {
+        h.name.from == a && a < h.name.to && h.name.to < b && tokens(s, a, h.name.to) && h.name.to < s.len() && s[h.name.to] == 58 && blanks(s, h.name.to + 1, h.value.from) && prints(s, h.value.from, h.value.to) && (h.value.from < h.value.to ==> !blank(s[h.value.from]) && !blank(s[h.value.to - 1])) && blanks(s, h.value.to, line_end(s, b)) && breaks(s, line_end(s, b), b)
+    }
+
+    #[summary("Where the line that ends before `b` ends")]
+    spec fn line_end(s: &[u8], b: usize) -> usize {
+        if 2 <= b && s[b - 2] == 13 {
+            b - 2
+        } else {
+            b - 1
+        }
+    }
+
+    #[summary("The parts that were read are a line")]
+    #[uses(line_end, printed)]
+    proof fn lined(s: &[u8], h: Header, a: usize, e: usize, b: usize)
+        requires h.name.from == a, a < h.name.to, tokens(s, a, h.name.to), h.name.to < s.len(), s[h.name.to] == 58, blanks(s, h.name.to + 1, h.value.from), prints(s, h.value.from, h.value.to), h.value.from < h.value.to ==> !blank(s[h.value.from]) && !blank(s[h.value.to - 1]), blanks(s, h.value.to, e), breaks(s, e, b),
+        ensures line(s, h, a, b),
+    {}
+
+    #[summary("A header line leads from the start of a line to the start of the next one")]
+    #[uses(blank, blanks, printed, prints, token, tokens)]
+    proof fn lines_on(s: &[u8], response: bool, h: Header, a: usize, b: usize)
+        requires line(s, h, a, b), mode(s, response, a) == Mode::Field,
+        ensures mode(s, response, b) == Mode::Field,
+    {
+        let n: usize = h.name.to;
+        let v: usize = h.value.from;
+        let t: usize = h.value.to;
+        let e: usize = line_end(s, b);
+        on(s, response, a);
+        runs(s, response, Mode::Name, a + 1, n);
+        on(s, response, n);
+        runs(s, response, Mode::Gap, n + 1, v);
+        if v < t {
+            on(s, response, v);
+            runs(s, response, Mode::Value, v + 1, t);
+            runs(s, response, Mode::Value, t, e);
+        } else {
+            runs(s, response, Mode::Gap, t, e);
+        }
+        broken(s, response, e, b);
+    }
+
+    #[summary("`w` is `v` and one header more")]
+    spec fn longer(v: &[Header], w: &[Header]) -> bool {
+        w.len() == v.len() + 1 && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k])
+    }
+
+    #[summary("Where the reader stands after the first `j` bytes")]
+    spec fn mode(s: &[u8], response: bool, j: usize) -> Mode
+        decreases j,
+    {
+        if j == 0 {
+            Mode::Lead
+        } else {
+            next(mode(s, response, j - 1), s[j - 1], response)
+        }
+    }
+
+    #[summary("The most that `j` digits say, up to 15")]
+    spec fn most(j: usize) -> u64 {
+        if j == 0 {
+            0
+        } else if j == 1 {
+            15
+        } else if j == 2 {
+            255
+        } else if j == 3 {
+            4095
+        } else if j == 4 {
+            65535
+        } else if j == 5 {
+            1048575
+        } else if j == 6 {
+            16777215
+        } else if j == 7 {
+            268435455
+        } else if j == 8 {
+            4294967295
+        } else if j == 9 {
+            68719476735
+        } else if j == 10 {
+            1099511627775
+        } else if j == 11 {
+            17592186044415
+        } else if j == 12 {
+            281474976710655
+        } else if j == 13 {
+            4503599627370495
+        } else if j == 14 {
+            72057594037927935
+        } else {
+            1152921504606846975
+        }
+    }
+
+    #[summary("Where the reader stands after byte `j`")]
+    spec fn moved(p: Place, b: u8, j: usize) -> Place {
+        match p {
+            Place::Start => if worth(b) < 16 { Place::Size } else { Place::Dead },
+            Place::Size => if worth(b) < 16 { if j < 16 { Place::Size } else { Place::Dead } } else if blank(b) { Place::After } else if b == 59 { Place::Extension } else if b == 13 { Place::Cr } else { Place::Dead },
+            Place::After => if blank(b) { Place::After } else if b == 59 { Place::Extension } else if b == 13 { Place::Cr } else { Place::Dead },
+            Place::Extension => if b == 13 { Place::Cr } else { Place::Extension },
+            Place::Cr => if b == 10 { Place::Done } else { Place::Dead },
+            Place::Done => Place::Done,
+            Place::Dead => Place::Dead,
+        }
+    }
+
+    #[summary("Where the reader stands after a byte")]
+    spec fn next(m: Mode, b: u8, response: bool) -> Mode {
+        match m {
+            Mode::Lead => if b == 13 { Mode::LeadCr } else if b == 10 { Mode::Lead } else if response { if b == 72 { Mode::V1 } else { Mode::Dead } } else if token(b) { Mode::Method } else { Mode::Dead },
+            Mode::LeadCr => if b == 10 { Mode::Lead } else { Mode::Dead },
+            Mode::Method => if b == 32 { Mode::Opened } else if token(b) { Mode::Method } else { Mode::Dead },
+            Mode::Opened => if visible(b) { Mode::Target } else { Mode::Dead },
+            Mode::Target => if b == 32 { Mode::V0 } else if visible(b) { Mode::Target } else { Mode::Dead },
+            Mode::V0 => if b == 72 { Mode::V1 } else { Mode::Dead },
+            Mode::V1 => if b == 84 { Mode::V2 } else { Mode::Dead },
+            Mode::V2 => if b == 84 { Mode::V3 } else { Mode::Dead },
+            Mode::V3 => if b == 80 { Mode::V4 } else { Mode::Dead },
+            Mode::V4 => if b == 47 { Mode::V5 } else { Mode::Dead },
+            Mode::V5 => if b == 49 { Mode::V6 } else { Mode::Dead },
+            Mode::V6 => if b == 46 { Mode::V7 } else { Mode::Dead },
+            Mode::V7 => if b == 48 || b == 49 { if response { Mode::Spaced } else { Mode::Ended } } else { Mode::Dead },
+            Mode::Spaced => if b == 32 { Mode::Code0 } else { Mode::Dead },
+            Mode::Code0 => if number(b) { Mode::Code1 } else { Mode::Dead },
+            Mode::Code1 => if number(b) { Mode::Code2 } else { Mode::Dead },
+            Mode::Code2 => if number(b) { Mode::Code3 } else { Mode::Dead },
+            Mode::Code3 => if b == 32 { Mode::Reason } else if b == 13 { Mode::EndedCr } else if b == 10 { Mode::Field } else { Mode::Dead },
+            Mode::Reason => if b == 13 { Mode::EndedCr } else if b == 10 { Mode::Field } else if printed(b) { Mode::Reason } else { Mode::Dead },
+            Mode::Ended => if b == 13 { Mode::EndedCr } else if b == 10 { Mode::Field } else { Mode::Dead },
+            Mode::EndedCr => if b == 10 { Mode::Field } else { Mode::Dead },
+            Mode::Field => if b == 13 { Mode::LastCr } else if b == 10 { Mode::Done } else if token(b) { Mode::Name } else { Mode::Dead },
+            Mode::Name => if b == 58 { Mode::Gap } else if token(b) { Mode::Name } else { Mode::Dead },
+            Mode::Gap => if blank(b) { Mode::Gap } else if b == 13 { Mode::ValueCr } else if b == 10 { Mode::Field } else if printed(b) { Mode::Value } else { Mode::Dead },
+            Mode::Value => if b == 13 { Mode::ValueCr } else if b == 10 { Mode::Field } else if printed(b) { Mode::Value } else { Mode::Dead },
+            Mode::ValueCr => if b == 10 { Mode::Field } else { Mode::Dead },
+            Mode::LastCr => if b == 10 { Mode::Done } else { Mode::Dead },
+            Mode::Done => Mode::Done,
+            Mode::Dead => Mode::Dead,
+        }
+    }
+
+    spec fn number(b: u8) -> bool {
+        48 <= b && b <= 57
+    }
+
+    #[summary("The number that the first `j` bytes say in base 16")]
+    spec fn number_of(s: &[u8], j: usize) -> u64
+        decreases j,
+    {
+        if j == 0 {
+            0
+        } else {
+            shifted(number_of(s, j - 1), worth(s[j - 1]))
+        }
+    }
+
+    #[summary("One byte more")]
+    proof fn on(s: &[u8], response: bool, i: usize)
+        requires i < s.len(),
+        ensures mode(s, response, i + 1) == next(mode(s, response, i), s[i], response), count(s, response, i + 1) == count(s, response, i) + counted(mode(s, response, i), s[i]),
+    {}
+
+    #[summary("The bytes may still go on to a whole head")]
+    spec fn open(s: &[u8], response: bool) -> bool {
+        mode(s, response, s.len()) != Mode::Done && mode(s, response, s.len()) != Mode::Dead
+    }
+
+    #[summary("Where the target that the reader is in at `j` starts")]
+    spec fn opened(s: &[u8], response: bool, j: usize) -> usize
+        decreases j,
+    {
+        if j == 0 || mode(s, response, j) != Mode::Target {
+            j
+        } else {
+            opened(s, response, j - 1)
+        }
+    }
+
+    #[effects(pure)]
+    fn past_blank(s: &[u8], response: bool, i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures blanks(s, i, r), r < s.len() ==> !blank(s[r]), mode(s, response, i) == Mode::Gap ==> stood(s, response, i, r),
+    {
+        let mut j: usize = i;
+        while j < s.len() && (s[j] == b' ' || s[j] == b'\t')
+            invariant i <= j, blanks(s, i, j), mode(s, response, i) == Mode::Gap ==> stood(s, response, i, j),
+            decreases s.len() - j,
+        {
+            proof {
+                on(s, response, j);
+            }
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The space and the three digits after the version")]
+    #[effects(pure)]
+    #[uses(blame, code_at, dead, open)]
+    fn past_code(s: &[u8], i: usize) -> (r: Step)
+        requires i <= s.len(), mode(s, true, i) == Mode::Spaced,
+        ensures went(s, true, r, Mode::Code3), match r { Step::At(j) => j == i + 4 && s[i] == 32 && number(s[i + 1]) && number(s[i + 2]) && number(s[i + 3]) && count(s, true, j) == count(s, true, i), Step::Part => true, Step::Bad(f, at) => true, },
+    {
+        if i >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, true, i);
+        }
+        if s[i] != b' ' {
+            return Step::Bad(Fault::Version, i + 1);
+        }
+        if i + 1 >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, true, i + 1);
+        }
+        if s[i + 1] < b'0' || s[i + 1] > b'9' {
+            return Step::Bad(Fault::Status, i + 2);
+        }
+        if i + 2 >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, true, i + 2);
+        }
+        if s[i + 2] < b'0' || s[i + 2] > b'9' {
+            return Step::Bad(Fault::Status, i + 3);
+        }
+        if i + 3 >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, true, i + 3);
+        }
+        if s[i + 3] < b'0' || s[i + 3] > b'9' {
+            return Step::Bad(Fault::Status, i + 4);
+        }
+        Step::At(i + 4)
+    }
+
+    #[summary("The digits at the start: how many, and the number they say")]
+    #[effects(pure)]
+    #[uses(shifted)]
+    fn past_digits(s: &[u8]) -> (r: Chunk)
+        ensures r.end < s.len() && worth(s[r.end]) < 16 ==> r.end == 16, r.size == number_of(s, r.end), r.end > 0 ==> digits(s, r.end) && place(s, r.end) == Place::Size && run(s, r.end) == r.end,
+    {
+        let mut size: u64 = 0;
+        let mut n: usize = 0;
+        while n < s.len() && n < 16 && digit(s[n]) < 16
+            invariant n <= s.len(), n <= 16, size == number_of(s, n), n <= 15 ==> size <= most(n), n > 0 ==> digits(s, n) && place(s, n) == Place::Size && run(s, n) == n,
+            decreases s.len() - n,
+        {
+            proof {
+                along(s, n);
+            }
+            size = 16 * size + digit(s[n]) as u64;
+            n = n + 1;
+        }
+        Chunk { size: size, end: n }
+    }
+
+    #[summary("The first byte after the empty lines at the start")]
+    #[effects(pure)]
+    #[uses(blame, dead, open, stood)]
+    fn past_empty(s: &[u8], response: bool) -> (r: Step)
+        ensures went(s, response, r, Mode::Lead), match r { Step::At(i) => i < s.len() && s[i] != 13 && s[i] != 10 && empties(s, i) && count(s, response, i) == 0, Step::Part => true, Step::Bad(f, at) => true, },
+    {
+        let mut i: usize = 0;
+        proof {
+            start(s, response);
+        }
+        while i < s.len()
+            invariant i <= s.len(), mode(s, response, i) == Mode::Lead, count(s, response, i) == 0, empties(s, i),
+            decreases s.len() - i,
+        {
+            proof {
+                on(s, response, i);
+            }
+            if s[i] == b'\n' {
+                i = i + 1;
+            } else if s[i] == b'\r' {
+                if i + 1 >= s.len() {
+                    return Step::Part;
+                }
+                proof {
+                    on(s, response, i + 1);
+                }
+                if s[i + 1] != b'\n' {
+                    return Step::Bad(Fault::NewLine, i + 2);
+                }
+                i = i + 2;
+            } else {
+                return Step::At(i);
+            }
+        }
+        Step::Part
+    }
+
+    #[summary("The end of an extension: the first CR from `i` on")]
+    #[effects(pure)]
+    fn past_extension(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(), place(s, i) == Place::Extension,
+        ensures unbroken(s, i, r), r < s.len() ==> s[r] == 13, place(s, r) == Place::Extension, run(s, r) == run(s, i),
+    {
+        let mut j: usize = i;
+        while j < s.len() && s[j] != b'\r'
+            invariant unbroken(s, i, j), place(s, j) == Place::Extension, run(s, j) == run(s, i),
+            decreases s.len() - j,
+        {
+            proof {
+                along(s, j);
+            }
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The end of the blanks after the `n` digits")]
+    #[effects(pure)]
+    #[uses(number, worth)]
+    fn past_gap(s: &[u8], n: usize) -> (r: usize)
+        requires n <= s.len(), place(s, n) == Place::Size, run(s, n) == n,
+        ensures blanks(s, n, r), run(s, r) == n, place(s, r) == Place::Size || place(s, r) == Place::After, r < s.len() ==> !blank(s[r]) && (r == n || place(s, r) == Place::After),
+    {
+        let mut i: usize = n;
+        while i < s.len() && (s[i] == b' ' || s[i] == b'\t')
+            invariant blanks(s, n, i), run(s, i) == n, place(s, i) == (if i == n { Place::Size } else { Place::After }),
+            decreases s.len() - i,
+        {
+            proof {
+                along(s, i);
+            }
+            i = i + 1;
+        }
+        i
+    }
+
+    #[summary("The header line at `i`")]
+    #[effects(pure)]
+    fn past_header(s: &[u8], response: bool, i: usize) -> (r: One)
+        requires i < s.len(), mode(s, response, i) == Mode::Field, token(s[i]),
+        ensures match r { One::Line(h, b) => b <= s.len() && mode(s, response, b) == Mode::Field && i < b && h.name.from == i && line(s, h, i, b) && count(s, response, b) == count(s, response, i) + 1, One::Part => open(s, response), One::Bad(f, at) => dead(s, response, f, at), },
+    {
+        proof {
+            on(s, response, i);
+        }
+        let n: usize = past_token(s, response, i + 1);
+        if n >= s.len() {
+            return One::Part;
+        }
+        proof {
+            on(s, response, n);
+        }
+        if s[n] != b':' {
+            return One::Bad(Fault::FieldName, n + 1);
+        }
+        let v: usize = past_blank(s, response, n + 1);
+        let mut e: usize = v;
+        let mut t: usize = v;
+        if v < s.len() && is_printed(s[v]) {
+            proof {
+                on(s, response, v);
+            }
+            e = past_printed(s, response, v + 1);
+            t = trimmed(s, v, e);
+        }
+        match past_line(s, response, e, Fault::FieldValue, Fault::FieldValue) {
+            Step::At(b) => { let h: Header = Header { name: Span { from: i, to: n }, value: Span { from: v, to: t } }; proof { lined(s, h, i, e, b); } One::Line(h, b) },
+            Step::Part => One::Part,
+            Step::Bad(f, at) => One::Bad(f, at),
+        }
+    }
+
+    #[summary("The header lines from `first` on and the empty line after them")]
+    #[effects(alloc)]
+    fn past_headers(s: &[u8], response: bool, first: usize, max: usize) -> (r: Rows)
+        requires first <= s.len(), mode(s, response, first) == Mode::Field, count(s, response, first) == 0,
+        ensures match r { Rows::All(v, end) => v.len() <= max && mode(s, response, end) == Mode::Done && breaks(s, line_end(s, end), end) && rows(s, v.as_slice(), first, line_end(s, end)), Rows::Part => open(s, response), Rows::Bad(f, at) => dead(s, response, f, at) || crowded(s, response, f, at, max), },
+    {
+        let mut v: Vec<Header> = Vec::with_capacity(if max < BLOCK { max } else { BLOCK });
+        let mut i: usize = first;
+        while i < s.len() && is_token(s[i])
+            invariant first <= i, i <= s.len(), mode(s, response, i) == Mode::Field, count(s, response, i) == v.len(), v.len() <= max, rows(s, v.as_slice(), first, i),
+            decreases s.len() - i,
+        {
+            match past_header(s, response, i) {
+                One::Line(h, b) => { if v.len() >= max { return Rows::Bad(Fault::TooMany, b); } keep(s, &mut v, h, first, i, b); i = b; },
+                One::Part => return Rows::Part,
+                One::Bad(f, at) => return Rows::Bad(f, at),
+            }
+        }
+        match past_line(s, response, i, Fault::FieldName, Fault::NewLine) {
+            Step::At(end) => Rows::All(v, end),
+            Step::Part => Rows::Part,
+            Step::Bad(f, at) => Rows::Bad(f, at),
+        }
+    }
+
+    #[summary("The end of the line at `i`; `other` is the fault of a byte that ends no line, `cr` that of one after a CR")]
+    #[effects(pure)]
+    #[uses(dead, open)]
+    fn past_line(s: &[u8], response: bool, i: usize, other: Fault, cr: Fault) -> (r: Step)
+        requires i <= s.len(), ending(mode(s, response, i)), other == blame(mode(s, response, i), response), cr == blame_cr(mode(s, response, i), response), i < s.len() && s[i] != 10 && s[i] != 13 ==> next(mode(s, response, i), s[i], response) == Mode::Dead, mode(s, response, i) == Mode::Ended ==> !response, mode(s, response, i) == Mode::Code3 || mode(s, response, i) == Mode::Reason ==> response,
+        ensures went(s, response, r, started(mode(s, response, i))), match r { Step::At(j) => breaks(s, i, j) && count(s, response, j) == count(s, response, i) + counted(mode(s, response, i), 10), Step::Part => true, Step::Bad(f, at) => true, },
+    {
+        proof {
+            turns(mode(s, response, i), 10, response);
+        }
+        if i >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, response, i);
+        }
+        if s[i] == b'\n' {
+            return Step::At(i + 1);
+        }
+        if s[i] != b'\r' {
+            return Step::Bad(other, i + 1);
+        }
+        if i + 1 >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, response, i + 1);
+            turns(mode(s, response, i), s[i + 1], response);
+        }
+        if s[i + 1] == b'\n' {
+            Step::At(i + 2)
+        } else {
+            Step::Bad(cr, i + 2)
+        }
+    }
+
+    #[summary("The method of a request")]
+    #[effects(pure)]
+    #[uses(blame, dead, open)]
+    fn past_method(s: &[u8], i: usize) -> (r: Step)
+        requires i < s.len(), mode(s, false, i) == Mode::Lead, s[i] != 13, s[i] != 10,
+        ensures went(s, false, r, Mode::Method), match r { Step::At(j) => i < j && j < s.len() && s[j] == 32 && tokens(s, i, j) && count(s, false, j) == count(s, false, i), Step::Part => true, Step::Bad(f, at) => true, },
+    {
+        proof {
+            on(s, false, i);
+        }
+        if !is_token(s[i]) {
+            return Step::Bad(Fault::Token, i + 1);
+        }
+        let j: usize = past_token(s, false, i + 1);
+        if j >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, false, j);
+        }
+        if s[j] == b' ' {
+            Step::At(j)
+        } else {
+            Step::Bad(Fault::Token, j + 1)
+        }
+    }
+
+    #[effects(pure)]
+    fn past_printed(s: &[u8], response: bool, i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures prints(s, i, r), r < s.len() ==> !printed(s[r]), mode(s, response, i) == Mode::Reason ==> stood(s, response, i, r), mode(s, response, i) == Mode::Value ==> stood(s, response, i, r),
+    {
+        let mut j: usize = i;
+        while s.len() - j >= 16 && all_printed(s, response, j)
+            invariant i <= j, prints(s, i, j), mode(s, response, i) == Mode::Reason ==> stood(s, response, i, j), mode(s, response, i) == Mode::Value ==> stood(s, response, i, j),
+            decreases s.len() - j,
+        {
+            j = j + 16;
+        }
+        while j < s.len() && is_printed(s[j])
+            invariant i <= j, prints(s, i, j), mode(s, response, i) == Mode::Reason ==> stood(s, response, i, j), mode(s, response, i) == Mode::Value ==> stood(s, response, i, j),
+            decreases s.len() - j,
+        {
+            proof {
+                on(s, response, j);
+            }
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The target of a request")]
+    #[effects(pure)]
+    #[uses(blame, dead, open, token)]
+    fn past_target(s: &[u8], i: usize) -> (r: Step)
+        requires i <= s.len(), mode(s, false, i) == Mode::Opened,
+        ensures went(s, false, r, Mode::Target), match r { Step::At(j) => i < j && j < s.len() && s[j] == 32 && visibles(s, i, j) && opened(s, false, j) == i && count(s, false, j) == count(s, false, i), Step::Part => true, Step::Bad(f, at) => true, },
+    {
+        if i >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, false, i);
+        }
+        if !is_visible(s[i]) {
+            return Step::Bad(Fault::Token, i + 1);
+        }
+        let j: usize = past_visible(s, false, i + 1);
+        if j >= s.len() {
+            return Step::Part;
+        }
+        proof {
+            on(s, false, j);
+        }
+        if s[j] == b' ' {
+            Step::At(j)
+        } else {
+            Step::Bad(Fault::Token, j + 1)
+        }
+    }
+
+    #[effects(pure)]
+    fn past_token(s: &[u8], response: bool, i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures tokens(s, i, r), r < s.len() ==> !token(s[r]), mode(s, response, i) == Mode::Method ==> stood(s, response, i, r), mode(s, response, i) == Mode::Name ==> stood(s, response, i, r),
+    {
+        let mut j: usize = i;
+        while j < s.len() && is_token(s[j])
+            invariant i <= j, tokens(s, i, j), mode(s, response, i) == Mode::Method ==> stood(s, response, i, j), mode(s, response, i) == Mode::Name ==> stood(s, response, i, j),
+            decreases s.len() - j,
+        {
+            proof {
+                on(s, response, j);
+            }
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The version, and where it stands")]
+    #[effects(pure)]
+    #[uses(dead, open)]
+    fn past_version(s: &[u8], response: bool, i: usize) -> (r: Step)
+        requires i <= s.len(), versioned(mode(s, response, i), response), response && i < s.len() ==> s[i] != 13 && s[i] != 10,
+        ensures went(s, response, r, if response { Mode::Spaced } else { Mode::Ended }), match r { Step::At(j) => j == i + 8 && version_at(s, i, s[i + 7] - 48) && count(s, response, j) == count(s, response, i), Step::Part => true, Step::Bad(f, at) => true, },
+    {
+        for k in 0..LETTERS.len()
+            invariant i + k <= s.len(), if k == 0 { versioned(mode(s, response, i), response) } else { mode(s, response, i + k) == spelled(k) }, forall|n: usize| n < k ==> #[trigger] s[i + n] == letter(n), count(s, response, i + k) == count(s, response, i),
+        {
+            if s.len() - i <= k {
+                return Step::Part;
+            }
+            proof {
+                on(s, response, i + k);
+                spells(mode(s, response, i + k), k, s[i + k], response);
+            }
+            if s[i + k] != LETTERS[k] {
+                return Step::Bad(Fault::Version, i + k + 1);
+            }
+        }
+        if s.len() - i <= 7 {
+            return Step::Part;
+        }
+        proof {
+            on(s, response, i + 7);
+        }
+        if s[i + 7] != b'0' && s[i + 7] != b'1' {
+            return Step::Bad(Fault::Version, i + 8);
+        }
+        Step::At(i + 8)
+    }
+
+    #[effects(pure)]
+    fn past_visible(s: &[u8], response: bool, i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures visibles(s, i, r), r < s.len() ==> !visible(s[r]), mode(s, response, i) == Mode::Target ==> stood(s, response, i, r) && opened(s, response, r) == opened(s, response, i),
+    {
+        let mut j: usize = i;
+        while j < s.len() && is_visible(s[j])
+            invariant i <= j, visibles(s, i, j), mode(s, response, i) == Mode::Target ==> stood(s, response, i, j) && opened(s, response, j) == opened(s, response, i),
+            decreases s.len() - j,
+        {
+            proof {
+                on(s, response, j);
+            }
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("Where the reader stands after the first `j` bytes")]
+    spec fn place(s: &[u8], j: usize) -> Place
+        decreases j,
+    {
+        if j == 0 {
+            Place::Start
+        } else {
+            moved(place(s, j - 1), s[j - 1], j - 1)
+        }
+    }
+
+    #[uses(blank, unbroken)]
+    proof fn plain(s: &[u8], n: usize, e: usize)
+        requires blanks(s, n, e), e < s.len(), s[e] == 13,
+        ensures extended(s, n, e),
+    {}
+
+    #[summary("A byte that a header value may hold")]
+    spec fn printed(b: u8) -> bool {
+        b == 9 || 32 <= b && b <= 126 || 128 <= b
+    }
+
+    spec fn prints(s: &[u8], a: usize, b: usize) -> bool {
+        a <= b && b <= s.len() && (forall|k: usize| a <= k && k < b ==> printed(#[trigger] s[k]))
+    }
+
+    #[summary("Where the reason of a response starts, after the code that ends at `i`: after a space, if one stands there")]
+    spec fn reasoned(s: &[u8], i: usize) -> usize {
+        if s[i] == 32 {
+            i + 1
+        } else {
+            i
+        }
+    }
+
+    #[summary("The headers of a response whose first line ends at `reason.to`, and the head they complete")]
+    #[effects(alloc)]
+    #[uses(after, is_response, rest)]
+    fn replied(s: &[u8], start: usize, minor: u8, code: u16, reason: Span, e: usize, max: usize) -> (r: Read<Response>)
+        requires reason.to < s.len(), breaks(s, reason.to, e), mode(s, true, e) == Mode::Field, count(s, true, e) == 0, empties(s, start), version_at(s, start, minor), s[start + 8] == 32, code_at(s, start + 9, code), reason.from == reasoned(s, start + 12), prints(s, reason.from, reason.to), reason.from == start + 12 ==> reason.to == reason.from,
+        ensures replies(s, r, max),
+    {
+        match past_headers(s, true, e, max) {
+            Rows::All(headers, end) => Read::Whole(Response { start: start, minor: minor, code: code, reason: reason, headers: headers, end: end }),
+            Rows::Part => Read::Part,
+            Rows::Bad(f, at) => Read::Bad(f, at),
+        }
+    }
+
+    #[summary("What the bytes are, for a reader of responses")]
+    spec fn replies(s: &[u8], r: Read<Response>, max: usize) -> bool {
+        match r {
+            Read::Whole(h) => is_response(s, &h) && h.headers.len() <= max && mode(s, true, h.end) == Mode::Done,
+            Read::Part => open(s, true),
+            Read::Bad(f, at) => dead(s, true, f, at) || crowded(s, true, f, at, max),
+        }
+    }
+
+    #[summary("The head of a request at the start of `s`, with at most `max` headers. `Part`: the bytes stop inside a head. `Bad`: they are none, whatever follows, and the first byte that shows it is the one before the position")]
+    #[effects(alloc)]
+    #[uses(garbled)]
+    fn request(s: &[u8], max: usize) -> (r: Read<Request>)
+        ensures answers(s, r, max),
+    {
+        let a: usize = match past_empty(s, false) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        let b: usize = match past_method(s, a) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        proof {
+            on(s, false, b);
+        }
+        let c: usize = match past_target(s, b + 1) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        proof {
+            on(s, false, c);
+        }
+        if !std::utf8::is_valid(&s[b + 1..c]) {
+            return Read::Bad(Fault::Token, c + 1);
+        }
+        let d: usize = match past_version(s, false, c + 1) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        let e: usize = match past_line(s, false, d, Fault::NewLine, Fault::NewLine) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        finished(s, Span { from: a, to: b }, Span { from: b + 1, to: c }, s[c + 8] - b'0', e, max)
+    }
+
+    #[summary("Every head of a request is read to its end: where `request` says `Bad` or `Part`, no parts would make the bytes a head")]
+    #[uses(token, tokens, visible, visibles)]
+    proof fn request_is_done(s: &[u8], h: &Request)
+        requires is_request(s, h),
+        ensures mode(s, false, h.end) == Mode::Done,
+    {
+        let a: usize = h.method.from;
+        let b: usize = h.method.to;
+        let c: usize = h.target.to;
+        led(s, false, a, a);
+        on(s, false, a);
+        runs(s, false, Mode::Method, a + 1, b);
+        on(s, false, b);
+        on(s, false, b + 1);
+        runs(s, false, Mode::Target, b + 2, c);
+        on(s, false, c);
+        version_leads(s, false, c + 1, 0, h.minor);
+        rest_leads(s, false, h.headers.as_slice(), c + 9, h.end);
+    }
+
+    #[summary("The head of a response at the start of `s`, with at most `max` headers. The answers are those of `request`")]
+    #[effects(alloc)]
+    fn response(s: &[u8], max: usize) -> (r: Read<Response>)
+        ensures replies(s, r, max),
+    {
+        let a: usize = match past_empty(s, true) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        let b: usize = match past_version(s, true, a) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        let c: usize = match past_code(s, b) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        let mut from: usize = c;
+        let mut to: usize = c;
+        if c < s.len() && s[c] == b' ' {
+            proof {
+                on(s, true, c);
+            }
+            from = c + 1;
+            to = past_printed(s, true, from);
+        }
+        let e: usize = match past_line(s, true, to, Fault::Status, Fault::Status) {
+            Step::At(j) => j,
+            Step::Part => return Read::Part,
+            Step::Bad(f, at) => return Read::Bad(f, at),
+        };
+        let code: u16 = 100 * (s[b + 1] - b'0') as u16 + 10 * (s[b + 2] - b'0') as u16 + (s[b + 3] - b'0') as u16;
+        replied(s, a, s[a + 7] - b'0', code, Span { from: from, to: to }, e, max)
+    }
+
+    #[summary("Every head of a response is read to its end")]
+    #[uses(code_at, number, printed, prints, reasoned)]
+    proof fn response_is_done(s: &[u8], h: &Response)
+        requires is_response(s, h),
+        ensures mode(s, true, h.end) == Mode::Done,
+    {
+        let a: usize = h.start;
+        version_letter(s, a, 0, h.minor);
+        led(s, true, a, a);
+        version_leads(s, true, a, 0, h.minor);
+        on(s, true, a + 8);
+        on(s, true, a + 9);
+        on(s, true, a + 10);
+        on(s, true, a + 11);
+        if s[a + 12] == 32 {
+            on(s, true, a + 12);
+            runs(s, true, Mode::Reason, a + 13, h.reason.to);
+        }
+        rest_leads(s, true, h.headers.as_slice(), h.reason.to, h.end);
+    }
+
+    #[summary("The headers `v` are the lines after the first one, which ends at `a`, and an empty line ends the head at `end`")]
+    spec fn rest(s: &[u8], v: &[Header], a: usize, end: usize) -> bool {
+        a < s.len() && 0 < end && breaks(s, a, after(s, a)) && rows(s, v, after(s, a), line_end(s, end)) && breaks(s, line_end(s, end), end)
+    }
+
+    proof fn rest_leads(s: &[u8], response: bool, v: &[Header], a: usize, end: usize)
+        requires rest(s, v, a, end), ending(mode(s, response, a)), mode(s, response, a) != Mode::Field, mode(s, response, a) == Mode::Ended ==> !response, mode(s, response, a) == Mode::Code3 || mode(s, response, a) == Mode::Reason ==> response,
+        ensures mode(s, response, end) == Mode::Done,
+    {
+        broken(s, response, a, after(s, a));
+        if v.len() > 0 {
+            rows_lead(s, response, v, after(s, a), line_end(s, end), 0);
+        }
+        broken(s, response, line_end(s, end), end);
+    }
+
+    #[summary("Header `k` is the line from its name up to the name of the next one, or up to `at` for the last")]
+    spec fn row(s: &[u8], v: &[Header], k: usize, at: usize) -> bool {
+        line(s, v[k], v[k].name.from, if k + 1 < v.len() { v[k + 1].name.from } else { at })
+    }
+
+    #[summary("The headers are the lines from `first` up to `at`, each where the one before it ends")]
+    spec fn rows(s: &[u8], v: &[Header], first: usize, at: usize) -> bool {
+        (if v.len() == 0 { at == first } else { v[0].name.from == first }) && (forall|k: usize| k < v.len() ==> #[trigger] row(s, v, k, at))
+    }
+
+    #[summary("The lines from header `k` on lead to `at`")]
+    proof fn rows_lead(s: &[u8], response: bool, v: &[Header], first: usize, at: usize, k: usize)
+        requires rows(s, v, first, at), k < v.len(), mode(s, response, v[k].name.from) == Mode::Field,
+        ensures mode(s, response, at) == Mode::Field,
+        decreases v.len() - k,
+    {
+        assert(row(s, v, k, at));
+        if k + 1 < v.len() {
+            lines_on(s, response, v[k], v[k].name.from, v[k + 1].name.from);
+            rows_lead(s, response, v, first, at, k + 1);
+        } else {
+            lines_on(s, response, v[k], v[k].name.from, at);
+        }
+    }
+
+    #[uses(row)]
+    proof fn rows_on(s: &[u8], v: &[Header], w: &[Header], first: usize, at: usize, b: usize)
+        requires rows(s, v, first, at), longer(v, w), w[v.len()].name.from == at, line(s, w[v.len()], at, b),
+        ensures rows(s, w, first, b),
+    {}
+
+    #[summary("How many of the first `j` bytes the reader takes for digits")]
+    spec fn run(s: &[u8], j: usize) -> usize
+        decreases j,
+    {
+        if j == 0 || place(s, j) == Place::Size {
+            j
+        } else {
+            run(s, j - 1)
+        }
+    }
+
+    proof fn runs(s: &[u8], response: bool, m: Mode, i: usize, j: usize)
+        requires holds(s, response, m, i, j), mode(s, response, i) == m,
+        ensures mode(s, response, j) == m,
+        decreases j - i,
+    {
+        if i < j {
+            on(s, response, i);
+            runs(s, response, m, i + 1, j);
+        }
+    }
+
+    #[summary("A reader that is done, or that met a byte that no head has there, stays so, whatever follows")]
+    #[uses(next)]
+    proof fn settled(s: &[u8], t: &[u8], response: bool, at: usize, j: usize)
+        requires std::bytes::prefix(s, t), at <= s.len(), at <= j, j <= t.len(), mode(s, response, at) == Mode::Dead || mode(s, response, at) == Mode::Done,
+        ensures mode(t, response, j) == mode(s, response, at),
+        decreases j - at,
+    {
+        if at < j {
+            settled(s, t, response, at, j - 1);
+        } else {
+            agree(s, t, response, at);
+        }
+    }
+
+    #[summary("A number with one more digit")]
+    spec fn shifted(n: u64, d: u64) -> u64 {
+        16 * n + d
+    }
+
+    #[summary("Where the reader stands after `k` letters of it")]
+    spec fn spelled(k: usize) -> Mode {
+        if k == 1 {
+            Mode::V1
+        } else if k == 2 {
+            Mode::V2
+        } else if k == 3 {
+            Mode::V3
+        } else if k == 4 {
+            Mode::V4
+        } else if k == 5 {
+            Mode::V5
+        } else if k == 6 {
+            Mode::V6
+        } else {
+            Mode::V7
+        }
+    }
+
+    proof fn spells(m: Mode, k: usize, b: u8, response: bool)
+        requires k < 7, if k == 0 { versioned(m, response) && (response ==> b != 13 && b != 10) } else { m == spelled(k) },
+        ensures m != Mode::Dead, m != Mode::Done, blame(m, response) == Fault::Version, next(m, b, response) == (if b == letter(k) { spelled(k + 1) } else { Mode::Dead }), counted(m, b) == 0,
+    {}
+
+    proof fn start(s: &[u8], response: bool)
+        ensures mode(s, response, 0) == Mode::Lead, count(s, response, 0) == 0,
+    {}
+
+    #[summary("Where the reader stands after the end of a line")]
+    spec fn started(m: Mode) -> Mode {
+        if m == Mode::Field {
+            Mode::Done
+        } else {
+            Mode::Field
+        }
+    }
+
+    #[summary("The reader stands at `j` where it stood at `i`, with no header line more")]
+    spec fn stood(s: &[u8], response: bool, i: usize, j: usize) -> bool {
+        mode(s, response, j) == mode(s, response, i) && count(s, response, j) == count(s, response, i)
+    }
+
+    #[summary("A byte of a token")]
+    spec fn token(b: u8) -> bool {
+        65 <= b && b <= 90 || 97 <= b && b <= 122 || 48 <= b && b <= 57 || b == 33 || 35 <= b && b <= 39 || b == 42 || b == 43 || b == 45 || b == 46 || 94 <= b && b <= 96 || b == 124 || b == 126
+    }
+
+    #[summary("The bytes from `a` up to `b` are a token")]
+    spec fn tokens(s: &[u8], a: usize, b: usize) -> bool {
+        a <= b && b <= s.len() && (forall|k: usize| a <= k && k < b ==> token(#[trigger] s[k]))
+    }
+
+    #[summary("Where the blanks before `e` start, after a byte at `v` that is none")]
+    #[effects(pure)]
+    fn trimmed(s: &[u8], v: usize, e: usize) -> (r: usize)
+        requires v < e, e <= s.len(), !blank(s[v]),
+        ensures v < r, r <= e, blanks(s, r, e), !blank(s[r - 1]),
+    {
+        let mut t: usize = e;
+        while s[t - 1] == b' ' || s[t - 1] == b'\t'
+            invariant v < t, t <= e, blanks(s, t, e),
+            decreases t,
+        {
+            t = t - 1;
+        }
+        t
+    }
+
+    #[summary("What the two bytes that may end a line do")]
+    #[uses(blank, number, printed, token)]
+    proof fn turns(m: Mode, b: u8, response: bool)
+        requires ending(m), m == Mode::Ended ==> !response, m == Mode::Code3 || m == Mode::Reason ==> response,
+        ensures m != Mode::Dead, m != Mode::Done, next(m, 10, response) == started(m), next(m, 13, response) != Mode::Dead, next(m, 13, response) != Mode::Done, blame(next(m, 13, response), response) == blame_cr(m, response), next(next(m, 13, response), b, response) == (if b == 10 { started(m) } else { Mode::Dead }), counted(m, 13) == 0, counted(next(m, 13, response), 10) == counted(m, 10),
+    {}
+
+    #[summary("No byte from `a` up to `b` is a CR")]
+    spec fn unbroken(s: &[u8], a: usize, b: usize) -> bool {
+        a <= b && b <= s.len() && (forall|k: usize| a <= k && k < b ==> #[trigger] s[k] != 13)
+    }
+
+    #[summary("`HTTP/1.minor` stands at `i`")]
+    spec fn version_at(s: &[u8], i: usize, minor: u8) -> bool {
+        i + 8 <= s.len() && minor <= 1 && s[i + 7] == 48 + minor && (forall|k: usize| k < 7 ==> #[trigger] s[i + k] == letter(k))
+    }
+
+    proof fn version_digit(s: &[u8], response: bool, i: usize, minor: u8)
+        requires version_at(s, i, minor), mode(s, response, i + 7) == Mode::V7,
+        ensures mode(s, response, i + 8) == (if response { Mode::Spaced } else { Mode::Ended }),
+    {
+        on(s, response, i + 7);
+    }
+
+    #[summary("The version leads past its last digit")]
+    proof fn version_leads(s: &[u8], response: bool, i: usize, k: usize, minor: u8)
+        requires version_at(s, i, minor), k <= 7, if k == 0 { versioned(mode(s, response, i), response) } else { mode(s, response, i + k) == spelled(k) },
+        ensures mode(s, response, i + 8) == (if response { Mode::Spaced } else { Mode::Ended }),
+        decreases 7 - k,
+    {
+        if k < 7 {
+            version_letter(s, i, k, minor);
+            on(s, response, i + k);
+            spells(mode(s, response, i + k), k, s[i + k], response);
+            version_leads(s, response, i, k + 1, minor);
+        } else {
+            version_digit(s, response, i, minor);
+        }
+    }
+
+    proof fn version_letter(s: &[u8], i: usize, k: usize, minor: u8)
+        requires version_at(s, i, minor), k < 7,
+        ensures i + 8 <= s.len(), s[i + k] == letter(k), s[i + k] != 13, s[i + k] != 10,
+    {}
+
+    #[summary("A version may start: after the target of a request, or at the start of a response")]
+    spec fn versioned(m: Mode, response: bool) -> bool {
+        if response {
+            m == Mode::Lead
+        } else {
+            m == Mode::V0
+        }
+    }
+
+    #[summary("A byte of a request target")]
+    spec fn visible(b: u8) -> bool {
+        33 <= b && b <= 126 || 128 <= b
+    }
+
+    spec fn visibles(s: &[u8], a: usize, b: usize) -> bool {
+        a <= b && b <= s.len() && (forall|k: usize| a <= k && k < b ==> visible(#[trigger] s[k]))
+    }
+
+    #[summary("What a step says of the bytes: the reader stands in `m` where it ends")]
+    spec fn went(s: &[u8], response: bool, r: Step, m: Mode) -> bool {
+        match r {
+            Step::At(i) => i <= s.len() && mode(s, response, i) == m,
+            Step::Part => open(s, response),
+            Step::Bad(f, at) => dead(s, response, f, at),
+        }
+    }
+
+    #[uses(blank)]
+    proof fn with_extension(s: &[u8], n: usize, m: usize, e: usize)
+        requires blanks(s, n, m), m < e, s[m] == 59, unbroken(s, m + 1, e), e < s.len(), s[e] == 13,
+        ensures extended(s, n, e),
+    {}
+
+    #[summary("What a byte is worth as a digit of base 16, 16 for one that is none")]
+    spec fn worth(b: u8) -> u8 {
+        if number(b) {
+            b - 48
+        } else if 65 <= b && b <= 70 {
+            b - 55
+        } else if 97 <= b && b <= 102 {
+            b - 87
+        } else {
+            16
+        }
+    }
+}
