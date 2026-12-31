@@ -59,3 +59,20 @@ c|GHTTP/1.1 200 OK\x0d\nContent-Length: 4\x0d\n\x0d\nabc\x1e|?\n
 w|204\nNo Content\nA=b\n\nabc|HTTP/1.1 204 No Content\x0d\nA: b\x0d\n\x0d\n
 w|103\n\nLink=a\n\n|HTTP/1.1 103 \x0d\nLink: a\x0d\n\x0d\n
 w|304\nX\nContent-Length=3\n\n|-
+q|GET\n/a?b=c\nHost=x\n\x1e|GET /a?b=c HTTP/1.1\x0d\nHost: x\x0d\n\x0d\n\x1e
+q|POST\n/\nhost=y\nA=b\n\nabc\x1e|POST / HTTP/1.1\x0d\nhost: y\x0d\nA: b\x0d\nContent-Length: 3\x0d\n\x0d\nabc\x1e
+q|POST\n/\nHost=\n\n\x1e|POST / HTTP/1.1\x0d\nHost: \x0d\nContent-Length: 0\x0d\n\x0d\n\x1e
+q|GET\n/\nA=b\n\x1e|-\x1e
+q|GET\n/\nHost=a\nhost=b\n\x1e|-\x1e
+q|G T\n/\nHost=a\n\x1e|-\x1e
+q|\n/\nHost=a\n\x1e|-\x1e
+q|GET\n\nHost=a\n\x1e|-\x1e
+q|GET\n/a b\nHost=a\n\x1e|-\x1e
+q|GET\n/\xc3\xa9\nHost=a\n\x1e|-\x1e
+q|GET\n/<\nHost=a\n\x1e|-\x1e
+q|GET\n/#a\nHost=a\n\x1e|-\x1e
+q|GET\n/\nHost=a\nX=a\x0db\n\x1e|-\x1e
+q|GET\n/\nHost=a\nContent-Length=3\n\x1e|-\x1e
+q|POST\n/\nHost=a\ntransfer-encoding=chunked\n\n0\x1e|-\x1e
+q|CONNECT\na:80\nHost=a:80\n\x1e|CONNECT a:80 HTTP/1.1\x0d\nHost: a:80\x0d\n\x0d\n\x1e
+q|OPTIONS\n*\nHost=a\n\x1e|OPTIONS * HTTP/1.1\x0d\nHost: a\x0d\n\x0d\n\x1e

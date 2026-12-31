@@ -1,6 +1,18 @@
 #[summary("Reads connections, each up to a byte 30, and writes the requests of each: the method, the target and the body")]
 mod driver {
     #[effects(pure)]
+    fn after(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures i <= r, r <= s.len(),
+    {
+        if i < s.len() {
+            i + 1
+        } else {
+            i
+        }
+    }
+
+    #[effects(pure)]
     fn blank(s: &[u8]) -> bool {
         for i in 0..s.len() {
             if s[i] != 10 && s[i] != 13 {
@@ -23,6 +35,41 @@ mod driver {
             }
             i = i + n;
         }
+    }
+
+    #[summary("Reads a name and a value for each field from `i` on, and gives where an empty line or the end stands")]
+    #[effects(alloc)]
+    fn fields(fs: &mut Vec<http1_write::Field>, s: &[u8], first: usize) -> (r: usize)
+        requires first <= s.len(),
+        ensures r <= s.len(),
+    {
+        let mut i: usize = first;
+        while i < s.len() && s[i] != 10
+            invariant i <= s.len(),
+            decreases s.len() - i,
+        {
+            let e: usize = line_end(s, i);
+            let mut c: usize = i;
+            while c < e && s[c] != 61
+                invariant i <= c, c <= e, e <= s.len(),
+                decreases e - c,
+            {
+                c = c + 1;
+            }
+            let mut name: Vec<u8> = Vec::new();
+            name.extend_from_slice(&s[i..c]);
+            let mut value: Vec<u8> = Vec::new();
+            if c < e {
+                value.extend_from_slice(&s[c + 1..e]);
+            }
+            fs.push(http1_write::Field { name: name, value: value });
+            i = if e < s.len() {
+                e + 1
+            } else {
+                e
+            };
+        }
+        i
     }
 
     #[effects(pure)]
@@ -53,18 +100,21 @@ mod driver {
             return;
         }
         let asker: bool = args.len() > 1 && args[1] == "c";
+        let writer: bool = args.len() > 1 && args[1] == "q";
         let mut out: Vec<u8> = Vec::new();
         let mut a: usize = 0;
         for i in 0..s.len()
             invariant a <= i,
         {
             if s[i] == 30 && a <= i {
-                if asker {
+                if writer {
+                    request(&mut out, &s[a..i]);
+                } else if asker {
                     reply(&mut out, &s[a..i]);
                 } else {
                     connection(&mut out, &s[a..i]);
                 }
-                out.push(10);
+                out.push(if writer { 30 } else { 10 });
                 a = i + 1;
             }
         }
@@ -143,6 +193,25 @@ mod driver {
         }
     }
 
+    #[summary("Writes the request that the lines ask for: the method, the target, a name and a value for each field; and, behind an empty line, the body. Without an empty line it has no body. `-` when it cannot be written")]
+    #[effects(alloc)]
+    fn request(out: &mut Vec<u8>, s: &[u8]) -> () {
+        let m: usize = line_end(s, 0);
+        let a: usize = after(s, m);
+        let b: usize = line_end(s, a);
+        let mut fs: Vec<http1_write::Field> = Vec::new();
+        let i: usize = fields(&mut fs, s, after(s, b));
+        let r: Option<http1_ask::Ask> = if i < s.len() {
+            http1_ask::send(&s[0..m], &s[a..b], fs.as_slice(), &s[i + 1..s.len()])
+        } else {
+            http1_ask::ask(&s[0..m], &s[a..b], fs.as_slice())
+        };
+        match r {
+            None => out.push(45),
+            Some(q) => out.extend_from_slice(q.bytes.as_slice()),
+        }
+    }
+
     #[summary("Writes the response that the lines ask for: the code, the reason, a name and a value for each field, an empty line, and the body; or `-` when it cannot be written")]
     #[effects(alloc, io)]
     fn respond(s: &[u8]) -> () {
@@ -151,48 +220,11 @@ mod driver {
             None => 0,
             Some(n) => if n < 65536 { n as u16 } else { 0 },
         };
-        let a: usize = if i < s.len() {
-            i + 1
-        } else {
-            i
-        };
+        let a: usize = after(s, i);
         let b: usize = line_end(s, a);
         let mut fs: Vec<http1_write::Field> = Vec::new();
-        i = if b < s.len() {
-            b + 1
-        } else {
-            b
-        };
-        while i < s.len() && s[i] != 10
-            invariant i <= s.len(),
-            decreases s.len() - i,
-        {
-            let e: usize = line_end(s, i);
-            let mut c: usize = i;
-            while c < e && s[c] != 61
-                invariant i <= c, c <= e, e <= s.len(),
-                decreases e - c,
-            {
-                c = c + 1;
-            }
-            let mut name: Vec<u8> = Vec::new();
-            name.extend_from_slice(&s[i..c]);
-            let mut value: Vec<u8> = Vec::new();
-            if c < e {
-                value.extend_from_slice(&s[c + 1..e]);
-            }
-            fs.push(http1_write::Field { name: name, value: value });
-            i = if e < s.len() {
-                e + 1
-            } else {
-                e
-            };
-        }
-        let d: usize = if i < s.len() {
-            i + 1
-        } else {
-            i
-        };
+        i = fields(&mut fs, s, after(s, b));
+        let d: usize = after(s, i);
         if code < 200 || code == 204 || code == 304 {
             match http1_write::bare(code, &s[a..b], fs.as_slice()) {
                 None => print_bytes(b"-"),

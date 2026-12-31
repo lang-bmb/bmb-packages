@@ -3,6 +3,11 @@ mod http1_ask {
     #[summary("A request as bytes, with the head that every reader finds in them")]
     struct Ask { bytes: Vec<u8>, head: httparse::Request }
 
+    #[summary("A letter of an address (RFC 3986, section 2) other than `#`, which is no part of a request")]
+    spec fn addresses(b: u8) -> bool {
+        b == 33 || 36 <= b && b <= 59 || b == 61 || 63 <= b && b <= 91 || b == 93 || b == 95 || 97 <= b && b <= 122 || b == 126
+    }
+
     #[summary("Writes a request without a body, and says nothing of its length, as a request with GET ought to; None when a part of it cannot be written so that it is read back, or there is not one field Host")]
     #[effects(alloc)]
     #[uses(can_ask, can_start, http1_write::fielded, is_head)]
@@ -72,7 +77,7 @@ mod http1_ask {
         httparse::text_same(&s[method.len() + 1..method.len() + 1 + target.len()], &t[method.len() + 1..method.len() + 1 + target.len()], 0);
     }
 
-    #[summary("The request can be written: the method is a token, the target has no blank and no control character, every field can stand in its line and says no length, and one of them is Host, without which a server answers 400 (RFC 9112, section 3.2)")]
+    #[summary("The request can be written: the method is a token, the target has letters of an address alone, every field can stand in its line and says no length, and one of them is Host, without which a server answers 400 (RFC 9112, section 3.2)")]
     spec fn can_ask(method: &[u8], target: &[u8], fs: &[http1_write::Field]) -> bool {
         can_start(method, target) && fs.len() <= 1000 && http1_write::can_all(fs, fs.len()) && hosts(fs, fs.len()) == 1
     }
@@ -81,18 +86,18 @@ mod http1_ask {
         http1_write::can_name(method) && method.len() <= 1048576 && can_target(target) && target.len() <= 1048576
     }
 
-    #[summary("The target can stand in the first line. A byte that is not ASCII is written with `%` (RFC 3986), by the caller")]
+    #[summary("The target can stand in the first line. What is no letter of an address the caller writes with `%`")]
     spec fn can_target(w: &[u8]) -> bool {
-        0 < w.len() && (forall|k: usize| k < w.len() ==> 33 <= #[trigger] w[k] && w[k] <= 126)
+        0 < w.len() && (forall|k: usize| k < w.len() ==> addresses(#[trigger] w[k]))
     }
 
-    #[uses(begun, gives_bare, http1_write::fielded, http1_write::text, is_head, starts, httparse::after, httparse::breaks, httparse::empties, httparse::is_request, httparse::line_end, httparse::rest)]
+    #[uses(begun, gives_bare, http1_write::fielded, http1_write::text, httparse::after, httparse::breaks, httparse::empties, httparse::is_request, httparse::line_end, httparse::rest, is_head, starts)]
     proof fn fielded_gives(a: &Ask, method: &[u8], target: &[u8], at: usize, fs: &[http1_write::Field])
         requires begun(a.bytes.as_slice(), method, target), http1_write::fielded(a.bytes.as_slice(), a.head.headers.as_slice(), method.len() + target.len() + 12, at, fs), a.bytes.len() == at + 2, a.bytes[at] == 13, a.bytes[at + 1] == 10, is_head(&a.head, method.len(), target.len(), at + 2),
         ensures gives_bare(a, method, target, fs),
     {}
 
-    #[uses(begun, gives, http1_write::finished, http1_write::lined, http1_write::text, is_head, starts, httparse::after, httparse::breaks, httparse::empties, httparse::is_request, httparse::line_end, httparse::rest)]
+    #[uses(begun, gives, http1_write::finished, http1_write::lined, http1_write::text, httparse::after, httparse::breaks, httparse::empties, httparse::is_request, httparse::line_end, httparse::rest, is_head, starts)]
     proof fn finished_gives(a: &Ask, method: &[u8], target: &[u8], at: usize, fs: &[http1_write::Field], body: &[u8])
         requires begun(a.bytes.as_slice(), method, target), http1_write::finished(a.bytes.as_slice(), a.head.headers.as_slice(), method.len() + target.len() + 12, at, fs, body), is_head(&a.head, method.len(), target.len(), at + 2),
         ensures gives(a, method, target, fs, body),
@@ -119,6 +124,14 @@ mod http1_ask {
         } else {
             hosts(fs, n - 1)
         }
+    }
+
+    #[effects(pure)]
+    #[uses(addresses)]
+    fn is_address(b: u8) -> (r: bool)
+        ensures r == addresses(b),
+    {
+        b == 33 || 36 <= b && b <= 59 || b == 61 || 63 <= b && b <= 91 || b == 93 || b == 95 || 97 <= b && b <= 122 || b == 126
     }
 
     #[effects(pure)]
@@ -158,9 +171,9 @@ mod http1_ask {
         ensures r == can_target(w),
     {
         for k in 0..w.len()
-            invariant forall|j: usize| j < k ==> 33 <= #[trigger] w[j] && w[j] <= 126,
+            invariant forall|j: usize| j < k ==> addresses(#[trigger] w[j]),
         {
-            if w[k] < 33 || w[k] > 126 {
+            if !is_address(w[k]) {
                 return false;
             }
         }
@@ -218,7 +231,7 @@ mod http1_ask {
         httparse::is_request(a.bytes.as_slice(), &a.head) && http1_write::text(a.bytes.as_slice(), a.head.method, method) && http1_write::text(a.bytes.as_slice(), a.head.target, target) && a.head.minor == 1
     }
 
-    #[uses(can_target, httparse::visible, httparse::visibles, std::bytes::copied, std::utf8::low, std::utf8::parses, std::utf8::valid, std::utf8::valid_upto)]
+    #[uses(addresses, can_target, httparse::visible, httparse::visibles, std::bytes::copied, std::utf8::low, std::utf8::parses, std::utf8::valid, std::utf8::valid_upto)]
     proof fn target_there(s: &[u8], a: usize, w: &[u8])
         requires can_target(w), std::bytes::copied(s, a, w, w.len()), a <= 1048577, a + w.len() <= s.len(),
         ensures httparse::visibles(s, a, a + w.len()), std::utf8::valid(&s[a..a + w.len()]),

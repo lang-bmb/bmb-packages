@@ -1,7 +1,7 @@
 {
   "name": "http1",
-  "version": "0.2.0",
-  "summary": "Messages of HTTP/1.1 read whole (RFC 9112), requests and responses: where the body ends, proved to be one place that no later byte changes, and whether the connection stays open; and responses written so that they are proved to be read back",
+  "version": "0.2.1",
+  "summary": "Messages of HTTP/1.1 read whole (RFC 9112), requests and responses: where the body ends, proved to be one place that no later byte changes, and whether the connection stays open; and both written so that they are proved to be read back",
   "licence": "MIT",
   "units": ["http1", "http1_ask", "http1_reply", "http1_write"],
   "deps": { "std": ["bytes", "num"], "packages": { "chunked_transfer": { "path": "../chunked_transfer", "version": "0.1.0" }, "httparse": { "path": "../httparse", "version": "0.3.1" } } },
