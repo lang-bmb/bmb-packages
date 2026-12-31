@@ -29,7 +29,7 @@ The settings are those the origin starts from.
 
 **Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 58 definitions, 771 obligations, total rlimit 60,455,857, the largest single query 928,259.
 
-**Wrong versions.** Of the 715 one-place changes `bmb mutate` makes, 443 give a wrong answer or end the program on the tests below, and the proof refuses every one. 16 are proved and give the same answers: they change when values are looked at sixteen bytes at a time, or how much room is taken for headers. The other 256 give the same answers on the tests and are refused; most change what the table says of a byte that no test has.
+**Wrong versions.** Of the 715 one-place changes `bmb mutate` makes, 443 give a wrong answer or end the program on the tests below, and the proof refuses every one. 16 are proved and give the same answers: they change when values are looked at sixteen bytes at a time, how much room is taken for headers, or from which of two tables of the same length the length is taken. The other 256 give the same answers on the tests and are refused; most change what the table says of a byte that no test has.
 
 ## What was changed, and why
 
