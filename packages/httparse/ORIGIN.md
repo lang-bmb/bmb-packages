@@ -14,6 +14,7 @@
 | `Request::parse` | `request` |
 | `Response::parse` | `response` |
 | `parse_chunk_size` | `chunk_size` |
+| `parse_headers` | `headers` |
 | `Status::Complete`, `Status::Partial`, `Err` | `Read::Whole`, `Read::Part`, `Read::Bad`, which also says after which byte the answer was settled |
 | `Header` and the slices of a `Request` | `Header` and `Span`: positions in the bytes that were read, so nothing is copied |
 
@@ -21,13 +22,13 @@ The settings are those the origin starts from.
 
 ## Contracts
 
-- `Whole`: the parts stand where the answer says and nothing else stands in the head (`is_request`, `is_response`, `is_chunk`). A name is a token, a value has no blanks around it and no control character but tabs, each header line starts where the one before it ends, and an empty line ends the head at `end`.
+- `Whole`: the parts stand where the answer says and nothing else stands in the head (`is_request`, `is_response`, `is_block`, `is_chunk`). A name is a token, a value has no blanks around it and no control character but tabs, each header line starts where the one before it ends, and an empty line ends the head at `end`.
 - `Part`: the bytes are the start of a head (`open`): no byte so far is one that a head cannot have there, and the head has not ended.
 - `Bad(fault, at)`: the byte before `at` is the first that no head can have there, and `fault` names the part it stands in (`dead`); or the target before it is not UTF-8 (`garbled`); or one header line more than `max` ends there (`crowded`).
-- `request_is_done` and `response_is_done`: bytes that hold a head are read to its end. So where the answer is `Bad` for a byte, or `Part`, there are no parts that would make the bytes a head.
+- `request_is_done`, `response_is_done` and `block_is_done`: bytes that hold a head are read to its end. So where the answer is `Bad` for a byte, or `Part`, there are no parts that would make the bytes a head.
 - `settled`: that stays so whatever bytes follow. A caller that gets `Bad` need not read on, and one that gets `Whole` gets the same head when more has come.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 58 definitions, 771 obligations, total rlimit 60,455,857, the largest single query 928,259.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 75 definitions, 901 obligations, total rlimit 59,158,469, the largest single query 700,743.
 
 **Wrong versions.** Of the 715 one-place changes `bmb mutate` makes, 443 give a wrong answer or end the program on the tests below, and the proof refuses every one. 16 are proved and give the same answers: they change when values are looked at sixteen bytes at a time, how much room is taken for headers, or from which of two tables of the same length the length is taken. The other 256 give the same answers on the tests and are refused; most change what the table says of a byte that no test has.
 
@@ -41,7 +42,7 @@ The settings are those the origin starts from.
 
 ## What was left out
 
-The settings that take what the standard does not allow (`ParserConfig`), `parse_headers` alone, and headers kept in memory of the caller.
+The settings that take what the standard does not allow (`ParserConfig`), and headers kept in memory of the caller.
 
 ## Speed
 

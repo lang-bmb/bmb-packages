@@ -2,7 +2,7 @@
 //! Two answers of the origin are left out, because this package answers otherwise: a reason that is not
 //! ASCII (the origin gives none), and a chunk's line without a digit (the origin says 0).
 mod texts;
-use httparse::{parse_chunk_size, Error, Header, Request, Response, Status, EMPTY_HEADER};
+use httparse::{parse_chunk_size, parse_headers, Error, Header, Request, Response, Status, EMPTY_HEADER};
 
 fn span(m: &[u8], t: &[u8]) -> String {
     if t.is_empty() {
@@ -65,6 +65,20 @@ fn chunk(m: &[u8]) -> Option<String> {
     })
 }
 
+fn headers(m: &[u8]) -> Option<String> {
+    let mut h = [EMPTY_HEADER; 8];
+    Some(match parse_headers(m, &mut h) {
+        Err(e) => fault(e),
+        Ok(Status::Partial) => "Part".into(),
+        Ok(Status::Complete((end, v))) => "W".to_string() + &ending(m, v, end),
+    })
+}
+
+/// What stands behind the first line.
+fn behind(m: &[u8]) -> &[u8] {
+    &m[m.iter().position(|c| *c == b'\n').map_or(0, |i| i + 1)..]
+}
+
 fn escaped(t: &[u8]) -> String {
     t.iter()
         .map(|&c| match c {
@@ -80,6 +94,7 @@ fn case(mode: char, m: &[u8]) {
     let said = match mode {
         'q' => request(m),
         'p' => response(m),
+        'h' => headers(m),
         _ => chunk(m),
     };
     if let Some(s) = said {
@@ -101,13 +116,15 @@ fn main() {
     for m in texts::HEADS {
         case('q', m);
         case('p', m);
+        case('h', behind(m));
     }
     for m in texts::CHUNKS {
         case('c', m);
     }
-    let whole: [(char, &[u8]); 3] = [
+    let whole: [(char, &[u8]); 4] = [
         ('q', b"\r\n\nGET /a?b HTTP/1.0\nA: b c \r\nd:\t\r\n\r\nxy"),
         ('p', b"\nHTTP/1.1 204 No Content\r\nA:b\nc: \t d\t\n\nxy"),
+        ('h', b"A: b c \r\nd:\t\r\nEf:g\n\r\nxy"),
         ('c', b"1aF \t;x=y\r\nxy"),
     ];
     // Cut short after every byte, and with every byte replaced by each of some others.
@@ -145,5 +162,8 @@ fn main() {
             t.splice(i..j, p.iter().copied());
         }
         case(if k % 2 == 0 { 'q' } else { 'p' }, &t);
+        if k % 4 == 0 {
+            case('h', behind(&t));
+        }
     }
 }

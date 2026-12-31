@@ -1,4 +1,4 @@
-#[summary("Reads its input as the head of a request (q) or a response (p) with at most 8 headers, or as the line before a chunk (c). Writes where the parts stand, `Part`, or the fault")]
+#[summary("Reads its input as the head of a request (q) or a response (p) or header lines alone (h) with at most 8 headers, or as the line before a chunk (c). Writes where the parts stand, `Part`, or the fault")]
 mod driver {
     #[effects(alloc)]
     fn asked(out: &mut String, m: &[u8]) -> () {
@@ -13,6 +13,15 @@ mod driver {
     fn chunk(out: &mut String, m: &[u8]) -> () {
         match httparse::chunk_size(m) {
             httparse::Read::Whole(c) => { out.push('W'); say(out, c.size); say(out, c.end as u64); },
+            httparse::Read::Part => { out.push_str("Part"); },
+            httparse::Read::Bad(f, at) => { say_fault(out, f); },
+        }
+    }
+
+    #[effects(alloc)]
+    fn listed(out: &mut String, m: &[u8]) -> () {
+        match httparse::headers(m, 8) {
+            httparse::Read::Whole(h) => { out.push('W'); say_headers(out, h.headers.as_slice(), h.end); },
             httparse::Read::Part => { out.push_str("Part"); },
             httparse::Read::Bad(f, at) => { say_fault(out, f); },
         }
@@ -35,6 +44,8 @@ mod driver {
             asked(&mut out, s.as_slice());
         } else if mode == b'p' {
             replied(&mut out, s.as_slice());
+        } else if mode == b'h' {
+            listed(&mut out, s.as_slice());
         } else if mode == b'c' {
             chunk(&mut out, s.as_slice());
         } else {

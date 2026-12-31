@@ -1,0 +1,15 @@
+# What the origin reads otherwise, as ORIGIN.md says.
+# A part without header lines: here it is a part without a name; the origin looks for the empty line further on, in the data.
+r|multipart/form-data; boundary=B\n--B\x0d\n\x0d\ndata\x0d\n--B--\x0d\n\x1e|[B] ---[data].\n
+# A bare LF ends a line too, as in a head of HTTP; the origin takes a CR and an LF as the end of the header lines only, and what stands before them is lost.
+r|multipart/form-data; boundary=B\n--B\x0d\nContent-Disposition: form-data; name="a"\n\nlost\x0d\n\x0d\ndata\x0d\n--B--\x0d\n\x1e|[B] [a]--[lost^M^J^M^Jdata].\n
+# The name of a file that says `; name=`: the origin takes `b` as the name of the field.
+r|multipart/form-data; boundary=B\n--B\x0d\nContent-Disposition: form-data; filename="x; name=b"; name="a"\x0d\n\x0d\ndata\x0d\n--B--\x0d\n\x1e|[B] [a][x; name=b]-[data].\n
+# A parameter whose name starts with the one looked for: the origin gives nothing.
+r|multipart/form-data; boundary=B\n--B\x0d\nContent-Disposition: form-data; name="a"; filename*=UTF-8''x; filename="y"\x0d\n\x0d\ndata\x0d\n--B--\x0d\n\x1e|[B] [a][y]-[data].\n
+# Names of parameters in letters of any case (RFC 9110, section 5.6.6).
+r|multipart/form-data; boundary=B\n--B\x0d\nContent-Disposition: form-data; Name="a"; FileName="y"\x0d\n\x0d\ndata\x0d\n--B--\x0d\n\x1e|[B] [a][y]-[data].\n
+# A name that is not UTF-8 is given as it is.
+r|multipart/form-data; boundary=B\n--B\x0d\nContent-Disposition: form-data; name="\xe9"\x0d\n\x0d\ndata\x0d\n--B--\x0d\n\x1e|[B] [\xe9]--[data].\n
+# A parameter starts after a semicolon only.
+r|multipart/form-data; boundary=B\n--B\x0d\nContent-Disposition: name="a"\x0d\n\x0d\ndata\x0d\n--B--\x0d\n\x1e|[B] ---[data].\n

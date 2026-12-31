@@ -1,0 +1,153 @@
+#[summary("Reads bodies of forms, each after a line with its media type and up to a byte 30, and writes the parts of each")]
+mod driver {
+    #[summary("Writes the parts of a form that can be written as a form of their own")]
+    #[effects(alloc)]
+    fn anew(out: &mut Vec<u8>, s: &[u8], b: &[u8]) -> ()
+        requires b.len() <= 1000,
+    {
+        let mut form: Vec<u8> = Vec::new();
+        let mut i: usize = match multer::open(s, b).next {
+            None => s.len() + 1,
+            Some(n) => n,
+        };
+        while i <= s.len()
+            decreases s.len() + 1 - i,
+        {
+            let n: usize = one(&mut form, s, b, i);
+            if n <= i {
+                break;
+            }
+            i = n;
+        }
+        if form.len() <= 1000000000 && b.len() <= 70 {
+            multer::finish(&mut form, b);
+        }
+        out.extend_from_slice(form.as_slice());
+    }
+
+    #[effects(alloc)]
+    fn body(out: &mut Vec<u8>, s: &[u8], b: &[u8]) -> ()
+        requires b.len() <= 1048576,
+    {
+        let mut i: usize = match multer::open(s, b).next {
+            None => { out.push(b'?'); return; },
+            Some(n) => n,
+        };
+        while i <= s.len()
+            decreases s.len() + 1 - i,
+        {
+            let at: usize = match multer::next(s, i) {
+                multer::Read::Whole(x) => match x { multer::Next::Last => { out.push(b'.'); return; }, multer::Next::One(p) => { part(out, s, &p); p.data }, },
+                multer::Read::Part => { out.push(b'?'); return; },
+                multer::Read::Bad(f) => { out.push(b'?'); return; },
+            };
+            let d: multer::Data = multer::data(s, b, at);
+            match d.next {
+                None => { out.push(b'?'); return; },
+                Some(n) => { out.push(b'['); put(out, &s[at..d.to]); out.push(b']'); if n <= i { return; } i = n; },
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn form(out: &mut Vec<u8>, s: &[u8], t: &[u8], b: mime::Span, again: bool) -> () {
+        if b.from <= b.to && b.to <= t.len() && b.to - b.from <= 1000 {
+            if again {
+                out.extend_from_slice(t);
+                out.push(10);
+                anew(out, s, &t[b.from..b.to]);
+                out.push(30);
+                return;
+            }
+            out.push(b'[');
+            put(out, &t[b.from..b.to]);
+            out.push(b']');
+            body(out, s, &t[b.from..b.to]);
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 && a <= i {
+                record(&mut out, &s[a..i], args.len() > 1 && args[1].len() == 1 && args[1].as_bytes()[0] == b'w');
+                a = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[summary("Writes the part whose boundary ends at `i`, and gives where the next one ends, or 0")]
+    #[effects(alloc)]
+    fn one(form: &mut Vec<u8>, s: &[u8], b: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(), b.len() <= 1000,
+    {
+        match multer::next(s, i) {
+            multer::Read::Whole(x) => match x { multer::Next::Last => 0, multer::Next::One(p) => { let d: multer::Data = multer::data(s, b, p.data); match d.next { None => 0, Some(n) => { match multer::name(s, &p) { None => {}, Some(name) => { let f: multer::Field = multer::Field { name: name, file: multer::file_name(s, &p), kind: multer::kind(s, &p) }; if form.len() <= 1000000000 && d.to - p.data <= 1000000000 { match multer::add(form, b, &f, &s[p.data..d.to]) { None => {}, Some(q) => {}, } } }, } n }, } }, },
+            multer::Read::Part => 0,
+            multer::Read::Bad(e) => 0,
+        }
+    }
+
+    #[effects(alloc)]
+    fn part(out: &mut Vec<u8>, s: &[u8], p: &multer::Part) -> ()
+        requires multer::held(s, p),
+    {
+        out.push(b' ');
+        told(out, &multer::name(s, p));
+        told(out, &multer::file_name(s, p));
+        match multer::kind(s, p) {
+            None => { out.push(b'-'); },
+            Some(m) => { out.push(b'['); put(out, m.text.as_slice()); out.push(b']'); },
+        }
+    }
+
+    #[effects(alloc)]
+    fn put(out: &mut Vec<u8>, t: &[u8]) -> () {
+        for k in 0..t.len() {
+            if t[k] == 13 {
+                out.extend_from_slice(b"^M");
+            } else if t[k] == 10 {
+                out.extend_from_slice(b"^J");
+            } else {
+                out.push(t[k]);
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn record(out: &mut Vec<u8>, s: &[u8], again: bool) -> () {
+        let mut e: usize = 0;
+        while e < s.len() && s[e] != 10
+            invariant e <= s.len(),
+            decreases s.len() - e,
+        {
+            e = e + 1;
+        }
+        match mime::parse(&s[0..e]) {
+            Ok(m) => match multer::boundary(&m) { None => { if !again { out.extend_from_slice(b"no boundary"); } }, Some(b) => form(out, &s[if e < s.len() { e + 1 } else { e }..s.len()], m.text.as_slice(), b, again), },
+            Err(f) => { if !again { out.extend_from_slice(b"no boundary"); } },
+        }
+        if !again {
+            out.push(10);
+        }
+    }
+
+    #[effects(alloc)]
+    fn told(out: &mut Vec<u8>, t: &Option<Vec<u8>>) -> () {
+        match t {
+            None => { out.push(b'-'); },
+            Some(v) => { out.push(b'['); put(out, v.as_slice()); out.push(b']'); },
+        }
+    }
+}

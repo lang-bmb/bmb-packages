@@ -1,0 +1,2422 @@
+#[summary("multer: forms with files, `multipart/form-data` (RFC 7578; RFC 2046, section 5.1), ported from the Rust crate multer 3.1.0")]
+mod multer {
+    #[summary("How many bytes are looked at together")]
+    const BLOCK: usize = 64;
+
+    #[summary("How far the data of a part reaches: up to `to`. After `next` stands what follows the boundary there; without it more bytes must come first, and those before `to` are data whatever they are")]
+    struct Data { to: usize, next: Option<usize> }
+
+    #[summary("Why bytes are no form: something else stands behind a boundary, or in the header lines of a part, whose places are counted from the first of them on")]
+    enum Fault { Boundary, Head(httparse::Fault, usize) }
+
+    #[summary("A part to be written: the name of its field, the name of a file if it holds one, and what kind of data it holds if it says so")]
+    struct Field { name: Vec<u8>, file: Option<Vec<u8>>, kind: Option<mime::Mime> }
+
+    #[summary("What stands behind a boundary: nothing more, or a part")]
+    enum Next { Last, One(Part) }
+
+    #[summary("A part: its header lines, whose places are counted from `head` on, and where its data starts")]
+    struct Part { head: usize, headers: Vec<httparse::Header>, data: usize }
+
+    #[summary("What the bytes are: all that was asked for, the start of it, or none of it, whatever follows")]
+    enum Read<T> { Whole(T), Part, Bad(Fault) }
+
+    #[summary("The bytes from `from` up to `to`")]
+    struct Span { from: usize, to: usize }
+
+    #[summary("Writes the field `f` with the data `d` behind what is there, and gives the part that it is, or nothing when it cannot be written (`can_give`). Behind the last one `finish` ends the form")]
+    #[effects(alloc)]
+    #[uses(can_give, given)]
+    fn add(out: &mut Vec<u8>, b: &[u8], f: &Field, d: &[u8]) -> (r: Option<Part>)
+        requires out.len() <= 1152921504606846900, d.len() <= 1152921504606846976,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), match r { None => !can_give(b, f, d) && out.len() == old(out).len(), Some(p) => given(out.as_slice(), b, &p, f, d) && p.head == old(out).len() + b.len() + 4 && out.len() == p.data + d.len() + 2, },
+    {
+        match &f.file {
+            None => add_kind(out, b, f, false, f.name.as_slice(), d),
+            Some(w) => add_kind(out, b, f, true, w.as_slice(), d),
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(first_words, laid, laid_file, std::bytes::kept)]
+    fn add_file(out: &mut Vec<u8>, h: usize, name: &[u8], f: &[u8]) -> ()
+        requires h <= 1152921504606847000, name.len() <= 1048576, f.len() <= 1048576, out.len() == shut(h + 17, name) + 1, laid(out.as_slice(), h, out.len(), name),
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), old(out).len() < out.len(), out.len() <= old(out).len() + 2097165, laid(out.as_slice(), h, out.len(), name), laid_file(out.as_slice(), shut(h + 17, name), out.len(), true, f),
+    {
+        proof {
+            width_grows(name, name.len());
+        }
+        lay_file(out, f);
+        proof {
+            masked_later(old(out).as_slice(), out.as_slice(), h + 17, name, name.len());
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(can_give_kind, given_kind)]
+    fn add_kind(out: &mut Vec<u8>, b: &[u8], f: &Field, has: bool, w: &[u8], d: &[u8]) -> (r: Option<Part>)
+        requires out.len() <= 1152921504606846900, d.len() <= 1152921504606846976,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), match r { None => !can_give_kind(b, f, w, d) && out.len() == old(out).len(), Some(p) => given_kind(out.as_slice(), b, &p, f, has, w, d) && p.head == old(out).len() + b.len() + 4 && out.len() == p.data + d.len() + 2, },
+    {
+        match &f.kind {
+            None => write_part(out, b, f.name.as_slice(), has, w, &w[0..0], d),
+            Some(m) => { if m.text.len() == 0 { return None; } write_part(out, b, f.name.as_slice(), has, w, m.text.as_slice(), d) },
+        }
+    }
+
+    #[summary("Behind the end of the line at `e` a boundary stands")]
+    spec fn after(t: &[u8], b: &[u8], e: usize) -> bool {
+        e + b.len() + 4 <= t.len() && newline(t, e) && fits(t, b, 2, e + 2)
+    }
+
+    #[uses(after, letter, newline, upto)]
+    proof fn after_upto(t: &[u8], b: &[u8], e: usize, m: usize)
+        requires after(t, b, e), m <= b.len() + 4,
+        ensures upto(t, b, e, m),
+        decreases m,
+    {
+        if 0 < m {
+            after_upto(t, b, e, m - 1);
+            if 2 <= m - 1 {
+                fit_at(t, b, 2, e + 2, m - 1);
+            }
+        }
+    }
+
+    #[summary("The boundary stands nowhere in the data")]
+    #[uses(barred, ended, free)]
+    proof fn all_barred(s: &[u8], b: &[u8], a: usize, d: &[u8], j: usize)
+        requires j <= d.len(), is_boundary(b), std::bytes::copied(s, a, d, d.len()), meets(d, b, 0, j) + b.len() + 4 > d.len(), ended(s, b, a, a + d.len()),
+        ensures barred(s, b, 0, a + j, a + d.len()),
+        decreases d.len() - j,
+    {
+        if j < d.len() {
+            if fits(d, b, 0, j) {
+                tail_barred(s, b, a, d, j);
+            } else {
+                inner_barred(s, b, a, d, j);
+            }
+            later_meets(d, b, j);
+            all_barred(s, b, a, d, j + 1);
+        }
+    }
+
+    #[summary("Where a part stands, every right answer is a part")]
+    #[uses(headed, held, is_one, is_part, lines, may, never, wrong)]
+    proof fn answered(s: &[u8], i: usize, p: &Part, r: Read<Next>)
+        requires i <= s.len(), is_part(s, i, p), turn(s, i, r),
+        ensures is_one(r),
+    {
+        past_in(s, i);
+        no_hyphen(s, i);
+        match r {
+            Read::Whole(x) => {},
+            Read::Part => { httparse::block_is_whole(&s[p.head..s.len()], p.headers.as_slice(), p.data - p.head, 32, httparse::Fault::Token, 0); },
+            Read::Bad(f) => match f { Fault::Boundary => {}, Fault::Head(g, at) => { no_fault(&s[p.head..s.len()], p.headers.as_slice(), p.data - p.head, g, s.len() + 1); }, },
+        }
+    }
+
+    #[summary("The first blank or semicolon from `i` on, or the end")]
+    spec fn bare(v: &[u8], i: usize) -> usize
+        decreases v.len() - i,
+    {
+        if i >= v.len() || blank(v[i]) || v[i] == 59 {
+            i
+        } else {
+            bare(v, i + 1)
+        }
+    }
+
+    proof fn bare_in(v: &[u8], i: usize)
+        requires i <= v.len(),
+        ensures i <= bare(v, i), bare(v, i) <= v.len(),
+        decreases v.len() - i,
+    {
+        if i < v.len() {
+            bare_in(v, i + 1);
+        }
+    }
+
+    #[summary("The letters from `n` on can stand nowhere from `i` up to `j`")]
+    spec fn barred(s: &[u8], b: &[u8], n: usize, i: usize, j: usize) -> bool {
+        forall|k: usize| i <= k && k < j ==> !#[trigger] fits(s, b, n, k)
+    }
+
+    #[summary("What a reader finds in the header lines of the part: the name, the name `f` of a file or none, and the media type `k` or none when it is empty")]
+    spec fn bears(s: &[u8], p: &Part, name: &[u8], has: bool, f: &[u8], k: &[u8]) -> bool {
+        disposed(s, header_of(s, p, b"content-disposition", p.headers.len()), name, has, f) && sorted(s, header_of(s, p, b"content-type", p.headers.len()), k)
+    }
+
+    #[summary("A space or a tab")]
+    spec fn blank(c: u8) -> bool {
+        c == 32 || c == 9
+    }
+
+    #[uses(httparse::breaks, httparse::is_block, httparse::line_end, lines)]
+    proof fn block_lines(s: &[u8], h: &httparse::Block)
+        requires httparse::is_block(s, h), h.headers.len() <= 32,
+        ensures lines(s, h.headers.as_slice(), h.end), 0 < h.end, h.end <= s.len(),
+    {}
+
+    #[summary("Where the boundary stands in the text of a media type, when that is `multipart/form-data` and has one")]
+    #[effects(pure)]
+    fn boundary(m: &mime::Mime) -> (r: Option<mime::Span>)
+        requires mime::sound(m),
+        ensures r == (if mime::names(m.text.as_slice(), mime::Span { from: 0, to: m.end }, b"multipart/form-data") { mime::value_of(m.text.as_slice(), m.fields.as_slice(), 0, b"boundary") } else { None }),
+    {
+        if mime::is(m, b"multipart/form-data") {
+            mime::param(m, b"boundary")
+        } else {
+            None
+        }
+    }
+
+    #[summary("Two hyphens and the boundary stand at `i`")]
+    #[uses(fits, letter, std::bytes::copied)]
+    proof fn bounded(s: &[u8], b: &[u8], i: usize)
+        requires i + 2 + b.len() <= s.len(), s[i] == 45, s[i + 1] == 45, std::bytes::copied(s, i + 2, b, b.len()),
+        ensures fits(s, b, 2, i),
+    {
+        assert(forall|j: usize| 4 <= j && j < b.len() + 4 ==> b[j - 4] == #[trigger] letter(b, j));
+    }
+
+    #[summary("The header `k` has the name, in letters of any case")]
+    spec fn called(s: &[u8], p: &Part, k: usize, name: &[u8]) -> bool {
+        p.headers[k].name.to - p.headers[k].name.from == name.len() && named(s, p.head + p.headers[k].name.from, name)
+    }
+
+    #[effects(pure)]
+    #[uses(blank, httparse::printed, httparse::prints, is_boundary)]
+    fn can_bound(b: &[u8]) -> (r: bool)
+        ensures r == is_boundary(b),
+    {
+        if b.len() == 0 || b.len() > 70 {
+            return false;
+        }
+        for k in 0..b.len()
+            invariant httparse::prints(b, 0, k),
+        {
+            if (b[k] < 32 || b[k] == 127) && b[k] != 9 {
+                return false;
+            }
+        }
+        b[b.len() - 1] != b' ' && b[b.len() - 1] != b'\t'
+    }
+
+    #[summary("Whether a field and its data can be written: a name of at most 1 MiB that has no control character and no backslash at its end, for the field and for the file, and data in which the boundary does not stand")]
+    spec fn can_give(b: &[u8], f: &Field, d: &[u8]) -> bool {
+        match f.file {
+            None => can_give_kind(b, f, f.name.as_slice(), d),
+            Some(w) => can_give_kind(b, f, w.as_slice(), d),
+        }
+    }
+
+    #[summary("The same with the name `w` of the file")]
+    spec fn can_give_kind(b: &[u8], f: &Field, w: &[u8], d: &[u8]) -> bool {
+        match f.kind {
+            None => fair(b, f.name.as_slice(), w, &w[0..0], d),
+            Some(m) => 0 < m.text.len() && fair(b, f.name.as_slice(), w, m.text.as_slice(), d),
+        }
+    }
+
+    #[effects(alloc)]
+    fn close_line(out: &mut Vec<u8>, h: usize, name: &[u8], has: bool, f: &[u8]) -> ()
+        requires h <= out.len(), out.len() <= 4611686018427387904, name.len() <= 1048576, f.len() <= 1048576, laid(out.as_slice(), h, out.len(), name), laid_file(out.as_slice(), shut(h + 17, name), out.len(), has, f),
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + 2, newline(out.as_slice(), old(out).len()), laid(out.as_slice(), h, old(out).len(), name), laid_file(out.as_slice(), shut(h + 17, name), old(out).len(), has, f),
+    {
+        let z: usize = out.len();
+        put_line(out);
+        proof {
+            laid_later(old(out).as_slice(), out.as_slice(), h, z, name, has, f);
+        }
+    }
+
+    #[summary("Where the end of a form was written, every right answer is that nothing more comes")]
+    #[uses(closes)]
+    proof fn closed(t: &[u8], b: &[u8], i: usize, r: Read<Next>)
+        requires closes(t, b, i), turn(t, i + b.len() + 2, r),
+        ensures is_last(r),
+    {
+        ended_so(t, i + b.len() + 2, r);
+    }
+
+    #[summary("The end of a form stands at `i`: the boundary between hyphens")]
+    spec fn closes(t: &[u8], b: &[u8], i: usize) -> bool {
+        i + b.len() + 6 <= t.len() && fits(t, b, 2, i) && t[i + b.len() + 2] == 45 && t[i + b.len() + 3] == 45
+    }
+
+    #[summary("The first quote from `i` on with no backslash before it, or the end")]
+    spec fn closing(v: &[u8], i: usize) -> usize
+        decreases v.len() - i,
+    {
+        if i >= v.len() || v[i] == 34 && v[i - 1] != 92 {
+            i
+        } else {
+            closing(v, i + 1)
+        }
+    }
+
+    proof fn closing_in(v: &[u8], i: usize)
+        requires i <= v.len(),
+        ensures i <= closing(v, i), closing(v, i) <= v.len(),
+        decreases v.len() - i,
+    {
+        if i < v.len() {
+            closing_in(v, i + 1);
+        }
+    }
+
+    #[uses(httparse::prints, std::bytes::copied)]
+    proof fn copied_prints(t: &[u8], a: usize, k: &[u8])
+        requires std::bytes::copied(t, a, k, k.len()), httparse::prints(k, 0, k.len()),
+        ensures httparse::prints(t, a, a + k.len()),
+    {
+        assert(forall|j: usize| a <= j && j < a + k.len() ==> #[trigger] t[j] == k[j - a]);
+    }
+
+    #[uses(std::bytes::copied, std::bytes::same, std::bytes::same_upto)]
+    proof fn cut_same(s: &[u8], a: usize, k: &[u8])
+        requires std::bytes::copied(s, a, k, k.len()),
+        ensures std::bytes::same(&s[a..a + k.len()], k),
+    {}
+
+    #[summary("How far the data that starts at `i` reaches")]
+    #[effects(pure)]
+    fn data(s: &[u8], b: &[u8], i: usize) -> (r: Data)
+        requires i <= s.len(), b.len() <= 1048576,
+        ensures r == reach(s, b, 0, i), inside(s, i, r),
+    {
+        seek(s, b, 0, i)
+    }
+
+    #[summary("The data that was written ends where the reader ends it")]
+    #[uses(ended, free, httparse::printed, httparse::prints, is_boundary, reach)]
+    proof fn data_back(s: &[u8], b: &[u8], a: usize, d: &[u8])
+        requires is_boundary(b), std::bytes::copied(s, a, d, d.len()), free(d, b), ended(s, b, a, a + d.len()),
+        ensures reach(s, b, 0, a) == Data { to: a + d.len(), next: Some(a + d.len() + b.len() + 4) },
+    {
+        meets_in(d, b, 0, 0);
+        all_barred(s, b, a, d, 0);
+        passed(s, b, 0, a, a + d.len());
+    }
+
+    #[summary("The header at `w` says the name and the name of the file")]
+    spec fn disposed(s: &[u8], w: Option<Span>, name: &[u8], has: bool, f: &[u8]) -> bool {
+        match w {
+            None => false,
+            Some(h) => h.from <= h.to && h.to <= s.len() && says_so(&s[h.from..h.to], b"name", name) && (if has { says_so(&s[h.from..h.to], b"filename", f) } else { param_of(&s[h.from..h.to], b"filename", 1) == None }),
+        }
+    }
+
+    #[summary("The disposition is a plain line")]
+    #[uses(blank, disposition_words, httparse::blank, httparse::plain_line, httparse::printed, httparse::prints, httparse::token, httparse::tokens, newline, written)]
+    proof fn disposition_plain(t: &[u8], h: usize, z: usize, n: usize, name: &[u8], has: bool, f: &[u8], k: &[u8])
+        requires written(t, h, z, n, name, has, f, k), writable(name), writable(f), name.len() <= 1048576, f.len() <= 1048576, h <= t.len(),
+        ensures httparse::plain_line(t, h, h + 19, z),
+    {
+        width_grows(name, name.len());
+        value_prints(t, h, z, name, has, f);
+        assert(httparse::tokens(t, h, h + 19));
+    }
+
+    #[summary("`Content-Disposition: ` stands at `h`")]
+    spec fn disposition_words(v: &[u8], h: usize) -> bool {
+        v[h] == 67 && v[h + 1] == 111 && v[h + 2] == 110 && v[h + 3] == 116 && v[h + 4] == 101 && v[h + 5] == 110 && v[h + 6] == 116 && v[h + 7] == 45 && v[h + 8] == 68 && v[h + 9] == 105 && v[h + 10] == 115 && v[h + 11] == 112 && v[h + 12] == 111 && v[h + 13] == 115 && v[h + 14] == 105 && v[h + 15] == 116 && v[h + 16] == 105 && v[h + 17] == 111 && v[h + 18] == 110 && v[h + 19] == 58 && v[h + 20] == 32
+    }
+
+    #[summary("How a line with a boundary stands behind the data that starts at `a` and ends at `e`")]
+    spec fn ended(s: &[u8], b: &[u8], a: usize, e: usize) -> bool {
+        a <= e && e + b.len() + 4 <= s.len() && fits(s, b, 0, e)
+    }
+
+    #[uses(after, ended, fits, upto)]
+    proof fn ended_after(t: &[u8], b: &[u8], a: usize, d: &[u8])
+        requires a + d.len() <= t.len(), after(t, b, a + d.len()),
+        ensures ended(t, b, a, a + d.len()),
+    {
+        after_upto(t, b, a + d.len(), b.len() + 4);
+    }
+
+    #[uses(is_last, may, wrong)]
+    proof fn ended_so(t: &[u8], i: usize, r: Read<Next>)
+        requires i + 2 <= t.len(), t[i] == 45, t[i + 1] == 45, turn(t, i, r),
+        ensures is_last(r),
+    {
+        if headed(t, i) {
+            no_hyphen(t, i);
+        }
+        assert(!headed(t, i));
+    }
+
+    #[summary("Where the `=` of the parameter `name` stands, if it starts at `p`")]
+    #[effects(pure)]
+    fn equal(v: &[u8], name: &[u8], p: usize) -> (r: Option<usize>)
+        requires 0 < p, p <= v.len(), v[p - 1] == 59, !quoted(v, p - 1),
+        ensures match r { None => !starts(v, name, p), Some(e) => starts(v, name, p) && e == equals(v, name, p) && e < v.len(), },
+    {
+        let a: usize = skip(v, p);
+        if !is_named(v, a, name) {
+            return None;
+        }
+        let e: usize = skip(v, a + name.len());
+        if e < v.len() && v[e] == b'=' {
+            Some(e)
+        } else {
+            None
+        }
+    }
+
+    #[summary("Where the `=` of the parameter that starts at `p` stands")]
+    spec fn equals(v: &[u8], name: &[u8], p: usize) -> usize {
+        past(v, past(v, p) + name.len())
+    }
+
+    #[uses(fails, httparse::crowded, httparse::dead)]
+    proof fn failed(s: &[u8], g: httparse::Fault, at: usize)
+        requires httparse::dead(s, httparse::Kind::Headers, g, at) || httparse::crowded(s, httparse::Kind::Headers, g, at, 32),
+        ensures fails(s, g, at), at <= s.len(),
+    {}
+
+    #[summary("The byte before `at` is the first that shows it, or the line that ends there is one too many")]
+    spec fn fails(s: &[u8], g: httparse::Fault, at: usize) -> bool {
+        at <= s.len() && (httparse::dead(s, httparse::Kind::Headers, g, at) || httparse::crowded(s, httparse::Kind::Headers, g, at, 32))
+    }
+
+    #[uses(fails, httparse::crowded, httparse::dead)]
+    proof fn fails_later(s: &[u8], t: &[u8], g: httparse::Fault, at: usize)
+        requires std::bytes::prefix(s, t), fails(s, g, at),
+        ensures fails(t, g, at),
+    {
+        if 0 < at {
+            httparse::agree(s, t, httparse::Kind::Headers, at - 1);
+        }
+        httparse::agree(s, t, httparse::Kind::Headers, at);
+        httparse::counts_agree(s, t, httparse::Kind::Headers, at);
+    }
+
+    #[summary("What can be written: a name and the name of a file that quotes can hold, and a media type that can stand in a header line")]
+    spec fn fair(b: &[u8], name: &[u8], w: &[u8], k: &[u8], d: &[u8]) -> bool {
+        is_boundary(b) && writable(name) && writable(w) && (0 < k.len() ==> valued(k)) && free(d, b) && name.len() <= 1048576 && w.len() <= 1048576 && k.len() <= 1048576
+    }
+
+    #[summary("The name of the file is read back, or that there is none")]
+    #[uses(laid, laid_file, width)]
+    proof fn file_found(v: &[u8], name: &[u8], key: &[u8], has: bool, f: &[u8])
+        requires laid(v, 0, v.len(), name), writable(name), name.len() <= 1048576, is_file(key), laid_file(v, shut(17, name), v.len(), has, f), writable(f), f.len() <= 1048576,
+        ensures has ==> param_of(v, key, 1) == Some(Span { from: shut(17, name) + 13, to: shut(shut(17, name) + 13, f) }), !has ==> param_of(v, key, 1) == None,
+    {
+        width_grows(name, name.len());
+        no_file_yet(v, name, key);
+        param_from(v, key, 1, shut(17, name) + 2);
+        if has {
+            file_there(v, shut(17, name), key, f);
+        }
+    }
+
+    #[summary("The name of the file whose bytes are the data of a part. It is what the sender says: it may hold directories")]
+    #[effects(alloc)]
+    fn file_name(s: &[u8], p: &Part) -> (r: Option<Vec<u8>>)
+        requires held(s, p),
+        ensures tells(s, p, b"filename", r),
+    {
+        told(s, p, b"filename")
+    }
+
+    #[uses(blank, equals, file_words, is_file, led, low, named, past, quoted, starts, width)]
+    proof fn file_there(v: &[u8], e: usize, key: &[u8], f: &[u8])
+        requires e + 14 <= v.len(), v[e] == 34, !quoted(v, e + 1), file_words(v, e + 1), is_file(key), masked(v, e + 13, f, f.len()), shut(e + 13, f) + 1 == v.len(), v[v.len() - 1] == 34, writable(f), f.len() <= 1048576,
+        ensures param_of(v, key, e + 2) == Some(Span { from: e + 13, to: shut(e + 13, f) }),
+    {
+        width_grows(f, f.len());
+        assert(!quoted(v, e + 2) && !quoted(v, e + 3) && !quoted(v, e + 4) && !quoted(v, e + 5));
+        assert(!quoted(v, e + 6) && !quoted(v, e + 7) && !quoted(v, e + 8) && !quoted(v, e + 9));
+        assert(!quoted(v, e + 10) && !quoted(v, e + 11) && !quoted(v, e + 12));
+        assert(led(v, e + 12));
+        assert(quoted(v, e + 13));
+        value_masked(v, e + 13, f);
+        assert(past(v, e + 2) == e + 3);
+        assert(named(v, e + 3, key));
+        assert(equals(v, key, e + 2) == e + 11);
+        assert(past(v, e + 12) == e + 12);
+        assert(starts(v, key, e + 2));
+    }
+
+    #[summary("`; filename=` and a quote stand at `h`")]
+    spec fn file_words(v: &[u8], h: usize) -> bool {
+        v[h] == 59 && v[h + 1] == 32 && v[h + 2] == 102 && v[h + 3] == 105 && v[h + 4] == 108 && v[h + 5] == 101 && v[h + 6] == 110 && v[h + 7] == 97 && v[h + 8] == 109 && v[h + 9] == 101 && v[h + 10] == 61 && v[h + 11] == 34
+    }
+
+    #[summary("Writes the data and the end of its line behind the header lines")]
+    #[effects(alloc)]
+    #[uses(newline, std::bytes::copied, std::bytes::kept)]
+    fn fill(out: &mut Vec<u8>, h: usize, z: usize, name: &[u8], has: bool, f: &[u8], k: &[u8], d: &[u8]) -> ()
+        requires out.len() <= 2305843009213693952, d.len() <= 1152921504606846976, h + 38 < z, z <= out.len(), written(out.as_slice(), h, z, out.len(), name, has, f, k), name.len() <= 1048576, f.len() <= 1048576,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + d.len() + 2, written(out.as_slice(), h, z, old(out).len(), name, has, f, k), std::bytes::copied(out.as_slice(), old(out).len(), d, d.len()), newline(out.as_slice(), old(out).len() + d.len()),
+    {
+        let n: usize = out.len();
+        out.extend_from_slice(d);
+        put_line(out);
+        proof {
+            written_later(old(out).as_slice(), out.as_slice(), h, z, n, name, has, f, k);
+        }
+    }
+
+    #[summary("Writes the end of a form")]
+    #[effects(alloc)]
+    #[uses(closes, fits, std::bytes::copied, std::bytes::kept)]
+    fn finish(out: &mut Vec<u8>, b: &[u8]) -> ()
+        requires out.len() <= 2305843009213693952, b.len() <= 70,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), closes(out.as_slice(), b, old(out).len()),
+    {
+        put_boundary(out, b);
+        out.push(b'-');
+        out.push(b'-');
+        out.push(b'\r');
+        out.push(b'\n');
+    }
+
+    #[summary("Where `c` stands for the first time from `i` on, or the end")]
+    #[effects(pure)]
+    #[uses(without)]
+    fn first(s: &[u8], c: u8, i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures i <= r, r <= s.len(), without(s, c, i, r), r < s.len() ==> s[r] == c,
+    {
+        let mut j: usize = i;
+        while j < s.len() && s[j] != c
+            invariant i <= j, j <= s.len(), without(s, c, i, j),
+            decreases s.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("Nothing stands in quotes before the first value")]
+    #[uses(blank, first_words, led, quoted)]
+    proof fn first_quoted(v: &[u8])
+        requires 17 <= v.len(), first_words(v, 0),
+        ensures !quoted(v, 9), quoted(v, 17),
+    {
+        assert(!quoted(v, 1) && !quoted(v, 2) && !quoted(v, 3) && !quoted(v, 4));
+        assert(!quoted(v, 5) && !quoted(v, 6) && !quoted(v, 7) && !quoted(v, 8));
+        assert(!quoted(v, 9) && !quoted(v, 10) && !quoted(v, 11) && !quoted(v, 12));
+        assert(!quoted(v, 13) && !quoted(v, 14) && !quoted(v, 15) && !quoted(v, 16));
+        assert(led(v, 16));
+    }
+
+    #[summary("The first header of a block that starts with a plain line, and that the block goes on behind it")]
+    #[uses(httparse::row, httparse::rows)]
+    proof fn first_row(t: &[u8], v: &[httparse::Header], at: usize, k: usize, a: usize, n: usize, z: usize)
+        requires httparse::rows(t, v, 0, at), k < v.len(), v[k].name.from == a, httparse::plain_line(t, a, n, z),
+        ensures v[k] == httparse::Header { name: httparse::Span { from: a, to: n }, value: httparse::Span { from: n + 2, to: z } }, if k + 1 < v.len() { v[k + 1].name.from == z + 2 } else { at == z + 2 },
+    {
+        assert(httparse::row(t, v, k, at));
+        if k + 1 < v.len() {
+            httparse::line_only(t, a, n, z, v[k], v[k + 1].name.from);
+        } else {
+            httparse::line_only(t, a, n, z, v[k], at);
+        }
+    }
+
+    #[summary("`form-data; name=` and a quote stand at `h`")]
+    spec fn first_words(v: &[u8], h: usize) -> bool {
+        v[h] == 102 && v[h + 1] == 111 && v[h + 2] == 114 && v[h + 3] == 109 && v[h + 4] == 45 && v[h + 5] == 100 && v[h + 6] == 97 && v[h + 7] == 116 && v[h + 8] == 97 && v[h + 9] == 59 && v[h + 10] == 32 && v[h + 11] == 110 && v[h + 12] == 97 && v[h + 13] == 109 && v[h + 14] == 101 && v[h + 15] == 61 && v[h + 16] == 34
+    }
+
+    #[uses(fits)]
+    proof fn fit_at(s: &[u8], b: &[u8], n: usize, i: usize, k: usize)
+        requires fits(s, b, n, i), n <= k, k < b.len() + 4, i + (k - n) < s.len(),
+        ensures s[i + (k - n)] == letter(b, k),
+    {}
+
+    #[summary("From `i` on nothing but the letters from `n` on stands, as far as the bytes go")]
+    spec fn fits(s: &[u8], b: &[u8], n: usize, i: usize) -> bool {
+        forall|k: usize| n <= k && k < b.len() + 4 && i + (k - n) < s.len() ==> s[i + (k - n)] == #[trigger] letter(b, k)
+    }
+
+    #[uses(fits, std::bytes::prefix)]
+    proof fn fits_less(s: &[u8], t: &[u8], b: &[u8], n: usize, i: usize)
+        requires std::bytes::prefix(s, t), fits(t, b, n, i),
+        ensures fits(s, b, n, i),
+    {}
+
+    #[uses(fits, std::bytes::prefix)]
+    proof fn fits_more(s: &[u8], t: &[u8], b: &[u8], n: usize, i: usize)
+        requires std::bytes::prefix(s, t), fits(s, b, n, i), i + (b.len() + 4 - n) <= s.len(),
+        ensures fits(t, b, n, i),
+    {}
+
+    #[summary("After a part that was written comes another one or the end")]
+    #[uses(after, closes, marked, newline, stands)]
+    proof fn followed(t: &[u8], b: &[u8], p: &Part, name: &[u8], has: bool, w: &[u8], k: &[u8], d: &[u8])
+        requires stands(t, b, p, name, has, w, k, d), marked(t, b, p.data + d.len() + 2) || closes(t, b, p.data + d.len() + 2),
+        ensures after(t, b, p.data + d.len()),
+    {}
+
+    #[summary("`d` holds no boundary: written behind the header lines of a part, it is read up to its end")]
+    spec fn free(d: &[u8], b: &[u8]) -> bool {
+        meets(d, b, 0, 0) + b.len() + 4 > d.len()
+    }
+
+    #[summary("The part `p` in `t` is the field `f` with the data `d`, written behind the boundary `b`: `read_again` says that it is read back")]
+    spec fn given(t: &[u8], b: &[u8], p: &Part, f: &Field, d: &[u8]) -> bool {
+        match f.file {
+            None => given_kind(t, b, p, f, false, f.name.as_slice(), d),
+            Some(w) => given_kind(t, b, p, f, true, w.as_slice(), d),
+        }
+    }
+
+    #[summary("The same with the name `w` of the file, if there is one")]
+    spec fn given_kind(t: &[u8], b: &[u8], p: &Part, f: &Field, has: bool, w: &[u8], d: &[u8]) -> bool {
+        match f.kind {
+            None => fair(b, f.name.as_slice(), w, &w[0..0], d) && stands(t, b, p, f.name.as_slice(), has, w, &w[0..0], d),
+            Some(m) => fair(b, f.name.as_slice(), w, m.text.as_slice(), d) && 0 < m.text.len() && stands(t, b, p, f.name.as_slice(), has, w, m.text.as_slice(), d),
+        }
+    }
+
+    #[summary("Every right answer where a part was written is a part")]
+    proof fn given_one(t: &[u8], b: &[u8], p: &Part, name: &[u8], has: bool, w: &[u8], k: &[u8], d: &[u8], r: Read<Next>)
+        requires stands(t, b, p, name, has, w, k, d), fair(b, name, w, k, d), p.head <= t.len(), 2 <= p.head, turn(t, p.head - 2, r),
+        ensures is_one(r),
+    {
+        stands_part(t, b, p, name, has, w, k, d);
+        answered(t, p.head - 2, p, r);
+    }
+
+    #[summary("When more bytes come, header lines that are wrong stay wrong")]
+    #[uses(headed, std::bytes::prefix)]
+    proof fn head_later(s: &[u8], t: &[u8], i: usize, g: httparse::Fault, at: usize)
+        requires std::bytes::prefix(s, t), i <= s.len(), turn(s, i, Read::Bad(Fault::Head(g, at))),
+        ensures turn(t, i, Read::Bad(Fault::Head(g, at))),
+    {
+        past_in(s, i);
+        past_later(s, t, i);
+        prefix_from(s, t, past(s, i) + 2);
+        fails_later(&s[past(s, i) + 2..s.len()], &t[past(s, i) + 2..t.len()], g, at);
+    }
+
+    #[summary("The blanks behind the boundary and the end of the line")]
+    spec fn headed(s: &[u8], i: usize) -> bool {
+        past(s, i) + 2 <= s.len() && s[past(s, i)] == 13 && s[past(s, i) + 1] == 10
+    }
+
+    #[summary("Where the value of a header of the part stands, such as `content-type`. The name is given in letters of any case; of several headers of one name the last one counts")]
+    #[effects(pure)]
+    fn header(s: &[u8], p: &Part, name: &[u8]) -> (r: Option<Span>)
+        requires held(s, p),
+        ensures r == header_of(s, p, name, p.headers.len()), match r { None => true, Some(x) => x.from <= x.to && x.to <= s.len(), },
+    {
+        let mut k: usize = p.headers.len();
+        while k > 0
+            invariant k <= p.headers.len(), held(s, p), header_of(s, p, name, k) == header_of(s, p, name, p.headers.len()),
+            decreases k,
+        {
+            k = k - 1;
+            proof {
+                header_in(s, p, k);
+            }
+            if is_called(s, p, k, name) {
+                proof {
+                    assert(header_of(s, p, name, k + 1) == Some(placed(p, k)));
+                }
+                return Some(Span { from: p.head + p.headers[k].value.from, to: p.head + p.headers[k].value.to });
+            }
+        }
+        None
+    }
+
+    #[summary("A header stands before the data of its part")]
+    #[uses(held, httparse::breaks, httparse::line_end, lines)]
+    proof fn header_in(s: &[u8], p: &Part, k: usize)
+        requires held(s, p), k < p.headers.len(),
+        ensures p.headers[k].name.from < p.headers[k].name.to, p.headers[k].name.to < p.headers[k].value.from, p.headers[k].value.from <= p.headers[k].value.to, p.head + p.headers[k].value.to <= p.data,
+    {
+        httparse::row_in(&s[p.head..s.len()], p.headers.as_slice(), 0, httparse::line_end(&s[p.head..s.len()], p.data - p.head), k);
+    }
+
+    #[summary("The value of the last of the first `n` headers that has the name")]
+    spec fn header_of(s: &[u8], p: &Part, name: &[u8], n: usize) -> Option<Span>
+        decreases n,
+    {
+        if n == 0 {
+            None
+        } else if called(s, p, n - 1, name) {
+            Some(placed(p, n - 1))
+        } else {
+            header_of(s, p, name, n - 1)
+        }
+    }
+
+    #[uses(called, disposition_words, header_of, low, named, type_words)]
+    proof fn headers_found(s: &[u8], p: &Part, z: usize, n: usize, more: bool)
+        requires p.head <= s.len(), n <= s.len(), p.head + 21 < z, z + 4 <= n, disposition_words(s, p.head), more ==> type_words(s, z + 2) && z + 20 <= n, p.headers.len() == (if more { 2 } else { 1 }), p.headers[0] == httparse::Header { name: httparse::Span { from: 0, to: 19 }, value: httparse::Span { from: 21, to: z - p.head } }, more ==> p.headers[1] == httparse::Header { name: httparse::Span { from: z + 2 - p.head, to: z + 14 - p.head }, value: httparse::Span { from: z + 16 - p.head, to: n - 4 - p.head } },
+        ensures header_of(s, p, b"content-disposition", p.headers.len()) == Some(Span { from: p.head + 21, to: z }), header_of(s, p, b"content-type", p.headers.len()) == (if more { Some(Span { from: z + 16, to: n - 4 }) } else { None }),
+    {
+        assert(called(s, p, 0, b"content-disposition"));
+        assert(!called(s, p, 0, b"content-type"));
+        if more {
+            assert(!called(s, p, 1, b"content-disposition"));
+            assert(called(s, p, 1, b"content-type"));
+            assert(header_of(s, p, b"content-disposition", 1) == Some(placed(p, 0)));
+        }
+    }
+
+    #[summary("The header lines of a part stand in `s` from its head up to its data")]
+    spec fn held(s: &[u8], p: &Part) -> bool {
+        p.head < p.data && p.data <= s.len() && lines(&s[p.head..s.len()], p.headers.as_slice(), p.data - p.head)
+    }
+
+    #[uses(held)]
+    proof fn held_later(s: &[u8], t: &[u8], p: &Part)
+        requires std::bytes::prefix(s, t), held(s, p),
+        ensures held(t, p),
+    {
+        prefix_from(s, t, p.head);
+        lines_later(&s[p.head..s.len()], &t[p.head..t.len()], p.headers.as_slice(), p.data - p.head);
+    }
+
+    #[summary("The value `x` stands in quotes")]
+    spec fn in_quotes(v: &[u8], x: Span) -> bool {
+        0 < x.from && x.from <= v.len() && v[x.from - 1] == 34
+    }
+
+    #[summary("Where the letters do not stand in the data, they do not in the text")]
+    #[uses(fits, std::bytes::copied)]
+    proof fn inner_barred(s: &[u8], b: &[u8], a: usize, d: &[u8], j: usize)
+        requires j < d.len(), std::bytes::copied(s, a, d, d.len()), a + d.len() <= s.len(), !fits(d, b, 0, j),
+        ensures !fits(s, b, 0, a + j),
+    {}
+
+    #[summary("What was read lies in `s` behind `i`")]
+    spec fn inside(s: &[u8], i: usize, r: Data) -> bool {
+        i <= r.to && r.to <= s.len() && (match r.next { None => true, Some(n) => r.to < n && n <= s.len(), })
+    }
+
+    #[summary("A boundary that can be written: 1 to 70 printed bytes without a blank at the end (RFC 2046, section 5.1.1)")]
+    spec fn is_boundary(b: &[u8]) -> bool {
+        1 <= b.len() && b.len() <= 70 && httparse::prints(b, 0, b.len()) && !blank(b[b.len() - 1])
+    }
+
+    #[effects(pure)]
+    #[uses(called)]
+    fn is_called(s: &[u8], p: &Part, k: usize, name: &[u8]) -> (r: bool)
+        requires held(s, p), k < p.headers.len(),
+        ensures r == called(s, p, k, name),
+    {
+        proof {
+            header_in(s, p, k);
+        }
+        p.headers[k].name.to - p.headers[k].name.from == name.len() && is_named(s, p.head + p.headers[k].name.from, name)
+    }
+
+    #[effects(alloc)]
+    #[uses(fair)]
+    fn is_fair(b: &[u8], name: &[u8], w: &[u8], k: &[u8], d: &[u8]) -> (r: bool)
+        ensures r == fair(b, name, w, k, d),
+    {
+        can_bound(b) && name.len() <= 1048576 && w.len() <= 1048576 && k.len() <= 1048576 && is_writable(name) && is_writable(w) && (k.len() == 0 || is_valued(k)) && is_free(d, b)
+    }
+
+    #[summary("The key is `filename`")]
+    spec fn is_file(key: &[u8]) -> bool {
+        key.len() == 8 && key[0] == 102 && key[1] == 105 && key[2] == 108 && key[3] == 101 && key[4] == 110 && key[5] == 97 && key[6] == 109 && key[7] == 101
+    }
+
+    #[summary("Whether the letters from `n` on may stand at `i`")]
+    #[effects(pure)]
+    fn is_fit(s: &[u8], b: &[u8], n: usize, i: usize) -> (r: bool)
+        requires n <= 2, i <= s.len(), b.len() <= 1048576,
+        ensures r == fits(s, b, n, i),
+    {
+        let left: usize = s.len() - i;
+        let mut k: usize = n;
+        while k < 4 && k - n < left
+            invariant n <= k, k <= 4, left == s.len() - i, forall|m: usize| n <= m && m < k ==> s[i + (m - n)] == #[trigger] letter(b, m),
+            decreases 4 - k,
+        {
+            let c: u8 = if k == 0 {
+                b'\r'
+            } else if k == 1 {
+                b'\n'
+            } else {
+                b'-'
+            };
+            if s[i + (k - n)] != c {
+                proof {
+                    assert(s[i + (k - n)] != letter(b, k));
+                }
+                return false;
+            }
+            k = k + 1;
+        }
+        while k < b.len() + 4 && k - n < left
+            invariant n <= k, k <= b.len() + 4, k < 4 ==> k - n >= left, left == s.len() - i, b.len() <= 1048576, forall|m: usize| n <= m && m < k ==> s[i + (m - n)] == #[trigger] letter(b, m),
+            decreases b.len() + 4 - k,
+        {
+            if s[i + (k - n)] != b[k - 4] {
+                proof {
+                    assert(s[i + (k - n)] != letter(b, k));
+                }
+                return false;
+            }
+            k = k + 1;
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(free, is_boundary)]
+    fn is_free(d: &[u8], b: &[u8]) -> (r: bool)
+        requires is_boundary(b),
+        ensures r == free(d, b),
+    {
+        match data(d, b, 0).next {
+            None => true,
+            Some(n) => false,
+        }
+    }
+
+    #[summary("The answer is that nothing more comes")]
+    spec fn is_last(r: Read<Next>) -> bool {
+        match r {
+            Read::Whole(x) => match x { Next::Last => true, Next::One(p) => false, },
+            Read::Part => false,
+            Read::Bad(f) => false,
+        }
+    }
+
+    #[effects(pure)]
+    fn is_named(s: &[u8], i: usize, name: &[u8]) -> (r: bool)
+        requires i <= s.len(),
+        ensures r == named(s, i, name),
+    {
+        if s.len() - i < name.len() {
+            return false;
+        }
+        for k in 0..name.len()
+            invariant i + name.len() <= s.len(), named_upto(s, i, name, k),
+        {
+            if small(s[i + k]) != small(name[k]) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The answer is a part")]
+    spec fn is_one(r: Read<Next>) -> bool {
+        match r {
+            Read::Whole(x) => match x { Next::Last => false, Next::One(p) => true, },
+            Read::Part => false,
+            Read::Bad(f) => false,
+        }
+    }
+
+    #[summary("The part whose boundary ends at `i`: its header lines come after the end of the line, and its data after the empty line behind them")]
+    spec fn is_part(s: &[u8], i: usize, p: &Part) -> bool {
+        headed(s, i) && p.head == past(s, i) + 2 && held(s, p)
+    }
+
+    #[effects(pure)]
+    #[uses(blank, httparse::printed, httparse::prints, valued)]
+    fn is_valued(k: &[u8]) -> (r: bool)
+        ensures r == valued(k),
+    {
+        for j in 0..k.len()
+            invariant httparse::prints(k, 0, j),
+        {
+            if (k[j] < 32 || k[j] == 127) && k[j] != 9 {
+                return false;
+            }
+        }
+        0 < k.len() && k[0] != b' ' && k[0] != b'\t' && k[k.len() - 1] != b' ' && k[k.len() - 1] != b'\t'
+    }
+
+    #[effects(pure)]
+    #[uses(httparse::printed, httparse::prints)]
+    fn is_writable(x: &[u8]) -> (r: bool)
+        ensures r == writable(x),
+    {
+        for k in 0..x.len()
+            invariant httparse::prints(x, 0, k),
+        {
+            if (x[k] < 32 || x[k] == 127) && x[k] != 9 {
+                return false;
+            }
+        }
+        x.len() == 0 || x[x.len() - 1] != b'\\'
+    }
+
+    #[summary("How many bytes from `a` up to `k` the value that ends at `e` keeps")]
+    spec fn kept(v: &[u8], a: usize, k: usize, e: usize) -> usize
+        decreases k - a,
+    {
+        if k <= a {
+            0
+        } else if left_out(v, k - 1, e) {
+            kept(v, a, k - 1, e)
+        } else {
+            kept(v, a, k - 1, e) + 1
+        }
+    }
+
+    #[uses(says_kept, std::bytes::kept, under)]
+    proof fn kept_on(v: &[u8], x: Span, j: usize, t: &[u8], u: &[u8])
+        requires x.from <= j, j < x.to, x.to <= v.len(), says_kept(v, x, j, t), std::bytes::kept(u, t), if left_out(v, j, x.to) { u.len() == t.len() } else { u.len() == t.len() + 1 && u[t.len()] == v[j] },
+        ensures says_kept(v, x, j + 1, u),
+    {
+        kept_under(v, x, j);
+        kept_step(v, x, j);
+    }
+
+    #[uses(kept)]
+    proof fn kept_step(v: &[u8], x: Span, j: usize)
+        requires x.from <= j, j < x.to, x.to <= v.len(),
+        ensures kept(v, x.from, j + 1, x.to) == kept(v, x.from, j, x.to) + (if left_out(v, j, x.to) { 0 } else { 1 }),
+    {}
+
+    #[uses(kept)]
+    proof fn kept_under(v: &[u8], x: Span, j: usize)
+        requires x.from <= j,
+        ensures under(v, x, j), 0 <= kept(v, x.from, j, x.to),
+        decreases j - x.from,
+    {
+        if x.from < j {
+            kept_under(v, x, j - 1);
+        }
+    }
+
+    #[summary("What kind of data a part holds, or nothing when it does not say so in a header `content-type`, or not rightly")]
+    #[effects(alloc)]
+    #[uses(kinds)]
+    fn kind(s: &[u8], p: &Part) -> (r: Option<mime::Mime>)
+        requires held(s, p),
+        ensures kinds(s, p, r),
+    {
+        match header(s, p, b"content-type") {
+            None => None,
+            Some(h) => match mime::parse(&s[h.from..h.to]) { Ok(m) => Some(m), Err(f) => None, },
+        }
+    }
+
+    #[summary("`r` is the media type that the header `content-type` says")]
+    spec fn kinds(s: &[u8], p: &Part, r: Option<mime::Mime>) -> bool {
+        match header_of(s, p, b"content-type", p.headers.len()) {
+            None => r == None,
+            Some(h) => match r { None => mime::wrong(&s[h.from..h.to]) != None, Some(m) => mime::wrong(&s[h.from..h.to]) == None && mime::says(&s[h.from..h.to], &m) && mime::sound(&m), },
+        }
+    }
+
+    #[summary("The headers of a part that was written: the disposition, and the media type if there is one")]
+    spec fn known(p: &Part, more: bool) -> bool {
+        p.headers.len() == (if more { 2 } else { 1 }) && p.headers[0] == httparse::Header { name: httparse::Span { from: 0, to: 19 }, value: httparse::Span { from: 21, to: value_end(p) - p.head } } && (more ==> p.headers[1] == httparse::Header { name: httparse::Span { from: value_end(p) + 2 - p.head, to: value_end(p) + 14 - p.head }, value: httparse::Span { from: value_end(p) + 16 - p.head, to: p.data - 4 - p.head } })
+    }
+
+    #[summary("None of the 64 bytes from `i` on is `c`. It looks at each of them, so that the compiler can look at all at once")]
+    #[effects(pure)]
+    fn lacks(s: &[u8], c: u8, i: usize) -> (r: bool)
+        requires i + 64 <= s.len(),
+        ensures r ==> without(s, c, i, i + 64),
+    {
+        let mut ok: bool = true;
+        for k in 0..BLOCK
+            invariant ok ==> without(s, c, i, i + k),
+        {
+            if s[i + k] == c {
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    #[summary("From `h` up to `z` the value of a header `content-disposition` stands with a name")]
+    spec fn laid(v: &[u8], h: usize, z: usize, name: &[u8]) -> bool {
+        shut(h + 17, name) < z && z <= v.len() && first_words(v, h) && masked(v, h + 17, name, name.len()) && v[shut(h + 17, name)] == 34
+    }
+
+    #[summary("Behind the name that ends with the quote at `e` the name `f` of a file stands up to `z`, if there is one")]
+    spec fn laid_file(v: &[u8], e: usize, z: usize, has: bool, f: &[u8]) -> bool {
+        if has {
+            e + 14 <= z && z <= v.len() && file_words(v, e + 1) && masked(v, e + 13, f, f.len()) && shut(e + 13, f) + 1 == z && v[z - 1] == 34
+        } else {
+            z == e + 1
+        }
+    }
+
+    #[summary("The value of the disposition by itself")]
+    #[uses(file_words, first_words, laid, laid_file)]
+    proof fn laid_from(s: &[u8], h: usize, z: usize, name: &[u8], has: bool, f: &[u8])
+        requires h <= z, name.len() <= 1048576, f.len() <= 1048576, laid(s, h, z, name), laid_file(s, shut(h + 17, name), z, has, f),
+        ensures laid(&s[h..z], 0, z - h, name), laid_file(&s[h..z], shut(17, name), z - h, has, f),
+    {
+        width_grows(name, name.len());
+        masked_from(s, h, z, h + 17, name, name.len());
+        if has {
+            width_grows(f, f.len());
+            masked_from(s, h, z, shut(h + 17, name) + 13, f, f.len());
+        }
+    }
+
+    #[summary("What was laid stays when more is written")]
+    #[uses(file_words, first_words, laid, laid_file, std::bytes::kept)]
+    proof fn laid_later(s: &[u8], t: &[u8], h: usize, z: usize, name: &[u8], has: bool, f: &[u8])
+        requires std::bytes::kept(t, s), h <= s.len(), name.len() <= 1048576, f.len() <= 1048576, laid(s, h, z, name), laid_file(s, shut(h + 17, name), z, has, f),
+        ensures laid(t, h, z, name), laid_file(t, shut(h + 17, name), z, has, f),
+    {
+        width_grows(name, name.len());
+        masked_later(s, t, h + 17, name, name.len());
+        if has {
+            width_grows(f, f.len());
+            masked_later(s, t, shut(h + 17, name) + 13, f, f.len());
+        }
+    }
+
+    #[summary("What the disposition that was written says")]
+    #[uses(file_words, first_words, laid, laid_file, says_so)]
+    proof fn laid_says(v: &[u8], name: &[u8], has: bool, f: &[u8], key: &[u8], other: &[u8])
+        requires laid(v, 0, v.len(), name), laid_file(v, shut(17, name), v.len(), has, f), writable(name), writable(f), name.len() <= 1048576, f.len() <= 1048576, key.len() == 4, key[0] == 110, key[1] == 97, key[2] == 109, key[3] == 101, is_file(other),
+        ensures says_so(v, key, name), has ==> says_so(v, other, f), !has ==> param_of(v, other, 1) == None,
+    {
+        width_grows(name, name.len());
+        name_found(v, name, key);
+        masked_text(v, 17, name);
+        file_found(v, name, other, has, f);
+        if has {
+            width_grows(f, f.len());
+            masked_text(v, shut(17, name) + 13, f);
+        }
+    }
+
+    proof fn later_meets(d: &[u8], b: &[u8], j: usize)
+        requires j < d.len(),
+        ensures meets(d, b, 0, j) <= meets(d, b, 0, j + 1),
+    {
+        meets_in(d, b, 0, j + 1);
+    }
+
+    #[summary("Writes the line of the disposition")]
+    #[effects(alloc)]
+    #[uses(disposition_words, laid_file, newline, std::bytes::kept)]
+    fn lay(out: &mut Vec<u8>, name: &[u8], has: bool, f: &[u8]) -> (z: usize)
+        requires out.len() <= 1152921504606846976, name.len() <= 1048576, f.len() <= 1048576,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), old(out).len() + 38 < z, z <= old(out).len() + 4194400, out.len() == z + 2, disposition_words(out.as_slice(), old(out).len()), laid(out.as_slice(), old(out).len() + 21, z, name), laid_file(out.as_slice(), shut(old(out).len() + 38, name), z, has, f), newline(out.as_slice(), z),
+    {
+        proof {
+            width_grows(name, name.len());
+        }
+        let h: usize = out.len();
+        put_disposition(out);
+        lay_value(out, name, has, f);
+        let e: usize = out.len();
+        close_line(out, h + 21, name, has, f);
+        e
+    }
+
+    #[summary("Writes the name of the file behind the name that ends with the quote at the end")]
+    #[effects(alloc)]
+    #[uses(file_words, laid_file, std::bytes::kept)]
+    fn lay_file(out: &mut Vec<u8>, f: &[u8]) -> ()
+        requires 0 < out.len(), out.len() <= 2305843009213693952, f.len() <= 1048576,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), old(out).len() < out.len(), out.len() <= old(out).len() + 2097165, laid_file(out.as_slice(), old(out).len() - 1, out.len(), true, f),
+    {
+        proof {
+            width_grows(f, f.len());
+        }
+        let e: usize = out.len();
+        put_file(out);
+        mask(out, f);
+        lay_quote(out, e + 12, f);
+    }
+
+    #[summary("Writes the header lines of a part and the empty line behind them, and gives where the value of the disposition ends")]
+    #[effects(alloc)]
+    #[uses(disposition_words, newline, std::bytes::kept, typed, written)]
+    fn lay_head(out: &mut Vec<u8>, name: &[u8], has: bool, f: &[u8], k: &[u8]) -> (z: usize)
+        requires out.len() <= 1152921504606846976, name.len() <= 1048576, f.len() <= 1048576, k.len() <= 1048576,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), old(out).len() < out.len(), out.len() <= old(out).len() + 6291456, written(out.as_slice(), old(out).len(), z, out.len(), name, has, f, k), old(out).len() + 38 < z, z + 4 <= out.len(), 0 < k.len() ==> z + 20 <= out.len(),
+    {
+        let h: usize = out.len();
+        let e: usize = lay(out, name, has, f);
+        lay_rest(out, h, e, name, has, f, k);
+        e
+    }
+
+    #[summary("Writes the name in quotes, and gives where its closing quote stands")]
+    #[effects(alloc)]
+    #[uses(first_words, laid, std::bytes::kept)]
+    fn lay_name(out: &mut Vec<u8>, name: &[u8]) -> ()
+        requires out.len() <= 2305843009213693952, name.len() <= 1048576,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == shut(old(out).len() + 17, name) + 1, laid(out.as_slice(), old(out).len(), out.len(), name),
+    {
+        proof {
+            width_grows(name, name.len());
+        }
+        let h: usize = out.len();
+        put_name(out);
+        mask(out, name);
+        lay_quote(out, h + 17, name);
+    }
+
+    #[summary("Writes the quote that closes a value")]
+    #[effects(alloc)]
+    #[uses(std::bytes::kept)]
+    fn lay_quote(out: &mut Vec<u8>, a: usize, x: &[u8]) -> ()
+        requires x.len() <= 1048576, a <= 4611686018427387904, out.len() == shut(a, x), masked(out.as_slice(), a, x, x.len()),
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == shut(a, x) + 1, masked(out.as_slice(), a, x, x.len()), out[shut(a, x)] == 34,
+    {
+        proof {
+            width_grows(x, x.len());
+        }
+        out.push(b'"');
+        proof {
+            masked_later(old(out).as_slice(), out.as_slice(), a, x, x.len());
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(disposition_words, newline, std::bytes::kept, typed, written)]
+    fn lay_rest(out: &mut Vec<u8>, h: usize, z: usize, name: &[u8], has: bool, f: &[u8], k: &[u8]) -> ()
+        requires out.len() <= 1152921504611041380, h + 38 < z, out.len() == z + 2, name.len() <= 1048576, f.len() <= 1048576, k.len() <= 1048576, disposition_words(out.as_slice(), h), laid(out.as_slice(), h + 21, z, name), laid_file(out.as_slice(), shut(h + 38, name), z, has, f), newline(out.as_slice(), z),
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), old(out).len() < out.len(), out.len() <= old(out).len() + 1048594, written(out.as_slice(), h, z, out.len(), name, has, f, k), z + 4 <= out.len(), 0 < k.len() ==> z + 20 <= out.len(),
+    {
+        lay_type(out, k);
+        proof {
+            laid_later(old(out).as_slice(), out.as_slice(), h + 21, z, name, has, f);
+        }
+    }
+
+    #[summary("Writes the line of the media type `k`, if it is not empty, and the empty line behind the header lines")]
+    #[effects(alloc)]
+    #[uses(newline, std::bytes::copied, std::bytes::kept, type_words, typed)]
+    fn lay_type(out: &mut Vec<u8>, k: &[u8]) -> ()
+        requires 2 <= out.len(), out.len() <= 2305843009213693952, k.len() <= 1048576, newline(out.as_slice(), out.len() - 2),
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), newline(out.as_slice(), out.len() - 2), if k.len() == 0 { out.len() == old(out).len() + 2 } else { typed(out.as_slice(), old(out).len(), out.len(), k) },
+    {
+        if 0 < k.len() {
+            put_type(out);
+            out.extend_from_slice(k);
+            put_line(out);
+        }
+        put_line(out);
+    }
+
+    #[effects(alloc)]
+    #[uses(laid, laid_file, std::bytes::kept)]
+    fn lay_value(out: &mut Vec<u8>, name: &[u8], has: bool, f: &[u8]) -> ()
+        requires out.len() <= 1152921504606847000, name.len() <= 1048576, f.len() <= 1048576,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), old(out).len() + 17 < out.len(), out.len() <= old(out).len() + 4194370, laid(out.as_slice(), old(out).len(), out.len(), name), laid_file(out.as_slice(), shut(old(out).len() + 17, name), out.len(), has, f),
+    {
+        proof {
+            width_grows(name, name.len());
+        }
+        let h: usize = out.len();
+        lay_name(out, name);
+        if has {
+            add_file(out, h, name, f);
+        }
+    }
+
+    #[summary("Only blanks stand between a `=` and the byte at `j`")]
+    spec fn led(v: &[u8], j: usize) -> bool
+        decreases j,
+    {
+        0 < j && (v[j - 1] == 61 || blank(v[j - 1]) && led(v, j - 1))
+    }
+
+    #[summary("The byte at `k` is a backslash before a quote, which the value that ends at `e` leaves out")]
+    spec fn left_out(v: &[u8], k: usize, e: usize) -> bool {
+        v[k] == 92 && k + 1 < e && v[k + 1] == 34
+    }
+
+    #[summary("The letter `k` of what ends the data of a part: CR, LF, two hyphens and the boundary")]
+    spec fn letter(b: &[u8], k: usize) -> u8 {
+        if k == 0 {
+            13
+        } else if k == 1 {
+            10
+        } else if k < 4 {
+            45
+        } else {
+            b[k - 4]
+        }
+    }
+
+    #[summary("Header lines, at most 32, and an empty line stand in the first `n` bytes, and nothing else")]
+    spec fn lines(s: &[u8], v: &[httparse::Header], n: usize) -> bool {
+        v.len() <= 32 && httparse::rows(s, v, 0, httparse::line_end(s, n)) && httparse::breaks(s, httparse::line_end(s, n), n)
+    }
+
+    #[uses(httparse::breaks, httparse::line_end, lines, std::bytes::prefix)]
+    proof fn lines_later(s: &[u8], t: &[u8], v: &[httparse::Header], n: usize)
+        requires std::bytes::prefix(s, t), lines(s, v, n), 0 < n,
+        ensures lines(t, v, n),
+    {
+        httparse::rows_later(s, t, v, 0, httparse::line_end(s, n), v.len());
+    }
+
+    #[summary("The lines that were written are header lines")]
+    #[uses(disposition_words, held, httparse::breaks, httparse::line_end, httparse::plain_line, httparse::rows, lines, newline, typed, written)]
+    proof fn lines_there(s: &[u8], p: &Part, z: usize, n: usize, name: &[u8], has: bool, f: &[u8], k: &[u8])
+        requires p.head <= s.len(), p.data == n, p.head + 38 < z, written(s, p.head, z, n, name, has, f, k), writable(name), writable(f), 0 < k.len() ==> valued(k), name.len() <= 1048576, f.len() <= 1048576, k.len() <= 1048576, p.headers.len() == (if 0 < k.len() { 2 } else { 1 }), p.headers[0] == httparse::Header { name: httparse::Span { from: 0, to: 19 }, value: httparse::Span { from: 21, to: z - p.head } }, 0 < k.len() ==> p.headers[1] == httparse::Header { name: httparse::Span { from: z + 2 - p.head, to: z + 14 - p.head }, value: httparse::Span { from: z + 16 - p.head, to: n - 4 - p.head } },
+        ensures held(s, p),
+    {
+        let h: usize = p.head;
+        disposition_plain(s, h, z, n, name, has, f, k);
+        plain_from(s, h, h, h + 19, z);
+        if 0 < k.len() {
+            type_plain(s, z + 2, n, k);
+            plain_from(s, h, z + 2, z + 14, n - 4);
+        }
+        rows_there(&s[h..s.len()], p.headers.as_slice(), z - h, n - h, 0 < k.len());
+    }
+
+    #[summary("The small letter of a capital one")]
+    spec fn low(c: u8) -> u8 {
+        if 65 <= c && c <= 90 {
+            c + 32
+        } else {
+            c
+        }
+    }
+
+    #[summary("A boundary and the end of a line stand at `i`")]
+    spec fn marked(t: &[u8], b: &[u8], i: usize) -> bool {
+        i + b.len() + 4 <= t.len() && fits(t, b, 2, i) && newline(t, i + b.len() + 2)
+    }
+
+    #[uses(fits, marked, newline, std::bytes::kept)]
+    proof fn marked_later(s: &[u8], t: &[u8], b: &[u8], i: usize)
+        requires std::bytes::kept(t, s), marked(s, b, i),
+        ensures marked(t, b, i),
+    {}
+
+    #[effects(alloc)]
+    #[uses(std::bytes::kept)]
+    fn mask(out: &mut Vec<u8>, x: &[u8]) -> ()
+        requires x.len() <= 1048576, out.len() <= 4611686018427387904,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + width(x, x.len()), masked(out.as_slice(), old(out).len(), x, x.len()),
+    {
+        let a: usize = out.len();
+        for k in 0..x.len()
+            invariant x.len() <= 1048576, a == old(out).len(), a <= 4611686018427387904, std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + width(x, k), masked(out.as_slice(), old(out).len(), x, k),
+        {
+            mask_one(out, a, x, k);
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(std::bytes::kept)]
+    fn mask_one(out: &mut Vec<u8>, a: usize, x: &[u8], k: usize) -> ()
+        requires k < x.len(), x.len() <= 1048576, a <= 4611686018427387904, out.len() == a + width(x, k), masked(out.as_slice(), a, x, k),
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == a + width(x, k + 1), masked(out.as_slice(), a, x, k + 1),
+    {
+        proof {
+            width_grows(x, k);
+        }
+        if x[k] == b'"' {
+            out.push(b'\\');
+        }
+        out.push(x[k]);
+        proof {
+            masked_later(old(out).as_slice(), out.as_slice(), a, x, k);
+        }
+    }
+
+    #[summary("The first `n` bytes of `x` stand from `a` on, as they are written in quotes")]
+    spec fn masked(s: &[u8], a: usize, x: &[u8], n: usize) -> bool
+        decreases n,
+    {
+        n == 0 || masked(s, a, x, n - 1) && s[a + width(x, n) - 1] == x[n - 1] && (x[n - 1] == 34 ==> s[a + width(x, n) - 2] == 92)
+    }
+
+    #[summary("How the byte `n` of what was written stands")]
+    #[uses(masked)]
+    proof fn masked_at(v: &[u8], a: usize, x: &[u8], m: usize, n: usize)
+        requires n < m, m <= x.len(), masked(v, a, x, m),
+        ensures v[a + width(x, n + 1) - 1] == x[n], x[n] == 34 ==> v[a + width(x, n + 1) - 2] == 92,
+        decreases m - n,
+    {
+        if n + 1 < m {
+            masked_at(v, a, x, m - 1, n);
+        }
+    }
+
+    #[summary("Other bytes that say the same in the same places")]
+    proof fn masked_from(s: &[u8], h: usize, z: usize, a: usize, x: &[u8], n: usize)
+        requires h <= a, z <= s.len(), h <= z, x.len() <= 1048576, n <= x.len(), a + width(x, n) <= z, masked(s, a, x, n),
+        ensures masked(&s[h..z], a - h, x, n),
+        decreases n,
+    {
+        if n > 0 {
+            width_grows(x, n - 1);
+            masked_from(s, h, z, a, x, n - 1);
+        }
+    }
+
+    #[summary("What stands behind does not change what was written")]
+    #[uses(std::bytes::kept)]
+    proof fn masked_later(s: &[u8], t: &[u8], a: usize, x: &[u8], n: usize)
+        requires std::bytes::kept(t, s), masked(s, a, x, n), n <= x.len(), a + width(x, n) <= s.len(),
+        ensures masked(t, a, x, n),
+        decreases n,
+    {
+        if n > 0 {
+            width_grows(x, n - 1);
+            masked_later(s, t, a, x, n - 1);
+        }
+    }
+
+    #[summary("What is written in quotes can stand in a header line")]
+    #[uses(httparse::printed, httparse::prints, masked)]
+    proof fn masked_prints(t: &[u8], a: usize, x: &[u8], n: usize)
+        requires n <= x.len(), x.len() <= 1048576, a + width(x, n) <= t.len(), httparse::prints(x, 0, x.len()), masked(t, a, x, n),
+        ensures httparse::prints(t, a, a + width(x, n)),
+        decreases n,
+    {
+        if n > 0 {
+            width_grows(x, n - 1);
+            masked_prints(t, a, x, n - 1);
+        }
+    }
+
+    #[summary("In what is written no quote closes")]
+    #[uses(closing, led, quoted, wrapped)]
+    proof fn masked_quoted(v: &[u8], a: usize, x: &[u8], n: usize)
+        requires 0 < a, n <= x.len(), x.len() <= 1048576, a + width(x, n) < v.len(), masked(v, a, x, n), quoted(v, a),
+        ensures wrapped(v, a, a + width(x, n)), closing(v, a) == closing(v, a + width(x, n)),
+        decreases n,
+    {
+        width_grows(x, n);
+        if n > 0 {
+            width_grows(x, n - 1);
+            masked_quoted(v, a, x, n - 1);
+        }
+    }
+
+    #[summary("What was written in quotes says `x` again")]
+    #[uses(kept, left_out, matches, width)]
+    proof fn masked_says(v: &[u8], a: usize, e: usize, x: &[u8], n: usize)
+        requires x.len() <= 1048576, n <= x.len(), masked(v, a, x, x.len()), e == a + width(x, x.len()), e <= v.len(),
+        ensures matches(v, a, e, x, n, a + width(x, n)),
+        decreases n,
+    {
+        if n > 0 {
+            masked_says(v, a, e, x, n - 1);
+            width_grows(x, n - 1);
+            width_less(x, n, x.len());
+            masked_at(v, a, x, x.len(), n - 1);
+            if n < x.len() {
+                masked_at(v, a, x, x.len(), n);
+                width_less(x, n + 1, x.len());
+            }
+            if x[n - 1] == 34 {
+                matches_past(v, a, e, x, n - 1, a + width(x, n - 1));
+                matches_on(v, a, e, x, n - 1, a + width(x, n - 1) + 1);
+            } else {
+                matches_on(v, a, e, x, n - 1, a + width(x, n - 1));
+            }
+        }
+    }
+
+    #[uses(in_quotes, matches, says, says_kept)]
+    proof fn masked_text(v: &[u8], a: usize, x: &[u8])
+        requires 0 < a, v[a - 1] == 34, x.len() <= 1048576, masked(v, a, x, x.len()), a + width(x, x.len()) <= v.len(),
+        ensures says(v, Span { from: a, to: a + width(x, x.len()) }, a + width(x, x.len()), x),
+    {
+        width_grows(x, x.len());
+        masked_says(v, a, a + width(x, x.len()), x, x.len());
+    }
+
+    #[summary("The bytes from `a` up to `j` that the value up to `e` keeps are the first `n` of `x`")]
+    spec fn matches(v: &[u8], a: usize, e: usize, x: &[u8], n: usize, j: usize) -> bool {
+        kept(v, a, j, e) == n && (forall|k: usize| a <= k && k < j && !left_out(v, k, e) ==> 0 <= #[trigger] kept(v, a, k, e) && kept(v, a, k, e) < n && x[kept(v, a, k, e)] == v[k])
+    }
+
+    #[summary("One byte more that is kept")]
+    #[uses(matches)]
+    proof fn matches_on(v: &[u8], a: usize, e: usize, x: &[u8], n: usize, j: usize)
+        requires a <= j, j < e, e <= v.len(), n < x.len(), matches(v, a, e, x, n, j), !left_out(v, j, e), v[j] == x[n],
+        ensures matches(v, a, e, x, n + 1, j + 1),
+    {
+        kept_step(v, Span { from: a, to: e }, j);
+    }
+
+    #[summary("One byte more that is left out")]
+    #[uses(matches)]
+    proof fn matches_past(v: &[u8], a: usize, e: usize, x: &[u8], n: usize, j: usize)
+        requires a <= j, j < e, e <= v.len(), n < x.len(), matches(v, a, e, x, n, j), left_out(v, j, e),
+        ensures matches(v, a, e, x, n, j + 1),
+    {
+        kept_step(v, Span { from: a, to: e }, j);
+    }
+
+    #[summary("The byte at `i` is `c`, or the bytes end before it")]
+    spec fn may(s: &[u8], i: usize, c: u8) -> bool {
+        i >= s.len() || s[i] == c
+    }
+
+    #[summary("Where the letters from `n` on may stand, for the first time from `i` on. At the end of the bytes they always may")]
+    spec fn meets(s: &[u8], b: &[u8], n: usize, i: usize) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() || fits(s, b, n, i) {
+            i
+        } else {
+            meets(s, b, n, i + 1)
+        }
+    }
+
+    proof fn meets_in(s: &[u8], b: &[u8], n: usize, i: usize)
+        requires i <= s.len(),
+        ensures i <= meets(s, b, n, i), meets(s, b, n, i) <= s.len(),
+        decreases s.len() - i,
+    {
+        if i < s.len() {
+            meets_in(s, b, n, i + 1);
+        }
+    }
+
+    proof fn meets_later(s: &[u8], t: &[u8], b: &[u8], n: usize, i: usize)
+        requires std::bytes::prefix(s, t), n <= 4, i <= s.len(),
+        ensures i <= meets(s, b, n, i), meets(s, b, n, i) <= s.len(), meets(t, b, n, i) == meets(t, b, n, meets(s, b, n, i)), meets(s, b, n, i) <= meets(t, b, n, i), meets(s, b, n, i) + (b.len() + 4 - n) <= s.len() ==> meets(t, b, n, i) == meets(s, b, n, i),
+        decreases s.len() - i,
+    {
+        if i < s.len() {
+            if fits(s, b, n, i) {
+                meets_in(t, b, n, i);
+                if i + (b.len() + 4 - n) <= s.len() {
+                    fits_more(s, t, b, n, i);
+                }
+            } else {
+                if fits(t, b, n, i) {
+                    fits_less(s, t, b, n, i);
+                }
+                meets_later(s, t, b, n, i + 1);
+            }
+        } else {
+            meets_in(t, b, n, i);
+        }
+    }
+
+    #[summary("Where the first letter does not stand, none of what is looked for does")]
+    #[uses(fits)]
+    proof fn missing(s: &[u8], b: &[u8], n: usize, c: u8, i: usize, j: usize)
+        requires n <= 2, j <= s.len(), c == letter(b, n), without(s, c, i, j),
+        ensures barred(s, b, n, i, j),
+        decreases j - i,
+    {
+        if i < j {
+            missing(s, b, n, c, i, j - 1);
+            assert(s[j - 1 + (n - n)] != letter(b, n));
+            assert(!fits(s, b, n, j - 1));
+        }
+    }
+
+    #[summary("The name of the field that a part gives")]
+    #[effects(alloc)]
+    fn name(s: &[u8], p: &Part) -> (r: Option<Vec<u8>>)
+        requires held(s, p),
+        ensures tells(s, p, b"name", r),
+    {
+        told(s, p, b"name")
+    }
+
+    #[summary("The name of the field is read back")]
+    #[uses(blank, equals, first_words, laid, low, named, past, startless, starts)]
+    proof fn name_found(v: &[u8], name: &[u8], key: &[u8])
+        requires laid(v, 0, v.len(), name), writable(name), name.len() <= 1048576, key.len() == 4, key[0] == 110, key[1] == 97, key[2] == 109, key[3] == 101,
+        ensures param_of(v, key, 1) == Some(Span { from: 17, to: shut(17, name) }),
+    {
+        width_grows(name, name.len());
+        first_quoted(v);
+        value_masked(v, 17, name);
+        assert(startless(v, key, 1, 10));
+        param_from(v, key, 1, 10);
+        assert(past(v, 10) == 11);
+        assert(named(v, 11, key));
+        assert(equals(v, key, 10) == 15);
+        assert(past(v, 16) == 16);
+        assert(starts(v, key, 10));
+    }
+
+    #[summary("The name stands at `i`, in letters of any case")]
+    spec fn named(s: &[u8], i: usize, name: &[u8]) -> bool {
+        i + name.len() <= s.len() && (forall|k: usize| k < name.len() ==> low(s[i + k]) == low(#[trigger] name[k]))
+    }
+
+    spec fn named_upto(s: &[u8], i: usize, name: &[u8], n: usize) -> bool {
+        forall|k: usize| k < n ==> low(s[i + k]) == low(#[trigger] name[k])
+    }
+
+    #[summary("No fault shows before `m`")]
+    spec fn never(s: &[u8], g: httparse::Fault, m: usize) -> bool {
+        forall|at: usize| at < m ==> !#[trigger] fails(s, g, at)
+    }
+
+    #[summary("The end of a line stands at `h`")]
+    spec fn newline(v: &[u8], h: usize) -> bool {
+        v[h] == 13 && v[h + 1] == 10
+    }
+
+    #[summary("Reads what stands behind the boundary that ends at `i`")]
+    #[effects(alloc)]
+    #[uses(headed, held, is_part, may, sits, wrong)]
+    fn next(s: &[u8], i: usize) -> (r: Read<Next>)
+        requires i <= s.len(),
+        ensures turn(s, i, r), sits(s, i, r),
+    {
+        if i < s.len() && s[i] == b'-' {
+            if i + 1 >= s.len() {
+                return Read::Part;
+            }
+            return if s[i + 1] == b'-' { Read::Whole(Next::Last) } else { Read::Bad(Fault::Boundary) };
+        }
+        let p: usize = skip(s, i);
+        if p < s.len() && s[p] != b'\r' || p + 1 < s.len() && s[p + 1] != b'\n' {
+            return Read::Bad(Fault::Boundary);
+        }
+        if s.len() - p < 2 {
+            return Read::Part;
+        }
+        match httparse::headers(&s[p + 2..s.len()], 32) {
+            httparse::Read::Whole(h) => { proof { block_lines(&s[p + 2..s.len()], &h); } Read::Whole(Next::One(Part { head: p + 2, headers: h.headers, data: p + 2 + h.end })) },
+            httparse::Read::Part => Read::Part,
+            httparse::Read::Bad(g, at) => { proof { failed(&s[p + 2..s.len()], g, at); } Read::Bad(Fault::Head(g, at)) },
+        }
+    }
+
+    #[summary("Header lines that stand are not wrong")]
+    #[uses(fails, lines, never)]
+    proof fn no_fault(s: &[u8], v: &[httparse::Header], n: usize, g: httparse::Fault, m: usize)
+        requires 0 < n, lines(s, v, n),
+        ensures never(s, g, m),
+        decreases m,
+    {
+        if 0 < m {
+            no_fault(s, v, n, g, m - 1);
+            httparse::block_is_whole(s, v, n, 32, g, m - 1);
+        }
+    }
+
+    #[summary("Up to the quote that closes the name no name of a file starts")]
+    #[uses(blank, first_words, is_file, laid, low, named, past, startless, starts, width, wrapped)]
+    proof fn no_file_yet(v: &[u8], name: &[u8], key: &[u8])
+        requires laid(v, 0, v.len(), name), writable(name), name.len() <= 1048576, is_file(key),
+        ensures startless(v, key, 1, shut(17, name) + 2), !quoted(v, shut(17, name) + 1),
+    {
+        width_grows(name, name.len());
+        first_quoted(v);
+        value_masked(v, 17, name);
+        assert(past(v, 10) == 11);
+        assert(!named(v, 11, key));
+    }
+
+    #[uses(blank, headed)]
+    proof fn no_hyphen(s: &[u8], i: usize)
+        requires i <= s.len(), headed(s, i),
+        ensures i < s.len(), s[i] != 45,
+    {
+        past_in(s, i);
+    }
+
+    #[summary("Where the end of a line stands no header starts")]
+    #[uses(httparse::row, httparse::rows, httparse::token)]
+    proof fn no_row(t: &[u8], v: &[httparse::Header], at: usize, k: usize, a: usize)
+        requires httparse::rows(t, v, 0, at), a < t.len(), t[a] == 13,
+        ensures k < v.len() ==> v[k].name.from != a,
+    {
+        if k < v.len() {
+            assert(httparse::row(t, v, k, at));
+            if k + 1 < v.len() {
+                httparse::line_starts(t, v[k], v[k].name.from, v[k + 1].name.from);
+            } else {
+                httparse::line_starts(t, v[k], v[k].name.from, at);
+            }
+        }
+    }
+
+    #[summary("Only the first letter is a CR")]
+    #[uses(httparse::printed, httparse::prints, is_boundary, letter)]
+    proof fn one_cr(b: &[u8], k: usize)
+        requires is_boundary(b), k < b.len() + 4,
+        ensures k == 0 ==> letter(b, k) == 13, 0 < k ==> letter(b, k) != 13,
+    {}
+
+    #[summary("Looks for the first boundary, before which anything may stand")]
+    #[effects(pure)]
+    fn open(s: &[u8], b: &[u8]) -> (r: Data)
+        requires b.len() <= 1048576,
+        ensures r == reach(s, b, 2, 0), inside(s, 0, r),
+    {
+        seek(s, b, 2, 0)
+    }
+
+    #[summary("Where a form that was written starts")]
+    #[uses(fits, meets, reach)]
+    proof fn opens(t: &[u8], b: &[u8])
+        requires fits(t, b, 2, 0), b.len() + 2 <= t.len(),
+        ensures reach(t, b, 2, 0) == Data { to: 0, next: Some(b.len() + 2) },
+    {}
+
+    #[summary("Where the value of the parameter `name` stands in the value of a header, such as `form-data; name=\"a\"`: the first one that is in no quotes. The name is given in letters of any case. In the quotes a backslash and a quote stand for a quote (`text`)")]
+    #[effects(pure)]
+    #[uses(blank, led)]
+    fn param(v: &[u8], name: &[u8]) -> (r: Option<Span>)
+        ensures r == param_of(v, name, 1),
+    {
+        let mut inside: bool = false;
+        let mut ahead: bool = false;
+        let mut j: usize = 0;
+        while j < v.len()
+            invariant j <= v.len(), inside == quoted(v, j), ahead == led(v, j), param_of(v, name, 1) == param_of(v, name, j + 1),
+            decreases v.len() - j,
+        {
+            if v[j] == b'"' {
+                inside = if inside {
+                    0 < j && v[j - 1] == b'\\'
+                } else {
+                    ahead
+                };
+            } else if v[j] == b';' && !inside {
+                match equal(v, name, j + 1) {
+                    None => {},
+                    Some(e) => return value(v, skip(v, e + 1)),
+                }
+            }
+            ahead = v[j] == b'=' || ahead && (v[j] == b' ' || v[j] == b'\t');
+            j = j + 1;
+        }
+        None
+    }
+
+    #[uses(param_of, startless)]
+    proof fn param_from(v: &[u8], key: &[u8], p: usize, q: usize)
+        requires p <= q, q <= v.len() + 1, startless(v, key, p, q),
+        ensures param_of(v, key, p) == param_of(v, key, q),
+        decreases q - p,
+    {
+        if p < q {
+            param_from(v, key, p + 1, q);
+        }
+    }
+
+    #[summary("The value of a parameter stands in the value of its header")]
+    #[uses(equals, named, starts)]
+    proof fn param_in(v: &[u8], key: &[u8], p: usize)
+        requires 1 <= p,
+        ensures match param_of(v, key, p) { None => true, Some(x) => x.from <= x.to && x.to <= v.len(), },
+        decreases v.len() + 1 - p,
+    {
+        if p <= v.len() {
+            if starts(v, key, p) {
+                past_in(v, p);
+                past_in(v, past(v, p) + key.len());
+                past_in(v, equals(v, key, p) + 1);
+                value_in(v, past(v, equals(v, key, p) + 1));
+            } else {
+                param_in(v, key, p + 1);
+            }
+        }
+    }
+
+    #[summary("The value of the first parameter `name` that starts at `p` or later")]
+    spec fn param_of(v: &[u8], name: &[u8], p: usize) -> Option<Span>
+        decreases v.len() + 1 - p,
+    {
+        if p > v.len() {
+            None
+        } else if starts(v, name, p) {
+            value_at(v, past(v, equals(v, name, p) + 1))
+        } else {
+            param_of(v, name, p + 1)
+        }
+    }
+
+    #[summary("When more bytes come, a part that was read stays the answer")]
+    #[uses(headed, is_part, std::bytes::prefix)]
+    proof fn part_later(s: &[u8], t: &[u8], i: usize, p: &Part)
+        requires std::bytes::prefix(s, t), i <= s.len(), is_part(s, i, p),
+        ensures is_part(t, i, p),
+    {
+        past_in(s, i);
+        past_later(s, t, i);
+        held_later(s, t, p);
+    }
+
+    #[summary("Where the boundary cannot stand from `i` up to `j`, it is looked for from `j` on")]
+    #[uses(fits)]
+    proof fn passed(s: &[u8], b: &[u8], n: usize, i: usize, j: usize)
+        requires i <= j, j <= s.len(), barred(s, b, n, i, j),
+        ensures meets(s, b, n, i) == meets(s, b, n, j),
+        decreases j - i,
+    {
+        if i < j {
+            passed(s, b, n, i + 1, j);
+        }
+    }
+
+    #[summary("Where the blanks from `i` on end")]
+    spec fn past(s: &[u8], i: usize) -> usize
+        decreases s.len() - i,
+    {
+        if i < s.len() && blank(s[i]) {
+            past(s, i + 1)
+        } else {
+            i
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(blank)]
+    fn past_bare(v: &[u8], i: usize) -> (r: usize)
+        requires i <= v.len(),
+        ensures r == bare(v, i), i <= r, r <= v.len(),
+    {
+        let mut j: usize = i;
+        while j < v.len() && v[j] != b' ' && v[j] != b'\t' && v[j] != b';'
+            invariant i <= j, j <= v.len(), bare(v, j) == bare(v, i),
+            decreases v.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    proof fn past_in(v: &[u8], i: usize)
+        requires i <= v.len(),
+        ensures i <= past(v, i), past(v, i) <= v.len(),
+        decreases v.len() - i,
+    {
+        if i < v.len() {
+            past_in(v, i + 1);
+        }
+    }
+
+    #[uses(blank, std::bytes::prefix)]
+    proof fn past_later(s: &[u8], t: &[u8], i: usize)
+        requires std::bytes::prefix(s, t), i <= s.len(),
+        ensures past(s, i) < s.len() ==> past(t, i) == past(s, i),
+        decreases s.len() - i,
+    {
+        if i < s.len() {
+            past_later(s, t, i + 1);
+        }
+    }
+
+    #[effects(pure)]
+    fn past_quote(v: &[u8], i: usize) -> (r: usize)
+        requires 0 < i, i <= v.len(),
+        ensures r == closing(v, i), i <= r, r <= v.len(),
+    {
+        let mut j: usize = i;
+        while j < v.len() && (v[j] != b'"' || v[j - 1] == b'\\')
+            invariant 0 < i, i <= j, j <= v.len(), closing(v, j) == closing(v, i),
+            decreases v.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("Where the header `k` stands in `s`: its value")]
+    spec fn placed(p: &Part, k: usize) -> Span {
+        Span { from: p.head + p.headers[k].value.from, to: p.head + p.headers[k].value.to }
+    }
+
+    #[summary("A plain line in the bytes from `h` on")]
+    #[uses(httparse::plain_line, httparse::prints, httparse::tokens)]
+    proof fn plain_from(s: &[u8], h: usize, a: usize, n: usize, z: usize)
+        requires h <= a, h <= s.len(), httparse::plain_line(s, a, n, z),
+        ensures httparse::plain_line(&s[h..s.len()], a - h, n - h, z - h),
+    {}
+
+    #[uses(std::bytes::prefix)]
+    proof fn prefix_from(s: &[u8], t: &[u8], a: usize)
+        requires std::bytes::prefix(s, t), a <= s.len(),
+        ensures std::bytes::prefix(&s[a..s.len()], &t[a..t.len()]),
+    {}
+
+    #[uses(httparse::prints)]
+    proof fn prints_join(t: &[u8], a: usize, b: usize, c: usize)
+        requires httparse::prints(t, a, b), httparse::prints(t, b, c),
+        ensures httparse::prints(t, a, c),
+    {}
+
+    #[effects(alloc)]
+    #[uses(left_out)]
+    fn put(out: &mut Vec<u8>, v: &[u8], x: Span, j: usize, inside: bool) -> ()
+        requires x.from <= j, j < x.to, x.to <= v.len(), inside == in_quotes(v, x), says(v, x, j, out.as_slice()),
+        ensures says(v, x, j + 1, out.as_slice()),
+    {
+        if !(inside && v[j] == b'\\' && j + 1 < x.to && v[j + 1] == b'"') {
+            out.push(v[j]);
+        }
+        proof {
+            says_on(v, x, j, old(out).as_slice(), out.as_slice());
+        }
+    }
+
+    #[summary("Writes two hyphens and the boundary")]
+    #[effects(alloc)]
+    #[uses(std::bytes::copied, std::bytes::kept)]
+    fn put_boundary(out: &mut Vec<u8>, b: &[u8]) -> ()
+        requires out.len() <= 4611686018427387904, b.len() <= 70,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + 2 + b.len(), fits(out.as_slice(), b, 2, old(out).len()),
+    {
+        out.push(b'-');
+        out.push(b'-');
+        out.extend_from_slice(b);
+        proof {
+            bounded(out.as_slice(), b, old(out).len());
+        }
+    }
+
+    #[summary("Writes the name of the disposition")]
+    #[effects(alloc)]
+    #[uses(disposition_words, std::bytes::copied, std::bytes::kept)]
+    fn put_disposition(out: &mut Vec<u8>) -> ()
+        requires out.len() <= 4611686018427387904,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + 21, disposition_words(out.as_slice(), old(out).len()),
+    {
+        out.extend_from_slice(b"Content-Disposition: ");
+    }
+
+    #[summary("Writes what stands before the name of a file")]
+    #[effects(alloc)]
+    #[uses(file_words, std::bytes::copied, std::bytes::kept)]
+    fn put_file(out: &mut Vec<u8>) -> ()
+        requires out.len() <= 4611686018427387904,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + 12, file_words(out.as_slice(), old(out).len()),
+    {
+        out.extend_from_slice(b"; filename=\"");
+    }
+
+    #[summary("Writes the end of a line")]
+    #[effects(alloc)]
+    #[uses(newline, std::bytes::copied, std::bytes::kept)]
+    fn put_line(out: &mut Vec<u8>) -> ()
+        requires out.len() <= 4611686018427387904,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + 2, newline(out.as_slice(), old(out).len()),
+    {
+        out.extend_from_slice(b"\r\n");
+    }
+
+    #[effects(alloc)]
+    #[uses(fits, marked, newline, std::bytes::kept)]
+    fn put_mark(out: &mut Vec<u8>, b: &[u8]) -> ()
+        requires out.len() <= 2305843009213693952, b.len() <= 70,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + 4 + b.len(), marked(out.as_slice(), b, old(out).len()),
+    {
+        put_boundary(out, b);
+        put_line(out);
+    }
+
+    #[summary("Writes what stands before the name of a field")]
+    #[effects(alloc)]
+    #[uses(first_words, std::bytes::copied, std::bytes::kept)]
+    fn put_name(out: &mut Vec<u8>) -> ()
+        requires out.len() <= 4611686018427387904,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + 17, first_words(out.as_slice(), old(out).len()),
+    {
+        out.extend_from_slice(b"form-data; name=\"");
+    }
+
+    #[summary("Writes the name of the media type")]
+    #[effects(alloc)]
+    #[uses(std::bytes::copied, std::bytes::kept, type_words)]
+    fn put_type(out: &mut Vec<u8>) -> ()
+        requires out.len() <= 4611686018427387904,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), out.len() == old(out).len() + 14, type_words(out.as_slice(), old(out).len()),
+    {
+        out.extend_from_slice(b"Content-Type: ");
+    }
+
+    #[summary("Whether the byte at `j` stands in quotes. They open after a `=` and close at a quote with no backslash before it")]
+    spec fn quoted(v: &[u8], j: usize) -> bool
+        decreases j,
+    {
+        if j == 0 {
+            false
+        } else if v[j - 1] == 34 {
+            if quoted(v, j - 1) {
+                v[j - 2] == 92
+            } else {
+                led(v, j - 1)
+            }
+        } else {
+            quoted(v, j - 1)
+        }
+    }
+
+    #[summary("How far the data reaches, for a reader that looks for the letters from `n` on")]
+    spec fn reach(s: &[u8], b: &[u8], n: usize, i: usize) -> Data {
+        if meets(s, b, n, i) + (b.len() + 4 - n) <= s.len() {
+            Data { to: meets(s, b, n, i), next: Some(meets(s, b, n, i) + (b.len() + 4 - n)) }
+        } else {
+            Data { to: meets(s, b, n, i), next: None }
+        }
+    }
+
+    #[summary("When more bytes come: a boundary that was found stays, the bytes before it stay data, and those before `to` do so when none was found. So the reader may go on from `to`")]
+    proof fn reach_later(s: &[u8], t: &[u8], b: &[u8], n: usize, i: usize)
+        requires std::bytes::prefix(s, t), n <= 4, i <= s.len(),
+        ensures reach(s, b, n, i).next != None ==> reach(t, b, n, i) == reach(s, b, n, i), reach(t, b, n, i) == reach(t, b, n, reach(s, b, n, i).to), reach(s, b, n, i).to <= reach(t, b, n, i).to,
+    {
+        meets_later(s, t, b, n, i);
+    }
+
+    #[summary("What was written is read back: any part `q` that a reader finds there holds the name, the name of the file, the media type and the data that were given. `after` says that a boundary comes next, as every part and the end that are written do")]
+    #[uses(fair, is_part, stands)]
+    proof fn read_again(t: &[u8], b: &[u8], p: &Part, name: &[u8], has: bool, w: &[u8], k: &[u8], d: &[u8], q: &Part)
+        requires stands(t, b, p, name, has, w, k, d), fair(b, name, w, k, d), is_part(t, p.head - 2, q), after(t, b, p.data + d.len()),
+        ensures q.data == p.data, bears(t, q, name, has, w, k), reach(t, b, 0, q.data) == Data { to: p.data + d.len(), next: Some(p.data + d.len() + b.len() + 4) },
+    {
+        stands_part(t, b, p, name, has, w, k, d);
+        read_back(t, q, value_end(p), p.data, name, has, w, k);
+        ended_after(t, b, p.data, d);
+        data_back(t, b, p.data, d);
+    }
+
+    #[summary("What was written is read back: whatever part stands where the header lines were written, its data starts behind them, and its headers say what was given")]
+    #[uses(bears, disposed, disposition_words, held, sorted, typed, written)]
+    proof fn read_back(s: &[u8], p: &Part, z: usize, n: usize, name: &[u8], has: bool, f: &[u8], k: &[u8])
+        requires held(s, p), written(s, p.head, z, n, name, has, f, k), writable(name), writable(f), 0 < k.len() ==> valued(k), name.len() <= 1048576, f.len() <= 1048576, k.len() <= 1048576,
+        ensures p.data == n, bears(s, p, name, has, f, k),
+    {
+        let h: usize = p.head;
+        let more: bool = 0 < k.len();
+        value_prints(s, h, z, name, has, f);
+        disposition_plain(s, h, z, n, name, has, f, k);
+        plain_from(s, h, h, h + 19, z);
+        if more {
+            type_plain(s, z + 2, n, k);
+            plain_from(s, h, z + 2, z + 14, n - 4);
+        }
+        rows_known(&s[h..s.len()], p.headers.as_slice(), p.data - h, z - h, n - h, more);
+        headers_found(s, p, z, n, more);
+        laid_from(s, h + 21, z, name, has, f);
+        laid_says(&s[h + 21..z], name, has, f, b"name", b"filename");
+        if more {
+            cut_same(s, z + 16, k);
+        }
+    }
+
+    #[summary("Writes a part behind its boundary")]
+    #[effects(alloc)]
+    #[uses(known, stands, std::bytes::kept, value_end)]
+    fn rest_of(out: &mut Vec<u8>, b: &[u8], name: &[u8], has: bool, w: &[u8], k: &[u8], d: &[u8]) -> (p: Part)
+        requires b.len() + 4 <= out.len(), out.len() <= 1152921504606846974, d.len() <= 1152921504606846976, name.len() <= 1048576, w.len() <= 1048576, k.len() <= 1048576, marked(out.as_slice(), b, out.len() - b.len() - 4),
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), stands(out.as_slice(), b, &p, name, has, w, k, d), p.head == old(out).len(), out.len() == p.data + d.len() + 2,
+    {
+        let h: usize = out.len();
+        let z: usize = lay_head(out, name, has, w, k);
+        let a: usize = out.len();
+        let v: Vec<httparse::Header> = rows_of(h, z, a, 0 < k.len());
+        fill(out, h, z, name, has, w, k, d);
+        proof {
+            marked_later(old(out).as_slice(), out.as_slice(), b, h - b.len() - 4);
+        }
+        Part { head: h, headers: v, data: a }
+    }
+
+    #[summary("The headers that stand in the bytes that were written: one, or two with a media type")]
+    #[uses(httparse::breaks, httparse::line_end, httparse::plain_line, httparse::rows, lines)]
+    proof fn rows_known(t: &[u8], v: &[httparse::Header], m: usize, z: usize, n: usize, more: bool)
+        requires 0 < m, t[0] == 67, lines(t, v, m), httparse::plain_line(t, 0, 19, z), z + 4 <= n, n <= t.len(), t[n - 2] == 13, t[n - 1] == 10, more ==> httparse::plain_line(t, z + 2, z + 14, n - 4) && t[z + 2] == 67, !more ==> n == z + 4,
+        ensures m == n, v.len() == (if more { 2 } else { 1 }), v[0] == httparse::Header { name: httparse::Span { from: 0, to: 19 }, value: httparse::Span { from: 21, to: z } }, more ==> v[1] == httparse::Header { name: httparse::Span { from: z + 2, to: z + 14 }, value: httparse::Span { from: z + 16, to: n - 4 } },
+    {
+        let at: usize = httparse::line_end(t, m);
+        if v.len() == 0 {
+            httparse::line_there(t, 0, 19, z);
+        }
+        first_row(t, v, at, 0, 0, 19, z);
+        if more {
+            assert(1 < v.len());
+            first_row(t, v, at, 1, z + 2, z + 14, n - 4);
+            no_row(t, v, at, 2, n - 2);
+        } else {
+            no_row(t, v, at, 1, n - 2);
+        }
+    }
+
+    #[summary("The headers of the lines that were written")]
+    #[effects(alloc)]
+    fn rows_of(h: usize, z: usize, n: usize, more: bool) -> (r: Vec<httparse::Header>)
+        requires h + 21 <= z, z + 4 <= n, more ==> z + 20 <= n,
+        ensures r.len() == (if more { 2 } else { 1 }), r[0] == httparse::Header { name: httparse::Span { from: 0, to: 19 }, value: httparse::Span { from: 21, to: z - h } }, more ==> r[1] == httparse::Header { name: httparse::Span { from: z + 2 - h, to: z + 14 - h }, value: httparse::Span { from: z + 16 - h, to: n - 4 - h } },
+    {
+        let mut v: Vec<httparse::Header> = Vec::new();
+        v.push(httparse::Header { name: httparse::Span { from: 0, to: 19 }, value: httparse::Span { from: 21, to: z - h } });
+        if more {
+            v.push(httparse::Header { name: httparse::Span { from: z + 2 - h, to: z + 14 - h }, value: httparse::Span { from: z + 16 - h, to: n - 4 - h } });
+        }
+        v
+    }
+
+    #[uses(httparse::breaks, httparse::line_end, httparse::plain_line, httparse::row, httparse::rows, lines)]
+    proof fn rows_there(t: &[u8], v: &[httparse::Header], z: usize, n: usize, more: bool)
+        requires httparse::plain_line(t, 0, 19, z), z + 4 <= n, n <= t.len(), t[n - 2] == 13, t[n - 1] == 10, more ==> httparse::plain_line(t, z + 2, z + 14, n - 4), !more ==> n == z + 4, v.len() == (if more { 2 } else { 1 }), v[0] == httparse::Header { name: httparse::Span { from: 0, to: 19 }, value: httparse::Span { from: 21, to: z } }, more ==> v[1] == httparse::Header { name: httparse::Span { from: z + 2, to: z + 14 }, value: httparse::Span { from: z + 16, to: n - 4 } },
+        ensures lines(t, v, n),
+    {
+        httparse::line_there(t, 0, 19, z);
+        if more {
+            httparse::line_there(t, z + 2, z + 14, n - 4);
+            assert(httparse::row(t, v, 1, n - 2));
+        }
+        assert(httparse::row(t, v, 0, n - 2));
+    }
+
+    #[summary("`t` is what the bytes from `x.from` up to `j` say: in quotes a backslash before a quote is left out")]
+    spec fn says(v: &[u8], x: Span, j: usize, t: &[u8]) -> bool {
+        if in_quotes(v, x) {
+            says_kept(v, x, j, t)
+        } else {
+            t.len() == j - x.from && std::bytes::copied(v, x.from, t, t.len())
+        }
+    }
+
+    #[summary("`t` is the bytes from `x.from` up to `j` that are kept")]
+    spec fn says_kept(v: &[u8], x: Span, j: usize, t: &[u8]) -> bool {
+        t.len() == kept(v, x.from, j, x.to) && (forall|k: usize| x.from <= k && k < j && !left_out(v, k, x.to) ==> t[#[trigger] kept(v, x.from, k, x.to)] == v[k])
+    }
+
+    #[uses(says, std::bytes::copied, std::bytes::kept)]
+    proof fn says_on(v: &[u8], x: Span, j: usize, t: &[u8], u: &[u8])
+        requires x.from <= j, j < x.to, x.to <= v.len(), says(v, x, j, t), std::bytes::kept(u, t), if in_quotes(v, x) && left_out(v, j, x.to) { u.len() == t.len() } else { u.len() == t.len() + 1 && u[t.len()] == v[j] },
+        ensures says(v, x, j + 1, u),
+    {
+        if in_quotes(v, x) {
+            kept_on(v, x, j, t, u);
+        }
+    }
+
+    #[summary("The parameter `key` in the value `v` of a header says `x`")]
+    spec fn says_so(v: &[u8], key: &[u8], x: &[u8]) -> bool {
+        match param_of(v, key, 1) {
+            None => false,
+            Some(w) => w.from <= w.to && w.to <= v.len() && says(v, w, w.to, x),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(barred, letter)]
+    fn seek(s: &[u8], b: &[u8], n: usize, i: usize) -> (r: Data)
+        requires n == 0 || n == 2, i <= s.len(), b.len() <= 1048576,
+        ensures r == reach(s, b, n, i), inside(s, i, r),
+    {
+        let c: u8 = if n == 0 {
+            b'\r'
+        } else {
+            b'-'
+        };
+        let mut j: usize = i;
+        while j < s.len()
+            invariant i <= j, j <= s.len(), n == 0 || n == 2, b.len() <= 1048576, c == letter(b, n), barred(s, b, n, i, j),
+            decreases s.len() - j,
+        {
+            if s.len() - j >= BLOCK && lacks(s, c, j) {
+                proof {
+                    missing(s, b, n, c, j, j + 64);
+                }
+                j = j + BLOCK;
+            } else {
+                let k: usize = first(s, c, j);
+                proof {
+                    missing(s, b, n, c, j, k);
+                }
+                j = k;
+                if k >= s.len() || is_fit(s, b, n, k) {
+                    break;
+                }
+                j = k + 1;
+            }
+        }
+        proof {
+            passed(s, b, n, i, j);
+        }
+        if s.len() - j >= b.len() + 4 - n {
+            Data { to: j, next: Some(j + (b.len() + 4 - n)) }
+        } else {
+            Data { to: j, next: None }
+        }
+    }
+
+    #[summary("Where the closing quote of a value stands that is written from `a` on")]
+    spec fn shut(a: usize, x: &[u8]) -> usize {
+        a + width(x, x.len())
+    }
+
+    #[summary("No backslash stands before the closing quote")]
+    #[uses(masked, quoted, width, wrapped, writable)]
+    proof fn shut_after(v: &[u8], a: usize, x: &[u8])
+        requires 0 < a, writable(x), x.len() <= 1048576, masked(v, a, x, x.len()), shut(a, x) < v.len(), v[a - 1] == 34, v[shut(a, x)] == 34, wrapped(v, a, shut(a, x)),
+        ensures v[shut(a, x) - 1] != 92, !quoted(v, shut(a, x) + 1),
+    {
+        width_grows(x, x.len());
+        assert(quoted(v, shut(a, x)));
+    }
+
+    #[summary("A part that was read lies in `s` behind `i`")]
+    spec fn sits(s: &[u8], i: usize, r: Read<Next>) -> bool {
+        match r {
+            Read::Whole(x) => match x { Next::Last => true, Next::One(p) => held(s, &p) && i < p.data && p.data <= s.len(), },
+            Read::Part => true,
+            Read::Bad(f) => true,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(blank)]
+    fn skip(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures r == past(s, i), i <= r, r <= s.len(),
+    {
+        let mut j: usize = i;
+        while j < s.len() && (s[j] == b' ' || s[j] == b'\t')
+            invariant i <= j, j <= s.len(), past(s, j) == past(s, i),
+            decreases s.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    fn small(c: u8) -> (r: u8)
+        ensures r == low(c),
+    {
+        if 65 <= c && c <= 90 {
+            c + 32
+        } else {
+            c
+        }
+    }
+
+    #[summary("The header at `w` is the media type `k`, and there is none when that is empty")]
+    spec fn sorted(s: &[u8], w: Option<Span>, k: &[u8]) -> bool {
+        match w {
+            None => k.len() == 0,
+            Some(h) => 0 < k.len() && h.from <= h.to && h.to <= s.len() && std::bytes::same(&s[h.from..h.to], k),
+        }
+    }
+
+    #[summary("From two hyphens before `p.head` on a whole part stands in `t` as it is written: the boundary, the header lines with the name `name`, the name `w` of a file if there is one and the media type `k` if it is not empty, the data `d` and the end of a line")]
+    spec fn stands(t: &[u8], b: &[u8], p: &Part, name: &[u8], has: bool, w: &[u8], k: &[u8], d: &[u8]) -> bool {
+        b.len() + 4 <= p.head && marked(t, b, p.head - b.len() - 4) && written(t, p.head, value_end(p), p.data, name, has, w, k) && p.head + 38 < value_end(p) && value_end(p) + 4 <= p.data && known(p, 0 < k.len()) && p.data + d.len() + 2 <= t.len() && std::bytes::copied(t, p.data, d, d.len()) && newline(t, p.data + d.len())
+    }
+
+    #[summary("A part that was written stays when more is written")]
+    #[uses(newline, stands, std::bytes::copied, std::bytes::kept)]
+    proof fn stands_later(s: &[u8], t: &[u8], b: &[u8], p: &Part, name: &[u8], has: bool, w: &[u8], k: &[u8], d: &[u8])
+        requires std::bytes::kept(t, s), stands(s, b, p, name, has, w, k, d), name.len() <= 1048576, w.len() <= 1048576,
+        ensures stands(t, b, p, name, has, w, k, d),
+    {
+        written_later(s, t, p.head, value_end(p), p.data, name, has, w, k);
+        marked_later(s, t, b, p.head - b.len() - 4);
+    }
+
+    #[summary("A part that was written is a part for the reader")]
+    #[uses(blank, fair, headed, is_part, known, marked, newline, past, stands)]
+    proof fn stands_part(t: &[u8], b: &[u8], p: &Part, name: &[u8], has: bool, w: &[u8], k: &[u8], d: &[u8])
+        requires stands(t, b, p, name, has, w, k, d), fair(b, name, w, k, d),
+        ensures is_part(t, p.head - 2, p),
+    {
+        lines_there(t, p, value_end(p), p.data, name, has, w, k);
+    }
+
+    #[summary("No parameter `key` starts from `p` up to `q`")]
+    spec fn startless(v: &[u8], key: &[u8], p: usize, q: usize) -> bool {
+        forall|k: usize| p <= k && k < q ==> !#[trigger] starts(v, key, k)
+    }
+
+    #[summary("The parameter `name` starts at `p`: after a semicolon that is not in quotes, with blanks before and after the name, and a `=`")]
+    spec fn starts(v: &[u8], name: &[u8], p: usize) -> bool {
+        0 < p && p <= v.len() && v[p - 1] == 59 && !quoted(v, p - 1) && named(v, past(v, p), name) && equals(v, name, p) < v.len() && v[equals(v, name, p)] == 61
+    }
+
+    #[summary("A boundary that reaches over the end of the data is none: a CR stands there")]
+    #[uses(ended)]
+    proof fn tail_barred(s: &[u8], b: &[u8], a: usize, d: &[u8], j: usize)
+        requires j < d.len(), a + d.len() <= s.len(), is_boundary(b), j + b.len() + 4 > d.len(), ended(s, b, a, a + d.len()),
+        ensures !fits(s, b, 0, a + j),
+    {
+        fit_at(s, b, 0, a + d.len(), 0);
+        one_cr(b, 0);
+        one_cr(b, d.len() - j);
+        if fits(s, b, 0, a + j) {
+            fit_at(s, b, 0, a + j, d.len() - j);
+        }
+    }
+
+    #[summary("`r` is what the parameter `key` of the header `content-disposition` says, or nothing when it is not there")]
+    spec fn tells(s: &[u8], p: &Part, key: &[u8], r: Option<Vec<u8>>) -> bool {
+        match header_of(s, p, b"content-disposition", p.headers.len()) {
+            None => r == None,
+            Some(h) => tells_in(&s[h.from..h.to], key, r),
+        }
+    }
+
+    #[summary("`r` is what the parameter `key` in the value `v` of a header says")]
+    spec fn tells_in(v: &[u8], key: &[u8], r: Option<Vec<u8>>) -> bool {
+        match r {
+            None => param_of(v, key, 1) == None,
+            Some(t) => match param_of(v, key, 1) { None => false, Some(x) => x.from <= x.to && x.to <= v.len() && says(v, x, x.to, t.as_slice()), },
+        }
+    }
+
+    #[summary("What the value of a parameter says")]
+    #[effects(alloc)]
+    #[uses(kept, says_kept, std::bytes::copied)]
+    fn text(v: &[u8], x: Span) -> (r: Vec<u8>)
+        requires x.from <= x.to, x.to <= v.len(),
+        ensures says(v, x, x.to, r.as_slice()),
+    {
+        let mut out: Vec<u8> = Vec::with_capacity(x.to - x.from);
+        let inside: bool = 0 < x.from && v[x.from - 1] == b'"';
+        let mut j: usize = x.from;
+        while j < x.to
+            invariant x.from <= j, j <= x.to, x.to <= v.len(), inside == in_quotes(v, x), says(v, x, j, out.as_slice()),
+            decreases x.to - j,
+        {
+            put(&mut out, v, x, j, inside);
+            j = j + 1;
+        }
+        out
+    }
+
+    #[effects(alloc)]
+    #[uses(tells)]
+    fn told(s: &[u8], p: &Part, key: &[u8]) -> (r: Option<Vec<u8>>)
+        requires held(s, p),
+        ensures tells(s, p, key, r),
+    {
+        match header(s, p, b"content-disposition") {
+            None => None,
+            Some(h) => told_in(&s[h.from..h.to], key),
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(tells_in)]
+    fn told_in(v: &[u8], key: &[u8]) -> (r: Option<Vec<u8>>)
+        ensures tells_in(v, key, r),
+    {
+        match param(v, key) {
+            None => None,
+            Some(x) => { proof { param_in(v, key, 1); } Some(text(v, x)) },
+        }
+    }
+
+    #[summary("What stands behind the boundary, which ends at `i`: two hyphens after the last part, and else blanks, the end of the line, and the header lines of a part, at most 32")]
+    spec fn turn(s: &[u8], i: usize, r: Read<Next>) -> bool {
+        match r {
+            Read::Whole(x) => match x { Next::Last => i + 2 <= s.len() && s[i] == 45 && s[i + 1] == 45, Next::One(p) => headed(s, i) && is_part(s, i, &p), },
+            Read::Part => if may(s, i, 45) { i + 2 > s.len() } else { may(s, past(s, i), 13) && may(s, past(s, i) + 1, 10) && (past(s, i) + 2 <= s.len() ==> httparse::open(&s[past(s, i) + 2..s.len()], httparse::Kind::Headers)) },
+            Read::Bad(f) => match f { Fault::Boundary => wrong(s, i), Fault::Head(g, at) => headed(s, i) && 0 <= at && at <= s.len() && fails(&s[past(s, i) + 2..s.len()], g, at), },
+        }
+    }
+
+    #[summary("The line of the media type is a plain line")]
+    #[uses(blank, httparse::blank, httparse::plain_line, httparse::prints, httparse::token, httparse::tokens, newline, std::bytes::copied, type_words, typed, valued)]
+    proof fn type_plain(t: &[u8], a: usize, n: usize, k: &[u8])
+        requires typed(t, a, n, k), n <= t.len(), newline(t, n - 2), valued(k),
+        ensures httparse::plain_line(t, a, a + 12, a + 14 + k.len()),
+    {
+        copied_prints(t, a + 14, k);
+        assert(httparse::tokens(t, a, a + 12));
+        assert(t[a + 14] == k[0]);
+        assert(t[a + 14 + (k.len() - 1)] == k[k.len() - 1]);
+    }
+
+    #[summary("`Content-Type: ` stands at `h`")]
+    spec fn type_words(v: &[u8], h: usize) -> bool {
+        v[h] == 67 && v[h + 1] == 111 && v[h + 2] == 110 && v[h + 3] == 116 && v[h + 4] == 101 && v[h + 5] == 110 && v[h + 6] == 116 && v[h + 7] == 45 && v[h + 8] == 84 && v[h + 9] == 121 && v[h + 10] == 112 && v[h + 11] == 101 && v[h + 12] == 58 && v[h + 13] == 32
+    }
+
+    #[summary("A line with the media type `k` stands from `a` on, and the empty line behind it ends at `n`")]
+    spec fn typed(t: &[u8], a: usize, n: usize, k: &[u8]) -> bool {
+        n == a + 18 + k.len() && type_words(t, a) && std::bytes::copied(t, a + 14, k, k.len()) && newline(t, a + 14 + k.len())
+    }
+
+    #[summary("Every byte that is kept has its place before those that are kept up to `j`")]
+    spec fn under(v: &[u8], x: Span, j: usize) -> bool {
+        forall|k: usize| x.from <= k && k < j && !left_out(v, k, x.to) ==> 0 <= #[trigger] kept(v, x.from, k, x.to) && kept(v, x.from, k, x.to) < kept(v, x.from, j, x.to)
+    }
+
+    #[summary("The first `m` letters stand at `e`")]
+    spec fn upto(t: &[u8], b: &[u8], e: usize, m: usize) -> bool {
+        forall|j: usize| j < m ==> t[e + j] == #[trigger] letter(b, j)
+    }
+
+    #[effects(pure)]
+    fn value(v: &[u8], i: usize) -> (r: Option<Span>)
+        requires i <= v.len(),
+        ensures r == value_at(v, i),
+    {
+        if i < v.len() && v[i] == b'"' {
+            let e: usize = past_quote(v, i + 1);
+            if e < v.len() {
+                Some(Span { from: i + 1, to: e })
+            } else {
+                None
+            }
+        } else {
+            Some(Span { from: i, to: past_bare(v, i) })
+        }
+    }
+
+    #[summary("The value that starts at `i`: what the quotes hold, or the bytes up to a blank or a semicolon. Quotes that nothing closes hold nothing")]
+    spec fn value_at(v: &[u8], i: usize) -> Option<Span> {
+        if i < v.len() && v[i] == 34 {
+            if closing(v, i + 1) < v.len() {
+                Some(Span { from: i + 1, to: closing(v, i + 1) })
+            } else {
+                None
+            }
+        } else {
+            Some(Span { from: i, to: bare(v, i) })
+        }
+    }
+
+    #[summary("Where the value of the first header ends")]
+    spec fn value_end(p: &Part) -> usize {
+        p.head + p.headers[0].value.to
+    }
+
+    proof fn value_in(v: &[u8], i: usize)
+        requires i <= v.len(),
+        ensures match value_at(v, i) { None => true, Some(x) => x.from <= x.to && x.to <= v.len(), },
+    {
+        bare_in(v, i);
+        if i < v.len() {
+            closing_in(v, i + 1);
+        }
+    }
+
+    #[summary("The value of a parameter that stands in quotes from `a` on")]
+    #[uses(closing, masked, value_at, writable)]
+    proof fn value_masked(v: &[u8], a: usize, x: &[u8])
+        requires 0 < a, writable(x), x.len() <= 1048576, masked(v, a, x, x.len()), shut(a, x) < v.len(), v[a - 1] == 34, v[shut(a, x)] == 34, quoted(v, a),
+        ensures value_at(v, a - 1) == Some(Span { from: a, to: shut(a, x) }), wrapped(v, a, shut(a, x)), !quoted(v, shut(a, x) + 1),
+    {
+        width_grows(x, x.len());
+        masked_quoted(v, a, x, x.len());
+        shut_after(v, a, x);
+    }
+
+    #[uses(file_words, first_words, httparse::printed, httparse::prints, laid, laid_file, writable)]
+    proof fn value_prints(t: &[u8], h: usize, z: usize, name: &[u8], has: bool, f: &[u8])
+        requires h <= t.len(), laid(t, h + 21, z, name), laid_file(t, shut(h + 38, name), z, has, f), writable(name), writable(f), name.len() <= 1048576, f.len() <= 1048576,
+        ensures httparse::prints(t, h + 21, z), t[h + 21] == 102, t[z - 1] == 34, h + 38 < z, z <= t.len(),
+    {
+        width_grows(name, name.len());
+        masked_prints(t, h + 38, name, name.len());
+        assert(httparse::prints(t, h + 21, h + 38));
+        prints_join(t, h + 21, h + 38, shut(h + 38, name));
+        if has {
+            width_grows(f, f.len());
+            masked_prints(t, shut(h + 38, name) + 13, f, f.len());
+            assert(httparse::prints(t, shut(h + 38, name), shut(h + 38, name) + 13));
+            prints_join(t, h + 21, shut(h + 38, name), shut(h + 38, name) + 13);
+            prints_join(t, h + 21, shut(h + 38, name) + 13, z - 1);
+        }
+    }
+
+    #[summary("A text that can be the value of a header: it is not empty, and it neither starts nor ends with a blank")]
+    spec fn valued(k: &[u8]) -> bool {
+        0 < k.len() && httparse::prints(k, 0, k.len()) && !blank(k[0]) && !blank(k[k.len() - 1])
+    }
+
+    #[summary("How many bytes the first `n` bytes of a value take in quotes, where a quote is written after a backslash")]
+    spec fn width(x: &[u8], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else if x[n - 1] == 34 {
+            width(x, n - 1) + 2
+        } else {
+            width(x, n - 1) + 1
+        }
+    }
+
+    proof fn width_grows(x: &[u8], n: usize)
+        requires n <= x.len(),
+        ensures n <= width(x, n), width(x, n) <= 2 * n,
+        decreases n,
+    {
+        if n > 0 {
+            width_grows(x, n - 1);
+        }
+    }
+
+    #[uses(width)]
+    proof fn width_less(x: &[u8], n: usize, m: usize)
+        requires n <= m, m <= x.len(),
+        ensures width(x, n) <= width(x, m),
+        decreases m - n,
+    {
+        if n < m {
+            width_less(x, n, m - 1);
+        }
+    }
+
+    #[summary("No byte from `i` up to `j` is `c`")]
+    spec fn without(s: &[u8], c: u8, i: usize, j: usize) -> bool {
+        forall|k: usize| i <= k && k < j ==> #[trigger] s[k] != c
+    }
+
+    #[summary("Every byte from `a` up to `j` stands in quotes")]
+    spec fn wrapped(v: &[u8], a: usize, j: usize) -> bool {
+        forall|k: usize| a <= k && k <= j ==> #[trigger] quoted(v, k)
+    }
+
+    #[summary("A value that can be written in quotes: it can stand in a header line and does not end with a backslash, which would hide the closing quote")]
+    spec fn writable(x: &[u8]) -> bool {
+        httparse::prints(x, 0, x.len()) && (0 < x.len() ==> x[x.len() - 1] != 92)
+    }
+
+    #[summary("Writes a part, or gives nothing and writes nothing when it cannot be written")]
+    #[effects(alloc)]
+    #[uses(fair, is_boundary, std::bytes::kept)]
+    fn write_part(out: &mut Vec<u8>, b: &[u8], name: &[u8], has: bool, w: &[u8], k: &[u8], d: &[u8]) -> (r: Option<Part>)
+        requires out.len() <= 1152921504606846900, d.len() <= 1152921504606846976,
+        ensures std::bytes::kept(out.as_slice(), old(out).as_slice()), match r { None => !fair(b, name, w, k, d) && out.len() == old(out).len(), Some(p) => fair(b, name, w, k, d) && stands(out.as_slice(), b, &p, name, has, w, k, d) && p.head == old(out).len() + b.len() + 4 && out.len() == p.data + d.len() + 2, },
+    {
+        if !is_fair(b, name, w, k, d) {
+            return None;
+        }
+        put_mark(out, b);
+        Some(rest_of(out, b, name, has, w, k, d))
+    }
+
+    #[summary("The header lines that are written for a part, from `h` on: the disposition, whose value goes up to `z`, and the media type `k` if it is not empty; the empty line behind them ends at `n`")]
+    spec fn written(t: &[u8], h: usize, z: usize, n: usize, name: &[u8], has: bool, f: &[u8], k: &[u8]) -> bool {
+        z + 4 <= n && n <= t.len() && disposition_words(t, h) && laid(t, h + 21, z, name) && laid_file(t, shut(h + 38, name), z, has, f) && newline(t, z) && newline(t, n - 2) && (if k.len() == 0 { n == z + 4 } else { typed(t, z + 2, n, k) })
+    }
+
+    #[summary("Header lines that were written stay when more is written")]
+    #[uses(disposition_words, newline, std::bytes::copied, std::bytes::kept, type_words, typed, written)]
+    proof fn written_later(s: &[u8], t: &[u8], h: usize, z: usize, n: usize, name: &[u8], has: bool, f: &[u8], k: &[u8])
+        requires std::bytes::kept(t, s), h + 38 < z, z <= s.len(), written(s, h, z, n, name, has, f, k), name.len() <= 1048576, f.len() <= 1048576,
+        ensures written(t, h, z, n, name, has, f, k),
+    {
+        laid_later(s, t, h + 21, z, name, has, f);
+    }
+
+    #[summary("Neither two hyphens nor the end of a line can come after the boundary")]
+    spec fn wrong(s: &[u8], i: usize) -> bool {
+        i < s.len() && (if s[i] == 45 { !may(s, i + 1, 45) } else { !may(s, past(s, i), 13) || !may(s, past(s, i) + 1, 10) })
+    }
+
+    #[summary("When more bytes come, what is wrong behind a boundary stays wrong")]
+    #[uses(may, std::bytes::prefix, wrong)]
+    proof fn wrong_later(s: &[u8], t: &[u8], i: usize)
+        requires std::bytes::prefix(s, t), i <= s.len(), wrong(s, i),
+        ensures wrong(t, i),
+    {
+        past_in(s, i);
+        past_later(s, t, i);
+    }
+}

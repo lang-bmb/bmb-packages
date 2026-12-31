@@ -1,170 +1,254 @@
 q|GET / HTTP/1.1\x0d\n\x0d\n|W 0 3 4 5 1 18
 p|GET / HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|GET /thing?data=a HTTP/1.1\x0d\n\x0d\n|W 0 3 4 17 1 30
 p|GET /thing?data=a HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|GET /thing?data=a^ HTTP/1.1\x0d\n\x0d\n|W 0 3 4 18 1 31
 p|GET /thing?data=a^ HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|GET / HTTP/1.1\x0d\nHost: foo.com\x0d\nCookie: \x0d\n\x0d\n|W 0 3 4 5 1 16 20 22 29 31 37 - 43
 p|GET / HTTP/1.1\x0d\nHost: foo.com\x0d\nCookie: \x0d\n\x0d\n|Version
+h|Host: foo.com\x0d\nCookie: \x0d\n\x0d\n|W 0 4 6 13 15 21 - 27
 q|GET / HTTP/1.1\x0d\nHost: \x09foo.com\x09 \x0d\nCookie: \x09 \x0d\n\x0d\n|W 0 3 4 5 1 16 20 23 30 34 40 - 48
 p|GET / HTTP/1.1\x0d\nHost: \x09foo.com\x09 \x0d\nCookie: \x09 \x0d\n\x0d\n|Version
+h|Host: \x09foo.com\x09 \x0d\nCookie: \x09 \x0d\n\x0d\n|W 0 4 7 14 18 24 - 32
 q|GET / HTTP/1.1\x0d\nUser-Agent: some\x09agent\x0d\n\x0d\n|W 0 3 4 5 1 16 26 28 38 42
 p|GET / HTTP/1.1\x0d\nUser-Agent: some\x09agent\x0d\n\x0d\n|Version
+h|User-Agent: some\x09agent\x0d\n\x0d\n|W 0 10 12 22 26
 q|some\x09agent|Token
 p|some\x09agent|Version
+h|some\x09agent|HeaderName
 q|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890some\x09agent\x0d\n\x0d\n|W 0 3 4 5 1 16 26 28 48 52
 p|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890some\x09agent\x0d\n\x0d\n|Version
+h|User-Agent: 1234567890some\x09agent\x0d\n\x0d\n|W 0 10 12 32 36
 q|1234567890some\x09agent|Token
 p|1234567890some\x09agent|Version
+h|1234567890some\x09agent|HeaderName
 q|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890some\x091234567890agent1234567890\x0d\n\x0d\n|W 0 3 4 5 1 16 26 28 68 72
 p|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890some\x091234567890agent1234567890\x0d\n\x0d\n|Version
+h|User-Agent: 1234567890some\x091234567890agent1234567890\x0d\n\x0d\n|W 0 10 12 52 56
 q|1234567890some\x091234567890agent1234567890|Token
 p|1234567890some\x091234567890agent1234567890|Version
+h|1234567890some\x091234567890agent1234567890|HeaderName
 q|GET / HTTP/1.1\x0d\nUser-Agent:omg-no-space1234567890some1234567890agent1234567890\x0d\n\x0d\n|W 0 3 4 5 1 16 26 27 78 82
 p|GET / HTTP/1.1\x0d\nUser-Agent:omg-no-space1234567890some1234567890agent1234567890\x0d\n\x0d\n|Version
+h|User-Agent:omg-no-space1234567890some1234567890agent1234567890\x0d\n\x0d\n|W 0 10 11 62 66
 q|omg-no-space1234567890some1234567890agent1234567890|Part
 p|omg-no-space1234567890some1234567890agent1234567890|Version
+h|omg-no-space1234567890some1234567890agent1234567890|Part
 q|GET / HTTP/1.1\x0d\nA: A\x0d\nB: B\x0d\nC: C\x0d\nD: D\x0d\n\x0d\n|W 0 3 4 5 1 16 17 19 20 22 23 25 26 28 29 31 32 34 35 37 38 42
 p|GET / HTTP/1.1\x0d\nA: A\x0d\nB: B\x0d\nC: C\x0d\nD: D\x0d\n\x0d\n|Version
+h|A: A\x0d\nB: B\x0d\nC: C\x0d\nD: D\x0d\n\x0d\n|W 0 1 3 4 6 7 9 10 12 13 15 16 18 19 21 22 26
 q|GET / HTTP/1.1\x0d\nHost: foo.com\x0d\nUser-Agent: \xe3\x81\xb2\xe3/1.0\x0d\n\x0d\n|W 0 3 4 5 1 16 20 22 29 31 41 43 51 55
 p|GET / HTTP/1.1\x0d\nHost: foo.com\x0d\nUser-Agent: \xe3\x81\xb2\xe3/1.0\x0d\n\x0d\n|Version
+h|Host: foo.com\x0d\nUser-Agent: \xe3\x81\xb2\xe3/1.0\x0d\n\x0d\n|W 0 4 6 13 15 25 27 35 39
 q|GET / HTTP/1.1\x0d\n\x0d|Part
 p|GET / HTTP/1.1\x0d\n\x0d|Version
+h|\x0d|Part
 q|GET / HTTP/1.|Part
 p|GET / HTTP/1.|Version
+h|GET / HTTP/1.|HeaderName
 q|GET / HTTP/1.1\x0d\nHost: yolo\x0d\n|Part
 p|GET / HTTP/1.1\x0d\nHost: yolo\x0d\n|Version
+h|Host: yolo\x0d\n|Part
 q|GET / HTTP/1.1\nHost: foo.bar\n\n|W 0 3 4 5 1 15 19 21 28 30
 p|GET / HTTP/1.1\nHost: foo.bar\n\n|Version
+h|Host: foo.bar\n\n|W 0 4 6 13 15
 q|\x0d\n\x0d\nGET / HTTP/1.1\x0d\n\x0d\n|W 4 7 8 9 1 22
 p|\x0d\n\x0d\nGET / HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\nGET / HTTP/1.1\x0d\n\x0d\n|W 2
 q|\n\nGET / HTTP/1.1\n\n|W 2 5 6 7 1 18
 p|\n\nGET / HTTP/1.1\n\n|Version
+h|\nGET / HTTP/1.1\n\n|W 1
 q|\n\nGET /\\?wayne\\=5 HTTP/1.1\n\n|W 2 5 6 17 1 28
 p|\n\nGET /\\?wayne\\=5 HTTP/1.1\n\n|Version
+h|\nGET /\\?wayne\\=5 HTTP/1.1\n\n|W 1
 q|GET\n/ HTTP/1.1\x0d\nHost: foo.bar\x0d\n\x0d\n|Token
 p|GET\n/ HTTP/1.1\x0d\nHost: foo.bar\x0d\n\x0d\n|Version
+h|/ HTTP/1.1\x0d\nHost: foo.bar\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1!|Version
 p|GET / HTTP/1!|Version
+h|GET / HTTP/1!|HeaderName
 q| / HTTP/1.1\x0d\n\x0d\n|Token
 p| / HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|GET  HTTP/1.1\x0d\n\x0d\n|Token
 p|GET  HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|  HTTP/1.1\x0d\n\x0d\n|Token
 p|  HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|HTTP/1.1 200 OK\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\n\x0d\n|W 1 200 13 15 19
+h|\x0d\n|W 2
 q|HTTP/1.0 403 Forbidden\nServer: foo.bar\n\n|Token
 p|HTTP/1.0 403 Forbidden\nServer: foo.bar\n\n|W 0 403 13 22 23 29 31 38 40
+h|Server: foo.bar\n\n|W 0 6 8 15 17
 q|HTTP/1.1 200 \x0d\n\x0d\n|Token
 p|HTTP/1.1 200 \x0d\n\x0d\n|W 1 200 - 17
+h|\x0d\n|W 2
 q|HTTP/1.1 200\x0d\n\x0d\n|Token
 p|HTTP/1.1 200\x0d\n\x0d\n|W 1 200 - 16
+h|\x0d\n|W 2
 q|HTTP/1.1 200\x0d\nFoo: bar\x0d\n\x0d\n|Token
 p|HTTP/1.1 200\x0d\nFoo: bar\x0d\n\x0d\n|W 1 200 - 14 17 19 22 26
+h|Foo: bar\x0d\n\x0d\n|W 0 3 5 8 12
 q|HTTP/1.1 101 Switching Protocols\x09\x0d\n\x0d\n|Token
 p|HTTP/1.1 101 Switching Protocols\x09\x0d\n\x0d\n|W 1 101 13 33 37
+h|\x0d\n|W 2
 q|HTTP/1.1 200 X\xffZ\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 q|HTTP/1.1 200 \x00\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 \x00\x0d\n\x0d\n|Status
+h|\x0d\n|W 2
 q|HTTP/1.1 200|Token
 p|HTTP/1.1 200|Part
+h|HTTP/1.1 200|HeaderName
 q|HTTP/1.1 200 OK\x0d\nServer: yolo\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nServer: yolo\x0d\n|Part
+h|Server: yolo\x0d\n|Part
 q|\n\nHTTP/1.1 200 OK\n\n|Token
 p|\n\nHTTP/1.1 200 OK\n\n|W 1 200 15 17 19
+h|\nHTTP/1.1 200 OK\n\n|W 1
 q|HTTP/1.0 200\nContent-type: text/html\n\n|Token
 p|HTTP/1.0 200\nContent-type: text/html\n\n|W 0 200 - 13 25 27 36 38
+h|Content-type: text/html\n\n|W 0 12 14 23 25
 q|text/html|Token
 p|text/html|Version
+h|text/html|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials : true\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-Allow-Credentials : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nHost : localhost\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nHost : localhost\x0d\n\x0d\n|Version
+h|Host : localhost\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nLine-Folded-Header: \x0d\n   \x0d\n hello there\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nLine-Folded-Header: \x0d\n   \x0d\n hello there\x0d\n\x0d\n|HeaderName
+h|Line-Folded-Header: \x0d\n   \x0d\n hello there\x0d\n\x0d\n|HeaderName
 q|hello there|Part
 p|hello there|Version
+h|hello there|HeaderName
 q|HTTP/1.1 200 OK\x0d\nLine-Folded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nLine-Folded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|HeaderName
+h|Line-Folded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nLine-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nLine-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|HeaderName
+h|Line-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|HeaderName
 q|hello  \x0d\n \x0d\n there|Token
 p|hello  \x0d\n \x0d\n there|Version
+h| \x0d\n there|HeaderName
 q|HTTP/1.1 200 OK\x0d\nLine-Folded-Header:   \x0d\n \x0d\n \x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nLine-Folded-Header:   \x0d\n \x0d\n \x0d\n\x0d\n|HeaderName
+h|Line-Folded-Header:   \x0d\n \x0d\n \x0d\n\x0d\n|HeaderName
 q|HTTP/1.1   200  OK\x0d\n\x0d\n|Token
 p|HTTP/1.1   200  OK\x0d\n\x0d\n|Status
+h|\x0d\n|W 2
 q|HTTP/1.1 200\x0dOK\x0d\n\x0d\n|Token
 p|HTTP/1.1 200\x0dOK\x0d\n\x0d\n|Status
+h|\x0d\n|W 2
 q|GET  /    HTTP/1.1\x0d\n\x0d\n|Token
 p|GET  /    HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|GET\x0d/\x0dHTTP/1.1\x0d\n\x0d\n|Token
 p|GET\x0d/\x0dHTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|GET   /foo ohno HTTP/1.1\x0d\n\x0d\n|Token
 p|GET   /foo ohno HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|GET   /foo\x7fohno HTTP/1.1\x0d\n\x0d\n|Token
 p|GET   /foo\x7fohno HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q| HTTP/1.1\x0d\n\x0d\n|Token
 p| HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 q|HTTP/1.1 99 200 OK\x0d\n\x0d\n|Token
 p|HTTP/1.1 99 200 OK\x0d\n\x0d\n|Status
+h|\x0d\n|W 2
 q|HTTP/1.1 200 OK\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-Allow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
+h|Access-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
+h|Access-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
+h|Access-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 q|HTTP/1.1 200 OK\x0d\n Space-Before-Header: hello there\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\n Space-Before-Header: hello there\x0d\n\x0d\n|HeaderName
+h| Space-Before-Header: hello there\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nfoo:bar\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nfoo:bar\x0d\n\x0d\n|W 1 200 13 15 17 20 21 24 28
+h|foo:bar\x0d\n\x0d\n|W 0 3 4 7 11
 q| GET / HTTP/1.1\x0d\nfoo:bar\x0d\n\x0d\n|Token
 p| GET / HTTP/1.1\x0d\nfoo:bar\x0d\n\x0d\n|Version
+h|foo:bar\x0d\n\x0d\n|W 0 3 4 7 11
 q|P()ST / HTTP/1.1\x0d\nfoo:bar\x0d\n\x0d\n|Token
 p|P()ST / HTTP/1.1\x0d\nfoo:bar\x0d\n\x0d\n|Version
+h|foo:bar\x0d\n\x0d\n|W 0 3 4 7 11
 q|GET /test?post=I\xe2\x80\x99msorryIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|W 0 3 4 35 1 46 50 52 63 67
 p|GET /test?post=I\xe2\x80\x99msorryIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Version
+h|Host: example.org\x0d\n\x0d\n|W 0 4 6 17 21
 q|example.org|Part
 p|example.org|Version
+h|example.org|Part
 q|GET /test?post=I\xe2msorryIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Token
 p|GET /test?post=I\xe2msorryIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Version
+h|Host: example.org\x0d\n\x0d\n|W 0 4 6 17 21
 c|0\x0d\n|W 0 3
 c|12\x0d\nchunk|W 18 4
 c|3086d\x0d\n|W 198765 7
@@ -1438,6 +1522,375 @@ p|\nHTTP/1.1 204 No Content\x0d\nA:b\nc: \x09 d\x09\n\nxG|W 1 204 14 24 26 27 28
 p|\nHTTP/1.1 204 No Content\x0d\nA:b\nc: \x09 d\x09\n\nx\x7f|W 1 204 14 24 26 27 28 29 30 31 35 36 39
 p|\nHTTP/1.1 204 No Content\x0d\nA:b\nc: \x09 d\x09\n\nx\x80|W 1 204 14 24 26 27 28 29 30 31 35 36 39
 p|\nHTTP/1.1 204 No Content\x0d\nA:b\nc: \x09 d\x09\n\nx\xff|W 1 204 14 24 26 27 28 29 30 31 35 36 39
+h||Part
+h|A|Part
+h|A:|Part
+h|A: |Part
+h|A: b|Part
+h|A: b |Part
+h|A: b c|Part
+h|A: b c |Part
+h|A: b c \x0d|Part
+h|A: b c \x0d\n|Part
+h|A: b c \x0d\nd|Part
+h|A: b c \x0d\nd:|Part
+h|A: b c \x0d\nd:\x09|Part
+h|A: b c \x0d\nd:\x09\x0d|Part
+h|A: b c \x0d\nd:\x09\x0d\n|Part
+h|A: b c \x0d\nd:\x09\x0d\nE|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|\x00: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|\x09: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|\n: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 1
+h|\x0d: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|NewLine
+h| : b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|": b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|/: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|0: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|:: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|;: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|G: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|\x7f: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|\x80: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|\xff: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A\x00 b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A\x09 b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A\n b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A\x0d b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A  b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A" b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A/ b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A0 b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A; b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|AA b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|AG b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A\x7f b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A\x80 b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A\xff b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A:\x00b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A:\x09b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A:\nb c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A:\x0db c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A:"b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A:/b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A:0b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A::b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A:;b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A:Ab c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A:Gb c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A:\x7fb c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A:\x80b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A:\xffb c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 2 6 9 10 - 14 16 17 18 21
+h|A: \x00 c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: \x09 c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 5 6 9 10 - 14 16 17 18 21
+h|A: \n c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: \x0d c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A:   c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 5 6 9 10 - 14 16 17 18 21
+h|A: " c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: / c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: 0 c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: : c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: ; c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: A c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: G c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: \x7f c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: \x80 c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: \xff c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b\x00c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b\x09c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b\nc \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b\x0dc \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b"c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b/c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b0c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b:c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b;c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: bAc \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: bGc \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b\x7fc \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b\x80c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b\xffc \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b \x00 \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b \x09 \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 4 9 10 - 14 16 17 18 21
+h|A: b \n \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b \x0d \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b   \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 4 9 10 - 14 16 17 18 21
+h|A: b " \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b / \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b 0 \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b : \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b ; \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b A \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b G \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b \x7f \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b \x80 \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b \xff \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c\x00\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c\x09\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c\n\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9
+h|A: b c\x0d\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c"\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b c/\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b c0\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b c:\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b c;\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b cA\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b cG\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b c\x7f\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c\x80\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b c\xff\x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 7 9 10 - 14 16 17 18 21
+h|A: b c \x00\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x09\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \n\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c  \nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c "\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c /\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c 0\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c :\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c ;\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c A\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c G\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c \x7f\nd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x80\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c \xff\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 8 9 10 - 14 16 17 18 21
+h|A: b c \x0d\x00d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\x09d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\x0dd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d"d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d/d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d0d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d:d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d;d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0dAd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0dGd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\x7fd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\x80d:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\xffd:\x09\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\n\x00:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\n\x09:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\n\n:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 10
+h|A: b c \x0d\n\x0d:\x09\x0d\nEf:g\n\x0d\nxy|NewLine
+h|A: b c \x0d\n :\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\n":\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\n/:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\n0:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\n::\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\n;:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nA:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nG:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\n\x7f:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\n\x80:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\n\xff:\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd\x00\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd\x09\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd\n\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd\x0d\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd \x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd"\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd/\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd0\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd;\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\ndA\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\ndG\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd\x7f\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd\x80\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd\xff\x09\x0d\nEf:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x00\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\n\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14
+h|A: b c \x0d\nd:\x0d\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd: \x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:"\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd:/\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd:0\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd::\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd:;\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd:A\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd:G\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd:\x7f\x0d\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x80\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd:\xff\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 11 12 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x00\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x09\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\n\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09 \nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09"\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x09/\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x090\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x09:\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x09;\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x09A\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x09G\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x7f\nEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x80\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\xff\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 12 13 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\x00Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\x09Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\x0dEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d"Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d/Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d0Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d:Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d;Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0dAEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0dGEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\x7fEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\x80Ef:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\xffEf:g\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\n\x00f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\n\x09f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\n\nf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 15
+h|A: b c \x0d\nd:\x09\x0d\n\x0df:g\n\x0d\nxy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\n f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\n"f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\n/f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\n0f:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\n:f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\n;f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nAf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nGf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\n\x7ff:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\n\x80f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\n\xfff:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE\x00:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE\x09:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE\n:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE\x0d:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE :g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE":g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE/:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE0:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nE::g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 15 16 18 21
+h|A: b c \x0d\nd:\x09\x0d\nE;:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEA:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEG:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nE\x7f:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE\x80:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nE\xff:g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf\x00g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf\x09g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf\ng\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf\x0dg\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf"g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf/g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf0g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf;g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEfAg\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEfGg\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf\x7fg\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf\x80g\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf\xffg\n\x0d\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:\x00\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:\x09\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 - 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:\n\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 - 19
+h|A: b c \x0d\nd:\x09\x0d\nEf:\x0d\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 - 21
+h|A: b c \x0d\nd:\x09\x0d\nEf: \n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 - 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:"\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:/\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:0\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf::\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:;\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:A\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:G\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:\x7f\n\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:\x80\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:\xff\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\x00\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\x09\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\x0d\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g \x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g"\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g/\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g0\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g:\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g;\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:gA\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:gG\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\x7f\x0d\nxy|HeaderValue
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\x80\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\xff\x0d\nxy|Part
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x00\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x09\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\n\nxy|W 0 1 3 6 9 10 - 14 16 17 18 20
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n \nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n"\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n/\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n0\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n:\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n;\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\nA\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\nG\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x7f\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x80\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\xff\nxy|HeaderName
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\x00xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\x09xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\x0dxy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d"xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d/xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d0xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d:xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d;xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0dAxy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0dGxy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\x7fxy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\x80xy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\xffxy|NewLine
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n\x00y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n\x09y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n\ny|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n\x0dy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n"y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n/y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n0y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n:y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n;y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nAy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nGy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n\x7fy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n\x80y|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\n\xffy|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx\x00|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx\x09|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx\n|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx\x0d|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx |W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx"|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx/|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx0|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx:|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx;|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxA|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nxG|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx\x7f|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx\x80|W 0 1 3 6 9 10 - 14 16 17 18 21
+h|A: b c \x0d\nd:\x09\x0d\nEf:g\n\x0d\nx\xff|W 0 1 3 6 9 10 - 14 16 17 18 21
 c||Part
 c|1|Part
 c|1a|Part
@@ -1641,802 +2094,1002 @@ q|GET / HTTP/1.1\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d
 q|GET / HTTP/1.1\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\n|TooManyHeaders
 q|GET / HTTP/1.1\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\na: b\x0d\n\x0d\n|TooManyHeaders
 q|GET  HTTP/1.1\xc3\xa9\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|\x7f3459890some\x09agent\xff|Version
 q|h\x7flo there|Token
 p|GET  /    HTTP/\x0d.1\x0d\n\x0d\n|Version
 q|GET /t ing?da\x00a=a HTTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 p|GET   /foo o\x00hno HTTP/1.1\x0d\na\xff|Version
 q|GET  HTTP\x7f.1\x0d\n\x0d\n|Token
 p|HTTP/19.1 200 X\xffZ\x0d\n\x0d\n\x0d\n\x0d\n|Version
 q|HTTP/1.1 20\n OK\x0d\nAccess-Cont\nol-Allow\x00redentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h| OK\x0d\nAccess-Cont\nol-Allow\x00redentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET /test?post=I\xe2msorryIforkedyou HTTP/1.1\x0d\nHost: e ample.org\x0d\n\x7f|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\x00 : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.0 403 Forbidde\x0d\n\nServer: foo.bar\n\n|W 0 403 13 21 24
 q|GET / HTTP/1.1\x0d\nHost :\x7f localhost\xff\x0d\n\x0d\n|HeaderName
+h|Host :\x7f localhost\xff\x0d\n\x0d\n|HeaderName
 p| \x0d\n\x0d\n HTTP/1.\n\x0d\n\x0d\n|Version
 q|GET / H9P/1.1\x0d\nAccess-Control-Allow-Credentials:\xffell\x00o\x0d\nBread: bagu\x0d\nette\x0d\n\x0d\n|Version
 p|HTTP/1.1 200 OK Line-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|HeaderName
 q|:\n\x0d\n9ET / HTTP/1.1\x0d\n\x0d\n|Token
+h|\x0d\n9ET / HTTP/1.1\x0d\n\x0d\n|W 2
 p|G\nET /t\nng?data=a^ HTTP/1.1\x0d\n\x0d\n|Version
 q|\n:TT9/1.1 200 \x00\x0d\n\x0d\n|Token
 p|GET\x0d/\x0d TP/1.1\x0d\n\x0d\n|Version
 q|  \x00HTT\xc3\xa9/1.1\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|HTTP/1.1 200 OK\x0d\nfoo:ba:\n\x0d\n|W 1 200 13 15 17 20 21 24 27
 q|  / HTTP\x0d1:.1\x0d\n\x0d\n|Token
 p|HTTP/1.1: 200 O\x00\nfoo:bar\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Alalow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\x0d\x0d\n|Token
+h|Access-Control-Alalow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\x0d\x0d\n|HeaderName
 p| HaP/1.1\x0d\n\x0d9|Version
 q|\xff\n\nGET / HTTP/1.\xc3\xa9\n\n|Token
 p|GET   /foo ohno HTTP/1.1\x0d\n\x0d\n9|Version
 q|1234567890so\x0d\ne\x091234567890agent1234567\xff890|Token
+h|e\x091234567890agent1234567\xff890|HeaderName
 p|123497890some\x09123456\x0d\n90agent123456\x0d\n\x0d\n890|Version
 q|GET /test?post=I\xe2\x80\x99msorryIforkedyou HTTP/1.1\x0d\nHost:\x7f example.org\x0d\n\x0d\n|HeaderValue
 p|GET / HTTP/1.1\x0d\nHost: foo.:com\x0d\nCookie: \x0d\n\x0d\n|Version
 q|\x0d\nample.org|Part
+h|ample.org|Part
 p| / \x0dTTP/1.1\x0d\n\x0d\n|Version
 q|GET /thing?data=a H\x0d\n\x0da\nTP/1.1\x0d\n\x0d\n|Version
 p|HTTP/1.1 200 OK\x0d\nAccess-Contr\xff-Allow-Cr\xffentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP .1\nHost:\x7f foo.b\x0d\n\x0d\nr\n\n|Version
+h|Host:\x7f foo.b\x0d\n\x0d\nr\n\n|HeaderValue
 p|GET /test?post=I\xe2\x80\x99msorryIf\x00\nedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Version
 q|\x0d\n\n\x0d\nGE\xffT / HT TP/1.1\x0d\n\x0d\n|Token
 p|GE: /thing?data=a HT\nP/1.1\x0d\n\x0d\n|Version
 q|HaTTP/1.1 200 OK\x0d\nLine-Folded-Header :   \x0d\n \x0d\n \x0d\n\x0d\n|Token
+h|Line-Folded-Header :   \x0d\n \x0d\n \x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nHost: foo.co\xff\nCookie: \x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nHosta: yolo\x0d\n|Part
 p|GET / HTTP/1.1\x0d\nHost: foo.com\x0d\n\nser-Agent: \xe3\x81\xb2\xe3/1.0\x0d\n\x0d\n|Version
 q|HTTP/1.1 2\x0d\n\x0d\n00 OK\x0d\n\nccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|\x0d\n00 OK\x0d\n\nccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|W 2
 p|1234567890some\xc3\xa9\x091234567890a\x0dg9t1234567890|Version
 q|om:no-space1234567890some1234567890agent1\xc3\xa9234567890|Token
 p|H\xffTTP\n/1.1 200 O\x0d\n\x0d\n\nLine-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\n\x0d\n |W 0 3 4 5 1 18
+h|\x0d\n |W 2
 p|GET / HTTP/1.1\x0d\n: hello\x0d\nBread: \x7fbaguette\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1:Host: foo.com\x0d\nCookie: \x0d\n\x0d\n|NewLine
 p|1234567890some\x099gent|Version
 q|HTTP/1.0 40\xc3\xa93 Forbidden\nServer: foo ar\n\n|Token
+h|Server: foo ar\n\n|W 0 6 8 14 16
 p|HTTP/1.1 200 \xff\x0d\nServer:: yolo\x0d\n|Part
 q|GET\x0d\n\x0d\n / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|\n\nGET / HTTP/1.1\n\n |Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control\x0d\n\x0d\nll\xc3\xa9-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control\x0d\n\x0d\nll\xc3\xa9-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\nHost:afoo.bar\n\n|Version
 q|HTTP/1.1 101 Switching Pro\x0d\n\x0d\nocols\x09\x0d\n\x0d\n|Token
 p|HTTP/1.1 200\x00 OK\x0d\n\x0d\n|Status
 q|GET /9ing?9ata=a HTTP/1.1\x0d\n\x0d\n|W 0 3 4 16 1 29
+h|\x0d\n|W 2
 p|G\x0d\nT / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control:-Allow-Cre\ndentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 :200 OK\x0d\nSe\xffrver: yolo\x0d\n|Status
 q|GET / HTTP/1.1\x0d\x00Host: f\x0d\n\x0d\no.com\x0d\nCookie: \x00\x0d\n\x0d\n|NewLine
+h|\x0d\no.com\x0d\nCookie: \x00\x0d\n\x0d\n|W 2
 p| HTT\x0d1.1\x0d\n\x0d\n|Version
 q|HTTP/1.\xff200\x0d\x0d\n\x0d\n\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAcce\x00s-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|G\xc3\xa9 / HTTP/1.1\x0d\nHost: foo.com\x0d9Cookie: \x0d\n\x0d\n|Token
+h|Host: foo.com\x0d9Cookie: \x0d\n\x0d\n|HeaderValue
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-9A llow-Cred\x0d entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/19 200 OKa\x0d\n\x0d\n|Token
 p|GET\x7f/\x0dHTTP/19.1\x0d\n\x0d\n\n|Version
 q|GET /\xff HTTP/1.1\x0d\n\x0d\x7f|Token
+h|\x0d\x7f|NewLine
 p|GET  / HTTP/1!|Version
 q|1234567\x0d\n\x0d\n0some\x091234567890agent1234567990|Token
 p|GET / HTTP/1.1\x0d\nAccess-\x0dontrol-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d:ccess-Cont\x00ol-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Bread: baguette\x0d\n\x0d\n|W 0 5 7 15 19
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Creadentials: hell\x01\x7f\x0d\nBrea\x7f: baguette\x0d\n\x0d\n|Version
 q| \x0d\nTTP/1.1\x0d\n\x0d\n|Token
 p|HTT 1.1 200|Version
 q|GET / HTTP/:1.1\x0d\nHost: \x09foo.com\x09 \x0d\xffoo kie: \x09 \x0d\n\x0d\n|Version
+h|Host: \x09foo.com\x09 \x0d\xffoo kie: \x09 \x0d\n\x0d\n|HeaderValue
 p|GET /test?post=I\xe2\x80\x99m sorryIforkedyou HTTP/1.1\x0d\nHost: ex\nple.org\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\n\x0d\n\x0d\n:Access-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBreaa baguette\x0d\n\x0d\n|W 0 3 4 5 1 18
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow- Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\x00\nLine-Falded-Header: hello  \x0d\n \x0d\n t\x0d\n\x0d\nhere\x0d\n\x0d\n|Token
+h|Line-Falded-Header: hello  \x0d\n \x0d\n t\x0d\n\x0d\nhere\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1\n\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP\x7f/1.1 200 OK\x0d\nLine-\nFolded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|Token
 p|GET / HTTP\xc3\xa9/1.|Version
 q|GET\x0d/ HTTa1.1\x0d\nHost: foo.bar\x0d\n\x0d \n|Token
+h|Host: foo.bar\x0d\n\x0d \n|NewLine
 p|\xffGET / HTTP/1.1\x0d\nHost: foo.coa\naookie: \x0d\n\x0d\n|Version
 q|HTTP/1.1 2:00 OK\x0d\nLine-Folded-Header:   \x0d\n \x0d\n \x0d\n\x0d\n|Token
 p|HTTP/1\x0d\n.1 99\xc3\xa9200 OK\x0d\n\x0d\n|Version
 q|helao  \x0d\x0d\n\x0d\n\x0d\n there\xff|Token
+h|\x0d\n\x0d\n there\xff|W 2
 p|P()ST / HTTP/1.1\x0d\nfooa:bar\x0d\n\x0d\x0d|Version
 q|GET / HTTP/1.1\x0d\nAccess-Co:ntro\nAllow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n\x0d|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n\x7f|Version
 q|GET /\x00 HTTP/1.1\x0d\nAccess-Co\xc3\xa9tro\n-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Co\xc3\xa9tro\n-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET /thing ata=a HTTP/1.1\x0d\n\x0d\n|Version
 q|GET   /foo\x7foh9no HTTP/1.1\x0d\n\x0d\n|Token
 p|H\x00T P/1.1 200\xc3\xa9\xffZ\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\n\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-Allow-Credentials\xff  : true\x0d\n\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.0 \x0d\n03\x00orbid\x0d\n\x0d\nn\nServer: foo.bar\n\n|Status
 q|GET / HTTP/1.1\x0d\nHost: foo.co9\x0d\nUser-Agent: \xe3\x81\x0d\n\xe3/1.0\x0d\x0d\x0d\n|HeaderName
 p|s\x00ome\x09agent|Version
 q|HTTP/1.1 2 0 \nK\x0d\nLine-Fo\nded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|Token
+h|K\x0d\nLine-Fo\nded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allo\xffw-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET \x7fHTTP/1.1\nHost: foo.bar\n\n|Token
 p|GET\x0d/\x0dTT\x001\x0d\n.1\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\n\x0d\x0d\n\n|Token
+h|\x0d\x0d\n\n|NewLine
 p|\n\nGET / HTTP/1.1\n\n\x0d\n\x0d\n|Version
 q|GE\nT /test?post=I\xe2msorryIf\xff\x0d\nkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 \x0d\n9|Part
 q|GET / HTTP/1.1\x0d\n cess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h| cess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nHost : loc\x0d\n\x0d\nlho\x0d\n\x0d\nt\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\xff  : trae\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 O\n\x0d\n:rv\x0d\n: yolo\x0d\n|W 1 200 13 14 17
 q|hello :tare:|Part
+h|hello :tare:|HeaderName
 p|GET / HTTP/1.1\x0d\n:: hello\x0d\nBread: ba\x0d\n\x0d\nguette\x0d\n\x0d\n|Version
 q|GET  /    HTTPa/1.1\x0d\xc3\xa9\n|Token
 p|\x7fHTTP/1.1 200 OK\x0d\nLine-Folded-Header: h\xffello there\x00\n   \x0d\n \x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Al\x7fw-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Al\x7fw-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET  HTTP/1.1\x0d\n\x0d\x0d\n |Version
 q|GET / HTTP/1.1\x0d\nAc\ness-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|123\x7f4567890some\x091234567890age 1234567890|Version
 q|GET / HTTP\x0d\n.1\x0d:A: A\x0d\nB: B\x0d\nC: C\x0d\x00\nD: D\x0d\n\x0d\n|Version
+h|.1\x0d:A: A\x0d\nB: B\x0d\nC: C\x0d\x00\nD: D\x0d\n\x0d\n|HeaderName
 p|GET / HT\xc3\xa9/1.1\x0d\nHost: foo.com\x0d\n9ook\x0de: \x0d\n\x0d\n|Version
 q|GET / HT\x0d\n\x0d\n 1.1\x0d\nA: A\x0d\x0dB: B\x0d\nC: C\x0d\nD: D\x0d\n\x0d\n|Version
 p|hello th\x00ere|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguett \n\x0d\n|HeaderName
+h|Access-Control-Allow-Credentials\x0d\nBread: baguett \n\x0d\n|HeaderName
 p|GET /thing?data9 HTTP/1.1\x0d\x0d\n\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Crede\nntials: hell\x01o\x0d\nBread: baguett\x0d\n\n\x0d\n|Token
 p|GET / HTTP/\x7f.1\x0d\nAccess-aontrol-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|H\x00TTP/1.1\xff00\x0d|Token
+h|H\x00TTP/1.1\xff00\x0d|HeaderName
 p|\n\nGET / HTTPa91\n\n|Version
 q|HTTP/1.1 101 Switching Protocols\x09\x0d\n \x0d\n|Token
 p|GET   \x00oo ohno HTTP/1.1\x7f\n\x0d\n\n|Version
 q|HTTP/\x0d1 200 OK\x0d\n: he\x00lo\x0d\nBreada: baguette\x0d\n\x0d\n|Token
+h|: he\x00lo\x0d\nBreada: baguette\x0d\n\x0d\n|HeaderName
 p|\n\n\x7fTP/1.1 2009OK\n\n|Version
 q|HTTP/1\x7f.1 200 OK\nAccess-Control-Allow-Credentials: hell\x00o\x0d\nBr\x0d\nd: baguette\x0d\n\x0d\n|Token
 p|GET\n/ HTTP/1.1\x0d\nHost: foo.bar\x0d \x0d\x0d|Version
 q|hello \xc3\xc3\xa9\nere|Token
+h|ere|Part
 p|123456789\xff0some\x091234 7890agent1234567890|Version
 q|GET\n/ HTT\n1.1\x0d\nHost: foo.bar\x0d\n\x0d\n\x00|Token
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x00entials: hellao\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|example\x0d\n\x0d\n.org\n|Token
+h|\x0d\n.org\n|W 2
 p|HTTP/1.1 \x7f200 OK\x0d\nAccess-Control-AlloaCredentials\xff hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Status
 q|GET / :TTP/1.1\x0d\n: hela\x0d\nBread: baguette\x0d\n\x0d\n|Version
 p|helloathere|Version
 q|HTTP/1.1 200\n \x00\x0d\n\x0d\n|Token
+h| \x00\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 O\x7f\x0d\nAccess-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Status
 q|example.o\x0d\ng|Token
 p|HTTP/1.1 200 OK\x0d\n S\xffce-Before-aader: hello there\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAcce\xc3\xa9ss-Contro\nAllow-Credentials: hell\x01o\x0d\n\xffBread: baguette\x0d\n\x0d\n|Token
+h|Acce\xc3\xa9ss-Contro\nAllow-Credentials: hell\x01o\x0d\n\xffBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1   20a\x0dOK\x0d\n\x0d\n|Status
 q|G\xc3\xa9ET \x00 HTTP/1.1\x0d\nHost: foo.bar\x0d\n\x0d\n|Token
 p|HTT9P/1.1 200 OK\x0d\nLinae-Folded-Header:   \x0d\n \x0d\n \x0d\n\x0d\n|Version
 q|tex\x0d\nt/\x0d\x7f\nml|Token
+h|t/\x0d\x7f\nml|HeaderName
 p|GET a HTTP/1\x0d\x0d\n\x0d\n|Version
 q|\x00TTP/1\xc3\xa9 200 OK\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200\x0d\n\x0d9\xa9|NewLine
 q|HTTP/1.0 403 ForbiddeaServer: foo\x00.bar\n\n|Token
+h|\n|W 1
 p|so \x09age\x0d9t|Version
 q|GET /test?post=I\xe2msorryIforkedyou HTTP/1.1\xff\nHost: e\x00xampl\xc3\xa9.org\x0d\n\x0d\n|Token
 p|G:\xffT / H9P/1.1\x0d\n\x0d|Version
 q|\x00T\xff/ HTTP/1.1\x0d\nAccess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1:.1\x0d\nUser-Agent: \x0d234567890some\x09agent\x0d\n\x0d\na|Version
 q|\xffHTTP/1.1 200 \x00\x0d\n\x0da|Token
 p|GET  / \x0d   HTTP/1.1\x0da\n\x0d\n9|Version
 q| GET / HTTP/1.1\x0d\x0d\noo:bar\x0d\n\x0d\n|Token
+h|oo:bar\x0d\n\x0d\n|W 0 2 3 6 10
 p| /\x7fHTTP/1.\xff\x0d\n\x0d\x0d\n|Version
 q| GET / HT\xff/1.1\x0d\nfoo:bar\x0d\n\x0d\n\n|Token
 p|HTTP/1.1 200 \x0d \x0d\n9|Status
 q|HT\x7fP/1 19   200  OK\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|GET / HTTP/1.1\x0d\nAcces9-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET\n/ HTTP/1 1\x0d\nHost: foo.\x00bar\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d9Access-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Status
 q|HTT\x0d1.1 200 OK\x0d\nLine-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|Token
+h|Line-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 :K\x0d\x7f|Status
 q|\n\nGET /\\?wayne\\\x005 HTTP/1.1\n\n|Token
 p|  H\nTTP/91\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cred\x0dntials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Cred\x0dntials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|\n\xffHTTP/1.1 200 OK\xc3\xa9\n|Version
 q|\x0d\x0d\n\n9\x0d\nGET /\x0dHTTP/1.1\x0d\n\x0d\n|NewLine
 p|HTTP/1.1 101 S\xc3\xa9tc\nhing Protocols\x09\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 \nK\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|K\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200\x0d\n\x0d\n\x7f|W 1 200 - 16
 q|HTTP/1.0 403 Forbidden\n\xffrver: foo.\x0d\n\x0d\nar\n\n|Token
 p|HTTP/1.1 101 Switching Protocols\x09\x00\x0d\n\x0d\n\xff|Status
 q|P()\x0d\n\x0d\nST / HTTP/1.1\x0d\nfoo:bar\x0d\n\x0d\n|Token
+h|\x0d\nST / HTTP/1.1\x0d\nfoo:bar\x0d\n\x0d\n|W 2
 p|G\x0d\n / HTTP/1.1\x0d\nUser-Agent: some\x09agent\x0d\n\x0d\n|Version
 q|omg-no-space1\n4567890some1234567890agent1234567890|Token
 p|HTTP/1.1 200 OK\x0d\nAccess\x7f\x00Control-Allow-Credentials: \x7fell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q| HTTP/1. \x0d\n1\x0d\n\x0d\n|Token
+h|1\x0d\n\x0d\n|HeaderName
 p|\x0d\n\x0d\nTP/1.1 200 OK\x0d\nLine-Folded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|Version
 q|\n\nGET / HT\x0d/1.19\n|Version
 p| GET /: HTTP/1.1\x0d\nfoo:bar\x0d\n\x0d\x0d|Version
 q|HTTP/90 200\n9ontent-type: text/html\n\n|Token
+h|9ontent-type: text/html\n\n|W 0 12 14 23 25
 p|HTTP/1.1 99 2\x7f OK\x0d\n\x0d\n|Status
 q|HTTP/1.1900\x0dOK\x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nAccess\x0dontrol-Allow-Credenti\xc3\xa9als: \x7fll\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAcc\x0d\ns-Control-Allow-Credentiaa\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Acc\x0d\ns-Control-Allow-Credentiaa\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET /test?post\x0d\n\xe2\x80\x99msorryIforkedyou \x0d\nHTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Version
 q|\n\nGET /9?wayne\\=5 HTTP/1.1\n\n|W 2 5 6 17 1 28
 p|\nxample.or\xc3\xa9|Version
 q|GET\x00thing?data=a HTTP/1.1\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|GET / HTTP/1.1\x0d\x0d: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\x0d\n: hello\x0d\nBread: bagu\x0dte\x0d\n\x0d\n|Token
 p|GET /thing?da\x00a=a HTTP/1.1\x0d\n\x0d\n|Version
 q|GET\x7f/ HTTP/1.1\x0d\nHost: foo\x0d\n\x0d\n.\x7fm\x0d\nUser-Agent: \xe3\x81\xb2\xe3/1.0\x0d\n\x0d\n|Token
+h|Host: foo\x0d\n\x0d\n.\x7fm\x0d\nUser-Agent: \xe3\x81\xb2\xe3/1.0\x0d\n\x0d\n|W 0 4 6 9 13
 p|GET /\x00TTP/1.1\nHost: foo.b\xffr\n\n|Version
 q|HTTP/1.1 200 X\xff\x0d\n\x0d\nZ\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBrad: baguette\x0d\n\x0d\n|HeaderValue
 q|GET \x0d\n\x0d\n    HTTP/1.1\x0d\n\x0d\n|Token
+h|\x0d\n    HTTP/1.1\x0d\n\x0d\n|W 2
 p|\xc3aHTTP/1.1\x0d\n\x0d\n|Version
 q|GET \x0d\n\x0d\n HTTP/1.1\x0d\nA: A\x0d\nB: B\x0d\nC: C\x0d\nD: D\x0d\n\x0d:|Token
 p|HTTP/1.1 200 9OK\x0d\nAccess-Control-Allow:-Credentials   \x0d\n hello\x0d\x7f\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|G9ET /\x0d\n\x0d\nTTP/1.1\x0d\x0d\n\x0d\nccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|\x0d\nTTP/1.1\x0d\x0d\n\x0d\nccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|W 2
 p|HTT\xff/1.1 20 0 OK\x0d\nAccess-Control-Allow-Cred\x0dentials: hel\no\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GE\x0dT / \x00HTTP/1.|Token
 p|GET\n / HTTP/1.1\x0d\nAccess-Con\x7frol-Allow-Credentials\xff  : true\x0d\nBread: ba\x0dguette\x0d\n\x0d\n|Version
 q|\x00GET / HTTP/1.1\x0d\nHost: yo\x7f \x0d\n|Token
+h|Host: yo\x7f \x0d\n|HeaderValue
 p|GET / HTTP/1.1\x0d\nAccess-Cont9ol-Allow-Credentials   \x0d\n hello\x0d\nBre\x0d\n\x0d\n  baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAc\x0d\n\x0d\nss-Control-Allow-Cre\x00\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|omg-no-space1234567890some\x00:1234567890agent12\n567890|Version
 q|GET / HTTP/1.1\x0d\nUser-Agent:omg-no-space1234567890some1234567\xc3\xa9890agent1234:7890\x0d\n\x0d\n|W 0 3 4 5 1 16 26 27 79 83
+h|User-Agent:omg-no-space1234567890some1234567\xc3\xa9890agent1234:7890\x0d\n\x0d\n|W 0 10 11 63 67
 p|HTTP/1.1 200 OK\x0d\xffccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Status
 q|Ga / HTTP/\x7f.1\x0d\nAccess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 p|GET / HTTP/1.1:Hos\xc3\xa9 yolo\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials :\x0dtrue\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials :\x0dtrue\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1   200  OK\x0d\n\x0d\x00|Status
 q|GET / HTTP/1.1\x0d\x0d\nccess-Control-Allow-Credentials: hell\x01o\x00\x0d\nBread: baguaette\x0d\n\x0d\n|NewLine
 p|  TTP/1\xff\x001\x0d\n\x0d\n|Version
 q|HTTP/1\x001 2\x0d\n\x0d\n0 OK\x0d\nServer: yolo\x0d\x0d\n|Token
+h|\x0d\n0 OK\x0d\nServer: yolo\x0d\x0d\n|W 2
 p|\x0d\n\nGET\x0d H TTP/1.1\x0d\n\x0d\n|Version
 q| GET 9 HTTP/1.1\x0d\nfoo:bar\x0d\n\x0d\n|Token
 p|  HTTP/1.\x0d\n\x0d\n\n\n\x0d\n|Version
 q|HT\xffP/1.1 200\x0d\nFoo: b r\x0d\n\x0d\n|Token
+h|Foo: b r\x0d\n\x0d\n|W 0 3 5 8 12
 p|\x7fHTTP/1.1 200|Version
 q|aGET / HTTP/\xff1\n\n|Version
 p|HTTP/9\x00 200 OK\x0d\n Space-Before-Header: hello there\x0d\n\x0d\n|Version
 q|\n\nGET /\\?way\xffe\xff\\=5 HTTP/1.1\n\n\x0d\n\x0d\n|Token
+h|\nGET /\\?way\xffe\xff\\=5 HTTP/1.1\n\n\x0d\n\x0d\n|W 1
 p|HTTP/1.1 \xc3\xa900 OK\x0d\nLine-F\xc3\xa9olded-Header: \x0d\n\x7f  \x0d\n hello there\x0d\n\x0d\n|Status
 q|\xc3\n\xa9\x0d\xff\x0d\nGET / HTTP/1.1\x0d\n\x0d\n|Token
 p|\n\n9TP/1.1 290 OK\n\n|Version
 q|he\x0d\nllo  \x0d\n \x0d\n there|Token
+h|llo  \x0d\n \x0d\n there|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette \x0d\n|Version
 q|\x00HT\n/1.1 200 OK\x0d\nLine-Folded-Hea r: \x0d\n   \x0d\n hello there\x0d\n\x0d\n|Token
 p|GET \x0d\n\x0d\n HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890some\x091234567890agent1234567890\x0d:\x0d\n|HeaderValue
+h|User-Agent: 1234567890some\x091234567890agent1234567890\x0d:\x0d\n|HeaderValue
 p|GET / HTTP/1.1\x0d\nAccess9-:ntrol-Allow-Credentials\xff  : true\x0d\nBread\x7f baguette\x0d\n\x0d\n|Version
 q|GET / \nTP/1.1\x0d\nHost : loa:calhost\x0d\n\x0d\n|Version
 p|HTTa1.1 200:OK\x0d\nSe\x00er: yolo\x0d\n|Version
 q|1234567890some\x091234567890agent1234\x7f67890|Token
+h|1234567890some\x091234567890agent1234\x7f67890|HeaderName
 p|GET   /foo\x7f9no HTTPa.1\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nLine-Fold\x00ed-Header: hello  \x0d\n\x0d \x0d\n there\x0d\n\x0d\n|Token
 p|GET / HTT\x0dP/1.1\x0d\nAccess-Contra-Allow-Crede\nials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q| HTTP/1.1\x0d\n\x0d\na|Token
+h|\x0d\na|W 2
 p|GET / HTTP/1.1\x0d\n\x7fccess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|\x0d\n\x0d\x00ET / HTTP/1.1\x0d\x0d\n\n|NewLine
 p|GE9T /thing\x00ata=a^ HTTP/1.1\x0d\n\x0d\n\x0d\n|Version
 q|GET\n/ HTTP/1.1\x0d\n\xc3\xa9Host: foo.bar\xff\n\x0d\n|Token
+h|/ HTTP/1.1\x0d\n\xc3\xa9Host: foo.bar\xff\n\x0d\n|HeaderName
 p|GET / \x7fTP/1.1\x0d\nA: A\x0d\nB: \xffB\x0d : C\x0d\nD: D\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\n\xc3\xa9ead: bagueatte\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cred\x00entials: h\nlo\x0d\nBread: bag\x00uette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAcce\x00s-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Acce\x00s-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.\xc3\xa9\x0d\nH\xffost: \x09foo.coma \x0d\nCookie: \x09 \x0d\n\x0d\n|Version
 q|GET\n/ H T\x0d/1.1\x0d\nHost: foo.bar\x0d\n\x0d\n|Token
 p|HTTP/1.0 40\x0d\n\x0d\n3\xc3\xa9Forbidden\nServer: foo.bar\n\n|Status
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials  : tru\xffe\x0d\nBread: baguette\x0d\n\x0d|HeaderName
+h|Access-Control-Allow-Credentials  : tru\xffe\x0d\nBread: baguette\x0d\n\x0d|HeaderName
 p|12\n567890some\x091234567890agent12\x0d\n\x0d\n34567890a|Version
 q|GET / HTTP/1.1\x0d\nAccess-Contro\x0d\n\x0d\nl-Allow-Credentials\x0d\nBread\x0d\n\x0d\nbaguette\x0d\n\x0d\n|HeaderName
 p|\xffTP/1.1   200  OK\x0d\n\x0d\n\x0d|Version
 q|GE9T / HTTP/1.1\nHost: foo.b\x00r\n\n\xc3\xa9|HeaderValue
+h|Host: foo.b\x00r\n\n\xc3\xa9|HeaderValue
 p|HTTP/1.1 200 OK\x0d\nLi\x0d\ne-Fol ed-Header: hello there\x0d\n   \x0d\n \x0d\n\x7f\x0d\n|HeaderName
 q|HTTP/1.1 \n0 \x0d\n\x0d\n|Token
 p|HT\x0d/1.1 200 OK\x0d\n: \x7fh\x00llo\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.\x0d\n\x0d\n 200 OK\x0d\nAccess-Control-Allow-Cr edentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|\x0d\n 200 OK\x0d\nAccess-Control-Allow-Cr edentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|W 2
 p|GET / HTTP/1.1\x0d\nHost: foo.com\x0d\nUser-Agent: \xe3\x81\xb2\xe3/1.0\x0d\n\x0d\n\x7f|Version
 q|GET / HT\x0d\nTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nB9read: baguette\x0d\n\x0d\n|Version
 p|\x0d\n\x0d\nHTTP\x0d\n\x0d\n/1.1 2900 OK\x0d\nServer: yolo\x0d\n|Version
 q|G\x0d\n\x0d\nT / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|\x0d\nT / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|W 2
 p|text/html\n\xc3\xa9|Version
 q|GET / HTTP/1.1\x0d\nAcce\x00ss-Control-Allow-C\x0d\nedentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|\xffTTP/1.1 200|Version
 q|omg-no-space1234567890some1234567890agent\xff23456\x7f890|Token
+h|omg-no-space1234567890some1234567890agent\xff23456\x7f890|HeaderName
 p|HTTP/1.19   2\x0d  \nOK\x0d\n\x0d\n|Version
 q|\n\nG\xff / H\nP/1.1\n\n|Token
 p|H TP/1.0 403 Forbidden\nServer: foo.b\x00r\n\n|Version
 q|GET / HTTP/1.1\x0d\nHos\x00 : localhost\x0d\n\x0d\n|HeaderName
+h|Hos\x00 : localhost\x0d\n\x0d\n|HeaderName
 p|\n9GET /\\?wayne\\=5 HTTP/\x0d\n\x0d\n.\x001\n\n|Version
 q|HTTP/1.1 200 OK\x0d\n\xffrver: yolo\x0d\n|Token
 p|H\nTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\xff\n\x0d\n|Version
 q|\n\n\x0d\nT\xff/ HTTP/1.1\n\n|Token
+h|\n\x0d\nT\xff/ HTTP/1.1\n\n|W 1
 p|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890some\x091234567890agent12345 890\x0d\n\x0d\n|Version
 q|t t/html|Part
 p|GET\x7f/ \nTTP/1.1\x0d\nHost: yolo\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cr ed\x00entials: hello\x0d\nBread: b\x7faguette\x0d\x00\n|HeaderName
+h|Access-Control-Allow-Cr ed\x00entials: hello\x0d\nBread: b\x7faguette\x0d\x00\n|HeaderName
 p|HTTP/1.1 200 OK\x0d\nAc\x7fss-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|tex\x00\x7ftml|Token
 p| H\x0dTTP\x00.1\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 \x0d\n\x0d\nOK\x0d\nfoo:bar\x0d\n\x00\x0d\n|Token
+h|\x0d\nOK\x0d\nfoo:bar\x0d\n\x00\x0d\n|W 2
 p| / HTTP/\xc3\xa9.1\x0d\n\x0d\n|Version
 q|GET  /    HTTP/1.1\x0d\n\x0d\n\xff|Token
 p|GET   /foo\x7f\x00hno HTTP/1.1\x0d\n\x0d\n|Version
 q|HTT91.1 200 OK\x0d\nLine-F:olded-Header: hello  \x0d\n \x0d\n there\x00\x0d\n|Version
+h|Line-F:olded-Header: hello  \x0d\n \x0d\n there\x00\x0d\n|HeaderName
 p|HTTP/1.1 \xc3\xa92\n0 OK\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBrea d: baguette\x0d\n\x0d\n|Status
 q|GET / HTT91.1\x0d\nA: Aa\x0d\nB: B\x0d\nC: C\x0d\nD: D\x0d\n\x0d\n|Version
 p|:TP/1.1 200\x0dOK\x0d\n\x0d\n|Version
 q|GET / 9TTP/1.1\x0d\nHost: yolo\x0d\n|Version
+h|Host: yolo\x0d\n|Part
 p|GET / HTTP/1.1\x0d\nHost: foo.co9\xffm\x0d\nUser-Agent: \xe3\x81\xb2\xe3/1.0\x0d \n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\x00|Token
 p|HTTP/1.1a200 OK\x0d\nfoo:bar\x0d\n\x0d\n|Version
 q|exa\x7fle.oa\xff|Token
+h|exa\x7fle.oa\xff|HeaderName
 p|HT:/1 1 200\x0dOK\x0d\n\x0d\x7f\n|Version
 q| TTP/1.1 200 O9\nfoo:bar\x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nB\x7fread: baguette\x0d\n\x0d\na|Version
 q|GET /test?post=I\xe2msorryI\xfforkedyou HTTP/1.1\x0d\nHost: e\x0dample.org\x0d\n\x0d\n|Token
+h|Host: e\x0dample.org\x0d\n\x0d\n|HeaderValue
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credent\xffa:ls: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials9 hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|\n9\nGET / HT\x0d\n/\x0d1\n\n|Version
 q|GET:/ HTTP/\x0d.|Token
+h|GET:/ HTTP/\x0d.|HeaderValue
 p|GET / HTTP/1.1\x0d\nHost: \x09foo.com\x09 \x0d\n\x00ookie: \x09 \x0d\n\x0d\n|Version
 q|GET / H:TTP/1.1\x0d\nAccess-Control-Allow-C9edentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n \nworald!\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP\x0d1.1 200 O\x0d\nServer: yolo\x0d\n|Token
+h|Server: yolo\x0d\n|Part
 p|GET / HT\x0d\nTP/1!|Version
 q|GET /\n HTTP/\n.1\x0d\nAccess-C\xffntrol-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 O\n\x0d\nLine-Fo\ned-Header: h\x7fello  \x0d\n \x0d\n there\x0d\n\x0d\n|W 1 200 13 14 17
 q|HT\x7fTP/1.1 200 OK\x0d\n cess-Control-Allow-Credentials : true\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h| cess-Control-Allow-Credentials : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cred\x00entials: h\x00l\x0do\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET   /foo\x0dohno HTTP/\x0d1.1\x0d\n\x0d\n|Token
 p|HTTa/\x0d\n\x0d\n.1 99 \x000 OK\x0d\n\x0d\n|Version
 q|HTT\x0d/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBr ead: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials   \x0d\n hello\x0d\nBr ead: baguette\x0d\n\x0d\n|HeaderName
 p|GET  /    HTTP/1.1\x0d:\n\x0d\n|Version
 q|H\x00P/1:.1 200\x0d\n\x0d\n|Token
 p|H\x0d\n\x0d\nTT\xff1.1 200 OK\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 99 200 OK\x0d\xff\n\x0d\n|Token
+h|\x0d\n|W 2
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials  : true\x0d\nBr:ad: baguette\x0d\n\x0d\n|Version
 q|\n\nGET /aTT\x0d\n/1.1\n\n:|Token
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x00ent\x0dls: hello\x0d\nBread: bagatte\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAc\xc3\xa9ss-Control-Allow-Credentials: hell\x01o\x0d\n9read: baguette\x0d\n\x0d\n|HeaderName
+h|Ac\xc3\xa9ss-Control-Allow-Credentials: hell\x01o\x0d\n9read: baguette\x0d\n\x0d\n|HeaderName
 p|GET / H\xc3\xa9TTP/1.1\x0d\x0d\n\x00\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nUser-Agent: 123456a7890some\x091234567890agent1234567890\x0d\n\x0d\n|W 0 3 4 5 1 16 26 28 69 73
 p|  HTTP/1.19a\n|Version
 q| \x00T\x0d\n\x0d\nP/\x7f1\x0d\n\x0d\n|Token
+h|\x0d\nP/\x7f1\x0d\n\x0d\n|W 2
 p|H\x0d\nP/1\x0d1 200 \x00\x0d\n\x0d:|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x00en\x0d\nals: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET9 /thing?data=a HTTP/1.1\x0d\n\x0d\x0d\n|Version
 q|HTTP/:.1 200 X\xffZ\x0da\n\x0d\n|Token
+h|\x0d\n|W 2
 p|GET / HTTP/1.1\x0d\nHost: \x09foo.com\x09 \x0d\nCookie: \x09:\x0da\x0d\n|Version
 q|GET \x7f/ HTTP/1.1\x0d\n\x0d|Token
 p|GET /test?post=I\xe2msorr\x7fyIforkedyou HTTP/1.1\x0d\x0do\x7ft: example.org\x0d\n\x0d\n|Version
 q|  HT \x0d\nP/\x0d.1\x0d\n\x0d\n|Token
+h|P/\x0d.1\x0d\n\x0d\n|HeaderName
 p|aTTP/1.1 200 \x0d\n\x0d\x0d|Version
 q|GET / HTTP/1.1\x0d\nHost: \x09foo.com\x09 \x0d\n C\nokie: \x09 \x0d\n\x0d\n|HeaderName
 p|GET   HTTP/1.1\x0d\nAccess-Cont\nl-Allow-Credaentials\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1\xff 200 OK\x0d\nfoo:bar\x0d\n\x0d\n|Token
+h|foo:bar\x0d\n\x0d\n|W 0 3 4 7 11
 p|HTTP/1.1\x0d200 OK\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200\x0d\n\x0d\nOK\x0d\nLine-Folded-Header:   \x0d\n \x0d\n \x0d\n\x0d\n|Token
 p| / HTTP/1.\x7f1\x0d\n\x0d\n|Version
 q|HTTP/1.0\xc3\xa9 200\nContent-type: text/html\n\xc3\xa9|Token
+h|Content-type: text/html\n\xc3\xa9|HeaderName
 p|GET /\x0d\n\x0d\ning?data=a^ HTTP/1.1\x0d\n\x0d\n|Version
 q|HTTP/1a.1   200  OK\x0d\n\x0d\n9|Token
 p|HTTP/1.1 200 OK\x0d\nAc\x0dcess-Control-Aaow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|1234567a90some9agent|Part
+h|1234567a90some9agent|Part
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\nBrea\x00d: bagu\x0d\nte\x0d\n\x0d\n|HeaderName
 q|1234567890some\x091234567890agen\x00123456\x00909|Token
 p|GET / H P\n/1.1\x0d\nHost: yolo\x0d\n|Version
 q|\x0d\n\x0d\nTTP/1.1 99 200 OK\x0d\n\x0d\n|Token
+h|\x0d\nTTP/1.1 99 200 OK\x0d\n\x0d\n|W 2
 p|HTTP/1.:  200  OK\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nU\ner-Agent: 123456\xff890some\x09agent\x0d\n\x0d\n|HeaderName
 p|HTT\xffP/1.1 200 OK\x0d\n: hello\x0d\xff\nBread: baguette\x0d\n\x0d\n|Version
 q|GET\n/ HTTP/1\x7f\x0d\nHost: foo.bar\x0d\n\x0d\n|Token
+h|/ HTTP/1\x7f\x0d\nHost: foo.bar\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200\x0d OK\x0d\nf\x7foo:bar\x0d\n\x0d\n|Status
 q|GET / HTTP\x0d\n:/1.1\nHost: foo.ba\xc3\xa9\n|Version
 p|GET\n/ 9TTP/1.1\x0d\nHo\x0d\n\x7f\nst: foo.bar\x0d\n\x0d\n|Version
 q|GET /thing\x0d\n\x0d \nata=9 HTTP/1.1\x0d\n\x0d\n|Token
+h|\x0d \nata=9 HTTP/1.1\x0d\n\x0d\n|NewLine
 p|\x0d\n\x0d\n\x00\x0d\nGET / HTTP/1.1\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nA\x7fcess-Control-Allow-Credentials : true\x0d\nBread: ba:uette\x0d\n\x0d\n|Token
 p|\x0d\nGET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell \x01o\x0d\nBread\x0d\nbaguette\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nUser-Ag9ent: some\x09agent\x0d\n\x0d\n|W 0 3 4 5 1 16 27 29 39 43
+h|User-Ag9ent: some\x09agent\x0d\n\x0d\n|W 0 11 13 23 27
 p|GET / HTTP/1.1\x0d\nHost: \x09foo\x0d\n.com\x09 \x0d\nCookie: \x09 \xff9\n|Version
 q|\nl:lo aere|Token
 p|HTTP/\xc3\xa91 200 OK\x0d\n:ccess-Control-Allow-Credentials : true\x0d\nBread: baguette\x0d\n\x0d\n |Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials:\nell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials:\nell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/:.1 200 X\xffZ \x0d\n\x0d\n|Version
 q|te\x0d\n\x0d\nt/html|Token
 p|omg-no-sp\xffe1234567890som e1\x0d\n\x0d\n234567890agent1234567890|Version
 q|HTTP/1.1 200 X\xff\x0d\n\n\x0d\n|Token
+h|\n\x0d\n|W 1
 p|GET / \x7fTP/\x0d.1\x0d\nAccess-Control-Allow-Credenaals: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP\x0d.1 200 O\xc3\xa9\x0d\nfoo:bar\x0d\n\x0d\n\x00|Token
 p|GET / HTTP/1.1\x0d\nUser-Agent:omg-no-space1234567890s\xc3\xa9ome1234567890agent123456789\xc3\xa9\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nUser-Agent:omg-no-space1234567890some1234567890agent1234567890\x0d\n\x0d9\n|NewLine
+h|User-Agent:omg-no-space1234567890some1234567890agent1234567890\x0d\n\x0d9\n|NewLine
 p|HTTP/1.1 200 OK\x0d\nAcc\x00ess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-A\nllow-Credentials   \x0d\n hel:o\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p| \nHTTP/1.1 200 OK\n\x0d\n\x0d\n|Version
 q|G\x00 / HTTP/1.1\x0d\nHost: foo.com\x0d\nUser\x7fAgent: \xe3\x81\x0d\n/1.0\x0d\n\x0d\n|Token
+h|Host: foo.com\x0d\nUser\x7fAgent: \xe3\x81\x0d\n/1.0\x0d\n\x0d\n|HeaderName
 p|h\nllo  \x0d\n \x0d\n the:e|Version
 q|HTTP/1.1 200 OK\x0d\nA\xc3\xa9cess-Control-Allow:Credentials   \x00: hello\x0d\nBread: bagu\x0d\n\x0d\nte\x0d\n\x0d\n|Token
 p|G\x00 / H\x0d\n\x0d\n9TP/1!|Version
 q|HTTP/1\xff.1 20\n\nFoo: b\x0d\n\x0d\n\x0d\n|Token
+h|\nFoo: b\x0d\n\x0d\n\x0d\n|W 1
 p|H\x0d\nTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x0d\x0d\nBread: baguette\x0d\n\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: 9aguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Contral-Allow-Credentials \ntrue\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-\xc3\xa9ntrol-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-\xc3\xa9ntrol-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nUse Age:nt:some\x09agent\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control\x0d\n\x0d\nl:w-Creden\x0d\n\x0d\ntials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|G\x0d\n / HTTP/1.1\x0d\n: hello\x0d\nB\x7fread:\xffaguette\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\xc3\xa9\nHost :\x7focalhost\x0d\n\x0d\n|NewLine
+h|Host :\x7focalhost\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nUser-Agent: 123456789\x7f0some\x091234567890agent123456:890\x0d\n\x0d\n\x0d\n\x0d\n|Version
 q|HTTP/1 19 200\x0dOK\x0d\n\x0d\n|Token
 p|he\x0dllo  9\n \x0d\n there|Version
 q|\x7fHTTP/1.1 200\x0dOK\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|HTTP/1.1\x0000 OK\x0d:\nLin\xff-Folded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|Version
 q|HTTP:/1.1\x0000 OK\x0d\nServer: yolo\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: b\x00aguette\x0d\x0d\n\x0d\n\n\x0d\n|Version
 q|\x0d\n\x0d\nGET / HT\x0d\n\x0d\nP/1.1\x0d\n\x0d\n|Version
+h|\x0d\nGET / HT\x0d\n\x0d\nP/1.1\x0d\n\x0d\n|W 2
 p|GET / \x0dTTP/\x001\x0d\nHost: yolo\x0d\n\x7f|Version
 q|HTTP/1.1 200 OK\x0d ine-Fol\x0d\n\x0d\nded-Header: \x7f \x0d\n \x0d\n \x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890:ome\x09agent\x0d\n\x0d\n|Version
 q|exaale.org|Part
+h|exaale.org|Part
 p|GET / HTTP/1.1\x0d\n: hello\x0d\x0d\n\nBread: bague\x0d\nte\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAc\xc3\xa9cess-Control-\x00low-Cred\x00entials: hello\x0d\nBread: bague\x7ftte\x0d\n\x0d\n|Token
 p|H\x0dTTP/1.1 200  K\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/19 200\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|  HTTP9.1\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x00entials: hello\x0d\nBread:\x0dbaguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/9|Version
 q|GE\xc3\xa9T / HTTP/1.1\x0d\nAccess-Control-Allow\xc3\xa9redentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow\xc3\xa9redentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|\n\nHTTP/1.1 200\xc3\xa9K\n\xc3\xa9|Status
 q|GET \x0d\n\x0d\n/thing?data=a^ HTTP/1.1\x0d\n\x0d\n|Token
 p|\naET /\\?wayne\\=5 HTTP/1.1\n\na|Version
 q|9ell\x7fthere\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|\n9ET / HTTP/1.1\n\xff|Version
 q|P()ST / HTTP/1.1\x0d:oo:bar\x0d\n\x0d\n|Token
 p|HTT\x0d\x0d\n\x0d\n\x0d\n1.1 200 OK\x0d\nfoo:ba r\x0d\n\x0d\n|Version
 q|HTTP/1.1\x0d\n9: 200\x00 OK\x0d\n\x0d\n|Token
+h|9: 200\x00 OK\x0d\n\x0d\n|HeaderValue
 p|1234567\n0some\x09agent|Version
 q|HTTP/1.1 101 S\x0d\nwitching Protocols\x09\x0d\n\x0d |Token
 p|GET /t\x00inag?data=\xff^ HTTP/1.1\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\xff\x0d\n|Token
+h||Part
 p|text/\xffhtml|Version
 q|HTTP\xc3\xa9/1.1 200\x0d\nFoo9: bar\x0d\n\x0d\n|Token
 p|HTTP/1.1 \xc3\xa9  200   K\x0d\n\x0d\n|Status
 q| GET / HTTP/1.1\x0d\n\x0d\n\nfoo:bar\x0d\n\x0d\n|Token
+h|\x0d\n\nfoo:bar\x0d\n\x0d\n|W 2
 p|GET /t\x0d\n\x0d\nt?post=I\xe2msorryIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n\x0d\n\x0d\n|Version
 q|\x00GET \xffHTTP/1!\n|Token
 p|GET\n/ HTTP/1.1\x0d\nHost: foo.bar\x0d9\n\x0d\x0d\n9|Version
 q|GET /test?post=I\xe2\x80\x7fmsorry\xc3\xa9Iforkedy u HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Token
+h|Host: example.org\x0d\n\x0d\n|W 0 4 6 17 21
 p|HTTP/a.1 200 OK\x0d\nServer: yolo\x0d\n|Version
 q|GET  es\x0d\n\x0d\npost=9msorryIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Token
 p|GET /\x00TTP/1.|Version
 q|GET / HT /1.1\x0d\nAccess-Control-All w-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-Control-All w-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.:200 OK\x0d\nAccess-Control-Allow-Cred\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET /test?post=I\xe2\x80\x99msorryIfor\x7fdyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nHost: \x0d\noo.com\x0d\nCooki\x0d\na\n: \x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nHost: \x09fo\x7fo.com\x09 \x0d\nCookie: \x09 \x0d\n\x0d\n|HeaderValue
+h|Host: \x09fo\x7fo.com\x09 \x0d\nCookie: \x09 \x0d\n\x0d\n|HeaderValue
 p|HTTP/1.0 200\nConte\x0d\nnt-type:\next/html\n\n|HeaderName
 q|GET :/ HTTP\x0d\n1.1\x0d\nAccess-Control-Allow-Cred\xfftials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Version
 p|G\xc3\xa9T  HTTP/1.1\x0d\n\x0d\n|Version
 q|GET \x0d\n HTTaP/1.|Token
+h| HTTaP/1.|HeaderName
 p|\n:\nGET /\\?wayne\\\xc3\xa95 HTTP/1:\n\n|Version
 q|\x0d\n\x0d\nG\x0d\n\x0d\n / HTTP/1.1\x0d\n |Token
 p|GET / HTTP/1.1\x0d\nHost:\xc3\xa9 \x7flo\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentia\xffs\x0d\nBread:9baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentia\xffs\x0d\nBread:9baguette\x0d\n\x0d\n|HeaderName
 p|\n\nHTTP/\xff.19200 OK\n\n|Version
 q|\n\nGET / HTTP/\x0d\n\x0d\n\xff1\n\n\x0d\n|Version
 p|\n\nGET / HTTP/ 1\n\n|Version
 q|HTTP/1.1 20\xc3\xa9\x0d \n|Token
+h||Part
 p|e\xffmple.or\x0d|Version
 q|GET / \x00TP/1.1\x0d\nAccess-Control\x0d\nAllow-Credentials   \x00: hello\x0d\nBread: bague\x0de\x0d\n\x0d\n|Version
 p|\n\x0d\n\nGET / HTTP\xff1.19|Version
 q|texa/html\x0d\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|HTT\x0d1.1 2:0 OK\x0d\n\x0d\n|Version
 q|GET / HTTP/\xff.1\x0d\nHost: \x09foo.com\x09 \x0d\nC\x0dokie: \x09 \x0d\n\x0d\n|Version
 p|\x00GET / \x7fTTP/1.1\nHost: f\x0d\n\x0d\n.bar\n\n|Version
 q|HTTP/1.1 200 OK\x0d\n Spa\x7f-B:efae-Header: hello there\x0d\n\x0d\n|Token
+h| Spa\x7f-B:efae-Header: hello there\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess\n-Co\x0d\nrol-Allow-Credentials   \x00: hello\x0d\nBr\xffead: baguette\x0d\n\x0d\n|Version
 q|GE\x7fT / HTTP/1.1\x0d\n\x0d\n|Token
 p|HTTP/1.0 200\nContent-type: t\nxt/html\n\n|HeaderName
 q|HTTP/1.1   200 \n OK\x0d\n\x0d\n|Token
+h| OK\x0d\n\x0d\n|HeaderName
 p|123456:90some\x091234 7890agent1234567890|Version
 q|GET / HTTP/1.1\x0d\nUser-Agent: some\x09ag\x7ft\x0d\n\x0d\n|HeaderValue
 p|GET / HTTP/1.1\x0d\nU9er-Agen\x7f 1234567890some\x091234567890agent12345678\x000\x0d\n\x0d\n|Version
 q|\n\nHTTP/1.:2\xff00 OK\n\n\n|Token
+h|\nHTTP/1.:2\xff00 OK\n\n\n|W 1
 p|\x0d\n\x0d\nGET \x0d H\x0dP/1.1\x0d\n\x0d\n|Version
 q|P()ST / HTTP/1.1\x0d\nfoo:ba\x7f\x0dr\x0d\n\x0d\n\x00|Token
 p|GET / HTTP/1.1\x0d\nAccess-Control-9Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|\xff  HaTP/1\xc3\xa9.1\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|GET\n/ HTTP/\x0d.1\x0d\nHost: foo.bar\x0d\n\x0d\n|Version
 q|GET   /foo\x7fohn\xc3\xa9oaTTP/1.1\x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBr\x00ead: baguette:\x0d\n|Version
 q|H:P\x0d1.1 \x0000|Token
+h|H:P\x0d1.1 \x0000|HeaderValue
 p|GET / HTTP/1.1\x0d\nUser-Agen\x0d\n\x0d\nomg-no-space1234567890some:234567890agent1234567890\x0d\n\x0d\n|Version
 q|GET / HTT:P/1.1\nHost: foo\xffar\n\n|Version
 p|GET / HTTP/1.1\x0d\nHost: \x09foo.com\x09 \x0d\nCoo9kie: \x09 \x0d\x7f\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nLine-FoldeaH:eader:   \x0da\x0d\n \x0d\n\x0d\n|Token
+h|Line-FoldeaH:eader:   \x0da\x0d\n \x0d\n\x0d\n|HeaderValue
 p|P()ST / HTTP/1.1\x0d f o:ar\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\xc3\xa9\x0d\nServer: yolo\x0d\n|Token
 p|HTT\xc3\xa91.1 200 OK\x0d\nAccess-Control-Allow-\x00red\x00entials: hello\x0d\nBre:ad: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials9: true\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials9: true\x0d\nBread: baguette\x0d\n\x0d\n|W 0 33 35 39 41 46 48 56 60
 p|GET / HT:/1.1\x0d\nHost: foo.com\x0d\nUser-Agent: \xe3\x81\xb2\xe3/1.0\x0d\n\x0d\n|Version
 q|GET /\xffth\xffg?data=a HTTP/1.1\n\x0d\n\x0d\n|Token
 p|GET /thin\xffdata=a\x0d^ HTTP/1.1\x0d\x00\n\x0d\n|Version
 q|GET /thing?data=a H\xffTP/1.1\x0d\n\x0d\n|Version
+h|\x0d\n|W 2
 p|HTT\xff1\x7f1 200 OK\x0d\nAccess-Control-Allow-Credentials\xff  :\x0d\n true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nLine-Folded-Header: \x0d\n   \x0d\n hello there\x0d\n\x0d\n\xc3\xa9|Token
 p|HTTP/1.0 403 Forbidden\nServer: fao.bar\n\n|W 0 403 13 22 23 29 31 38 40
 q|GET \xffHTTP/1.1\n9ost: foo.bar\n\n|Token
+h|9ost: foo.bar\n\n|W 0 4 6 13 15
 p|omg-no-space1 456789\x0dsome1234567890agent1234567890|Version
 q|\x0d\n\n\x0d\nGET / HTTP/1.1\x0d\n\x0d\n|W 5 8 9 10 1 23
 p|hello th re9|Version
 q|GET / HTTP 1.1\x0d\nAccess-\xffControl-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|Access-\xffControl-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 OK\x0d\nfoo:bar9\x0d\n|Part
 q|GET / HTT\x0d\n/1.1\x0d\nHo st : localhost\x0d\n\x0d\n|Version
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Al\nlow-Credentials : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q| GET /\x0dHTTP/1.1\x0d:\nfoo:bar\x0d\n\x0d\n|Token
+h|foo:bar\x0d\n\x0d\n|W 0 3 4 7 11
 p|HTTP/1.1 200 OK\x0d\nAccess-Co\x0d\nntrol-Allow-Cr dentials\xff  :  true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|t9ext\x0d\n\xfftml|Token
 p|GET / HTTP/1.1\x0d\x0d\n\x0d\n\n\xc3\xa9ost: foo.com\x0d\nCoo\x7fie: \x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nHost : localhost\n\x0d\n|HeaderName
+h|Host : localhost\n\x0d\n|HeaderName
 p|1234\x0d\n567890some\x091234567890agent1234567890|Version
 q|GET / HTTP/1.1\x0d\nUser\n-Agent:omg-no-space1234567890some1234567890ag t1234567890\x0d\n\x0d\n|HeaderName
 p|GET \x0d HTTP/1.1\x0d\nAccess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|G\x00ET / HTTP/1.1\x0d\nAccess\x0d\n\x0d\nControl-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access\x0d\n\x0d\nControl-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-A\x7fllow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|G\x0d\n\x0d\nET /thing?data=a HTTP\xff1.1\n\x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\x7f\nAccess-Control-Allow-Credentials: hell\x00o\x0d\nBread\xff: baguette\x0d\n\x0d\n|Version
 q|GET  /    HTTP91\xff.\x0d\n\n\x0d\n|Token
+h|\n\x0d\n|W 1
 p|GET /test?post=I\xe2\x80\x99msorryIforkedaou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Version
 q|HTTP/1.1  200\x0d\nFooa b\x0d\nar\x0d\n\x0d\n|Token
 p|\n\nGET / \x00P\xff1.1\n\n|Version
 q|text\x0d\n/html|Token
+h|/html|HeaderName
 p|GET\x0d\n / HTT\xc3\xa9/1.1\x0d\n |Version
 q|a\x0d\n\xc3\xa9html|Token
 p|\n\x0d\n\nHTTP/1.1 200 OK\n\xc3\xa9|HeaderName
 q|HTTP/1.1 101 S\xfftch\x0d\n\x0d\ning Protocols\x09\x0d\n\x0d\n|Token
+h|\x0d\ning Protocols\x09\x0d\n\x0d\n|W 2
 p|HTTP/1.1 200 OK\x0d\nAccess-Contr\xffol-Allow-Credentials: hell\x01o  \n world!\x0d\nBreaa baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Contr9ol-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: bague\xc3\xa9e\x0d\n\x0d\n|Version
 q|HTT\x0d/1.:\x0d0 OK\x0d\nLine-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|Token
+h|Line-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|HeaderName
 p|GE9T / HTTP/1.\xc3\xa91\nHost: foo.b\x7f\n\n|Version
 q|G\x0d \xc3\xa9 aHTTP/1!|Token
 p|\x0dET \x0d HTTP/1.1\nHost: foo.bar\n\n|NewLine
 q|GET / HTTP/1.1\x0d\nAcc\x0d\n\x0d\nss-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Acc\x0d\n\x0d\nss-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|G\x7fET / HT\x0d\n/\xc3\xa9.|Version
 q|  HTTP/1.1\x0d\n\n\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cre\xc3\xa9entials: hell\x00o\x0d\nBre\x7f: baguette\x0d\n\x0d\n|HeaderName
 q|H\x0dTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\nBr\x7fd: baguett\x0d\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials\xff  : true\x0d\nBr\x7fd: baguett\x0d\x0d\n\x0d\n|HeaderName
 p|GE\xc3\xa9T / HTTP/1.1\x0d\n\x0d\xc3\xff|Version
 q|GET / HTTP/1.1\x0d\nAccess-\nntrol-Allow-C\x0d\ndentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.0 403 Forbidden\nServe\xc3\xa9: fo9\xc3\xa9ar\n\n|HeaderName
 q|P()ST / HTTP/1.1\x0d\nfoo\x0d\n\x0d\nar\x0d\n\x0d\n|Token
+h|foo\x0d\n\x0d\nar\x0d\n\x0d\n|HeaderName
 p|  HT\x0d\nTP/1.1\x0d\n\x0d\n|Version
 q|omg\x0d\n\x0d\no-space1234567890some12345678\x00agent1234567890|Token
 p|he\x00lo  \x0d\xc3\xa9\x0d\n t\x0dere|Version
 q|HT\xff\xc3\xa9/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nBread:\x7fbaguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials: hell\x01o\x0d\nBread:\x7fbaguette\x0d\n\x0d\n|HeaderValue
 p|HTTP/1.1 200 OK\x0d\nA:cess\xc3\xa9-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-C\ndentia\xff: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|\x0d \x0d\nGET / HTTP/1\xff1\x0d\n\x0d\n|NewLine
 q|HTTP/1.\x0d\n200 X\xffZ\x0d\n\x0d\n|Token
+h|200 X\xffZ\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nUser-Agent:omg-no-sap9ce1234567890some12\x0d4567890agent1234567890\x0d\n\x0d\n|Version
 q|1234567890some\x09agent:|Token
 p|GET\x0d/\x0dH TP\x0d\n\x0d\n/1.1\x0d\n\x0d\n|Version
 q|HTTP/1: 200 OK\x0d\n9 hello\x0d\nBread: baguet\nte\x0d\n\x0d\n|Token
+h|9 hello\x0d\nBread: baguet\nte\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 OK\x0d i\nne-Foaed-Header: \x0d\n   \x0d\n hello there\x0d\n\x0d\n|Status
 q|HT\x7fTP/1.1 99 200:9K\x0d\n\x0d\n|Token
 p|\n\nHTTP/1.1 200 OK |Part
 q|123456789\x0d\n\x0d\nsome\x09agent:|Token
+h|\x0d\nsome\x09agent:|W 2
 p|GET a/ HTTP/1.1\x0d\nHost: foo.com\x0d\nCookie: \x0d\n\x0d\n|Version
 q|GET \xc3\xa9HTTP/1.1\x0d\nHost: foo.com\x0d\x0d\n\x0d\nCookie: \x0d\x00\n|Token
 p|tex\x0d\nt/ht\x0d\n\x0d\nl|Version
 q|HTTP/1.0 200\nContent-type: text/html\x7f\n \n|Token
+h|Content-type: text/html\x7f\n \n|HeaderValue
 p|HTTP/1.1 200\x0d\nFoo: bar\x0d\n\xc3\xa9\x0d\n|HeaderName
 q|GET / HaP\x0d\n/1.1\x0d\nAccess-Contro\x0d\nl-Allow-Credentials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Version
 p| / HTTP/1.1\x0d\x0d\n\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\n: he\x0d\n\x0d\nlo\x0d Bread: baguette\x0d\n\x0d\n|HeaderName
+h|: he\x0d\n\x0d\nlo\x0d Bread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1  \n00  OK\x0d\n\x0d\n|Status
 q|GET / HT /1.1\x0d\n\x0d\n|Version
 p|omg-no-space123\xc3\xa9567890some123456:7890agent1234567890|Version
 q|HTT\x0d\n\x0d\n\x0d1.1 200 \x0d\n\x0d\n|Token
+h|\x0d\n\x0d1.1 200 \x0d\n\x0d\n|W 2
 p|1234567890so\x0d\n\x0d\n\x09agen\x00t\n|Version
 q|GET / HTTP/1.1\x0d\nUser-Ag:nt:omg-no-space1234567890some1234567890age 1234567890\x0d\n\x0d\n|W 0 3 4 5 1 16 23 24 77 81
 p|HTa/1.1 200 OK\x0d\nfoo\xc3\xa9:bar\x0d\n\x0d\n|Version
 q|GET / H\x0d\nTP/1.1\x0d\nAccess-Control\x00l:w-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Version
+h|TP/1.1\x0d\nAccess-Control\x00l:w-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p| HTTP/1.1\x0d\n9\x0d\n|Version
 q|GET /thing?dat\xffa=a HTTP/1.1\x0d\n\x0d\x0d\n\xc3\xa9|Token
 p|HTTP/1.1 200 \x00\x0da\n|Status
 q|GET /test?post=I\xe2msorry\x00orkedy\x7fu HTTP/1.1\x0d\nHost: exam9e.org\x0d\n\x0d\n|Token
+h|Host: exam9e.org\x0d\n\x0d\n|W 0 4 6 16 20
 p|\x0d\nT\x0d\n\x0d\n HTTP/1:.1\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\n\x7f hello\x0d\nBread: bag\x00uette\x0d\n\x0d\n|HeaderName
 p|HT\x0d\n/1.0a403 Forbidden\nServer: foo.bar\n\n|Version
 q|HTTP/\x0d\n1 20\xc3\xa9OK\x0d\nAccess-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x7f\x0d\n\x0d\n|Token
+h|1 20\xc3\xa9OK\x0d\nAccess-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x7f\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAcce\x0d\nss-Control-Al\x00low\x0d\n\x0d\nredentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Cont\x0d\nol-Al\x0d\n\x0d\now-Credentials : true\x0d\nBread: baguette9\x0d\n|Token
 p|HTTP/1.9 200 OK\x0d\nLine-Folded-Header: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nHos\x0dt::f\x00oo.com\x0d\nCookie: \x0d\n\x0d\n|HeaderName
+h|Hos\x0dt::f\x00oo.com\x0d\nCookie: \x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 20\x00\x0d\x7f\nFoo\xffbar\x0d\n\x0d\n|Status
 q|\x0d ET\x0d/\x0dHTTP/1.9\x0d\n\x0d\n|NewLine
 p|\x0d\n\x0d\nGE\x0d\n\x0d\n / HTTP/a.1\x0d\n\x0d\n|Version
 q|exa:mple.:org|Token
+h|exa:mple.:org|Part
 p|GET / HTTP/1.\x001\x0d\n\x0d\xff:\n|Version
 q|GET /test?post=I\xe2\x80\x99msor\xc3\xa9Iforkedy ua HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Version
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Cred\x00enti\x0d\n\x0d\nls\x00: he\xfflo\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|hello ther\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|HTTP/1.1 \x0d\n\x0d\n200 OK\x0d\nAccess-Control-Allow-Credentials \x00 \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Status
 q|\n\x0dET \x00 HTTP/:1\n\n|NewLine
 p|GET\x0d/\x0dHTTP/1.a\na\x7f|Version
 q|GET /thing?data=a^ HTTP/1.1\x0d\n\x0d\n\x0d|W 0 3 4 18 1 31
+h|\x0d\n\x0d|W 2
 p|hel\x7fo  \x0d\n \x0d\n there|Version
 q|HT\x0d\nP/1.1 200 :\x00\x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nAccess-Contr\nol-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200\x0d\nFaoo: bar\x0d\n\x0d\n|Token
+h|Faoo: bar\x0d\n\x0d\n|W 0 4 6 9 13
 p|\n\nGET / HTTP/1.1\n\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 9OK\x0d\n Space-Before-Header: hello there\x0d\n\x0d\n|Token
 p|GET / 9HTTP/1.1\x0d\nAccess-Control-Aallow-Credentials: hell\x00o\x0d\nBread: bagu\x0d\ntte\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control\xffllow-Cred\x0dentials: hello\x0d\nBread: baguette\n\n\x0d\n|Token
+h|Access-Control\xffllow-Cred\x0dentials: hello\x0d\nBread: baguette\n\n\x0d\n|HeaderName
 p|\x7fxample.ora|Version
 q|GET / HTTP\x0d\n1.1\x0d\nUser-A\nent: 1234567890some\x09agent\x0d\x0d\n\n\x0d\n|Version
 p| / \x0d\nHT\x0d\nP/1.1\x0d\n\xff|Version
 q|GET / HTTP/1.1\x0d\nUse\x0d-Agent: some\x09agent\x0d\n\x0d\x7f|HeaderName
+h|Use\x0d-Agent: some\x09agent\x0d\n\x0d\x7f|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-C\x00ntrol-Allow-Crede\x7fntials: hel\x0d\n\x00o\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET /\x0dTTP/1.1\x00\x0d\n\x0d|Token
 p| TP/1.1 200 OK\x0d\nAcces\xc3\xa9Control-Allo9Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: he\xffll\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials: he\xffll\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 p|1234567890some\x091234567890\xc3\xa9ent1234567890|Version
 q|GETa H\nTP/1.1 \x0d|Token
 p|\xffTTP/1.1   200\x0d\n OK\x0d\n\x0d\n|Version
 q|GET  HTTP/1\x0d\n\x0d\n.1\x0d\n\x0d\n|Token
+h|\x0d\n.1\x0d\n\x0d\n|W 2
 p|123456\x0d\n890\x0dsome\x09agent|Version
 q|GET /test?post=I\xe2msorryIforkedyo\x0d\n HTTP/1.1\x0d\nost: example.org\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials :\xfftrue\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x00\xc3\xa9\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials: hell\x00\xc3\xa9\nBread: baguette\x0d\n\x0d\n|HeaderValue
 p|HTTP/191 200\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAcc\xffess-Control-Allow-Credentials   \x00: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|t:/\xffml|Version
 q|HTTP/1.1 200 OK\x0d\n:ine-Folded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|Token
+h|:ine-Folded-Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 \x00\xffZ\x0d\n9|Status
 q|\n\nGET /\\?wayn\n=5 HTTP/1.1\n\n|Token
 p|HTTP/1.1 200 OK\x0d\nAc ss-Control-Allow-Credentials\xff  : true\x0d\nBread:\x7f baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.\x0d\n\x0d\n\x001 200 OK\x0d\n\x0d\n|Token
+h|\x0d\n\x001 200 OK\x0d\n\x0d\n|W 2
 p|\n\n\x0d\xc3\xa9T /\\?wayne\\=5 HaP/1.1\n\n|NewLine
 q|GET / HTTP/ \xc3\xa9\x0d\n\x0d\n|Version
 p|GET / HTTP/1.1\x0d\nUser-Agent:omg\x0do\xc3\xa9space1234567890some1234567890agent1234567890\x0d\n\x0d\n|Version
 q|HTTP/19.1 200 O\x7f\nLine-Folde\x00Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|Token
+h|Line-Folde\x00Header: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|HeaderName
 p|HTTP/\x7f.1 \x0d\n 200 \x00\x0d\n\x0d\n|Version
 q|HT\x00P/1.1 200 OK\x0d\n: hello\x0d\nBread: ba:uette\x0d\n\x0d\n|Token
 p|HT\xffP/:.0 403 Forbidden\nServer: foo.bar\n\n|Version
 q|\n\nGET /\\?wayn\xff=5\x0dHTTP/19\n\n|Token
+h|\nGET /\\?wayn\xff=5\x0dHTTP/19\n\n|W 1
 p|GET / HT9P/1.1\x0d\n\x0d\n:|Version
 q|HTTP/1.1 200 OK\x0d\nLine-Folded-Header: \x0d\n\x0d\n\x0d\n  \x0d\n hello there\x0d\n\x0d\n|Token
 p|HTTP/1\x0d\n 200 OK\x0d\n: hello \nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP\xc3\xa91.1 101 Switching Protocols\x09\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|HTTP/1.1 200 OK\x0d\n Space-Before-Header: hell\x00 there\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\n: hello\x0d\nBread\x0dbaguette\x0d\n\x0d\n|HeaderName
 p|h\xffello there|Version
 q|so:\xffme\x09agen\xfft|Token
+h|so:\xffme\x09agen\xfft|Part
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allo\x0dw-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\n: hello\x0d\nBread : bag9uette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.0 403 F:orbiddenaServerafoo.bar\n\n|W 0 403 13 38 40
 q|HTTP\x0d\n/1.1 29\x0d\n\x0d\n|Token
+h|/1.1 29\x0d\n\x0d\n|HeaderName
 p|GET / H\x0d\n\x0d\n\xffP/1!|Version
 q|\n\n\x0dT /\x0d\n HTTP/1.1\n\n|NewLine
 p|GET\x00/ HTTP/1.1\x0d\nHost: \x09foo.com\x09 \x0d\nCookie:\x0d \x0d\n\x0d\n|Version
 q|text/html \x00|Token
+h|text/html \x00|HeaderName
 p|te\x7ft/html|Version
 q|GET / HTTP/1.1\n\x0d\nAccess-Control-Allow-Credentials\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|W 0 3 4 5 1 17
 p|\x0d\n\x0d GET / HTTP/91\x0d\n\x0d\n|NewLine
 q|12 34567a90some\x09agent|Token
+h|12 34567a90some\x09agent|HeaderName
 p|\n\nGE\x7f\x00/\\?wayne\\=5 H\xc3\xa9TP/1.1\n\n|Version
 q|GET / HTTP/1.1\x0d\nUser-A\x00ent: so\x0d\nme\x09aagent\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 OK\x0d\n Space-Before-Heaaer: hello there\x0d\n\x0d\n|HeaderName
 q|GET / \x00TP/1.1\x0d\nAccess-Control-Allow-Crede\nials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x00\x0d\n|Version
+h|Access-Control-Allow-Crede\nials: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x00\x0d\n|HeaderName
 p|GET / HTTP/1.a\nAccess-Co\nrol-Allow-C\x0d\n\x0d\nd\x0dentials: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|  HT\x7fP/\xff1.1\x0d\na|Token
 p|GET / HTTP/\x001.1\x0d\x0d\n\x0d:|Version
 q|HTTP\x0d\n.1 2\x000\x0dOK\x0d\n\x0d\x7f|Token
+h|.1 2\x000\x0dOK\x0d\n\x0d\x7f|HeaderName
 p|HTTP/\x00.1 209\x0d\n\x0d\na|Version
 q|GET / HTTP/1.1\x0d\nUser-Agent mg-no-space1234567890s\xffe1234567890agent1234567890\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 a  200 \n OK\x0d\n\x0d\n|Status
 q|H\x7fTTP/1.1:200 \x00\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|HTTP/1.1 200 O\x0d\n\x0d\nK\x0d\nfoo:bar\x0d\n\x0d\n|W 1 200 13 14 18
 q|GET / HTTP/1.1\x0d\xff\nA: A\x0d\nB: B\x0d\x0d\x7f\nC: C\x0d\nD: D\x0d\n\x0d\n|NewLine
 p|GET\x0d\x0d\nHTTP/1.1\x0d\n\x0d\n|Version
 q|GET / HTTP/1\x0d.1\x0d\nH\xc3\xa9ost9 localhost\x0d\n\x0d\n|Version
+h|H\xc3\xa9ost9 localhost\x0d\n\x0d\n|HeaderName
 p|\x0d23456a7890some\x091234567890agent1234567890|NewLine
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credenti\xc3\xa9ls: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-A :lo w-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nHost: f oo.com\x0d\nCookie: \x0d\n\x0d\n|W 0 3 4 5 1 16 20 22 30 32 38 - 44
+h|Host: f oo.com\x0d\nCookie: \x0d\n\x0d\n|W 0 4 6 14 16 22 - 28
 p|HTTP/1.1 200 OK\x0d\nAccess-C trol-Allow-Credent:ials   \x00: hello\x0d\nBread: baaguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1\x7f 200 OK\x0d\nAc9ss\x0d\n\x0d\n-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|HT\x7fTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials\x0d\nBre : baguette\x0d\n\x0d\n|Version
 q|GET\xff/ HTTP/1.1\x0d\x0d\n\x0d\nHost : localhost\x0d\n\x0d\n|Token
+h|\x0d\nHost : localhost\x0d\n\x0d\n|W 2
 p|GET \n/ HTTP/1.1\x0d\nA: A\x0d\nB: B\x0d\nC: C\x0d9\n D\x0d\n\x0d\n|Version
 q|HTTP/19.1 200 OK\x0d\nAccess-Cont\nl-Allow-Credentials : tr9ue\x0d\nBread: baguette\x0d\n\x0d\n|Token
 p|GET / H:TTP/1.1\x0d\nUse\x0d\n\x0d\n-Agent: 1234567890some\x09agent\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAccess-Con\xc3\xa9rol-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Con\xc3\xa9rol-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cre9entials   \x0d\n:hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|HTTP/1.1 200 OK\x0d\nLine-\nlde\xc3\xa9Header: \x0d\n\x0d\n\x0d\n  \x0d\n hello there\x0d\n\x0d\n|Token
 p|\x7f\x0d\n\x0d\nGET / HTTP/1.1\x0d\n\x0d\n|Version
 q|\x0d\n\x0d\nGET / HTTP/1.1\x0d\n\x0d\n\x00\x0d\x7f|W 4 7 8 9 1 22
+h|\x0d\nGET / HTTP/1.1\x0d\n\x0d\n\x00\x0d\x7f|W 2
 p|\xffT / HTTP/1.1\x0d\n\x0d\n9|Version
 q|GET /\x7fHTTP/1.1\x0d\nUser-Agent: some\x09agent\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 \x00\xff\x0dZ\x0d\n\x0d\n|Status
 q|HTTP/1.1 a\n0\x0d\n\x0d\n|Token
+h|0\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguet\x0d\n\x0d\nte\x0d\n\x0d\n|Version
 q|GET /test?post=I\xe2\x80\x99msorryIforkedyou H\x00P/1.1\x0daHost: example.org\x0d\n\x0d\n|Version
 p|\n\xffET /\x0d\n\\?wayne\\=5 HT P/1.1\n\n|Version
 q|aET / HTTP/1.|Part
+h|aET / HTTP/1.|HeaderName
 p|HTTP/1.1 200\x0d\nFoo: ar\x0d\n\x0d\n|W 1 200 - 14 17 19 21 25
 q|1234567890some9\x09agaenta|Token
 p|G\xc3\xa9T / HTTP/1!|Version
 q|HTTP/1.1 200 OK\x0d\nLine-Folded-Head r: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|Token
+h|Line-Folded-Head r: hello there\x0d\n   \x0d\n \x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Cre\x0dntials\xff  : true\x0d\x0dBread: baguette\x0d\n\x0d\n|HeaderName
 q| GET / aHTTP/1 .1\xc3\xa9\nfoo:bar\x0d\n\x0d\n|Token
 p|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890some\x0912345678\x7f0agent1234567890\x0d\n\x0d\n|Version
 q|HTTP/1.1 101 Switchag Protocols\x09\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|GET   /foo\x7f\x7fohno HTTP/1.1\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nHost: local\xc3\xa9host\x0d\n\x0d\n\n|W 0 3 4 5 1 16 20 22 33 37
 p|GET / HTTP/1.1\x0d\nHost: foo.com\x0d\nCookie\x00\x0d\n\x0d\n|Version
 q|\xc3\xa9T / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials  9tr\x0d\n\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials  9tr\x0d\n\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 20\n0 OK\x0d\nLine-Folded-He9ader: hello  \x0d\n \x0d\n there\x0d\n\x0d\n|Status
 q|GET / HTTP/1.1\x0d\nAccess-Control-Al\x0d\n\x0d\nw-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nHost: \x09foo.co\x7fm\x09 \x0d\nCookie: \x09 \x0d\n\x0d\n|Version
 q|GET :/ HTTP/1.1\x0d\nAccess-Control-All\x0dow-Cred\x0denti ls: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Access-Control-All\x0dow-Cred\x0denti ls: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 2900 X\xff Z\x0d\n \n|Status
 q|GET /test?p\xc3\xa9st=I\xe2mso yIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\n Space-Before-Header: hello there\n\x0d\n|HeaderName
 q|P()ST \x00 HTTP/1.1\x0d\nfoo9b\x7fr\x0d\n\x0d\n|Token
+h|foo9b\x7fr\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200\x0d\nK\x0d\nAccess-Control-Allow-Credentials: \xffll\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAc\xc3\xa9ess-Control-Allow-Credentials   \x0d\n hello\x0d\nBread: ba\x7fgu tte\x0d\n\x0d\n|HeaderName
 p|GET\n/ HTTP/1.1\x0d\nHost: foo.bar\x0d\x0d\x0d\n|Version
 q|e\x0d\xff\n\x0d\nxampl .org|Token
+h|\x0d\nxampl .org|W 2
 p|HTTP/1.1 2 0 OK\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: \xc3\xa9aguette\x0d\n\x0d\n|Status
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Crede\x0d\nti\xc3\xa9s\x0d\nB\nead: baguette\x0d\n\x0d\n|Token
 p|GET / \x0dTTP/1.1\x0d\nAccess-Control-Allow-Credentials   \x00: hello\x0d\nBread: b:aguette\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials   \x00\xff hello\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials   \x00\xff hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HT\xffP/1.1\x0d\nHost: \x09foo.com\x09 \x0d\nCookie: \x09 \x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d\nLine-Folded-Haeader: \x0d\n   \x0d\n hello there\x0d\x7f\n|Token
 p|omg-no-space1234567890some1234567890agen\x0d23\x7f67890|Version
 q|GET /\xff HTTP/1.1\x0d\nAccess-Con\x00trol-Allow-Credentials\x0d\nBr\nead: baguette\x0d\n\x0d\n|Token
+h|Access-Con\x00trol-Allow-Credentials\x0d\nBr\nead: baguette\x0d\n\x0d\n|HeaderName
 p|:Ta/1.1   2\x00  OK\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nA ccess-Control-Allow-Credentials: hell\x00o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET   /foo\x7fohno HTTP\n/\xff1.1\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\xff\nLi\x0dne-Folded-Header:   \x0d\n\x0d\n \x0d\n\x0d\n|Token
+h|Li\x0dne-Folded-Header:   \x0d\n\x0d\n \x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 :OK\x0d\n Space-Before-Header: hello th e\x0d\n\x0d\n|HeaderName
 q|exa9mple\x00.:rg|Token
 p|G\x00T \x0d\n HTTPa1!|Version
 q|GET / HTTP/1.1:\x0d\nA\x7fcess-Control-Allow-Credentials\xff  : true\x0d\nBread9baguette\x0d\n\x0d\n|NewLine
+h|A\x7fcess-Control-Allow-Credentials\xff  : true\x0d\nBread9baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.9\nAccess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET  HT\x00P/1.1\x0d\n\x0d\n|Token
 p|\xc3\xa9GET / HTTP/:1.1\x0d\n\x0d|Version
 q|GET /thin\x7fda\x7f=a\nHTTP/1.1\x0d\n\x0d\n|Token
+h|HTTP/1.1\x0d\n\x0d\n|HeaderName
 p|GET /  TP/1.1\x0d\nUser-Agent: 1234567890some\x0912\x0d567890agent12345\xc3\xa97890\x0d\n\x0d\n|Version
 q|HTTP/1.1 200 OK\x0d foo:bar\x0d\n\x0d\n|Token
 p|HTTP/1.1 200 OK\x0d\nAc:ss-Control-Allow-Cred\x00entials: hello\x0d\nBread: baguette\x0d\n\x0d\n|HeaderValue
 q|GET / HTTP/1.1\x0d\nUser-Agent: 1234567890some\x0912\x0d\n456\n890agent12345\x7f7890\x0d\n\x0d\n|HeaderName
+h|User-Agent: 1234567890some\x0912\x0d\n456\n890agent12345\x7f7890\x0d\n\x0d\n|HeaderName
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-C redentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d:|HeaderName
 p|GET / HTT9/1.1\x0d\nA: A\x0d\nB: B\x0d\nC: C\x0d\nD: D\x0d\n\x0d\x7f\n|Version
 q|omg-no-space12345678990some1234567890agent1234567890|Part
+h|omg-no-space12345678990some1234567890agent1234567890|Part
 p|HTTP/1.\x00 200|Version
 q|\x0dTT\x00P/1.1 2\x7f0|NewLine
 p|\n\nHaTP/1.1 200\x00 \n\n|Version
 q|\x0d\n\x0d\nTP/1.19 \xff00 OK\x0d\n\x0d\n|Token
+h|\x0d\nTP/1.19 \xff00 OK\x0d\n\x0d\n|W 2
 p|HTTP/1.1 200 \xc3\xa9K\x0d\nLine-Folded-He\xc3\xa9ader:   \x0d\n \x0d\n 9\x0d\n|HeaderName
 q|GET / HTTP/91!|Version
 p|GET / HTTP/1.1\x0d\nAccesaControl-Allow-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nHost: foo.com\x0d\nUser-Agent:\x0d\n\x00\x81\xb2\xe3/:.0\x0d\n\x0d\n|HeaderName
+h|Host: foo.com\x0d\nUser-Agent:\x0d\n\x00\x81\xb2\xe3/:.0\x0d\n\x0d\n|HeaderName
 p|GET /\x7fTTP/1.1\x0d\nHost: yolo\x0d\n|Version
 q|hel\xfflo\x0d\x0d\n \x0d\n th\x7fe|Token
 p|HTTP/1.1 200 OK\x0d\nAccess-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\xc3\xa9\x0d\n\x0d\n|HeaderValue
 q|GET /test?post=I\xe2\x80\x99msor:ryIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\n|W 0 3 4 36 1 47 51 53 64 68
+h|Host: example.org\x0d\n\x0d\n|W 0 4 6 17 21
 p|HTTP/1.1   :00  OK\x0d\n\xff|Status
 q|GET / HTTP/1.1\x0d\nHost : lo\x0d\n\x0d\nal\x7fhost\x0d\n\n\x0d\n|HeaderName
 p|HTTP/1.1 200\x0d\nFoo: ba\nr\x7f\x0d\n\x0d\x0d\n\n|HeaderName
 q|GET / HTTP/1.1\x0d\nAc\ncess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
+h|Ac\ncess-Control-Allow-Credentials  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|123456\xc3\xa97890s \xc3\xa9e\x091234567890agent1234567890|Version
 q|HTTP/1.1 \x0d\n\x0d\n0\x0d\nFoo: bar\x0d\n\x0d\n|Token
 p|\x00ello there|Version
 q|HTTP/1.1 200 \xff\x0d\nAccess-Con\x00ol-Allow-Credentiala: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Con\x00ol-Allow-Credentiala: hell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET /test?post=I\xe2\x80\x99\xc3\xc3\xa9\xa9sorryIforkedyou HTTP/1.1\x0d\nHost: example.org\x0d\n\x0d\x7f|Version
 q|GET / HTTP/1.1 \x0d\n\x00\x0d\n|NewLine
 p|P()ST / HTTP/1.1\x0d\nfo\nba\xc3\xa9r\x0d\n\x0d\n|Version
 q|HTTP/1a.1 99 20a O\x0dK\x0d\n\x0d\n|Token
+h|\x0d\n|W 2
 p|GET / HTTP/\x0d\n.1\x0d\nAccess-Control-Allow-Credentials:\x0d\n\x0d\nhell\x01o  \n world!\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\nAccess-Control-Allow-Credentia\ns\xff  : true\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|H\x00P/1.1 200\x7f|Version
 q|HTTP\x001.1 2\x0d\n00|Token
+h|00|Part
 p|HTTP/1.1 20 0 OK\x0d\nAccess-Control-Allow-Credentials\x0d\nBread\n baguette\x0d\n\x0d\n|Status
 q|GET / \x0dHTTP/1.1\x0d\n: hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 p|HTTP/1.0 2\x0000\nContent-type: text/html\n\n|Status
 q|HTTP/1.1 200   K\x0d\nAccess-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|Token
+h|Access-Control-Allow-Credentials\x0d\nBread: baguette\x0d\n\x0d\n|HeaderName
 p|GET / HTTP/1.1\x0d\nAccess-Control-aAllo\n-Credentials   \x0d\n hello\x0d\nBread: baguette\x0d\n\x0d\n|Version
 q|HTTP\n1.0 403 Forbidden\nSer\x7fr: foo.bar\n\n|Token
 p|HTTP/1.\n200 OK\x0d\nAccess-Control-Allow-Creden\x0d\n\x0d\nals : true\x0d\nBread: bagu:tte\x0d\n\x0d\n|Version
 q| GET / H\xc3\xa9TP9/1.1\x0d\nfoo:bar\x0da\x0d\n|Token
+h|foo:bar\x0da\x0d\n|HeaderValue
 p|\x0d\n\x0d\nGET / HTTP/1.\x7f1\x0d\n\x0d\n|Version
 q|GET / HTTP/1.1\x0d\n\nA\ness-Control-Allow-Credentials: hell\x01o\x0d\nBread: baguette\x0d\n\x0d\n|W 0 3 4 5 1 17
 p|HTTP/1.0 200\nContent-type: text/\x00tml\n\n|HeaderValue
