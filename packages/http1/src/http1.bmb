@@ -44,7 +44,7 @@ mod http1 {
 
     #[summary("The body of length `n` that begins at `at`")]
     #[effects(alloc)]
-    #[uses(chunked_transfer::after, chunked_transfer::done, chunked_transfer::failed, chunked_transfer::first, chunked_transfer::over, chunked_transfer::sound, ended, is_body)]
+    #[uses(chunked_transfer::after, chunked_transfer::done, chunked_transfer::failed, chunked_transfer::first, chunked_transfer::over, chunked_transfer::sound, ended, is_body, is_data)]
     fn body(s: &[u8], at: usize, n: &Length) -> (r: Body)
         requires at <= s.len(),
         ensures is_body(s, at, n, &r),
@@ -55,14 +55,14 @@ mod http1 {
         }
     }
 
-    #[uses(chunked_transfer::alike, ended, holds_body, is_body, std::bytes::prefix)]
+    #[uses(holds_body, is_body)]
     proof fn chunks_later(s: &[u8], t: &[u8], at: usize, m: &Message)
         requires std::bytes::prefix(s, t), at <= s.len(), holds_body(s, at, &Length::Chunked, m),
         ensures holds_body(t, at, &Length::Chunked, m),
     {
         match &m.data {
             None => {},
-            Some(v) => { chunked_transfer::grown(chunked_transfer::first(), &s[at..s.len()], &t[at..t.len()], 0, m.end - at, v.as_slice(), 0); chunked_transfer::grown(chunked_transfer::first(), &s[at..s.len()], &t[at..t.len()], 0, m.end - at - 1, v.as_slice(), 0); },
+            Some(v) => data_later(s, t, at, v.as_slice(), m.end),
         }
     }
 
@@ -71,8 +71,30 @@ mod http1 {
         requires at <= s.len(), holds_body(s, at, &Length::Chunked, m), holds_body(s, at, &Length::Chunked, g),
         ensures m.end == g.end,
     {
-        ended_first(&s[at..s.len()], m.end - at, g.end - at);
-        ended_first(&s[at..s.len()], g.end - at, m.end - at);
+        match &m.data {
+            None => {},
+            Some(v) => match &g.data { None => {}, Some(w) => data_once(s, at, v.as_slice(), w.as_slice(), m.end, g.end), },
+        }
+    }
+
+    #[summary("The data of chunks stays the same when more bytes come")]
+    #[uses(chunked_transfer::alike, ended, is_data, std::bytes::prefix)]
+    proof fn data_later(s: &[u8], t: &[u8], at: usize, v: &[u8], end: usize)
+        requires std::bytes::prefix(s, t), at <= s.len(), is_data(s, at, v, end),
+        ensures is_data(t, at, v, end),
+    {
+        chunked_transfer::grown(chunked_transfer::first(), &s[at..s.len()], &t[at..t.len()], 0, end - at, v, 0);
+        chunked_transfer::grown(chunked_transfer::first(), &s[at..s.len()], &t[at..t.len()], 0, end - at - 1, v, 0);
+    }
+
+    #[summary("The data of chunks ends at one place")]
+    #[uses(is_data)]
+    proof fn data_once(s: &[u8], at: usize, v: &[u8], w: &[u8], i: usize, k: usize)
+        requires at <= s.len(), is_data(s, at, v, i), is_data(s, at, w, k),
+        ensures i == k,
+    {
+        ended_first(&s[at..s.len()], i - at, k - at);
+        ended_first(&s[at..s.len()], k - at, i - at);
     }
 
     #[uses(httparse::is_request, httparse::visibles)]
@@ -148,8 +170,13 @@ mod http1 {
     spec fn is_body(s: &[u8], at: usize, n: &Length, r: &Body) -> bool {
         match n {
             Length::Sized(m) => match r { Body::At(a, b) => *a == at && *b == at + *m && *b <= s.len(), Body::Data(v, e) => false, Body::Part => s.len() < at + *m, Body::Wrong(e) => false, },
-            Length::Chunked => match r { Body::At(a, b) => false, Body::Data(v, e) => at < *e && *e <= s.len() && ended(&s[at..s.len()], *e - at) && chunked_transfer::after(chunked_transfer::first(), &s[at..s.len()], 0, *e - at) == chunked_transfer::done() && v.len() == chunked_transfer::given(chunked_transfer::first(), &s[at..s.len()], 0, *e - at) && chunked_transfer::holds(chunked_transfer::first(), &s[at..s.len()], 0, *e - at, v.as_slice(), 0), Body::Part => !chunked_transfer::over(chunked_transfer::after(chunked_transfer::first(), &s[at..s.len()], 0, s.len() - at)), Body::Wrong(e) => at < *e && *e <= s.len() && ended(&s[at..s.len()], *e - at) && chunked_transfer::after(chunked_transfer::first(), &s[at..s.len()], 0, *e - at) != chunked_transfer::done(), },
+            Length::Chunked => match r { Body::At(a, b) => false, Body::Data(v, e) => is_data(s, at, v.as_slice(), *e), Body::Part => !chunked_transfer::over(chunked_transfer::after(chunked_transfer::first(), &s[at..s.len()], 0, s.len() - at)), Body::Wrong(e) => at < *e && *e <= s.len() && ended(&s[at..s.len()], *e - at) && chunked_transfer::after(chunked_transfer::first(), &s[at..s.len()], 0, *e - at) != chunked_transfer::done(), },
         }
+    }
+
+    #[summary("The bytes from `at` up to `e` are chunks whose data is `v`, and the last of them ends there")]
+    spec fn is_data(s: &[u8], at: usize, v: &[u8], e: usize) -> bool {
+        at < e && e <= s.len() && ended(&s[at..s.len()], e - at) && chunked_transfer::after(chunked_transfer::first(), &s[at..s.len()], 0, e - at) == chunked_transfer::done() && v.len() == chunked_transfer::given(chunked_transfer::first(), &s[at..s.len()], 0, e - at) && chunked_transfer::holds(chunked_transfer::first(), &s[at..s.len()], 0, e - at, v, 0)
     }
 
     #[summary("`g` is what the bytes are, with at most `max` header lines")]
@@ -200,6 +227,19 @@ mod http1 {
         i == b || s[i] == b','
     }
 
+    #[summary("Whether the lines say nothing about the body")]
+    #[effects(pure)]
+    #[uses(unsaid)]
+    fn is_unsaid(x: &Said) -> (r: bool)
+        ensures r == unsaid(*x),
+    {
+        match x.coding {
+            Coding::Plain => match x.size { Size::Absent => true, Size::Is(n) => false, Size::Wrong => false, },
+            Coding::Chunked => false,
+            Coding::Other => false,
+        }
+    }
+
     #[summary("The word, `n` small letters, is an item of the list s[a..b] at `p`, in letters of any case: between commas, with nothing but blanks around it")]
     spec fn item(s: &[u8], a: usize, b: usize, p: usize, n: usize, word: &[u8]) -> bool {
         n == word.len() && p + n <= b && b <= s.len() && (forall|k: usize| k < n ==> small(#[trigger] s[p + k]) == word[k]) && opens(s, a, p) && shuts(s, p + n, b)
@@ -213,19 +253,34 @@ mod http1 {
         }
     }
 
+    #[summary("How long the body is when the lines say `x`: `verdict`, for code")]
+    #[effects(pure)]
+    #[uses(verdict)]
+    fn judge(minor: u8, x: &Said) -> (r: Result<Length, Refusal>)
+        ensures r == verdict(minor, *x),
+    {
+        let size: Size = x.size;
+        let coding: Coding = x.coding;
+        match coding {
+            Coding::Plain => match size { Size::Absent => Ok(Length::Sized(0)), Size::Is(n) => Ok(Length::Sized(n)), Size::Wrong => Err(Refusal::Length), },
+            Coding::Chunked => match size { Size::Absent => if minor == 0 { Err(Refusal::Old) } else { Ok(Length::Chunked) }, Size::Is(n) => Err(if minor == 0 { Refusal::Old } else { Refusal::Both }), Size::Wrong => Err(if minor == 0 { Refusal::Old } else { Refusal::Both }), },
+            Coding::Other => match size { Size::Absent => Err(if minor == 0 { Refusal::Old } else { Refusal::Coding }), Size::Is(n) => Err(if minor == 0 { Refusal::Old } else { Refusal::Both }), Size::Wrong => Err(if minor == 0 { Refusal::Old } else { Refusal::Both }), },
+        }
+    }
+
     spec fn just(n: u64) -> Option<u64> {
         Some(n)
     }
 
     #[summary("A message stays the same when more bytes come: what follows it cannot change it")]
-    #[uses(holds_body, is_body, is_got, length_of)]
+    #[uses(holds_body, httparse::is_request, httparse::visibles, is_body, is_got, length_of)]
     proof fn later(s: &[u8], t: &[u8], m: &Message, max: usize)
         requires std::bytes::prefix(s, t), is_got(s, &Got::Whole(*m), max),
         ensures is_got(t, &Got::Whole(*m), max),
     {
         httparse::request_later(s, t, &m.head);
         end_in(s, &m.head);
-        said_later(s, t, &m.head, m.head.headers.len());
+        said_later(s, t, m.head.headers.as_slice(), m.head.target.to + 9, m.head.end, m.head.headers.len());
         match length_of(s, &m.head) {
             Ok(n) => match n { Length::Sized(k) => longer(s, t), Length::Chunked => chunks_later(s, t, m.head.end, m), },
             Err(e) => {},
@@ -234,37 +289,13 @@ mod http1 {
 
     #[summary("How long the body of the request `h` is, whose head `httparse::request` read in `s`, or why that is not said")]
     #[effects(pure)]
-    #[uses(and_then, joined, said, verdict)]
+    #[uses(httparse::is_request, httparse::visibles)]
     fn length(s: &[u8], h: &httparse::Request) -> (r: Result<Length, Refusal>)
         requires httparse::is_request(s, h),
         ensures r == verdict(h.minor, said(s, h.headers.as_slice(), h.headers.len())),
     {
-        let mut size: Size = Size::Absent;
-        let mut coding: Coding = Coding::Plain;
-        for k in 0..h.headers.len()
-            invariant httparse::is_request(s, h), said(s, h.headers.as_slice(), k) == Said { size: size, coding: coding },
-        {
-            proof {
-                header_in(s, h, k);
-            }
-            if is_named(s, &h.headers[k].name, b"content-length") {
-                size = match read_number(s, h.headers[k].value.from, h.headers[k].value.to) {
-                    None => Size::Wrong,
-                    Some(n) => match size { Size::Absent => Size::Is(n), Size::Is(m) => if m == n { Size::Is(m) } else { Size::Wrong }, Size::Wrong => Size::Wrong, },
-                };
-            } else if is_named(s, &h.headers[k].name, b"transfer-encoding") {
-                coding = match coding {
-                    Coding::Plain => if is_named(s, &h.headers[k].value, b"chunked") { Coding::Chunked } else { Coding::Other },
-                    Coding::Chunked => Coding::Other,
-                    Coding::Other => Coding::Other,
-                };
-            }
-        }
-        match coding {
-            Coding::Plain => match size { Size::Absent => Ok(Length::Sized(0)), Size::Is(n) => Ok(Length::Sized(n)), Size::Wrong => Err(Refusal::Length), },
-            Coding::Chunked => match size { Size::Absent => if h.minor == 0 { Err(Refusal::Old) } else { Ok(Length::Chunked) }, Size::Is(n) => Err(if h.minor == 0 { Refusal::Old } else { Refusal::Both }), Size::Wrong => Err(if h.minor == 0 { Refusal::Old } else { Refusal::Both }), },
-            Coding::Other => match size { Size::Absent => Err(if h.minor == 0 { Refusal::Old } else { Refusal::Coding }), Size::Is(n) => Err(if h.minor == 0 { Refusal::Old } else { Refusal::Both }), Size::Wrong => Err(if h.minor == 0 { Refusal::Old } else { Refusal::Both }), },
-        }
+        let x: Said = tell(s, h.headers.as_slice(), h.target.to + 9, h.end);
+        judge(h.minor, &x)
     }
 
     #[summary("The length that the head `h` gives the body")]
@@ -446,8 +477,9 @@ mod http1 {
     #[uses(httparse::after, httparse::breaks, httparse::line_end, httparse::rest)]
     proof fn row_in(s: &[u8], v: &[httparse::Header], a: usize, end: usize, k: usize)
         requires httparse::rest(s, v, a, end), k < v.len(),
-        ensures v[k].name.from <= v[k].name.to, v[k].name.to <= s.len(), v[k].value.from <= v[k].value.to, v[k].value.to <= s.len(), v[k].value.to <= end,
+        ensures 0 <= v[k].name.from, 0 <= v[k].value.from, v[k].name.from <= v[k].name.to, v[k].name.to <= s.len(), v[k].value.from <= v[k].value.to, v[k].value.to <= s.len(), v[k].value.to <= end,
     {
+        httparse::row_from(s, v, httparse::after(s, a), httparse::line_end(s, end), k);
         httparse::row_in(s, v, httparse::after(s, a), httparse::line_end(s, end), k);
     }
 
@@ -462,19 +494,20 @@ mod http1 {
         }
     }
 
+    #[summary("What the lines say about the body stays the same when more bytes come")]
     #[uses(and_then, said)]
-    proof fn said_later(s: &[u8], t: &[u8], h: &httparse::Request, k: usize)
-        requires std::bytes::prefix(s, t), httparse::is_request(s, h), k <= h.headers.len(),
-        ensures said(t, h.headers.as_slice(), k) == said(s, h.headers.as_slice(), k),
+    proof fn said_later(s: &[u8], t: &[u8], v: &[httparse::Header], a: usize, end: usize, k: usize)
+        requires std::bytes::prefix(s, t), httparse::rest(s, v, a, end), k <= v.len(),
+        ensures said(t, v, k) == said(s, v, k),
         decreases k,
     {
         if k > 0 {
-            said_later(s, t, h, k - 1);
-            header_in(s, h, k - 1);
-            named_later(s, t, h.headers[k - 1].name, 14, b"content-length");
-            named_later(s, t, h.headers[k - 1].name, 17, b"transfer-encoding");
-            named_later(s, t, h.headers[k - 1].value, 7, b"chunked");
-            number_later(s, t, h.headers[k - 1].value.from, h.headers[k - 1].value.to);
+            said_later(s, t, v, a, end, k - 1);
+            row_in(s, v, a, end, k - 1);
+            named_later(s, t, v[k - 1].name, 14, b"content-length");
+            named_later(s, t, v[k - 1].name, 17, b"transfer-encoding");
+            named_later(s, t, v[k - 1].value, 7, b"chunked");
+            number_later(s, t, v[k - 1].value.from, v[k - 1].value.to);
         }
     }
 
@@ -529,6 +562,42 @@ mod http1 {
             }
         }
         !close && (h.minor != 0 || keep)
+    }
+
+    #[summary("What the header lines `v` say about the body; they stand behind the first line, which ends at `a`, up to `end`")]
+    #[effects(pure)]
+    #[uses(and_then, joined, said)]
+    fn tell(s: &[u8], v: &[httparse::Header], a: usize, end: usize) -> (r: Said)
+        requires httparse::rest(s, v, a, end),
+        ensures r == said(s, v, v.len()),
+    {
+        let mut size: Size = Size::Absent;
+        let mut coding: Coding = Coding::Plain;
+        for k in 0..v.len()
+            invariant httparse::rest(s, v, a, end), said(s, v, k) == Said { size: size, coding: coding },
+        {
+            proof {
+                row_in(s, v, a, end, k);
+            }
+            if is_named(s, &v[k].name, b"content-length") {
+                size = match read_number(s, v[k].value.from, v[k].value.to) {
+                    None => Size::Wrong,
+                    Some(n) => match size { Size::Absent => Size::Is(n), Size::Is(m) => if m == n { Size::Is(m) } else { Size::Wrong }, Size::Wrong => Size::Wrong, },
+                };
+            } else if is_named(s, &v[k].name, b"transfer-encoding") {
+                coding = match coding {
+                    Coding::Plain => if is_named(s, &v[k].value, b"chunked") { Coding::Chunked } else { Coding::Other },
+                    Coding::Chunked => Coding::Other,
+                    Coding::Other => Coding::Other,
+                };
+            }
+        }
+        Said { size: size, coding: coding }
+    }
+
+    #[summary("No line says anything about the body")]
+    spec fn unsaid(x: Said) -> bool {
+        x.coding == Coding::Plain && x.size == Size::Absent
     }
 
     #[summary("How long the body of a request of HTTP/1.`minor` is when its lines say `x`. Without a line it has none")]

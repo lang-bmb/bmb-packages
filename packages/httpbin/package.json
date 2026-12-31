@@ -1,6 +1,6 @@
 {
   "name": "httpbin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "A server for one connection that tells each request back as JSON, as httpbin.org does: its query, headers, cookies, forms, files and body",
   "licence": "MIT",
   "units": ["httpbin", "httpbin_json", "main"],
@@ -11,8 +11,8 @@
       "cookie": { "path": "../cookie", "version": "0.1.0" },
       "form_urlencoded": { "path": "../form_urlencoded", "version": "0.1.0" },
       "gzip": { "path": "../gzip", "version": "0.2.4" },
-      "http1": { "path": "../http1", "version": "0.1.0" },
-      "httparse": { "path": "../httparse", "version": "0.3.0" },
+      "http1": { "path": "../http1", "version": "0.2.0" },
+      "httparse": { "path": "../httparse", "version": "0.3.1" },
       "inflate": { "path": "../inflate", "version": "0.1.1" },
       "mime": { "path": "../mime", "version": "0.1.0" },
       "multer": { "path": "../multer", "version": "0.2.0" }

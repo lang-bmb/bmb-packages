@@ -1,4 +1,6 @@
-// Reads connections, each up to a byte 30, and writes what the server of hyper hands on of each.
+// Reads connections, each up to a byte 30, and writes what the server of hyper hands on of each; with the argument c, responses and what its client hands on.
+mod reply;
+
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
 use hyper::{body::Incoming, service::service_fn, Request, Response};
@@ -75,6 +77,7 @@ async fn connection(s: Vec<u8>) -> Vec<u8> {
 }
 
 fn main() {
+    let asker = std::env::args().nth(1).as_deref() == Some("c");
     let mut s = Vec::new();
     std::io::stdin().read_to_end(&mut s).unwrap();
     let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
@@ -82,7 +85,8 @@ fn main() {
     let mut a = 0;
     for i in 0..s.len() {
         if s[i] == 30 {
-            out.extend(rt.block_on(connection(s[a..i].to_vec())));
+            let one = s[a..i].to_vec();
+            out.extend(if asker { rt.block_on(reply::reply(one)) } else { rt.block_on(connection(one)) });
             out.push(b'\n');
             a = i + 1;
         }

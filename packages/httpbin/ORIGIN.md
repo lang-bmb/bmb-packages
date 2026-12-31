@@ -23,6 +23,8 @@ Another path is a 404, another method a 405. A request that is not one of HTTP/1
 
 Every index, every sum and every call of the program is proved to be within its bounds, whatever the bytes are, so it does not stop on any request but for want of memory; and every loop ends. From the packages it has more: the requests are cut where every reader that keeps the contract of `http1` cuts them, and no header or body that a client sends can end a line of an answer. What the JSON says has no contract: that is tested against the origin.
 
+These functions have a contract without an `ensures`, since they only put together the text of an answer, which nobody but the program itself reads: `httpbin::add`, `httpbin::address`, `httpbin::bad`, `httpbin::content`, `httpbin::cookies`, `httpbin::field`, `httpbin::fields`, `httpbin::form`, `httpbin::good`, `httpbin::group`, `httpbin::header`, `httpbin::headers`, `httpbin::json`, `httpbin::member`, `httpbin::pair`, `httpbin::part`, `httpbin::reason`, `httpbin::reply`, `httpbin::sealed`, `httpbin::serve`, `httpbin::shown`, `httpbin::single`, `httpbin::string`, `httpbin::text`, `httpbin::titled`, `httpbin::told`, `httpbin::unpacked`, `httpbin_json::line`, `httpbin_json::order`, `httpbin_json::put_group`, `httpbin_json::put_items`, `httpbin_json::put_members`, `httpbin_json::put_node`, `httpbin_json::put_run`.
+
 **Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 38 functions, 306 obligations, total rlimit 1,092,275, the largest single query 22,031.
 
 ## What was changed, and why

@@ -34,3 +34,28 @@ w|200\nOK\nTransfer-Encoding=chunked\n\n0|-
 w|200\nOK\nA= b\n\n|-
 w|99\nOK\n\n|-
 w|200\nO\x07K\n\n|-
+# A response without a line about its body goes on until the connection closes.
+c|GHTTP/1.1 200 OK\x0d\n\x0d\nabc\x1e|200[abc]\n
+# The same behind HEAD has none, and so has the code 304 whatever its lines say.
+c|HHTTP/1.1 200 OK\x0d\nContent-Length: 3\x0d\n\x0d\n\x1e|200[]\n
+c|GHTTP/1.1 304 \x0d\nContent-Length: 3\x0d\n\x0d\n\x1e|304[]\n
+# Responses from 100 to 199 come before the one that is asked for.
+c|GHTTP/1.1 100 Continue\x0d\n\x0d\nHTTP/1.1 103 \x0d\nLink: a\x0d\n\x0d\nHTTP/1.1 200 OK\x0d\nContent-Length: 1\x0d\n\x0d\nx\x1e|200[x]\n
+# Behind 101, and behind a good answer to CONNECT, the connection carries something else; behind a bad one it does not.
+c|GHTTP/1.1 101 \x0d\n\x0d\nabc\x1e|~\n
+c|CHTTP/1.1 200 OK\x0d\nContent-Length: 3\x0d\n\x0d\nabc\x1e|~\n
+c|CHTTP/1.1 407 \x0d\nContent-Length: 3\x0d\n\x0d\nabc\x1e|407[abc]\n
+# Both lengths at once: the origin takes the chunks.
+c|GHTTP/1.1 200 OK\x0d\nContent-Length: 3\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n0\x0d\n\x0d\n\x1e|!\n
+# A form of transfer that is not known: the origin gives the bytes as they are, up to the end of the connection.
+c|GHTTP/1.1 200 OK\x0d\nTransfer-Encoding: gzip\x0d\n\x0d\nabc\x1e|!\n
+# A list of lengths that are the same: the origin takes it.
+c|GHTTP/1.1 200 OK\x0d\nContent-Length: 3, 3\x0d\n\x0d\nabc\x1e|!\n
+# A code below 100 is one like 500. The origin refuses it.
+c|GHTTP/1.1 099 \x0d\nContent-Length: 3\x0d\n\x0d\nabc\x1e|99[abc]\n
+# A body that is cut short.
+c|GHTTP/1.1 200 OK\x0d\nContent-Length: 4\x0d\n\x0d\nabc\x1e|?\n
+# The codes of a response without a body are written without a length, and nothing of a body is taken.
+w|204\nNo Content\nA=b\n\nabc|HTTP/1.1 204 No Content\x0d\nA: b\x0d\n\x0d\n
+w|103\n\nLink=a\n\n|HTTP/1.1 103 \x0d\nLink: a\x0d\n\x0d\n
+w|304\nX\nContent-Length=3\n\n|-

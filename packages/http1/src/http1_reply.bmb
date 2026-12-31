@@ -1,0 +1,258 @@
+#[summary("Responses of HTTP/1.1 read whole by the one who asked: where the body ends (RFC 9112, section 6.3), and that what `http1_write` wrote is read back")]
+mod http1_reply {
+    #[summary("What was asked for, as far as it changes where the body of the response ends: the methods CONNECT and HEAD, or any other")]
+    enum Asked { Connect, Head, Other }
+
+    #[summary("Where the body ends: there is none; it is as long as the lines say; it goes on until the connection closes; or no HTTP follows the head")]
+    enum Ends { None, Is(http1::Length), Close, Never }
+
+    #[summary("What the bytes are: a whole response, the start of one, no head (as `httparse` says it), a head that does not say where the body ends, or a body that breaks before a position. `Head` holds a head whose body is not whole yet, and `Open` one after which the connection carries something else")]
+    enum Got { Whole(Reply), Part, Head(httparse::Response), Open(httparse::Response), Bad(httparse::Fault, usize), Refused(httparse::Response, http1::Refusal), Broken(httparse::Response, usize) }
+
+    #[summary("A response with its body, and `end` is where the next one starts. `data` is there when the body came in chunks; else the body is the bytes from `head.end` up to `end`")]
+    struct Reply { head: httparse::Response, data: Option<Vec<u8>>, end: usize }
+
+    #[summary("What `bare` wrote is read back: a whole response in its bytes has no body, and nothing is left behind it")]
+    #[uses(ends_of, holds, http1_write::can_bare, http1_write::gives_bare, is_got, quiet)]
+    proof fn bare_back(a: &http1_write::Answer, code: u16, reason: &[u8], fs: &[http1_write::Field], asked: &Asked, closed: bool, max: usize, m: &Reply)
+        requires http1_write::can_bare(code, reason, fs), http1_write::gives_bare(a, code, fs), is_got(a.bytes.as_slice(), asked, closed, max, &Got::Whole(*m)),
+        ensures m.head.code == code, m.end == a.bytes.len(), m.end == m.head.end,
+    {
+        httparse::response_only(a.bytes.as_slice(), &a.head, &m.head);
+    }
+
+    #[uses(httparse::is_response)]
+    proof fn end_in(s: &[u8], h: &httparse::Response)
+        requires httparse::is_response(s, h),
+        ensures h.end <= s.len(),
+    {
+        http1::rest_in(s, h.headers.as_slice(), h.reason.to, h.end);
+    }
+
+    #[summary("Where the body of the response `h` ends, whose head `httparse::response` read in `s`, or why that is not said")]
+    #[effects(pure)]
+    #[uses(ends_of, http1::verdict, httparse::is_response, quiet)]
+    fn ends(s: &[u8], asked: &Asked, h: &httparse::Response) -> (r: Result<Ends, http1::Refusal>)
+        requires httparse::is_response(s, h),
+        ensures r == ends_of(s, asked, h),
+    {
+        let c: u16 = h.code;
+        let tunnel: bool = match asked {
+            Asked::Connect => 200 <= c && c < 300,
+            Asked::Head => false,
+            Asked::Other => false,
+        };
+        if c == 101 || tunnel {
+            return Ok(Ends::Never);
+        }
+        let bare: bool = match asked {
+            Asked::Connect => false,
+            Asked::Head => true,
+            Asked::Other => false,
+        };
+        if bare || 100 <= c && c < 200 || c == 204 || c == 304 {
+            return Ok(Ends::None);
+        }
+        let x: http1::Said = http1::tell(s, h.headers.as_slice(), h.reason.to, h.end);
+        match http1::judge(h.minor, &x) {
+            Ok(n) => if http1::is_unsaid(&x) { Ok(Ends::Close) } else { Ok(Ends::Is(n)) },
+            Err(e) => Err(e),
+        }
+    }
+
+    #[summary("Where the body of `h` ends. Without a line about it a response goes on until the connection closes, unlike a request, which has no body then")]
+    spec fn ends_of(s: &[u8], asked: &Asked, h: &httparse::Response) -> Result<Ends, http1::Refusal> {
+        let x: http1::Said = http1::said(s, h.headers.as_slice(), h.headers.len());
+        if h.code == 101 || *asked == Asked::Connect && 200 <= h.code && h.code < 300 {
+            Ok(Ends::Never)
+        } else if *asked == Asked::Head || quiet(h.code) {
+            Ok(Ends::None)
+        } else if http1::unsaid(x) {
+            Ok(Ends::Close)
+        } else {
+            match http1::verdict(h.minor, x) {
+                Ok(n) => Ok(Ends::Is(n)),
+                Err(e) => Err(e),
+            }
+        }
+    }
+
+    #[summary("Two heads with the same lines say the same about the body")]
+    #[uses(ends_of)]
+    proof fn ends_same(s: &[u8], asked: &Asked, h: &httparse::Response, g: &httparse::Response)
+        requires h.code == g.code, h.minor == g.minor, h.headers.len() == g.headers.len(), httparse::same_rows(h.headers.as_slice(), g.headers.as_slice(), h.headers.len()),
+        ensures ends_of(s, asked, h) == ends_of(s, asked, g),
+    {
+        http1::said_same(s, h.headers.as_slice(), g.headers.as_slice(), h.headers.len(), h.headers.len());
+    }
+
+    #[summary("Lines that say one length end the body there")]
+    #[uses(ends_of, http1::unsaid, http1::verdict, quiet)]
+    proof fn ends_sized(s: &[u8], h: &httparse::Response, n: u64)
+        requires http1::said(s, h.headers.as_slice(), h.headers.len()) == http1::Said { size: http1::Size::Is(n), coding: http1::Coding::Plain }, 200 <= h.code, h.code != 204, h.code != 304,
+        ensures ends_of(s, &Asked::Other, h) == Ok(Ends::Is(http1::Length::Sized(n))),
+    {}
+
+    #[summary("The fields that `http1_write` takes say nothing about the body")]
+    #[uses(http1::said, http1_write::can_all, http1_write::can_field, http1_write::told)]
+    proof fn fields_back(s: &[u8], v: &[httparse::Header], a: usize, end: usize, fs: &[http1_write::Field], k: usize)
+        requires httparse::rest(s, v, a, end), http1_write::told(s, v, fs, fs.len()), http1_write::can_all(fs, fs.len()), k <= fs.len(),
+        ensures http1::said(s, v, k) == http1::Said { size: http1::Size::Absent, coding: http1::Coding::Plain },
+        decreases k,
+    {
+        if k > 0 {
+            fields_back(s, v, a, end, fs, k - 1);
+            assert(http1_write::can_field(fs[k - 1].name.as_slice(), fs[k - 1].value.as_slice()));
+            assert(http1_write::text(s, v[k - 1].name, fs[k - 1].name.as_slice()));
+            name_back(s, v[k - 1].name, fs[k - 1].name.as_slice());
+            line_silent(s, v, a, end, k);
+        }
+    }
+
+    #[summary("Whoever reads what `answer` wrote finds the code and the fields, and that the body is as long as the one that was given")]
+    #[uses(http1_write::can_answer, http1_write::gives, httparse::is_response)]
+    proof fn head_back(a: &http1_write::Answer, code: u16, reason: &[u8], fs: &[http1_write::Field], body: &[u8], h: &httparse::Response)
+        requires http1_write::can_answer(code, reason, fs, body), http1_write::gives(a, code, fs, body), httparse::is_response(a.bytes.as_slice(), h),
+        ensures h.code == code, h.end == a.head.end, h.headers.len() == fs.len() + 1, httparse::same_rows(a.head.headers.as_slice(), h.headers.as_slice(), fs.len() + 1), match ends_of(a.bytes.as_slice(), &Asked::Other, h) { Ok(n) => match n { Ends::None => false, Ends::Is(k) => match k { http1::Length::Sized(m) => m == body.len(), http1::Length::Chunked => false, }, Ends::Close => false, Ends::Never => false, }, Err(x) => false, },
+    {
+        httparse::response_only(a.bytes.as_slice(), &a.head, h);
+        ends_same(a.bytes.as_slice(), &Asked::Other, &a.head, h);
+        fields_back(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.reason.to, a.head.end, fs, fs.len());
+        length_back(a.bytes.as_slice(), a.head.headers[fs.len()].name);
+        line_sized(a.bytes.as_slice(), a.head.headers.as_slice(), a.head.reason.to, a.head.end, fs.len() + 1, body.len());
+        ends_sized(a.bytes.as_slice(), &a.head, body.len());
+    }
+
+    #[summary("The response `m` ends where `n` says; `closed` says that no more bytes will come")]
+    spec fn holds(s: &[u8], n: &Ends, closed: bool, m: &Reply) -> bool {
+        match n {
+            Ends::None => (match &m.data { None => true, Some(v) => false, }) && m.end == m.head.end,
+            Ends::Is(k) => match &m.data { None => http1::is_body(s, m.head.end, k, &http1::Body::At(m.head.end, m.end)), Some(v) => http1::is_body(s, m.head.end, k, &http1::Body::Data(*v, m.end)), },
+            Ends::Close => closed && (match &m.data { None => true, Some(v) => false, }) && m.end == s.len(),
+            Ends::Never => false,
+        }
+    }
+
+    #[summary("`g` is what the bytes are, with at most `max` header lines, for the one who asked `asked`")]
+    spec fn is_got(s: &[u8], asked: &Asked, closed: bool, max: usize, g: &Got) -> bool {
+        match g {
+            Got::Whole(m) => httparse::is_response(s, &m.head) && m.head.headers.len() <= max && (match ends_of(s, asked, &m.head) { Ok(n) => holds(s, &n, closed, m), Err(x) => false, }),
+            Got::Part => httparse::replies(s, httparse::Read::Part, max),
+            Got::Head(h) => httparse::is_response(s, h) && h.headers.len() <= max && (match ends_of(s, asked, h) { Ok(n) => match n { Ends::None => false, Ends::Is(k) => http1::is_body(s, h.end, &k, &http1::Body::Part), Ends::Close => !closed, Ends::Never => false, }, Err(x) => false, }),
+            Got::Open(h) => httparse::is_response(s, h) && h.headers.len() <= max && ends_of(s, asked, h) == Ok(Ends::Never),
+            Got::Bad(f, at) => httparse::replies(s, httparse::Read::Bad(*f, *at), max),
+            Got::Refused(h, e) => httparse::is_response(s, h) && h.headers.len() <= max && ends_of(s, asked, h) == Err(*e),
+            Got::Broken(h, at) => httparse::is_response(s, h) && h.headers.len() <= max && (match ends_of(s, asked, h) { Ok(n) => match n { Ends::None => false, Ends::Is(k) => http1::is_body(s, h.end, &k, &http1::Body::Wrong(*at)), Ends::Close => false, Ends::Never => false, }, Err(x) => false, }),
+        }
+    }
+
+    #[summary("A response whose end the bytes say stays the same when more bytes come. One that ends with the connection has no more to come")]
+    #[uses(ends_of, holds, http1::is_body, httparse::is_response, is_got)]
+    proof fn later(s: &[u8], t: &[u8], asked: &Asked, m: &Reply, max: usize)
+        requires std::bytes::prefix(s, t), is_got(s, asked, false, max, &Got::Whole(*m)),
+        ensures is_got(t, asked, false, max, &Got::Whole(*m)),
+    {
+        httparse::response_later(s, t, &m.head);
+        end_in(s, &m.head);
+        http1::longer(s, t);
+        http1::said_later(s, t, m.head.headers.as_slice(), m.head.reason.to, m.head.end, m.head.headers.len());
+        match &m.data {
+            None => {},
+            Some(v) => http1::data_later(s, t, m.head.end, v.as_slice(), m.end),
+        }
+    }
+
+    #[summary("The line that `http1_write` writes says the length")]
+    #[uses(http1::named, http1::small, http1_write::text, std::bytes::copied)]
+    proof fn length_back(s: &[u8], x: httparse::Span)
+        requires http1_write::text(s, x, b"Content-Length"),
+        ensures http1::named(s, x, 14, b"content-length"),
+    {}
+
+    #[summary("A line with another name says nothing about the body")]
+    #[uses(http1::and_then, http1::said)]
+    proof fn line_silent(s: &[u8], v: &[httparse::Header], a: usize, end: usize, k: usize)
+        requires httparse::rest(s, v, a, end), 0 < k, k <= v.len(), !http1::named(s, v[k - 1].name, 14, b"content-length"), !http1::named(s, v[k - 1].name, 17, b"transfer-encoding"),
+        ensures http1::said(s, v, k) == http1::said(s, v, k - 1),
+    {
+        http1::row_in(s, v, a, end, k - 1);
+    }
+
+    #[summary("The first line that says the length gives it")]
+    #[uses(http1::and_then, http1::joined, http1::just, http1::said)]
+    proof fn line_sized(s: &[u8], v: &[httparse::Header], a: usize, end: usize, k: usize, n: u64)
+        requires httparse::rest(s, v, a, end), 0 < k, k <= v.len(), http1::named(s, v[k - 1].name, 14, b"content-length"), http1::number(s, v[k - 1].value.from, v[k - 1].value.to) == http1::just(n), http1::said(s, v, k - 1) == http1::Said { size: http1::Size::Absent, coding: http1::Coding::Plain },
+        ensures http1::said(s, v, k) == http1::Said { size: http1::Size::Is(n), coding: http1::Coding::Plain },
+    {
+        http1::row_in(s, v, a, end, k - 1);
+    }
+
+    #[summary("The name of a field that says no length says none where it stands in the bytes")]
+    #[uses(http1::named, http1_write::says_length, http1_write::text, std::bytes::copied)]
+    proof fn name_back(s: &[u8], x: httparse::Span, w: &[u8])
+        requires http1_write::text(s, x, w), !http1_write::says_length(w),
+        ensures !http1::named(s, x, 14, b"content-length"), !http1::named(s, x, 17, b"transfer-encoding"),
+    {
+        if http1::named(s, x, 14, b"content-length") {
+            assert(forall|k: usize| k < w.len() ==> #[trigger] w[k] == s[x.from + k]);
+        }
+        if http1::named(s, x, 17, b"transfer-encoding") {
+            assert(forall|k: usize| k < w.len() ==> #[trigger] w[k] == s[x.from + k]);
+        }
+    }
+
+    #[summary("Bytes start with one response and no other, for whoever asked the same: every reader that keeps this contract cuts them at the same place")]
+    #[uses(holds, http1::is_body, is_got)]
+    proof fn one_end(s: &[u8], asked: &Asked, closed: bool, m: &Reply, g: &Reply, a: usize, b: usize)
+        requires is_got(s, asked, closed, a, &Got::Whole(*m)), is_got(s, asked, closed, b, &Got::Whole(*g)),
+        ensures m.end == g.end,
+    {
+        httparse::response_only(s, &m.head, &g.head);
+        ends_same(s, asked, &m.head, &g.head);
+        end_in(s, &m.head);
+        match &m.data {
+            None => {},
+            Some(v) => match &g.data { None => {}, Some(w) => http1::data_once(s, m.head.end, v.as_slice(), w.as_slice(), m.end, g.end), },
+        }
+    }
+
+    #[summary("A response with the code has no body whatever its lines say")]
+    spec fn quiet(code: u16) -> bool {
+        100 <= code && code < 200 || code == 204 || code == 304
+    }
+
+    #[summary("Reads the response that starts the bytes, with at most `max` header lines, for the one who asked `asked`. `closed` says that no more bytes will come")]
+    #[effects(alloc)]
+    #[uses(holds, is_got)]
+    fn read(s: &[u8], asked: &Asked, closed: bool, max: usize) -> (r: Got)
+        ensures is_got(s, asked, closed, max, &r),
+    {
+        let h: httparse::Response = match httparse::response(s, max) {
+            httparse::Read::Whole(g) => g,
+            httparse::Read::Part => { return Got::Part; },
+            httparse::Read::Bad(f, at) => { return Got::Bad(f, at); },
+        };
+        proof {
+            end_in(s, &h);
+        }
+        let n: http1::Length = match ends(s, asked, &h) {
+            Ok(m) => match m { Ends::None => { let z: usize = h.end; return Got::Whole(Reply { head: h, data: None, end: z }); }, Ends::Is(k) => k, Ends::Close => { if closed { return Got::Whole(Reply { head: h, data: None, end: s.len() }); } return Got::Head(h); }, Ends::Never => { return Got::Open(h); }, },
+            Err(e) => { return Got::Refused(h, e); },
+        };
+        match http1::body(s, h.end, &n) {
+            http1::Body::At(a, b) => Got::Whole(Reply { head: h, data: None, end: b }),
+            http1::Body::Data(v, b) => Got::Whole(Reply { head: h, data: Some(v), end: b }),
+            http1::Body::Part => Got::Head(h),
+            http1::Body::Wrong(w) => Got::Broken(h, w),
+        }
+    }
+
+    #[summary("What `answer` wrote is read back: a whole response in its bytes has the body that was given, and nothing is left behind it")]
+    #[uses(holds, http1::is_body, http1_write::gives, is_got)]
+    proof fn read_back(a: &http1_write::Answer, code: u16, reason: &[u8], fs: &[http1_write::Field], body: &[u8], closed: bool, max: usize, m: &Reply)
+        requires http1_write::can_answer(code, reason, fs, body), http1_write::gives(a, code, fs, body), is_got(a.bytes.as_slice(), &Asked::Other, closed, max, &Got::Whole(*m)),
+        ensures m.head.code == code, m.end == a.bytes.len(), m.end == m.head.end + body.len(), std::bytes::copied(a.bytes.as_slice(), m.head.end, body, body.len()),
+    {
+        head_back(a, code, reason, fs, body, &m.head);
+    }
+}

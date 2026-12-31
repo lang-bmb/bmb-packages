@@ -118,6 +118,8 @@ git -C "$root" archive "$base" packages 2> /dev/null | tar -x -C "$old" 2> /dev/
 edition() {
     local name=$1 out
     [ -d "$old/packages/$name" ] || return 0
+    # No package can depend on a program, so its editions promise nothing to one.
+    python3 -c 'import json, sys; sys.exit(not json.load(open(sys.argv[1], encoding="utf-8")).get("bin"))' "$root/packages/$name/package.json" && return 0
     [ "$(git -C "$root" rev-parse -q --verify "$base:packages/$name/src")" = "$(cd "$root" && git rev-parse -q --verify "HEAD:packages/$name/src")" ] \
         && git -C "$root" diff --quiet HEAD -- "packages/$name" && return 0
     out=$("$gotgan" compat "$old/packages/$name" "$root/packages/$name" | tail -1)

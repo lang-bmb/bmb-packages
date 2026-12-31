@@ -1411,6 +1411,26 @@ mod httparse {
         rest_leads(s, Kind::Response, h.headers.as_slice(), h.reason.to, h.end);
     }
 
+    #[summary("The head of a response stays the same when more bytes come")]
+    #[uses(code_at, empties, is_response, number, printed, prints, reasoned, std::bytes::prefix, version_at)]
+    proof fn response_later(s: &[u8], t: &[u8], h: &Response)
+        requires std::bytes::prefix(s, t), is_response(s, h),
+        ensures is_response(t, h),
+    {
+        rest_later(s, t, h.headers.as_slice(), h.reason.to, h.end);
+    }
+
+    #[summary("The bytes hold one head of a response, and no other: every reader finds the same parts")]
+    #[uses(after, breaks, code_at, empties, is_response, line_end, number, printed, prints, reasoned, rest, version_at)]
+    proof fn response_only(s: &[u8], h: &Response, g: &Response)
+        requires is_response(s, h), is_response(s, g),
+        ensures h.start == g.start, h.minor == g.minor, h.code == g.code, h.reason == g.reason, h.end == g.end, h.headers.len() == g.headers.len(), same_rows(h.headers.as_slice(), g.headers.as_slice(), h.headers.len()),
+    {
+        assert(h.start == g.start);
+        assert(h.reason.to == g.reason.to);
+        rows_only(s, h.headers.as_slice(), g.headers.as_slice(), after(s, h.reason.to), line_end(s, h.end), h.end, line_end(s, g.end), g.end);
+    }
+
     #[summary("The headers `v` are the lines after the first one, which ends at `a`, and an empty line ends the head at `end`")]
     spec fn rest(s: &[u8], v: &[Header], a: usize, end: usize) -> bool {
         a < s.len() && 0 < end && breaks(s, a, after(s, a)) && rows(s, v, after(s, a), line_end(s, end)) && breaks(s, line_end(s, end), end)
@@ -1449,6 +1469,18 @@ mod httparse {
             line_in(s, v[k], v[k].name.from, v[k + 1].name.from);
         } else {
             line_in(s, v[k], v[k].name.from, at);
+        }
+    }
+
+    #[summary("The name of header `k` starts in the bytes, not before them")]
+    #[uses(row_start, rows)]
+    proof fn row_from(s: &[u8], v: &[Header], first: usize, at: usize, k: usize)
+        requires rows(s, v, first, at), k < v.len(),
+        ensures 0 <= v[k].name.from,
+    {
+        if k > 0 {
+            assert(row(s, v, k - 1, at));
+            row_fits(s, v, k - 1, at);
         }
     }
 

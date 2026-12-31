@@ -52,13 +52,18 @@ mod driver {
             respond(s.as_slice());
             return;
         }
+        let asker: bool = args.len() > 1 && args[1] == "c";
         let mut out: Vec<u8> = Vec::new();
         let mut a: usize = 0;
         for i in 0..s.len()
             invariant a <= i,
         {
             if s[i] == 30 && a <= i {
-                connection(&mut out, &s[a..i]);
+                if asker {
+                    reply(&mut out, &s[a..i]);
+                } else {
+                    connection(&mut out, &s[a..i]);
+                }
                 out.push(10);
                 a = i + 1;
             }
@@ -112,6 +117,32 @@ mod driver {
         }
     }
 
+    #[summary("Writes the response to a request whose method starts with the first byte, C, H or another: the code and the body. The responses from 100 to 199 before it are passed over. `~` stands for a connection that carries something else from there, `?` where more bytes are needed, `!` where the bytes are no response")]
+    #[effects(alloc)]
+    fn reply(out: &mut Vec<u8>, s: &[u8]) -> () {
+        if s.len() == 0 {
+            return;
+        }
+        let asked: http1_reply::Asked = if s[0] == b'C' {
+            http1_reply::Asked::Connect
+        } else if s[0] == b'H' {
+            http1_reply::Asked::Head
+        } else {
+            http1_reply::Asked::Other
+        };
+        let mut i: usize = 1;
+        while i <= s.len()
+            invariant 1 <= i,
+            decreases s.len() + 1 - i,
+        {
+            let n: usize = said(out, &s[i..s.len()], &asked);
+            if n == 0 || s.len() - i < n {
+                return;
+            }
+            i = i + n;
+        }
+    }
+
     #[summary("Writes the response that the lines ask for: the code, the reason, a name and a value for each field, an empty line, and the body; or `-` when it cannot be written")]
     #[effects(alloc, io)]
     fn respond(s: &[u8]) -> () {
@@ -162,10 +193,33 @@ mod driver {
         } else {
             i
         };
+        if code < 200 || code == 204 || code == 304 {
+            match http1_write::bare(code, &s[a..b], fs.as_slice()) {
+                None => print_bytes(b"-"),
+                Some(q) => print_bytes(q.bytes.as_slice()),
+            }
+            return;
+        }
         match http1_write::answer(code, &s[a..b], fs.as_slice(), &s[d..s.len()]) {
             None => print_bytes(b"-"),
             Some(w) => print_bytes(w.bytes.as_slice()),
         }
+    }
+
+    #[summary("Writes what one response says, and gives where the next one starts when this one was from 100 to 199, or 0")]
+    #[effects(alloc)]
+    fn said(out: &mut Vec<u8>, s: &[u8], asked: &http1_reply::Asked) -> usize {
+        let c: u8 = match http1_reply::read(s, asked, true, 100) {
+            http1_reply::Got::Whole(m) => { if 100 <= m.head.code && m.head.code < 200 { return m.end; } std::bytes::push_u64(out, m.head.code as u64); out.push(b'['); match &m.data { None => { if m.head.end <= m.end && m.end <= s.len() { put(out, &s[m.head.end..m.end]); } }, Some(v) => put(out, v.as_slice()), } b']' },
+            http1_reply::Got::Part => b'?',
+            http1_reply::Got::Head(h) => b'?',
+            http1_reply::Got::Open(h) => b'~',
+            http1_reply::Got::Bad(f, at) => b'!',
+            http1_reply::Got::Refused(h, e) => b'!',
+            http1_reply::Got::Broken(h, w) => b'!',
+        };
+        out.push(c);
+        0
     }
 
     #[effects(alloc)]
