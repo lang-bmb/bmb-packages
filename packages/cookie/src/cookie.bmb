@@ -1133,7 +1133,7 @@ mod cookie {
             return None;
         }
         let v: Span = value_at(t, s);
-        Some(if v.from < v.to && t[v.from] == 45 { 0 } else { read_number(t, v.from, v.to) })
+        Some(if t[v.from] == 45 { 0 } else { read_number(t, v.from, v.to) })
     }
 
     #[effects(pure)]
