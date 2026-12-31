@@ -1731,4 +1731,148 @@ mod httparse {
             16
         }
     }
+
+    #[summary("Where header `k` starts, or where the lines end when it is behind the last")]
+    spec fn row_start(v: &[Header], k: usize, at: usize) -> usize {
+        if k < v.len() {
+            v[k].name.from
+        } else {
+            at
+        }
+    }
+
+    #[summary("Two headers are the same: the name and the value stand in the same places. Of a value that is empty it is not said where it stands")]
+    spec fn same_header(h: Header, g: Header) -> bool {
+        h.name == g.name && (h.value == g.value || h.value.from == h.value.to && g.value.from == g.value.to)
+    }
+
+    #[summary("The first `n` headers are the same")]
+    spec fn same_rows(v: &[Header], w: &[Header], n: usize) -> bool {
+        n <= v.len() && n <= w.len() && (forall|k: usize| k < n ==> same_header(#[trigger] v[k], w[k]))
+    }
+
+    #[uses(blank, blanks, breaks, line, line_end, printed, prints)]
+    proof fn line_stops(s: &[u8], h: Header, a: usize, b: usize, k: usize)
+        requires line(s, h, a, b), h.name.to < k, k < line_end(s, b),
+        ensures s[k] != 10, s[k] != 13,
+    {}
+
+    #[summary("No header line starts where an empty line is")]
+    #[uses(breaks, line, token, tokens)]
+    proof fn line_not_empty(s: &[u8], h: Header, a: usize, b: usize, e: usize)
+        requires line(s, h, a, b), breaks(s, a, e),
+        ensures false,
+    {
+        assert(token(s[a]));
+    }
+
+    #[summary("One header line starts at `a`, and no other")]
+    #[uses(blank, blanks, breaks, line, line_end, same_header, token, tokens)]
+    proof fn line_one(s: &[u8], h: Header, g: Header, a: usize, b: usize, c: usize)
+        requires line(s, h, a, b), line(s, g, a, c),
+        ensures b == c, same_header(h, g),
+    {
+        line_in(s, h, a, b);
+        line_in(s, g, a, c);
+        assert(h.name.to == g.name.to);
+        if line_end(s, b) < line_end(s, c) {
+            line_stops(s, g, a, c, line_end(s, b));
+        } else if line_end(s, c) < line_end(s, b) {
+            line_stops(s, h, a, b, line_end(s, c));
+        }
+        assert(line_end(s, b) == line_end(s, c));
+    }
+
+    #[uses(row, row_start)]
+    proof fn row_fits(s: &[u8], v: &[Header], k: usize, at: usize)
+        requires k < v.len(), row(s, v, k, at),
+        ensures 0 <= row_start(v, k + 1, at), row_start(v, k + 1, at) <= s.len(), line(s, v[k], v[k].name.from, row_start(v, k + 1, at)),
+    {
+        if k + 1 < v.len() {
+            line_in(s, v[k], v[k].name.from, v[k + 1].name.from);
+        } else {
+            line_in(s, v[k], v[k].name.from, at);
+        }
+    }
+
+    #[uses(row_start, rows, same_rows)]
+    proof fn rows_one(s: &[u8], v: &[Header], w: &[Header], first: usize, at: usize, bt: usize, k: usize)
+        requires rows(s, v, first, at), rows(s, w, first, bt), k <= v.len(), k <= w.len(),
+        ensures row_start(v, k, at) == row_start(w, k, bt), same_rows(v, w, k),
+        decreases k,
+    {
+        if k > 0 {
+            rows_one(s, v, w, first, at, bt, k - 1);
+            assert(row(s, v, k - 1, at));
+            assert(row(s, w, k - 1, bt));
+            row_fits(s, v, k - 1, at);
+            row_fits(s, w, k - 1, bt);
+            line_one(s, v[k - 1], w[k - 1], v[k - 1].name.from, row_start(v, k, at), row_start(w, k, bt));
+        }
+    }
+
+    #[summary("One set of header lines starts at `first` with an empty line behind it, and no other")]
+    #[uses(row_start, rows)]
+    proof fn rows_only(s: &[u8], v: &[Header], w: &[Header], first: usize, at: usize, e: usize, bt: usize, f: usize)
+        requires rows(s, v, first, at), breaks(s, at, e), rows(s, w, first, bt), breaks(s, bt, f),
+        ensures v.len() == w.len(), at == bt, e == f, same_rows(v, w, v.len()),
+    {
+        if v.len() <= w.len() {
+            rows_one(s, v, w, first, at, bt, v.len());
+            if v.len() < w.len() {
+                let i: usize = v.len();
+                assert(row(s, w, i, bt));
+                row_fits(s, w, i, bt);
+                line_not_empty(s, w[i], at, row_start(w, i + 1, bt), e);
+            }
+        } else {
+            rows_one(s, v, w, first, at, bt, w.len());
+            let i: usize = w.len();
+            assert(row(s, v, i, at));
+            row_fits(s, v, i, at);
+            line_not_empty(s, v[i], bt, row_start(v, i + 1, at), f);
+        }
+    }
+
+    #[summary("The bytes hold one head of a request, and no other: every reader finds the same parts")]
+    #[uses(after, breaks, empties, is_request, rest, token, tokens, version_at, visible, visibles)]
+    proof fn request_only(s: &[u8], h: &Request, g: &Request)
+        requires is_request(s, h), is_request(s, g),
+        ensures h.method == g.method, h.target == g.target, h.minor == g.minor, h.end == g.end, h.headers.len() == g.headers.len(), same_rows(h.headers.as_slice(), g.headers.as_slice(), h.headers.len()),
+    {
+        assert(h.method.from == g.method.from);
+        assert(h.method.to == g.method.to);
+        assert(h.target.to == g.target.to);
+        rows_only(s, h.headers.as_slice(), g.headers.as_slice(), after(s, h.target.to + 9), line_end(s, h.end), h.end, line_end(s, g.end), g.end);
+    }
+
+    #[summary("The head of a request stays the same when more bytes come")]
+    #[uses(empties, is_request, std::bytes::prefix, std::utf8::valid, std::utf8::valid_upto, token, tokens, version_at, visibles)]
+    proof fn request_later(s: &[u8], t: &[u8], h: &Request)
+        requires std::bytes::prefix(s, t), is_request(s, h),
+        ensures is_request(t, h),
+    {
+        rest_later(s, t, h.headers.as_slice(), h.target.to + 9, h.end);
+        text_same(&s[h.target.from..h.target.to], &t[h.target.from..h.target.to], 0);
+    }
+
+    #[uses(after, breaks, line_end, rest, std::bytes::prefix)]
+    proof fn rest_later(s: &[u8], t: &[u8], v: &[Header], a: usize, end: usize)
+        requires std::bytes::prefix(s, t), rest(s, v, a, end),
+        ensures rest(t, v, a, end),
+    {
+        rows_later(s, t, v, after(s, a), line_end(s, end), v.len());
+    }
+
+    #[summary("Bytes that are the same are text together")]
+    #[uses(std::bytes::prefix, std::utf8::parses, std::utf8::seq_len, std::utf8::valid, std::utf8::valid_upto)]
+    proof fn text_same(u: &[u8], v: &[u8], i: usize)
+        requires u.len() == v.len(), std::bytes::prefix(u, v), i <= u.len(), std::utf8::parses(u, i, u.len()),
+        ensures std::utf8::parses(v, i, v.len()), i == 0 ==> std::utf8::valid(v),
+        decreases u.len() - i,
+    {
+        if i < u.len() {
+            text_same(u, v, i + std::utf8::seq_len(u, i));
+        }
+    }
 }
