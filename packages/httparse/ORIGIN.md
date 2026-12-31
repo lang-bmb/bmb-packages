@@ -30,7 +30,7 @@ The settings are those the origin starts from.
 - `settled`: that stays so whatever bytes follow. A caller that gets `Bad` need not read on, and one that gets `Whole` gets the same head when more has come.
 - `request_only`: bytes hold one head of a request and no other: the same method, target, version and end, and the same headers (`same_header`; of an empty value it is not said where it stands). `request_later`: the head stays when more bytes come. So another package can prove things about whatever this one answers.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 90 definitions, 1,116 obligations, total rlimit 78,729,837, the largest single query 502,441.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 91 definitions, 1,118 obligations, total rlimit 86,599,570, the largest single query 2,367,072.
 
 **Wrong versions.** Of the 715 one-place changes `bmb mutate` makes, 443 give a wrong answer or end the program on the tests below, and the proof refuses every one. 16 are proved and give the same answers: they change when values are looked at sixteen bytes at a time, how much room is taken for headers, or from which of two tables of the same length the length is taken. The other 256 give the same answers on the tests and are refused; most change what the table says of a byte that no test has.
 

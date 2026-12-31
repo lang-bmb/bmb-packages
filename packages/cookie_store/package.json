@@ -1,6 +1,6 @@
 {
   "name": "cookie_store",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "summary": "The cookies that a client of HTTP keeps (RFC 6265, section 5): which it takes from an answer, how they are kept, and the Cookie line of a request, with the lenient dates of Expires",
   "licence": "MIT",
   "units": ["cookie_store_date", "cookie_store"],

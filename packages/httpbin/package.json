@@ -11,7 +11,7 @@
       "form_urlencoded": { "path": "../form_urlencoded", "version": "0.1.0" },
       "gzip": { "path": "../gzip", "version": "0.2.4" },
       "http1": { "path": "../http1", "version": "0.1.0" },
-      "httparse": { "path": "../httparse", "version": "0.2.2" },
+      "httparse": { "path": "../httparse", "version": "0.3.0" },
       "mime": { "path": "../mime", "version": "0.1.0" },
       "multer": { "path": "../multer", "version": "0.2.0" }
     }

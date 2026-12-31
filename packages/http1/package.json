@@ -4,7 +4,7 @@
   "summary": "Requests of HTTP/1.1 read whole (RFC 9112): where the body ends, proved to be one place that no later byte changes, and whether the connection stays open; and responses written so that they are read back",
   "licence": "MIT",
   "units": ["http1", "http1_write"],
-  "deps": { "std": ["bytes", "num"], "packages": { "chunked_transfer": { "path": "../chunked_transfer", "version": "0.1.0" }, "httparse": { "path": "../httparse", "version": "0.2.2" } } },
+  "deps": { "std": ["bytes", "num"], "packages": { "chunked_transfer": { "path": "../chunked_transfer", "version": "0.1.0" }, "httparse": { "path": "../httparse", "version": "0.3.0" } } },
   "origin": {
     "crate": "hyper",
     "version": "1.13.1",
