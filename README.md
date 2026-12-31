@@ -2,7 +2,7 @@
 
 The official packages of the BMB language.
 
-BMB is a language with a Rust-shaped surface whose functions carry contracts that an SMT solver proves before any code is built. The packages here are ports of widely used Rust crates. Each one keeps the origin's tests and published test vectors as data, and its public functions carry functional contracts where an exact one is short.
+BMB is a language with a Rust-shaped surface whose functions carry contracts that an SMT solver proves before any code is built. The packages here are ports of widely used Rust crates, and one program, a port of a Python package. Each one keeps the origin's tests and published test vectors as data, and its public functions carry functional contracts where an exact one is short.
 
 **Status.** For now these packages are working material for the language's own development and measurement: they are written to find where the language, the compiler and the tools fall short, and to measure the cost of proof on real code. They are not yet declared usable by others, and their interfaces will change. A package may call the standard library (`std::NAME::f`) and other packages of this repository (`hex::encode(..)`). It declares the packages it calls by the paths of their directories, in `deps.packages` of `package.json` (`"packages": { "hex": { "path": "../hex" } }`); there are no versions and no registry. gotgan proves and builds a package together with the packages it depends on. A library's units are named after the package, `NAME` or `NAME_...`, because the units of all the packages share one namespace. See [gotgan's README](https://github.com/lang-bmb/gotgan#dependencies). `percent_encoding` uses `hex`'s digit functions this way.
 
