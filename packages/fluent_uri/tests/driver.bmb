@@ -1,0 +1,42 @@
+#[summary("Reads lines and writes the parts of each as an address: the scheme, the user, the host after a letter for its kind, the port, the path, the query and the fragment, each after `=`, or `-` where it is missing. `none` for a line that is no address")]
+mod driver {
+    #[effects(alloc)]
+    fn line(out: &mut Vec<u8>, t: &[u8]) -> () {
+        match fluent_uri::read(t) {
+            None => out.extend_from_slice(b"none"),
+            Some(p) => { part(out, 0 < p.rest, t, 0, p.rest.wrapping_sub(1)); part(out, p.start < p.host, t, p.start, p.host.wrapping_sub(1)); out.push(match p.kind { fluent_uri::Host::Name => b'n', fluent_uri::Host::V4 => b'4', fluent_uri::Host::V6 => b'6', fluent_uri::Host::Future => b'f', }); part(out, p.authority, t, p.host, p.end); part(out, p.end < p.path, t, p.end.wrapping_add(1), p.path); part(out, true, t, p.path, p.query); part(out, p.query < p.hash, t, p.query.wrapping_add(1), p.hash); part(out, p.hash < t.len(), t, p.hash.wrapping_add(1), t.len()); },
+        }
+        out.push(10);
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut from: usize = 0;
+        for i in 0..s.len()
+            invariant from <= i,
+        {
+            if s[i] == 10 {
+                line(&mut out, &s[from..i]);
+                from = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[effects(alloc)]
+    fn part(out: &mut Vec<u8>, there: bool, t: &[u8], from: usize, to: usize) -> () {
+        if there && from <= to && to <= t.len() {
+            out.push(b'=');
+            out.extend_from_slice(&t[from..to]);
+        } else {
+            out.push(b'-');
+        }
+        out.push(b' ');
+    }
+}

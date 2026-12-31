@@ -1,0 +1,18 @@
+{
+  "name": "fluent_uri",
+  "version": "0.1.0",
+  "summary": "Addresses (URI references, RFC 3986) taken apart where they stand: which texts are addresses, and where the scheme, the user, the host, the port, the path, the query and the fragment begin and end",
+  "licence": "MIT",
+  "units": ["fluent_uri"],
+  "deps": { "std": [], "packages": {} },
+  "origin": {
+    "crate": "fluent-uri",
+    "version": "0.4.1",
+    "repository": "https://github.com/yescallop/fluent-uri-rs",
+    "commit": "d9a6a20614f34b00476837eb8904fb01ca3e54df",
+    "licence": "MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

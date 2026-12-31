@@ -1,0 +1,682 @@
+#[summary("fluent_uri: addresses (URI references, RFC 3986) taken apart where they stand, ported from the Rust crate fluent-uri 0.4.1. Which texts are addresses and where each part begins and ends is one definition, and `read` is proved to answer it exactly")]
+mod fluent_uri {
+    #[summary("The first kind of part that a byte may stand in (`allowed`), or 4 for none, and 8 more for a hexadecimal digit")]
+    const KINDS: [u8; 256] = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 0, 4, 4, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1, 0, 4, 0, 4, 3, 2, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 0, 4, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4];
+
+    #[summary("The host of an authority, and what it is")]
+    struct At { host: usize, end: usize, kind: Host }
+
+    #[summary("Where the path begins, and whether an authority stands before it")]
+    struct Cut { path: usize, authority: bool }
+
+    #[summary("Where the query's `?` and the fragment's `#` stand")]
+    struct Ends { query: usize, hash: usize }
+
+    #[summary("What the host is: a registered name, an IPv4 address, an IPv6 address in brackets, or an address of a later version in brackets")]
+    enum Host { Name, V4, V6, Future }
+
+    #[summary("The parts of an address t, as positions in it. The scheme is t[..rest-1] when 0 < rest. With `authority`, t[start..path] is the authority: the user is t[start..host-1] when start < host, the host is t[host..end], and the port is t[end+1..path] when end < path. The path is t[path..query], the query is t[query+1..hash] when query < hash, and the fragment is t[hash+1..] when hash < t.len()")]
+    struct Parts { rest: usize, authority: bool, start: usize, host: usize, end: usize, path: usize, query: usize, hash: usize, kind: Host }
+
+    #[summary("Whether b may stand in a part of kind k: 0 a registered name, 1 the user (`:` too), 2 a path (`:`, `@` and `/` too), 3 a query or a fragment (`?` too)")]
+    spec fn allowed(k: u8, b: u8) -> bool {
+        common(b) || 1 <= k && b == 58 || 2 <= k && (b == 64 || b == 47) || 3 <= k && b == 63
+    }
+
+    spec fn alpha(b: u8) -> bool {
+        65 <= b && b <= 90 || 97 <= b && b <= 122
+    }
+
+    #[summary("r is the parts of t, or nothing exactly when t is no address")]
+    spec fn answers(t: &[u8], r: Option<Parts>) -> bool {
+        match r {
+            None => !valid(t),
+            Some(p) => valid(t) && parted(t, &p) && ordered(t, &p),
+        }
+    }
+
+    #[summary("t[s..p] is an authority whose host is t[h..e]: the user before `@`, the host, and a port of digits after `:`")]
+    spec fn authority(t: &[u8], s: usize, p: usize, h: usize, e: usize) -> bool {
+        (s < h ==> clean(t, s, h - 1, 1)) && hosted(t, h, e) && (e < p ==> t[e] == 58 && digits(t, e + 1, p, false))
+    }
+
+    #[summary("t[i..n] is bytes that a part of kind k may hold, and `%` with two hexadecimal digits")]
+    spec fn clean(t: &[u8], i: usize, n: usize, k: u8) -> bool
+        decreases n - i,
+    {
+        if i >= n {
+            i == n
+        } else if t[i] == 37 {
+            i + 2 < n && hex(t[i + 1]) && hex(t[i + 2]) && clean(t, i + 3, n, k)
+        } else {
+            allowed(k, t[i]) && clean(t, i + 1, n, k)
+        }
+    }
+
+    #[summary("RFC 3986, unreserved and sub-delims: letters, digits, `-._~` and `!$&'()*+,;=`")]
+    spec fn common(b: u8) -> bool {
+        digit(b) || alpha(b) || b == 45 || b == 46 || b == 95 || b == 126 || b == 33 || b == 36 || 38 <= b && b <= 44 || b == 59 || b == 61
+    }
+
+    #[effects(pure)]
+    fn count(t: &[u8], i: usize, n: usize, last: bool, b: u8) -> (r: u8)
+        requires i <= n, n <= t.len(),
+        ensures r == groups(t, i, n, last, b),
+        decreases b,
+    {
+        if b == 0 {
+            return 9;
+        }
+        let e: usize = find(t, i, n, 58, 58);
+        if e == n {
+            return if is_group(t, i, n) { 1 } else if last && is_dotted(t, i, n, 4) { 2 } else { 9 };
+        }
+        if !is_group(t, i, e) {
+            return 9;
+        }
+        let more: u8 = count(t, e + 1, n, last, b - 1);
+        if more < 9 {
+            1 + more
+        } else {
+            9
+        }
+    }
+
+    spec fn digit(b: u8) -> bool {
+        48 <= b && b <= 57
+    }
+
+    #[summary("t[i..n] is digits, hexadecimal ones when `wide`")]
+    spec fn digits(t: &[u8], i: usize, n: usize, wide: bool) -> bool
+        decreases n - i,
+    {
+        i >= n || (if wide { hex(t[i]) } else { digit(t[i]) }) && digits(t, i + 1, n, wide)
+    }
+
+    #[summary("t[i..n] is k numbers from 0 to 255 with dots between them")]
+    spec fn dotted(t: &[u8], i: usize, n: usize, k: u8) -> bool
+        decreases k,
+    {
+        k > 0 && octet(t, i, first(t, i, n, 46, 46)) && (if k == 1 { first(t, i, n, 46, 46) == n } else { first(t, i, n, 46, 46) < n && dotted(t, first(t, i, n, 46, 46) + 1, n, k - 1) })
+    }
+
+    #[summary("Whether `//` stands at r, before q")]
+    spec fn doubled(t: &[u8], r: usize, q: usize) -> bool {
+        r + 1 < q && t[r] == 47 && t[r + 1] == 47
+    }
+
+    #[summary("Where the host that begins at h ends: past `]` when it is in brackets, or else where `:` stands, or at p")]
+    spec fn end_at(t: &[u8], h: usize, p: usize) -> usize {
+        if h < p && t[h] == 91 {
+            if first(t, h, p, 93, 93) < p {
+                first(t, h, p, 93, 93) + 1
+            } else {
+                p
+            }
+        } else {
+            first(t, h, p, 58, 58)
+        }
+    }
+
+    #[effects(pure)]
+    fn find(t: &[u8], i: usize, n: usize, c: u8, d: u8) -> (e: usize)
+        requires i <= n, n <= t.len(),
+        ensures e == first(t, i, n, c, d), i <= e, e <= n,
+    {
+        let mut j: usize = i;
+        while j < n && t[j] != c && t[j] != d
+            invariant i <= j, j <= n, n <= t.len(), first(t, i, n, c, d) == first(t, j, n, c, d),
+            decreases n - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    fn find_end(t: &[u8], h: usize, p: usize) -> (e: usize)
+        requires h <= p, p <= t.len(),
+        ensures e == end_at(t, h, p), h <= e, e <= p,
+    {
+        if h < p && t[h] == 91 {
+            let b: usize = find(t, h, p, 93, 93);
+            return if b < p { b + 1 } else { p };
+        }
+        find(t, h, p, 58, 58)
+    }
+
+    #[effects(pure)]
+    fn find_ends(t: &[u8]) -> (r: Ends)
+        ensures r.query == query_at(t), r.hash == hash_at(t), r.query <= r.hash, r.hash <= t.len(),
+    {
+        let n: usize = t.len();
+        let mut j: usize = 0;
+        while j < n && t[j] != 35 && t[j] != 63
+            invariant j <= n, n == t.len(), hash_at(t) == first(t, j, n, 35, 35), query_at(t) == first(t, j, hash_at(t), 63, 63),
+            decreases n - j,
+        {
+            proof {
+                first_in(t, j + 1, n, 35);
+            }
+            j = j + 1;
+        }
+        if j < n && t[j] == 63 {
+            proof {
+                first_in(t, j + 1, n, 35);
+            }
+            return Ends { query: j, hash: find(t, j + 1, n, 35, 35) };
+        }
+        Ends { query: j, hash: j }
+    }
+
+    #[effects(pure)]
+    fn find_gap(t: &[u8], i: usize, n: usize) -> (e: usize)
+        requires i <= n, n <= t.len(),
+        ensures e == gap(t, i, n), i <= e, e == n || e + 2 <= n,
+    {
+        let mut j: usize = i;
+        while j < n
+            invariant i <= j, j <= n, n <= t.len(), gap(t, i, n) == gap(t, j, n),
+            decreases n - j,
+        {
+            if t[j] == 58 && n - j > 1 && t[j + 1] == 58 {
+                return j;
+            }
+            j = j + 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    #[uses(doubled)]
+    fn find_path(t: &[u8], r: usize, q: usize) -> (c: Cut)
+        requires q == query_at(t), q <= t.len(), r == rest_at(t),
+        ensures c.path == path_at(t), c.authority == has_authority(t), c.path <= q, c.authority ==> r + 2 <= c.path,
+    {
+        if q - r > 1 && t[r] == 47 && t[r + 1] == 47 {
+            return Cut { path: find(t, r + 2, q, 47, 47), authority: true };
+        }
+        Cut { path: r, authority: false }
+    }
+
+    #[effects(pure)]
+    fn find_rest(t: &[u8], q: usize) -> (r: usize)
+        requires q == query_at(t), q <= t.len(),
+        ensures r == rest_at(t),
+    {
+        let m: usize = find(t, 0, q, 58, 47);
+        if m < q && t[m] == 58 {
+            m + 1
+        } else {
+            0
+        }
+    }
+
+    #[summary("The first position from i to n where c or d stands, or n")]
+    spec fn first(t: &[u8], i: usize, n: usize, c: u8, d: u8) -> usize
+        decreases n - i,
+    {
+        if i >= n || t[i] == c || t[i] == d {
+            i
+        } else {
+            first(t, i + 1, n, c, d)
+        }
+    }
+
+    proof fn first_in(t: &[u8], i: usize, n: usize, c: u8)
+        requires i <= n, n <= t.len(),
+        ensures i <= first(t, i, n, c, c), first(t, i, n, c, c) <= n,
+        decreases n - i,
+    {
+        if i < n {
+            first_in(t, i + 1, n, c);
+        }
+    }
+
+    #[summary("What stands around the authority holds only what it may: the scheme, the path, the query and the fragment")]
+    spec fn framed(t: &[u8]) -> bool {
+        (0 < rest_at(t) ==> scheme(t, 0, rest_at(t) - 1)) && clean(t, path_at(t), query_at(t), 2) && (query_at(t) < hash_at(t) ==> clean(t, query_at(t) + 1, hash_at(t), 3)) && (hash_at(t) < t.len() ==> clean(t, hash_at(t) + 1, t.len(), 3))
+    }
+
+    #[summary("t[i..n] is `v`, hexadecimal digits, `.` and at least one byte that the user may hold (without `%`)")]
+    spec fn future(t: &[u8], i: usize, n: usize) -> bool {
+        i < n && (t[i] == 118 || t[i] == 86) && i + 1 < first(t, i + 1, n, 46, 46) && digits(t, i + 1, first(t, i + 1, n, 46, 46), true) && first(t, i + 1, n, 46, 46) + 1 < n && plain(t, first(t, i + 1, n, 46, 46) + 1, n)
+    }
+
+    #[summary("The first position from i to n where `::` stands, or n")]
+    spec fn gap(t: &[u8], i: usize, n: usize) -> usize
+        decreases n - i,
+    {
+        if i >= n {
+            i
+        } else if i + 1 < n && t[i] == 58 && t[i + 1] == 58 {
+            i
+        } else {
+            gap(t, i + 1, n)
+        }
+    }
+
+    #[summary("t[i..n] is one to four hexadecimal digits")]
+    spec fn group(t: &[u8], i: usize, n: usize) -> bool {
+        i < n && n <= i + 4 && hex(t[i]) && (i + 1 < n ==> hex(t[i + 1])) && (i + 2 < n ==> hex(t[i + 2])) && (i + 3 < n ==> hex(t[i + 3]))
+    }
+
+    #[summary("How many groups of 16 bits t[i..n] is: groups of digits with `:` between them, the last perhaps an IPv4 address, for two, when `last`. 9 when it is not that, or is more than b")]
+    spec fn groups(t: &[u8], i: usize, n: usize, last: bool, b: u8) -> u8
+        decreases b,
+    {
+        if b == 0 {
+            9
+        } else if first(t, i, n, 58, 58) == n {
+            if group(t, i, n) {
+                1
+            } else if last && dotted(t, i, n, 4) {
+                2
+            } else {
+                9
+            }
+        } else if group(t, i, first(t, i, n, 58, 58)) && groups(t, first(t, i, n, 58, 58) + 1, n, last, b - 1) < 9 {
+            1 + groups(t, first(t, i, n, 58, 58) + 1, n, last, b - 1)
+        } else {
+            9
+        }
+    }
+
+    #[summary("Whether t has an authority: `//` stands at its beginning, or right after its scheme")]
+    spec fn has_authority(t: &[u8]) -> bool {
+        doubled(t, rest_at(t), query_at(t))
+    }
+
+    #[summary("Where the fragment's `#` stands, or the end")]
+    spec fn hash_at(t: &[u8]) -> usize {
+        first(t, 0, t.len(), 35, 35)
+    }
+
+    spec fn hex(b: u8) -> bool {
+        digit(b) || 65 <= b && b <= 70 || 97 <= b && b <= 102
+    }
+
+    #[summary("Where the host begins in the authority t[s..p]: past the first `@`")]
+    spec fn host_at(t: &[u8], s: usize, p: usize) -> usize {
+        if first(t, s, p, 64, 64) < p {
+            first(t, s, p, 64, 64) + 1
+        } else {
+            s
+        }
+    }
+
+    #[effects(pure)]
+    fn host_kind(t: &[u8], h: usize, e: usize) -> (r: Option<Host>)
+        requires h <= e, e <= t.len(),
+        ensures match r { None => !hosted(t, h, e), Some(k) => hosted(t, h, e) && k == kind_at(t, h, e), },
+    {
+        if h < e && t[h] == 91 {
+            if t[e - 1] != 93 {
+                return None;
+            }
+            if is_six(t, h + 1, e - 1) {
+                return Some(Host::V6);
+            }
+            return if is_future(t, h + 1, e - 1) { Some(Host::Future) } else { None };
+        }
+        if !is_clean(t, h, e, 0) {
+            return None;
+        }
+        Some(if is_dotted(t, h, e, 4) { Host::V4 } else { Host::Name })
+    }
+
+    #[summary("t[h..e] is a host: an address in brackets, or a name, which may be an IPv4 address")]
+    spec fn hosted(t: &[u8], h: usize, e: usize) -> bool {
+        if h < e && t[h] == 91 {
+            h + 1 < e && t[e - 1] == 93 && (six(t, h + 1, e - 1) || future(t, h + 1, e - 1))
+        } else {
+            clean(t, h, e, 0)
+        }
+    }
+
+    #[summary("r is the host of the authority t[s..p], where it ends and what it is, or nothing exactly when that is no authority")]
+    spec fn hosts(t: &[u8], s: usize, p: usize, r: Option<At>) -> bool {
+        match r {
+            None => !authority(t, s, p, host_at(t, s, p), end_at(t, host_at(t, s, p), p)),
+            Some(a) => s <= a.host && a.host <= a.end && a.end <= p && a.host == host_at(t, s, p) && a.end == end_at(t, a.host, p) && a.kind == kind_at(t, a.host, a.end) && authority(t, s, p, a.host, a.end),
+        }
+    }
+
+    #[effects(pure)]
+    fn is_clean(t: &[u8], i: usize, n: usize, k: u8) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == clean(t, i, n, k),
+    {
+        let mut j: usize = i;
+        while j < n
+            invariant i <= j, j <= n, n <= t.len(), clean(t, i, n, k) == clean(t, j, n, k),
+            decreases n - j,
+        {
+            if t[j] == 37 {
+                if n - j < 3 || !is_hex(t[j + 1]) || !is_hex(t[j + 2]) {
+                    return false;
+                }
+                j = j + 3;
+            } else {
+                if !may(k, t[j]) {
+                    return false;
+                }
+                j = j + 1;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(digit)]
+    fn is_digits(t: &[u8], i: usize, n: usize, wide: bool) -> (r: bool)
+        requires n <= t.len(),
+        ensures r == digits(t, i, n, wide),
+    {
+        for j in i..n
+            invariant digits(t, i, n, wide) == digits(t, j, n, wide),
+        {
+            if !(if wide { is_hex(t[j]) } else { t[j] >= 48 && t[j] <= 57 }) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    fn is_dotted(t: &[u8], i: usize, n: usize, k: u8) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == dotted(t, i, n, k),
+        decreases k,
+    {
+        if k == 0 {
+            return false;
+        }
+        let e: usize = find(t, i, n, 46, 46);
+        if !is_octet(t, i, e) {
+            return false;
+        }
+        if k == 1 {
+            e == n
+        } else {
+            e < n && is_dotted(t, e + 1, n, k - 1)
+        }
+    }
+
+    #[effects(pure)]
+    fn is_framed(t: &[u8], r: usize, p: usize, q: usize, h: usize) -> (ok: bool)
+        requires r == rest_at(t), p == path_at(t), q == query_at(t), h == hash_at(t), p <= q, q <= h, h <= t.len(),
+        ensures ok == framed(t),
+    {
+        (r == 0 || is_scheme(t, 0, r - 1)) && is_clean(t, p, q, 2) && (q == h || is_clean(t, q + 1, h, 3)) && (h == t.len() || is_clean(t, h + 1, t.len(), 3))
+    }
+
+    #[effects(pure)]
+    fn is_future(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == future(t, i, n),
+    {
+        if i == n || t[i] != 118 && t[i] != 86 {
+            return false;
+        }
+        let e: usize = find(t, i + 1, n, 46, 46);
+        i + 1 < e && is_digits(t, i + 1, e, true) && e + 1 < n && is_plain(t, e + 1, n)
+    }
+
+    #[effects(pure)]
+    fn is_group(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires n <= t.len(),
+        ensures r == group(t, i, n),
+    {
+        i < n && n - i <= 4 && is_hex(t[i]) && (n - i < 2 || is_hex(t[i + 1])) && (n - i < 3 || is_hex(t[i + 2])) && (n - i < 4 || is_hex(t[i + 3]))
+    }
+
+    #[effects(pure)]
+    #[uses(digit)]
+    fn is_hex(b: u8) -> (r: bool)
+        ensures r == hex(b),
+    {
+        KINDS[b as usize] >= 8
+    }
+
+    #[effects(pure)]
+    #[uses(digit)]
+    fn is_octet(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == octet(t, i, n),
+    {
+        if n - i == 0 || n - i > 3 {
+            return false;
+        }
+        let a: u8 = t[i];
+        if a < 48 || a > 57 {
+            return false;
+        }
+        if n - i == 1 {
+            return true;
+        }
+        let b: u8 = t[i + 1];
+        if a == 48 || b < 48 || b > 57 {
+            return false;
+        }
+        if n - i == 2 {
+            return true;
+        }
+        let c: u8 = t[i + 2];
+        c >= 48 && c <= 57 && (a - 48) as u32 * 100 + (b - 48) as u32 * 10 + (c - 48) as u32 <= 255
+    }
+
+    #[effects(pure)]
+    fn is_plain(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == plain(t, i, n),
+    {
+        for j in i..n
+            invariant plain(t, i, n) == plain(t, j, n),
+        {
+            if !may(1, t[j]) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    fn is_scheme(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == scheme(t, i, n),
+    {
+        if i == n || !letter(t[i], false) {
+            return false;
+        }
+        for j in i + 1..n
+            invariant scheming(t, i + 1, n) == scheming(t, j, n),
+        {
+            if !letter(t[j], true) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(side)]
+    fn is_six(t: &[u8], i: usize, n: usize) -> (r: bool)
+        requires i <= n, n <= t.len(),
+        ensures r == six(t, i, n),
+    {
+        let g: usize = find_gap(t, i, n);
+        if g == n {
+            return count(t, i, n, true, 9) == 8;
+        }
+        let left: u8 = if g == i {
+            0
+        } else {
+            count(t, i, g, false, 9)
+        };
+        let right: u8 = if g + 2 == n {
+            0
+        } else {
+            count(t, g + 2, n, true, 9)
+        };
+        left + right <= 7
+    }
+
+    #[summary("What the host t[h..e] is, if it is one")]
+    spec fn kind_at(t: &[u8], h: usize, e: usize) -> Host {
+        if h < e && t[h] == 91 {
+            if six(t, h + 1, e - 1) {
+                Host::V6
+            } else {
+                Host::Future
+            }
+        } else if dotted(t, h, e, 4) {
+            Host::V4
+        } else {
+            Host::Name
+        }
+    }
+
+    #[effects(pure)]
+    fn letter(b: u8, more: bool) -> (r: bool)
+        ensures r == (alpha(b) || more && (digit(b) || b == 43 || b == 45 || b == 46)),
+    {
+        b >= 97 && b <= 122 || b >= 65 && b <= 90 || more && (b >= 48 && b <= 57 || b == 43 || b == 45 || b == 46)
+    }
+
+    #[effects(pure)]
+    #[uses(alpha, common, digit)]
+    fn may(k: u8, b: u8) -> (r: bool)
+        ensures r == allowed(k, b),
+    {
+        let first_kind: u8 = KINDS[b as usize] % 8;
+        first_kind < 4 && first_kind <= k
+    }
+
+    #[summary("t[i..n] is a number from 0 to 255 without zeros in front")]
+    spec fn octet(t: &[u8], i: usize, n: usize) -> bool {
+        n == i + 1 && digit(t[i]) || n == i + 2 && digit(t[i]) && t[i] != 48 && digit(t[i + 1]) || n == i + 3 && digit(t[i]) && t[i] != 48 && digit(t[i + 1]) && digit(t[i + 2]) && (t[i] - 48) * 100 + (t[i + 1] - 48) * 10 + (t[i + 2] - 48) <= 255
+    }
+
+    #[summary("The parts stand in t one after the other, so each can be cut out of it")]
+    spec fn ordered(t: &[u8], p: &Parts) -> bool {
+        p.rest <= p.start && p.start <= p.host && p.host <= p.end && p.end <= p.path && p.path <= p.query && p.query <= p.hash && p.hash <= t.len()
+    }
+
+    #[summary("p is where the parts of t stand")]
+    spec fn parted(t: &[u8], p: &Parts) -> bool {
+        p.hash == hash_at(t) && p.query == query_at(t) && p.rest == rest_at(t) && p.authority == has_authority(t) && p.path == path_at(t) && (if p.authority { p.start == p.rest + 2 && p.host == host_at(t, p.start, p.path) && p.end == end_at(t, p.host, p.path) && p.kind == kind_at(t, p.host, p.end) } else { p.start == p.rest && p.host == p.rest && p.end == p.rest && p.kind == Host::Name })
+    }
+
+    #[summary("Where the path of t begins: at the first `/` after the authority, or right after the scheme")]
+    spec fn path_at(t: &[u8]) -> usize {
+        if has_authority(t) {
+            first(t, rest_at(t) + 2, query_at(t), 47, 47)
+        } else {
+            rest_at(t)
+        }
+    }
+
+    #[summary("t[i..n] is clean, without `%`")]
+    spec fn plain(t: &[u8], i: usize, n: usize) -> bool
+        decreases n - i,
+    {
+        i >= n || allowed(1, t[i]) && plain(t, i + 1, n)
+    }
+
+    #[summary("Where the query's `?` stands, or where the fragment begins")]
+    spec fn query_at(t: &[u8]) -> usize {
+        first(t, 0, hash_at(t), 63, 63)
+    }
+
+    #[summary("The parts of the address t, or nothing when t is none (Rust: `UriRef::parse`)")]
+    #[effects(pure)]
+    #[uses(ordered, parted, valid)]
+    fn read(t: &[u8]) -> (r: Option<Parts>)
+        ensures answers(t, r),
+    {
+        let ends: Ends = find_ends(t);
+        let h: usize = ends.hash;
+        let q: usize = ends.query;
+        let rest: usize = find_rest(t, q);
+        let c: Cut = find_path(t, rest, q);
+        if !is_framed(t, rest, c.path, q, h) {
+            return None;
+        }
+        if !c.authority {
+            return Some(Parts { rest: rest, authority: false, start: rest, host: rest, end: rest, path: c.path, query: q, hash: h, kind: Host::Name });
+        }
+        match read_authority(t, rest + 2, c.path) {
+            None => None,
+            Some(a) => Some(Parts { rest: rest, authority: true, start: rest + 2, host: a.host, end: a.end, path: c.path, query: q, hash: h, kind: a.kind }),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(authority, host_at)]
+    fn read_authority(t: &[u8], s: usize, p: usize) -> (r: Option<At>)
+        requires s <= p, p <= t.len(),
+        ensures hosts(t, s, p, r),
+    {
+        let a: usize = find(t, s, p, 64, 64);
+        let h: usize = if a < p {
+            a + 1
+        } else {
+            s
+        };
+        let e: usize = find_end(t, h, p);
+        if s < h && !is_clean(t, s, h - 1, 1) {
+            return None;
+        }
+        if e < p && (t[e] != 58 || !is_digits(t, e + 1, p, false)) {
+            return None;
+        }
+        match host_kind(t, h, e) {
+            None => None,
+            Some(k) => Some(At { host: h, end: e, kind: k }),
+        }
+    }
+
+    #[summary("Where what follows the scheme begins: past the first `:`, when no `/` stands before it")]
+    spec fn rest_at(t: &[u8]) -> usize {
+        if first(t, 0, query_at(t), 58, 47) < query_at(t) && t[first(t, 0, query_at(t), 58, 47)] == 58 {
+            first(t, 0, query_at(t), 58, 47) + 1
+        } else {
+            0
+        }
+    }
+
+    #[summary("t[i..n] is a scheme: a letter, and then letters, digits, `+`, `-` and `.`")]
+    spec fn scheme(t: &[u8], i: usize, n: usize) -> bool {
+        i < n && alpha(t[i]) && scheming(t, i + 1, n)
+    }
+
+    spec fn scheming(t: &[u8], i: usize, n: usize) -> bool
+        decreases n - i,
+    {
+        i >= n || (alpha(t[i]) || digit(t[i]) || t[i] == 43 || t[i] == 45 || t[i] == 46) && scheming(t, i + 1, n)
+    }
+
+    #[summary("The groups on one side of `::`, which may be none")]
+    spec fn side(t: &[u8], i: usize, n: usize, last: bool) -> u8 {
+        if i == n {
+            0
+        } else {
+            groups(t, i, n, last, 9)
+        }
+    }
+
+    #[summary("t[i..n] is an IPv6 address: eight groups, or fewer with one `::` for those that are zero")]
+    spec fn six(t: &[u8], i: usize, n: usize) -> bool {
+        if gap(t, i, n) == n {
+            groups(t, i, n, true, 9) == 8
+        } else {
+            side(t, i, gap(t, i, n), false) + side(t, gap(t, i, n) + 2, n, true) <= 7
+        }
+    }
+
+    #[summary("t is an address (`URI-reference`, RFC 3986)")]
+    spec fn valid(t: &[u8]) -> bool {
+        framed(t) && (has_authority(t) ==> authority(t, rest_at(t) + 2, path_at(t), host_at(t, rest_at(t) + 2, path_at(t)), end_at(t, host_at(t, rest_at(t) + 2, path_at(t)), path_at(t))))
+    }
+}
