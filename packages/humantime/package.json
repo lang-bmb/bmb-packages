@@ -1,6 +1,6 @@
 {
   "name": "humantime",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "summary": "Moments (RFC 3339) and lengths of time (`2h 37min`) as text: reading, and writing proved to be read back as the same",
   "licence": "MIT",
   "units": ["humantime"],

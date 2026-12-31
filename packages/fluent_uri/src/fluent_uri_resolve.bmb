@@ -381,7 +381,7 @@ mod fluent_uri_resolve {
     #[uses(rooted)]
     fn resolve(base: &[u8], b: &fluent_uri::Parts, t: &[u8], p: &fluent_uri::Parts) -> (r: Result<Vec<u8>, Refusal>)
         requires fluent_uri::ordered(base, b), fluent_uri::ordered(t, p), base.len() <= 1152921504606846976, t.len() <= 1152921504606846976,
-        ensures match r { Ok(o) => resolved(base, b, t, p, o.as_slice()) && 0 < b.rest && b.hash == base.len() && !opaque(base, b, p), Err(e) => match e { Refusal::NoScheme => b.rest == 0, Refusal::Fragment => b.hash < base.len(), Refusal::Opaque => opaque(base, b, p), }, },
+        ensures match r { Ok(o) => resolved(base, b, t, p, o.as_slice()) && 0 < b.rest && b.hash == base.len() && !opaque(base, b, p), Err(e) => match e { Refusal::NoScheme => b.rest == 0, Refusal::Fragment => 0 < b.rest && b.hash < base.len(), Refusal::Opaque => 0 < b.rest && b.hash == base.len() && opaque(base, b, p), }, },
     {
         if b.rest == 0 {
             return Err(Refusal::NoScheme);

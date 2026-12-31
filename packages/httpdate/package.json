@@ -1,6 +1,6 @@
 {
   "name": "httpdate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "The dates of HTTP (RFC 9110) as text: reading the three forms, and writing proved to be read back as the same moment",
   "licence": "MIT",
   "units": ["httpdate"],

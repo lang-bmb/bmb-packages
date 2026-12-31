@@ -99,8 +99,8 @@ mod httparse {
     spec fn answers(s: &[u8], r: Read<Request>, max: usize) -> bool {
         match r {
             Read::Whole(h) => is_request(s, &h) && h.headers.len() <= max && mode(s, Kind::Request, h.end) == Mode::Done,
-            Read::Part => open(s, Kind::Request),
-            Read::Bad(f, at) => dead(s, Kind::Request, f, at) || garbled(s, f, at) || crowded(s, Kind::Request, f, at, max),
+            Read::Part => open(s, Kind::Request) && count(s, Kind::Request, s.len()) <= max,
+            Read::Bad(f, at) => dead(s, Kind::Request, f, at) && count(s, Kind::Request, at) <= max || garbled(s, f, at) || crowded(s, Kind::Request, f, at, max),
         }
     }
 
@@ -139,6 +139,15 @@ mod httparse {
             Fault::NewLine
         } else {
             blame(m, kind)
+        }
+    }
+
+    #[summary("The answer does not pass over a target that is not UTF-8: where one ends before the bytes that decide, it is what `Bad` says")]
+    spec fn blameless(s: &[u8], r: Read<Request>) -> bool {
+        match r {
+            Read::Whole(h) => true,
+            Read::Part => !spoiled(s, s.len()),
+            Read::Bad(f, at) => garbled(s, f, at) || !spoiled(s, at),
         }
     }
 
@@ -339,6 +348,11 @@ mod httparse {
         0 < n && n <= 16 && n <= s.len() && (forall|k: usize| k < n ==> worth(#[trigger] s[k]) < 16)
     }
 
+    #[summary("Before the space that ends the target")]
+    spec fn early(m: Mode) -> bool {
+        m == Mode::Lead || m == Mode::LeadCr || m == Mode::Method || m == Mode::Opened || m == Mode::Target
+    }
+
     #[summary("Only empty lines stand before `i`")]
     spec fn empties(s: &[u8], i: usize) -> bool {
         forall|k: usize| k < i ==> #[trigger] s[k] == 10 || s[k] == 13 && s[k + 1] == 10
@@ -382,15 +396,15 @@ mod httparse {
 
     #[summary("The headers of a request whose first line ends at `a`, and the head they complete")]
     #[effects(alloc)]
-    #[uses(after, is_request, rest)]
+    #[uses(after, blameless, crowded, dead, is_request, rest)]
     fn finished(s: &[u8], method: Span, target: Span, minor: u8, e: usize, max: usize) -> (r: Read<Request>)
-        requires breaks(s, target.to + 9, e), mode(s, Kind::Request, e) == Mode::Field, count(s, Kind::Request, e) == 0, empties(s, method.from), method.from < method.to, tokens(s, method.from, method.to), s[method.to] == 32, target.from == method.to + 1, target.from < target.to, visibles(s, target.from, target.to), std::utf8::valid(&s[target.from..target.to]), s[target.to] == 32, version_at(s, target.to + 1, minor),
-        ensures answers(s, r, max),
+        requires breaks(s, target.to + 9, e), mode(s, Kind::Request, e) == Mode::Field, count(s, Kind::Request, e) == 0, empties(s, method.from), method.from < method.to, tokens(s, method.from, method.to), s[method.to] == 32, target.from == method.to + 1, target.from < target.to, visibles(s, target.from, target.to), std::utf8::valid(&s[target.from..target.to]), s[target.to] == 32, version_at(s, target.to + 1, minor), target.to < s.len(), mode(s, Kind::Request, target.to + 1) == Mode::V0, !spoiled(s, target.to + 1),
+        ensures answers(s, r, max), blameless(s, r),
     {
         match past_headers(s, Kind::Request, e, max) {
             Rows::All(headers, end) => Read::Whole(Request { method: method, target: target, minor: minor, headers: headers, end: end }),
-            Rows::Part => Read::Part,
-            Rows::Bad(f, at) => Read::Bad(f, at),
+            Rows::Part => { proof { unspoiled(s, target.to + 1, s.len()); } Read::Part },
+            Rows::Bad(f, at) => { proof { unspoiled(s, target.to + 1, at); } Read::Bad(f, at) },
         }
     }
 
@@ -771,7 +785,7 @@ mod httparse {
     #[uses(blame, code_at, dead, open)]
     fn past_code(s: &[u8], i: usize) -> (r: Step)
         requires i <= s.len(), mode(s, Kind::Response, i) == Mode::Spaced,
-        ensures went(s, Kind::Response, r, Mode::Code3), match r { Step::At(j) => j == i + 4 && s[i] == 32 && number(s[i + 1]) && number(s[i + 2]) && number(s[i + 3]) && count(s, Kind::Response, j) == count(s, Kind::Response, i), Step::Part => true, Step::Bad(f, at) => true, },
+        ensures went(s, Kind::Response, r, Mode::Code3), match r { Step::At(j) => j == i + 4 && s[i] == 32 && number(s[i + 1]) && number(s[i + 2]) && number(s[i + 3]) && count(s, Kind::Response, j) == count(s, Kind::Response, i), Step::Part => count(s, Kind::Response, s.len()) == count(s, Kind::Response, i), Step::Bad(f, at) => count(s, Kind::Response, at) == count(s, Kind::Response, i), },
     {
         if i >= s.len() {
             return Step::Part;
@@ -835,10 +849,10 @@ mod httparse {
 
     #[summary("The first byte after the empty lines at the start")]
     #[effects(pure)]
-    #[uses(blame, dead, open, stood)]
+    #[uses(blame, dead, early, open, stood)]
     fn past_empty(s: &[u8], kind: Kind) -> (r: Step)
         requires kind != Kind::Headers,
-        ensures went(s, kind, r, Mode::Lead), match r { Step::At(i) => i < s.len() && s[i] != 13 && s[i] != 10 && empties(s, i) && count(s, kind, i) == 0, Step::Part => true, Step::Bad(f, at) => true, },
+        ensures went(s, kind, r, Mode::Lead), match r { Step::At(i) => i < s.len() && s[i] != 13 && s[i] != 10 && empties(s, i) && count(s, kind, i) == 0, Step::Part => count(s, kind, s.len()) == 0, Step::Bad(f, at) => count(s, kind, at) == 0, }, match r { Step::At(j2) => true, Step::Part => early(mode(s, kind, s.len())), Step::Bad(f, at) => early(mode(s, kind, at - 1)), },
     {
         let mut i: usize = 0;
         proof {
@@ -914,7 +928,7 @@ mod httparse {
     #[effects(pure)]
     fn past_header(s: &[u8], kind: Kind, i: usize) -> (r: One)
         requires i < s.len(), mode(s, kind, i) == Mode::Field, token(s[i]),
-        ensures match r { One::Line(h, b) => b <= s.len() && mode(s, kind, b) == Mode::Field && i < b && h.name.from == i && line(s, h, i, b) && count(s, kind, b) == count(s, kind, i) + 1, One::Part => open(s, kind), One::Bad(f, at) => dead(s, kind, f, at), },
+        ensures match r { One::Line(h, b) => b <= s.len() && mode(s, kind, b) == Mode::Field && i < b && h.name.from == i && line(s, h, i, b) && count(s, kind, b) == count(s, kind, i) + 1, One::Part => open(s, kind) && count(s, kind, s.len()) == count(s, kind, i), One::Bad(f, at) => dead(s, kind, f, at) && count(s, kind, at) == count(s, kind, i), },
     {
         proof {
             on(s, kind, i);
@@ -950,7 +964,7 @@ mod httparse {
     #[effects(alloc)]
     fn past_headers(s: &[u8], kind: Kind, first: usize, max: usize) -> (r: Rows)
         requires first <= s.len(), mode(s, kind, first) == Mode::Field, count(s, kind, first) == 0,
-        ensures match r { Rows::All(v, end) => v.len() <= max && mode(s, kind, end) == Mode::Done && breaks(s, line_end(s, end), end) && rows(s, v.as_slice(), first, line_end(s, end)), Rows::Part => open(s, kind), Rows::Bad(f, at) => dead(s, kind, f, at) || crowded(s, kind, f, at, max), },
+        ensures match r { Rows::All(v, end) => v.len() <= max && mode(s, kind, end) == Mode::Done && breaks(s, line_end(s, end), end) && rows(s, v.as_slice(), first, line_end(s, end)), Rows::Part => open(s, kind) && count(s, kind, s.len()) <= max, Rows::Bad(f, at) => dead(s, kind, f, at) && count(s, kind, at) <= max || crowded(s, kind, f, at, max), },
     {
         let mut v: Vec<Header> = Vec::with_capacity(if max < BLOCK { max } else { BLOCK });
         let mut i: usize = first;
@@ -976,7 +990,7 @@ mod httparse {
     #[uses(dead, open)]
     fn past_line(s: &[u8], kind: Kind, i: usize, other: Fault, cr: Fault) -> (r: Step)
         requires i <= s.len(), ending(mode(s, kind, i)), other == blame(mode(s, kind, i), kind), cr == blame_cr(mode(s, kind, i), kind), i < s.len() && s[i] != 10 && s[i] != 13 ==> next(mode(s, kind, i), s[i], kind) == Mode::Dead, mode(s, kind, i) == Mode::Ended ==> kind != Kind::Response, mode(s, kind, i) == Mode::Code3 || mode(s, kind, i) == Mode::Reason ==> kind == Kind::Response,
-        ensures went(s, kind, r, started(mode(s, kind, i))), match r { Step::At(j) => breaks(s, i, j) && count(s, kind, j) == count(s, kind, i) + counted(mode(s, kind, i), 10), Step::Part => true, Step::Bad(f, at) => true, },
+        ensures went(s, kind, r, started(mode(s, kind, i))), match r { Step::At(j) => breaks(s, i, j) && count(s, kind, j) == count(s, kind, i) + counted(mode(s, kind, i), 10), Step::Part => count(s, kind, s.len()) == count(s, kind, i), Step::Bad(f, at) => count(s, kind, at) == count(s, kind, i), },
     {
         proof {
             turns(mode(s, kind, i), 10, kind);
@@ -1009,10 +1023,10 @@ mod httparse {
 
     #[summary("The method of a request")]
     #[effects(pure)]
-    #[uses(blame, dead, open)]
+    #[uses(blame, dead, early, open)]
     fn past_method(s: &[u8], i: usize) -> (r: Step)
         requires i < s.len(), mode(s, Kind::Request, i) == Mode::Lead, s[i] != 13, s[i] != 10,
-        ensures went(s, Kind::Request, r, Mode::Method), match r { Step::At(j) => i < j && j < s.len() && s[j] == 32 && tokens(s, i, j) && count(s, Kind::Request, j) == count(s, Kind::Request, i), Step::Part => true, Step::Bad(f, at) => true, },
+        ensures went(s, Kind::Request, r, Mode::Method), match r { Step::At(j) => i < j && j < s.len() && s[j] == 32 && tokens(s, i, j) && count(s, Kind::Request, j) == count(s, Kind::Request, i), Step::Part => count(s, Kind::Request, s.len()) == count(s, Kind::Request, i), Step::Bad(f, at) => count(s, Kind::Request, at) == count(s, Kind::Request, i), }, match r { Step::At(j2) => true, Step::Part => early(mode(s, Kind::Request, s.len())), Step::Bad(f, at) => early(mode(s, Kind::Request, at - 1)), },
     {
         proof {
             on(s, Kind::Request, i);
@@ -1060,10 +1074,10 @@ mod httparse {
 
     #[summary("The target of a request")]
     #[effects(pure)]
-    #[uses(blame, dead, open, token)]
+    #[uses(blame, dead, early, open, token)]
     fn past_target(s: &[u8], i: usize) -> (r: Step)
         requires i <= s.len(), mode(s, Kind::Request, i) == Mode::Opened,
-        ensures went(s, Kind::Request, r, Mode::Target), match r { Step::At(j) => i < j && j < s.len() && s[j] == 32 && visibles(s, i, j) && opened(s, Kind::Request, j) == i && count(s, Kind::Request, j) == count(s, Kind::Request, i), Step::Part => true, Step::Bad(f, at) => true, },
+        ensures went(s, Kind::Request, r, Mode::Target), match r { Step::At(j) => i < j && j < s.len() && s[j] == 32 && visibles(s, i, j) && opened(s, Kind::Request, j) == i && count(s, Kind::Request, j) == count(s, Kind::Request, i), Step::Part => count(s, Kind::Request, s.len()) == count(s, Kind::Request, i), Step::Bad(f, at) => count(s, Kind::Request, at) == count(s, Kind::Request, i), }, match r { Step::At(j2) => true, Step::Part => early(mode(s, Kind::Request, s.len())), Step::Bad(f, at) => early(mode(s, Kind::Request, at - 1)), },
     {
         if i >= s.len() {
             return Step::Part;
@@ -1111,7 +1125,7 @@ mod httparse {
     #[uses(dead, open)]
     fn past_version(s: &[u8], kind: Kind, i: usize) -> (r: Step)
         requires i <= s.len(), versioned(mode(s, kind, i), kind), kind == Kind::Response && i < s.len() ==> s[i] != 13 && s[i] != 10,
-        ensures went(s, kind, r, if kind == Kind::Response { Mode::Spaced } else { Mode::Ended }), match r { Step::At(j) => j == i + 8 && version_at(s, i, s[i + 7] - 48) && count(s, kind, j) == count(s, kind, i), Step::Part => true, Step::Bad(f, at) => true, },
+        ensures went(s, kind, r, if kind == Kind::Response { Mode::Spaced } else { Mode::Ended }), match r { Step::At(j) => j == i + 8 && version_at(s, i, s[i + 7] - 48) && count(s, kind, j) == count(s, kind, i), Step::Part => count(s, kind, s.len()) == count(s, kind, i), Step::Bad(f, at) => count(s, kind, at) == count(s, kind, i), },
     {
         for k in 0..LETTERS.len()
             invariant i + k <= s.len(), if k == 0 { versioned(mode(s, kind, i), kind) } else { mode(s, kind, i + k) == spelled(k) }, forall|n: usize| n < k ==> #[trigger] s[i + n] == letter(n), count(s, kind, i + k) == count(s, kind, i),
@@ -1215,50 +1229,51 @@ mod httparse {
     spec fn replies(s: &[u8], r: Read<Response>, max: usize) -> bool {
         match r {
             Read::Whole(h) => is_response(s, &h) && h.headers.len() <= max && mode(s, Kind::Response, h.end) == Mode::Done,
-            Read::Part => open(s, Kind::Response),
-            Read::Bad(f, at) => dead(s, Kind::Response, f, at) || crowded(s, Kind::Response, f, at, max),
+            Read::Part => open(s, Kind::Response) && count(s, Kind::Response, s.len()) <= max,
+            Read::Bad(f, at) => dead(s, Kind::Response, f, at) && count(s, Kind::Response, at) <= max || crowded(s, Kind::Response, f, at, max),
         }
     }
 
     #[summary("The head of a request at the start of `s`, with at most `max` headers. `Part`: the bytes stop inside a head. `Bad`: they are none, whatever follows, and the first byte that shows it is the one before the position")]
     #[effects(alloc)]
-    #[uses(garbled)]
+    #[uses(blameless, dead, early, garbled, spoiled)]
     fn request(s: &[u8], max: usize) -> (r: Read<Request>)
-        ensures answers(s, r, max),
+        ensures answers(s, r, max), blameless(s, r),
     {
         let a: usize = match past_empty(s, Kind::Request) {
             Step::At(j) => j,
-            Step::Part => return Read::Part,
-            Step::Bad(f, at) => return Read::Bad(f, at),
+            Step::Part => { proof { unspoiled_early(s, s.len()); } return Read::Part; },
+            Step::Bad(f, at) => { proof { unspoiled_early(s, at - 1); } return Read::Bad(f, at); },
         };
         let b: usize = match past_method(s, a) {
             Step::At(j) => j,
-            Step::Part => return Read::Part,
-            Step::Bad(f, at) => return Read::Bad(f, at),
+            Step::Part => { proof { unspoiled_early(s, s.len()); } return Read::Part; },
+            Step::Bad(f, at) => { proof { unspoiled_early(s, at - 1); } return Read::Bad(f, at); },
         };
         proof {
             on(s, Kind::Request, b);
         }
         let c: usize = match past_target(s, b + 1) {
             Step::At(j) => j,
-            Step::Part => return Read::Part,
-            Step::Bad(f, at) => return Read::Bad(f, at),
+            Step::Part => { proof { unspoiled_early(s, s.len()); } return Read::Part; },
+            Step::Bad(f, at) => { proof { unspoiled_early(s, at - 1); } return Read::Bad(f, at); },
         };
         proof {
             on(s, Kind::Request, c);
+            unspoiled_early(s, c);
         }
         if !std::utf8::is_valid(&s[b + 1..c]) {
             return Read::Bad(Fault::Token, c + 1);
         }
         let d: usize = match past_version(s, Kind::Request, c + 1) {
             Step::At(j) => j,
-            Step::Part => return Read::Part,
-            Step::Bad(f, at) => return Read::Bad(f, at),
+            Step::Part => { proof { unspoiled(s, c + 1, s.len()); } return Read::Part; },
+            Step::Bad(f, at) => { proof { unspoiled(s, c + 1, at); } return Read::Bad(f, at); },
         };
         let e: usize = match past_line(s, Kind::Request, d, Fault::NewLine, Fault::NewLine) {
             Step::At(j) => j,
-            Step::Part => return Read::Part,
-            Step::Bad(f, at) => return Read::Bad(f, at),
+            Step::Part => { proof { unspoiled(s, c + 1, s.len()); } return Read::Part; },
+            Step::Bad(f, at) => { proof { unspoiled(s, c + 1, at); } return Read::Bad(f, at); },
         };
         finished(s, Span { from: a, to: b }, Span { from: b + 1, to: c }, s[c + 8] - b'0', e, max)
     }
@@ -1523,6 +1538,13 @@ mod httparse {
         ensures m != Mode::Dead, m != Mode::Done, blame(m, kind) == Fault::Version, next(m, b, kind) == (if b == letter(k) { spelled(k + 1) } else { Mode::Dead }), counted(m, b) == 0,
     {}
 
+    #[summary("A target that is not UTF-8 ends in the first `j` bytes")]
+    spec fn spoiled(s: &[u8], j: usize) -> bool
+        decreases j,
+    {
+        0 < j && (spoiled(s, j - 1) || garbled(s, Fault::Token, j))
+    }
+
     proof fn start(s: &[u8], kind: Kind)
         requires kind != Kind::Headers,
         ensures mode(s, kind, 0) == Mode::Lead, count(s, kind, 0) == 0,
@@ -1582,6 +1604,53 @@ mod httparse {
     #[summary("No byte from `a` up to `b` is a CR")]
     spec fn unbroken(s: &[u8], a: usize, b: usize) -> bool {
         a <= b && b <= s.len() && (forall|k: usize| a <= k && k < b ==> #[trigger] s[k] != 13)
+    }
+
+    #[uses(early, spoiled)]
+    proof fn unspoiled(s: &[u8], c: usize, n: usize)
+        requires c <= s.len(), n <= s.len(), mode(s, Kind::Request, c) == Mode::V0, !spoiled(s, c),
+        ensures !spoiled(s, n),
+    {
+        if c <= n {
+            unspoiled_late(s, c, n);
+        } else {
+            unspoiled_less(s, n, c);
+        }
+    }
+
+    #[uses(early, garbled, spoiled)]
+    proof fn unspoiled_early(s: &[u8], n: usize)
+        requires n <= s.len(), early(mode(s, Kind::Request, n)),
+        ensures !spoiled(s, n),
+        decreases n,
+    {
+        if 0 < n {
+            on(s, Kind::Request, n - 1);
+            unspoiled_early(s, n - 1);
+        }
+    }
+
+    #[uses(early, garbled, spoiled)]
+    proof fn unspoiled_late(s: &[u8], c: usize, n: usize)
+        requires c <= n, n <= s.len(), mode(s, Kind::Request, c) == Mode::V0, !spoiled(s, c),
+        ensures !spoiled(s, n), !early(mode(s, Kind::Request, n)),
+        decreases n - c,
+    {
+        if c < n {
+            on(s, Kind::Request, n - 1);
+            unspoiled_late(s, c, n - 1);
+        }
+    }
+
+    #[uses(spoiled)]
+    proof fn unspoiled_less(s: &[u8], n: usize, c: usize)
+        requires n <= c, c <= s.len(), !spoiled(s, c),
+        ensures !spoiled(s, n),
+        decreases c - n,
+    {
+        if n < c {
+            unspoiled_less(s, n, c - 1);
+        }
     }
 
     #[summary("`HTTP/1.minor` stands at `i`")]

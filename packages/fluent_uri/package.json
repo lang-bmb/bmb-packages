@@ -1,6 +1,6 @@
 {
   "name": "fluent_uri",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "summary": "Addresses (URI references, RFC 3986) taken apart where they stand: which texts are addresses, and where the scheme, the user, the host, the port, the path, the query and the fragment begin and end; and the address that a reference has against another one",
   "licence": "MIT",
   "units": ["fluent_uri", "fluent_uri_resolve"],

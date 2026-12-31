@@ -22,13 +22,14 @@ The days are those of the package `calendar`: the origin has its own arithmetic 
 ## Contracts
 
 - `read` gives a moment exactly when the text is one (`moment`): a date that there is, from 1970 on, a time of the day, digits after a point, and `Z` or `+00:00`. The moment is the one that the text says (`says`): its days are counted by `calendar`'s day number.
-- `write` gives a text that says the moment, with the digits that the precision keeps, and nothing exactly when the year is past 9999. The text is one that `read` takes, so reading it gives the moment back.
+- When it gives none it says why, and which reason comes first (`refused`): a sign between the numbers that is missing or a text that is too short, then one of the first 14 digits that is none, then a number out of its range, then what stands after the seconds.
+- `write` gives a text that says the moment, ending in `Z`, with the digits that the precision keeps, and nothing exactly when the year is past 9999. The text is one that `read` takes, so reading it gives the moment back.
 - `read_span` gives a length of time exactly when the text is one (`span`), and it is the one that the text says (`tells`). What a text says is a machine over its bytes (`step`).
 - `write_span` gives a text that says the length of time, so reading it gives the length back. Which units it uses is not promised, only tested.
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 47 definitions, 638 obligations, total rlimit 20,841,169, the largest single query 1,822,870.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 47 definitions, 639 obligations, total rlimit 20,887,261, the largest single query 1,822,870.
 
 **Wrong versions.** Of the 818 one-place changes `bmb mutate` made of version 0.2.0, before its arithmetic of days since 1970 moved to `calendar`, 732 give another answer or end the program on the tests below, and the proof refuses 723. The 9 that it takes write `1years` or `2month`: which name of a unit is written is not promised, only tested. Of the other 86, which give the same answers, 77 are refused.
 

@@ -204,7 +204,7 @@ mod cookie_store {
             Change::Replaced(p) => 0 <= p && p < w.len() && !void(k, now) && open_to(w, p, k, http) && std::collections::replaced::<Kept>(v, w, p, *k),
             Change::Removed(p) => 0 <= p && p < w.len() && void(k, now) && open_to(w, p, k, http) && std::collections::removed_at::<Kept>(v, w, p),
             Change::Nothing => void(k, now) && lacks(w, w.len(), k) && unchanged(v, w),
-            Change::Barred(p) => p < w.len() && same_key(&w[p], k) && w[p].http_only && !http && unchanged(v, w),
+            Change::Barred(p) => p < w.len() && same_key(&w[p], k) && lacks(w, p, k) && w[p].http_only && !http && unchanged(v, w),
         }
     }
 
@@ -656,9 +656,9 @@ mod cookie_store {
         o
     }
 
-    #[summary("The piece of t from i on is the name a and the value b")]
+    #[summary("The piece of t from i on is the name a, `=` and the value b, after one space when it is not the first, and nothing else")]
     spec fn link(t: &[u8], i: usize, a: &[u8], b: &[u8]) -> bool {
-        i < t.len() && cookie::turn(t, i) == i && cookie::ends(t, i) <= t.len() && i <= cookie::ends(t, i) && cookie::paired(t, i, cookie::ends(t, i), a, b)
+        i < t.len() && cookie::turn(t, i) == i && cookie::ends(t, i) <= t.len() && i <= cookie::ends(t, i) && cookie::paired(t, i, cookie::ends(t, i), a, b) && (0 < i ==> t[i] == 32) && cookie::ends(t, i) == i + (if i == 0 { 0 } else { 1 }) + a.len() + 1 + b.len()
     }
 
     #[summary("A piece stays when more is written after the line")]
@@ -842,8 +842,8 @@ mod cookie_store {
     spec fn refused(c: &cookie::Cookie, q: &Place, f: Refusal) -> bool {
         match f {
             Refusal::Text => !plain_pair(c.name.as_slice(), c.value.as_slice()),
-            Refusal::Domain => match c.domain { None => false, Some(d) => undotted(d.as_slice()) < d.len() && !below(q.host.as_slice(), d.as_slice(), undotted(d.as_slice())), },
-            Refusal::Http => c.http_only && !q.http,
+            Refusal::Domain => match c.domain { None => false, Some(d) => plain_pair(c.name.as_slice(), c.value.as_slice()) && (c.http_only ==> q.http) && undotted(d.as_slice()) < d.len() && !below(q.host.as_slice(), d.as_slice(), undotted(d.as_slice())), },
+            Refusal::Http => plain_pair(c.name.as_slice(), c.value.as_slice()) && c.http_only && !q.http,
         }
     }
 
@@ -1080,7 +1080,7 @@ mod cookie_store {
 
     #[uses(cookie::equals_at, cookie::name_from, cookie::name_to, cookie::paired, link, spelled)]
     proof fn spelled_links(t: &[u8], i: usize, s: usize, a: &[u8], b: &[u8])
-        requires spelled(t, i, s, a, b), 0 < a.len(), cookie::clean(a), cookie::without(a, 0, a.len(), 61), cookie::clean(b),
+        requires spelled(t, i, s, a, b), 0 < a.len(), cookie::clean(a), cookie::without(a, 0, a.len(), 61), cookie::clean(b), s == (if i == 0 { 0 } else { 1 }),
         ensures link(t, i, a, b), cookie::ends(t, i) == t.len(),
     {
         spelled_stops(t, i, s, a, b);

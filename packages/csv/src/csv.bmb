@@ -128,7 +128,7 @@ mod csv {
     #[uses(filled, partly)]
     fn end_row(x: &mut Table) -> ()
         requires building(x),
-        ensures sound(x), building(x), grown(old(x), x), x.data.len() == old(x).data.len(), x.ends.len() == old(x).ends.len(),
+        ensures sound(x), building(x), grown(old(x), x), x.data.len() == old(x).data.len(), x.ends.len() == old(x).ends.len(), x.rows.len() == old(x).rows.len() + (if first(old(x), old(x).rows.len()) < old(x).ends.len() { 1 } else { 0 }),
     {
         let n: usize = x.rows.len();
         if (if n == 0 { 0 } else { x.rows[n - 1] }) < x.ends.len() {

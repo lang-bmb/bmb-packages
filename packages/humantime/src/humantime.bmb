@@ -270,6 +270,11 @@ mod humantime {
         State { place: Place::Before, whole: 0, part: 0, over: 1, name: 0, secs: 0, nanos: 0 }
     }
 
+    #[summary("The signs between the numbers stand where they should, and unless `loose` the text goes on after the seconds and their digits")]
+    spec fn framed(s: &[u8], loose: bool) -> bool {
+        19 <= s.len() && (loose || s[10] == 84 && end(s) < s.len()) && s[4] == 45 && s[7] == 45 && (s[10] == 84 || s[10] == 32) && s[13] == 58 && s[16] == 58
+    }
+
     #[summary("What `v` units more make of the sum")]
     #[uses(counted, plus)]
     proof fn grown(t: State, v: u64, w: u64)
@@ -550,7 +555,7 @@ mod humantime {
     #[uses(at)]
     fn put_end(text: String, nanos: u32, n: u8) -> (r: String)
         requires text.len() == 19, nanos <= 999999999, n == 0 || n == 3 || n == 6 || n == 9,
-        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == (if n == 0 { 20 } else { 21 + n }), tailed(r.as_bytes()), end(r.as_bytes()) == r.len() - 1, nanos_of(r.as_bytes()) == kept(nanos, n),
+        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == (if n == 0 { 20 } else { 21 + n }), tailed(r.as_bytes()), end(r.as_bytes()) == r.len() - 1, r.as_bytes()[r.len() - 1] == 90, nanos_of(r.as_bytes()) == kept(nanos, n),
     {
         let mut out: String = text;
         if n > 0 {
@@ -705,9 +710,9 @@ mod humantime {
 
     #[summary("The moment that the text says. `loose`: the text need not say that it is in UTC, and a space may stand for the `T`")]
     #[effects(pure)]
-    #[uses(ranged, secs_of, shaped, tailed, year)]
+    #[uses(framed, ranged, refused, secs_of, shaped, tailed, year)]
     fn read(s: &[u8], loose: bool) -> (r: Result<Moment, Error>)
-        ensures match r { Ok(t) => says(s, loose, t), Err(why) => !moment(s, loose), },
+        ensures match r { Ok(t) => says(s, loose, t), Err(why) => !moment(s, loose) && refused(s, loose, why), },
     {
         let e: usize = digits_end(s);
         if s.len() < 19 || !loose && (s[10] != 84 || e == s.len()) {
@@ -776,12 +781,21 @@ mod humantime {
     #[effects(pure)]
     fn read_two(s: &[u8], i: usize) -> (r: Result<u8, Error>)
         requires i + 1 < s.len(),
-        ensures match r { Ok(v) => dig(s, i) && dig(s, i + 1) && v == two(s, i) && v <= 99, Err(why) => !(dig(s, i) && dig(s, i + 1)), },
+        ensures match r { Ok(v) => dig(s, i) && dig(s, i + 1) && v == two(s, i) && v <= 99, Err(why) => why == Error::InvalidDigit && !(dig(s, i) && dig(s, i + 1)), },
     {
         if s[i] < 48 || s[i] > 57 || s[i + 1] < 48 || s[i + 1] > 57 {
             return Err(Error::InvalidDigit);
         }
         Ok(10 * (s[i] - 48) + (s[i + 1] - 48))
+    }
+
+    #[summary("Why the text is no moment, the first that holds: a sign that is missing, a letter in the first 19 bytes that is no digit, a number out of its range, and what stands after the seconds")]
+    spec fn refused(s: &[u8], loose: bool, why: Error) -> bool {
+        match why {
+            Error::OutOfRange => framed(s, loose) && shaped(s) && !ranged(s),
+            Error::InvalidDigit => framed(s, loose) && (!shaped(s) || ranged(s) && 20 <= end(s) && s[19] == 46 && !tailed(s)),
+            Error::InvalidFormat => !framed(s, loose) || shaped(s) && ranged(s) && !tailed(s) && (end(s) < 20 || s[19] != 46),
+        }
     }
 
     #[summary("What a reader knows at the end of the text")]
@@ -965,7 +979,7 @@ mod humantime {
     #[uses(moment)]
     fn write(t: Moment, p: Precision) -> (r: Option<String>)
         requires t.nanos <= 999999999,
-        ensures match r { None => t.secs > 253402300799, Some(text) => t.secs <= 253402300799 && says(text.as_bytes(), false, Moment { secs: t.secs, nanos: kept(t.nanos, places(p, t.nanos)) }) && text.len() == (if places(p, t.nanos) == 0 { 20 } else { 21 + places(p, t.nanos) }), },
+        ensures match r { None => t.secs > 253402300799, Some(text) => t.secs <= 253402300799 && says(text.as_bytes(), false, Moment { secs: t.secs, nanos: kept(t.nanos, places(p, t.nanos)) }) && text.len() == (if places(p, t.nanos) == 0 { 20 } else { 21 + places(p, t.nanos) }) && end(text.as_bytes()) == text.len() - 1 && text.as_bytes()[text.len() - 1] == 90, },
     {
         if t.secs > 253402300799 {
             return None;

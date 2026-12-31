@@ -22,9 +22,10 @@ A `Table` keeps the bytes of all fields one after another, where each field ends
 - `read` gives the table that the text tells (`tells`), and every text tells one. What a text says (`says`) is the origin's state machine, byte by byte: which bytes belong to a field, which end one and which end a row.
 - `write` gives a text that tells the table; that quotes are only where they must be is not promised.
 - `one`: a text tells one table only. So `read` gives back, field by field, what `write` wrote.
+- `end_row` ends one row with the fields that came since the last, and none when none came.
 - `read` gives a table that can be written (`sound`), and so do `empty` and `end_row`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 43 definitions, 449 obligations, total rlimit 4,760,569, the largest single query 327,190.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 43 definitions, 450 obligations, total rlimit 4,779,805, the largest single query 327,190.
 
 **Wrong versions.** Of the 162 one-place changes `bmb mutate` makes, 151 give a wrong table, a text of another table, or end the program on the tests below, and the proof refuses every one. 3 are proved and write quotes where none are needed: that `write` uses them only where it must is not promised, only tested. The other 8 give the same answers and are refused.
 

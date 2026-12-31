@@ -25,7 +25,7 @@ The days are those of the package `calendar`: the origin has its own arithmetic 
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 35 functions and lemmas, 441 obligations, total rlimit 6,206,426, the largest single query 500,998.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 35 functions and lemmas, 441 obligations, total rlimit 6,210,062, the largest single query 500,998.
 
 **Wrong versions.** `bmb mutate` makes 658 one-place changes of the functions here and of the two of `calendar` that they use. 629 give another answer or end the program on the tests below, and the proof refuses every one. Of the other 29, which give the same answers, it refuses 26; the 3 that it takes change the size of a buffer set aside in advance and a date in a branch that is never reached. 122 of the 658 were judged with the solver limited to 128 MB, an eighth of its usual limit.
 

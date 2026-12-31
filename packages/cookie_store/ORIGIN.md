@@ -22,15 +22,15 @@ The store is a `Vec<Kept>`, and the moment is given by the caller: nothing here 
 
 ## Contracts
 
-- `receive` keeps a cookie as section 5.3 says: its domain, its path, when it ends, and it gives nothing exactly when there is a reason for it, which it names.
+- `receive` keeps a cookie as section 5.3 says: its domain, its path, when it ends, and it gives nothing exactly when there is a reason for it, which it names: a name or a value that cannot be sent before `HttpOnly`, and that before the domain.
 - `is_sent` is section 5.4: the domain, the path, `Secure`, `HttpOnly` and the end, each as a predicate of its own.
-- `put` says what the store is after it: the cookie at its end, in the place of the one with the same name, domain and path, or not in it; every other cookie stays. **A store in which no cookie stands twice stays so** (`stays_single`).
-- `line` is proved by reading: **with `cookie::next`, piece by piece, the line gives the name and the value of each cookie that goes with the request, in the order of the store, and nothing else** (`chain`). It asks that every cookie of the store can be sent, which `receive` gives (`taken_sendable`) and `put` keeps (`stays_sendable`).
+- `put` says what the store is after it: the cookie at its end, in the place of the one with the same name, domain and path, or not in it; every other cookie stays. Where a cookie is barred, the place it names is that of the first one with the same name, domain and path. **A store in which no cookie stands twice stays so** (`stays_single`).
+- `line` is proved by reading: **with `cookie::next`, piece by piece, the line gives the name and the value of each cookie that goes with the request, in the order of the store, and nothing else** (`chain`). Between two of them stand `;` and one space, and no other byte is written (`link`). It asks that every cookie of the store can be sent, which `receive` gives (`taken_sendable`) and `put` keeps (`stays_sendable`).
 - `cookie_store_date::read` gives the seconds since 1970 when the text says a date by the rules of section 5.1.1, and else nothing.
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 99 functions and lemmas in the two units, 894 obligations, total rlimit 22,665,346, the largest single query 504,454.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 99 functions and lemmas in the two units, 892 obligations, total rlimit 21,555,787, the largest single query 504,458.
 
 **Wrong versions.** 599 versions with one change each were tried. The proof refuses 596, among them every one whose output on 20,000 stories differs. The three that are proved behave the same: a boundary that both sides treat alike, and one that is not reached.
 

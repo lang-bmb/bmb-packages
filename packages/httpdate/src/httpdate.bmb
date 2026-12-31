@@ -685,7 +685,7 @@ mod httpdate {
     #[effects(alloc)]
     #[uses(calendar::weekday_of, date)]
     fn write(t: u64) -> (r: Option<String>)
-        ensures match r { None => t > 253402300799, Some(text) => t <= 253402300799 && text.len() == 29 && says(text.as_bytes(), t), },
+        ensures match r { None => t > 253402300799, Some(text) => t <= 253402300799 && text.len() == 29 && shaped_fixed(text.as_bytes(), 0) && says(text.as_bytes(), t), },
     {
         if t > 253402300799 {
             return None;

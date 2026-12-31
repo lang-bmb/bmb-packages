@@ -23,12 +23,12 @@
 - `read` gives nothing exactly when the text is no URI reference (`valid`). `valid` is RFC 3986 written down: which bytes each part may hold, `%` with two hexadecimal digits, and the forms of an IPv4 address, of an IPv6 address with one `::` at most, and of an address of a later version.
 - When it gives the parts, they are the only ones (`parted`): the fragment begins at the first `#`, the query at the first `?` before it, the scheme ends at the first `:` if no `/` stands before it, the path begins at the first `/` after the authority, the host after the first `@` and it ends at the `:` of the port.
 - The parts stand in the text one after the other (`ordered`), so each can be cut out of it without a check.
-- `resolve` gives the address that a reference has against a base (`resolved`): which of the two texts each part comes from (RFC 3986 section 5.2.2), the path without the segments `.` and `..` (`tidied`), and every byte of the result in its place. It gives nothing exactly when the base has no scheme or has a fragment, or is like `mailto:a` while the reference is more than a fragment.
+- `resolve` gives the address that a reference has against a base (`resolved`): which of the two texts each part comes from (RFC 3986 section 5.2.2), the path without the segments `.` and `..` (`tidied`), and every byte of the result in its place. It gives nothing exactly when the base has no scheme or has a fragment, or is like `mailto:a` while the reference is more than a fragment; where more than one of these holds, it names the first.
 - Which segments of a path stay is told from the end: `..` takes away one name before it (`above`), and a name stays when nothing after it takes it away. The RFC tells the same with a buffer that grows and shrinks.
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 63 functions, specification functions and lemmas, 904 obligations, total rlimit 5,919,170, the largest single query 356,184.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 63 functions, specification functions and lemmas, 904 obligations, total rlimit 5,921,804, the largest single query 356,184.
 
 **Wrong versions.** `bmb mutate` makes about a thousand one-place changes of the functions of `fluent_uri`; half of them change one entry of the table of bytes, and of those one in eight was tried. Of the 543 tried, the proof refuses 491. The other 52 change a table entry to a value that gives the same answers. Of the 253 changes in `fluent_uri_resolve` it refuses 251; the other two change the byte that a new buffer is filled with before every place of it is written.
 
