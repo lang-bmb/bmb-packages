@@ -5,13 +5,15 @@
   "licence": "MIT",
   "units": ["httpbin", "httpbin_json", "main"],
   "deps": {
-    "std": ["base64", "bytes", "json", "slice", "str", "utf8"],
+    "std": ["base64", "bytes", "json", "num", "str", "utf8"],
     "packages": {
+      "chunked_transfer": { "path": "../chunked_transfer", "version": "0.1.0" },
       "cookie": { "path": "../cookie", "version": "0.1.0" },
       "form_urlencoded": { "path": "../form_urlencoded", "version": "0.1.0" },
       "gzip": { "path": "../gzip", "version": "0.2.4" },
       "http1": { "path": "../http1", "version": "0.1.0" },
       "httparse": { "path": "../httparse", "version": "0.3.0" },
+      "inflate": { "path": "../inflate", "version": "0.1.1" },
       "mime": { "path": "../mime", "version": "0.1.0" },
       "multer": { "path": "../multer", "version": "0.2.0" }
     }
