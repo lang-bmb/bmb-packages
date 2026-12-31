@@ -1,0 +1,98 @@
+#[summary("Reads lines of hexadecimal digits. With `r` each is a text, and the names and values that it says are written, as text. With `w` each is names and values (`name:value,`, or `name,` for a name alone), and their text is written")]
+mod driver {
+    #[effects(alloc)]
+    fn bytes(s: &[u8]) -> Vec<u8> {
+        match hex::decode(s) {
+            Ok(v) => v,
+            Err(e) => Vec::new(),
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        if args.len() != 2 || args[1].len() != 1 {
+            std::process::exit(2);
+        }
+        let mode: u8 = args[1].as_bytes()[0];
+        let mut out: String = String::new();
+        let mut from: usize = 0;
+        for i in 0..s.len()
+            invariant from <= i,
+        {
+            if s[i] == 10 {
+                if mode == b'w' {
+                    written(&mut out, &s[from..i]);
+                } else {
+                    said(&mut out, &s[from..i]);
+                }
+                out.push('\n');
+                from = i + 1;
+            }
+        }
+        print_str(out.as_str());
+    }
+
+    #[effects(alloc)]
+    fn said(out: &mut String, s: &[u8]) -> () {
+        let t: Vec<u8> = bytes(s);
+        let r: Vec<form_urlencoded::Field> = form_urlencoded::parse(t.as_slice());
+        for i in 0..r.len() {
+            text(out, r[i].name.as_slice());
+            out.push(':');
+            text(out, r[i].value.as_slice());
+            out.push(',');
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(hex::fits)]
+    fn text(out: &mut String, x: &[u8]) -> () {
+        let t: String = std::utf8::from_utf8_lossy(x);
+        if t.len() <= 1000000000 {
+            out.push_str(hex::encode(t.as_bytes()).as_str());
+        }
+    }
+
+    #[effects(alloc)]
+    fn written(out: &mut String, s: &[u8]) -> () {
+        let mut t: String = String::new();
+        let mut v: Vec<form_urlencoded::Field> = Vec::new();
+        let mut alone: bool = false;
+        let mut from: usize = 0;
+        let mut colon: usize = s.len();
+        for i in 0..s.len()
+            invariant from <= i,
+        {
+            if s[i] == b':' {
+                colon = i;
+            } else if s[i] == b',' {
+                if from <= colon && colon < i {
+                    let name: Vec<u8> = bytes(&s[from..colon]);
+                    let value: Vec<u8> = bytes(&s[colon + 1..i]);
+                    form_urlencoded::append(&mut t, name.as_slice(), value.as_slice());
+                    v.push(form_urlencoded::Field { name: name, value: value });
+                } else {
+                    let only: Vec<u8> = bytes(&s[from..i]);
+                    form_urlencoded::append_name(&mut t, only.as_slice());
+                    alone = true;
+                }
+                from = i + 1;
+                colon = s.len();
+            }
+        }
+        out.push_str(t.as_str());
+        if !alone {
+            let all: String = form_urlencoded::write(v.as_slice());
+            if all.as_str() != t.as_str() {
+                out.push_str(" but write gives ");
+                out.push_str(all.as_str());
+            }
+        }
+    }
+}

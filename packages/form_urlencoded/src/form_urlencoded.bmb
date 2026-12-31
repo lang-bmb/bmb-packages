@@ -1,0 +1,859 @@
+#[summary("form_urlencoded: names and values as the text of an HTML form or a query (`application/x-www-form-urlencoded`), ported from the Rust crate form_urlencoded 1.2.2. What `parse` gives and what `write` makes is specified exactly, and reading what was written gives the same names and values")]
+mod form_urlencoded {
+    #[summary("A name and its value, as the bytes that the text stands for")]
+    struct Field { name: Vec<u8>, value: Vec<u8> }
+
+    #[summary("The position after the one where a part ends: past the byte that ends it, if there is one before n")]
+    spec fn after(e: usize, n: usize) -> usize {
+        if e < n {
+            e + 1
+        } else {
+            n
+        }
+    }
+
+    #[summary("The first k fields are the same")]
+    spec fn agree(v: &[Field], r: &[Field], k: usize) -> bool {
+        k <= r.len() && (forall|j: usize| j < k ==> alike(&v[j], &#[trigger] r[j]))
+    }
+
+    #[summary("The two fields have the same bytes")]
+    spec fn alike(f: &Field, g: &Field) -> bool {
+        same(f.name.as_slice(), g.name.as_slice()) && same(f.value.as_slice(), g.value.as_slice())
+    }
+
+    #[summary("Appends a field, after `&` when the text is not empty (Rust: `append_pair`)")]
+    #[effects(alloc)]
+    fn append(t: &mut String, name: &[u8], value: &[u8]) -> ()
+        ensures kept(t.as_bytes(), old(t).as_bytes()), t.len() == start(old(t).len()) + size(name, value), stood(name, value, t.as_bytes(), start(old(t).len())), 0 < old(t).len() ==> t.as_bytes()[old(t).len()] == 38,
+    {
+        separate(t);
+        push_field(t, name, value);
+    }
+
+    #[summary("Appends a name without `=`, after `&` when the text is not empty (Rust: `append_key_only`)")]
+    #[effects(alloc)]
+    fn append_name(t: &mut String, name: &[u8]) -> ()
+        ensures kept(t.as_bytes(), old(t).as_bytes()), t.len() == start(old(t).len()) + elen(name, name.len()), escaped(name, t.as_bytes(), start(old(t).len())), 0 < old(t).len() ==> t.as_bytes()[old(t).len()] == 38,
+    {
+        separate(t);
+        push_escaped(t, name);
+    }
+
+    #[summary("Reading what `write` made of fields gives the same fields: `v` is the fields, `t` their text and `r` what is read")]
+    #[uses(written_to)]
+    proof fn back(v: &[Field], t: &[u8], r: &[Field])
+        requires written(v, t), read(t, r),
+        ensures same_fields(v, r),
+    {
+        back_to(v, t, r, v.len());
+    }
+
+    #[summary("One field further")]
+    #[uses(after, next, written_to)]
+    proof fn back_step(v: &[Field], t: &[u8], r: &[Field], k: usize)
+        requires written(v, t), k < v.len(), lists(t, begins(v, t, k), t.len(), r, k), agree(v, r, k),
+        ensures begins(v, t, k + 1) <= t.len(), lists(t, begins(v, t, k + 1), t.len(), r, k + 1), agree(v, r, k + 1),
+    {
+        pos_in(v, k);
+        holds_at(v, v.len(), t, k);
+        if k + 1 < v.len() {
+            holds_at(v, v.len(), t, k + 1);
+        }
+        field_ends(v[k].name.as_slice(), v[k].value.as_slice(), t, pos(v, k));
+        field_read(&v[k], t, pos(v, k), &r[k]);
+    }
+
+    #[summary("After k fields the reading is where the field k begins")]
+    #[uses(after, next, pos, written_to)]
+    proof fn back_to(v: &[Field], t: &[u8], r: &[Field], k: usize)
+        requires written(v, t), read(t, r), k <= v.len(),
+        ensures begins(v, t, k) <= t.len(), lists(t, begins(v, t, k), t.len(), r, k), agree(v, r, k),
+        decreases k,
+    {
+        if k > 0 {
+            back_to(v, t, r, k - 1);
+            back_step(v, t, r, k - 1);
+        }
+    }
+
+    #[summary("Where the field k begins in the text of the fields, or its end")]
+    spec fn begins(v: &[Field], t: &[u8], k: usize) -> usize {
+        if k < v.len() {
+            pos(v, k)
+        } else {
+            t.len()
+        }
+    }
+
+    #[summary("nor in the escape of n bytes")]
+    proof fn clear(x: &[u8], n: usize, t: &[u8], o: usize, e: usize, c: u8)
+        requires escaped_to(x, n, t, o), n <= x.len(), o + elen(x, n) <= e, e <= t.len(), c == 38 || c == 61,
+        ensures until(t, o, e, c) == until(t, o + elen(x, n), e, c),
+        decreases n,
+    {
+        if n > 0 {
+            elen_in(x, n - 1);
+            clear(x, n - 1, t, o, e, c);
+            clear_byte(x[n - 1], t, o + elen(x, n - 1), e, c);
+        }
+    }
+
+    #[summary("Neither `&` nor `=` stands in the escape of a byte")]
+    #[uses(hex::digit, plain)]
+    proof fn clear_byte(b: u8, t: &[u8], p: usize, e: usize, c: u8)
+        requires piece(b, t, p), p + width(b) <= e, e <= t.len(), c == 38 || c == 61,
+        ensures until(t, p, e, c) == until(t, p + width(b), e, c),
+    {
+        if width(b) == 3 {
+            assert(t[p] != c);
+            assert(t[p + 1] != c);
+            assert(t[p + 2] != c);
+            assert(until(t, p, e, c) == until(t, p + 1, e, c));
+            assert(until(t, p + 1, e, c) == until(t, p + 2, e, c));
+            assert(until(t, p + 2, e, c) == until(t, p + 3, e, c));
+        }
+    }
+
+    #[summary("The length of the escape of the first n bytes of x")]
+    spec fn elen(x: &[u8], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 || n > x.len() {
+            0
+        } else {
+            elen(x, n - 1) + width(x[n - 1])
+        }
+    }
+
+    #[summary("The escape of n bytes is n to 3n bytes long")]
+    #[uses(width)]
+    proof fn elen_in(x: &[u8], n: usize)
+        requires n <= x.len(),
+        ensures n <= elen(x, n), elen(x, n) <= 3 * n,
+        decreases n,
+    {
+        if n > 0 {
+            elen_in(x, n - 1);
+        }
+    }
+
+    #[summary("Nothing more stands for nothing more")]
+    proof fn ends(t: &[u8], p: usize, n: usize, v: &[u8])
+        ensures stands(t, p, p, n, v, v.len()),
+    {}
+
+    #[summary("Appends the escape of the byte at i")]
+    #[effects(alloc)]
+    fn escape_next(t: &mut String, x: &[u8], i: usize, o: usize) -> ()
+        requires i < x.len(), t.len() == o + elen(x, i), escaped_to(x, i, t.as_bytes(), o),
+        ensures t.len() == o + elen(x, i + 1), kept(t.as_bytes(), old(t).as_bytes()), escaped_to(x, i + 1, t.as_bytes(), o),
+    {
+        push_byte(t, x[i]);
+        proof {
+            escaped_kept(x, i, t.as_bytes(), old(t).as_bytes(), o);
+            elen_in(x, i);
+        }
+    }
+
+    #[summary("What the escape of x stands for is x")]
+    proof fn escape_read(x: &[u8], t: &[u8], o: usize, y: &[u8], j: usize)
+        requires escaped(x, t, o), j <= x.len(), o + elen(x, x.len()) <= t.len(), stands(t, o + elen(x, j), o + elen(x, x.len()), o + elen(x, x.len()), y, j),
+        ensures same_from(x, y, j),
+        decreases x.len() - j,
+    {
+        elen_in(x, j);
+        elen_in(x, x.len());
+        if j < x.len() {
+            piece_of(x, x.len(), t, o, j);
+            piece_read(x[j], t, o + elen(x, j), o + elen(x, x.len()));
+            escape_read(x, t, o, y, j + 1);
+        }
+    }
+
+    #[summary("At o of t stands the escape of x, byte after byte")]
+    spec fn escaped(x: &[u8], t: &[u8], o: usize) -> bool {
+        escaped_to(x, x.len(), t, o)
+    }
+
+    #[summary("What was escaped stays when the text grows")]
+    proof fn escaped_kept(x: &[u8], n: usize, t: &[u8], u: &[u8], o: usize)
+        requires escaped_to(x, n, u, o), kept(t, u), u.len() <= t.len(),
+        ensures escaped_to(x, n, t, o),
+        decreases n,
+    {
+        if n > 0 {
+            escaped_kept(x, n - 1, t, u, o);
+            piece_kept(x[n - 1], t, u, o + elen(x, n - 1));
+        }
+    }
+
+    #[summary("At o of t stands the escape of the first n bytes of x")]
+    spec fn escaped_to(x: &[u8], n: usize, t: &[u8], o: usize) -> bool
+        decreases n,
+    {
+        n == 0 || n <= x.len() && escaped_to(x, n - 1, t, o) && 0 <= elen(x, n - 1) && o + elen(x, n - 1) <= t.len() && piece(x[n - 1], t, o + elen(x, n - 1))
+    }
+
+    #[summary("The field that t[i..e] says")]
+    #[effects(alloc)]
+    #[uses(after)]
+    fn field(t: &[u8], i: usize, e: usize) -> (f: Field)
+        requires i <= e, e <= t.len(),
+        ensures says(t, i, e, &f),
+    {
+        let q: usize = find(t, i, e, 61);
+        let from: usize = if q < e {
+            q + 1
+        } else {
+            e
+        };
+        Field { name: unescape(t, i, q), value: unescape(t, from, e) }
+    }
+
+    #[summary("and it ends where the field does")]
+    #[uses(escaped)]
+    proof fn field_ends(name: &[u8], value: &[u8], t: &[u8], o: usize)
+        requires stood(name, value, t, o), o + size(name, value) <= t.len(), o + size(name, value) < t.len() ==> t[o + size(name, value)] == 38,
+        ensures until(t, o, t.len(), 38) == o + size(name, value), 1 <= size(name, value),
+    {
+        elen_in(name, name.len());
+        elen_in(value, value.len());
+        clear(name, name.len(), t, o, t.len(), 38);
+        until_past(t, o + elen(name, name.len()), t.len(), 38);
+        clear(value, value.len(), t, o + elen(name, name.len()) + 1, t.len(), 38);
+        until_here(t, o + size(name, value), t.len(), 38);
+    }
+
+    #[summary("The part that a field was written as says the field")]
+    #[uses(after, same)]
+    proof fn field_read(f: &Field, t: &[u8], o: usize, g: &Field)
+        requires stood(f.name.as_slice(), f.value.as_slice(), t, o), o + size(f.name.as_slice(), f.value.as_slice()) <= t.len(), says(t, o, o + size(f.name.as_slice(), f.value.as_slice()), g),
+        ensures alike(f, g),
+    {
+        elen_in(f.name.as_slice(), f.name.len());
+        elen_in(f.value.as_slice(), f.value.len());
+        clear(f.name.as_slice(), f.name.len(), t, o, o + size(f.name.as_slice(), f.value.as_slice()), 61);
+        until_here(t, o + elen(f.name.as_slice(), f.name.len()), o + size(f.name.as_slice(), f.value.as_slice()), 61);
+        escape_read(f.name.as_slice(), t, o, g.name.as_slice(), 0);
+        escape_read(f.value.as_slice(), t, o + elen(f.name.as_slice(), f.name.len()) + 1, g.value.as_slice(), 0);
+    }
+
+    #[summary("The first position from i to n where c stands, or n")]
+    #[effects(pure)]
+    fn find(t: &[u8], i: usize, n: usize, c: u8) -> (e: usize)
+        requires i <= n, n <= t.len(),
+        ensures e == until(t, i, n, c), i <= e && e <= n, e < n ==> t[e] == c,
+    {
+        let mut at: usize = i;
+        while at < n && t[at] != c
+            invariant i <= at, at <= n, n <= t.len(), until(t, i, n, c) == until(t, at, n, c),
+            decreases n - at,
+        {
+            at = at + 1;
+        }
+        at
+    }
+
+    #[summary("w is v and one field more")]
+    spec fn grown(v: &[Field], w: &[Field]) -> bool {
+        w.len() == v.len() + 1 && (forall|j: usize| j < v.len() ==> alike(&v[j], &#[trigger] w[j]))
+    }
+
+    #[summary("What a field was said to be it still is")]
+    proof fn grown_at(t: &[u8], i: usize, e: usize, v: &[Field], w: &[Field], k: usize)
+        requires grown(v, w), k < v.len(), says(t, i, e, &v[k]), i <= e, e <= t.len(),
+        ensures says(t, i, e, &w[k]), k < w.len(),
+    {
+        says_same(t, i, e, &v[k], &w[k]);
+    }
+
+    #[summary("The first n fields stand in t, with `&` between them")]
+    spec fn holds(v: &[Field], n: usize, t: &[u8]) -> bool
+        decreases n,
+    {
+        n == 0 || n <= v.len() && holds(v, n - 1, t) && 0 <= pos(v, n - 1) && pos(v, n - 1) <= t.len() && stood(v[n - 1].name.as_slice(), v[n - 1].value.as_slice(), t, pos(v, n - 1)) && (1 < n ==> 0 < pos(v, n - 1) && t[pos(v, n - 1) - 1] == 38)
+    }
+
+    proof fn holds_at(v: &[Field], n: usize, t: &[u8], k: usize)
+        requires holds(v, n, t), k < n, n <= v.len(),
+        ensures stood(v[k].name.as_slice(), v[k].value.as_slice(), t, pos(v, k)), pos(v, k) <= t.len(), 0 < k ==> t[pos(v, k) - 1] == 38,
+        decreases n,
+    {
+        if k + 1 < n {
+            holds_at(v, n - 1, t, k);
+        }
+    }
+
+    #[summary("The fields stay when the text grows")]
+    proof fn holds_kept(v: &[Field], n: usize, t: &[u8], u: &[u8])
+        requires holds(v, n, u), kept(t, u), u.len() <= t.len(),
+        ensures holds(v, n, t),
+        decreases n,
+    {
+        if n > 0 {
+            holds_kept(v, n - 1, t, u);
+            stood_kept(v[n - 1].name.as_slice(), v[n - 1].value.as_slice(), t, u, pos(v, n - 1));
+            if n > 1 {
+                kept_at(t, u, pos(v, n - 1) - 1);
+            }
+        }
+    }
+
+    #[effects(pure)]
+    fn is_plain(b: u8) -> (r: bool)
+        ensures r == plain(b), r ==> b < 128,
+    {
+        b >= 97 && b <= 122 || b >= 48 && b <= 57 || b >= 65 && b <= 90 || b == 42 || b == 45 || b == 46 || b == 95
+    }
+
+    #[summary("t is u and what was added to it")]
+    spec fn kept(t: &[u8], u: &[u8]) -> bool {
+        u.len() <= t.len() && (forall|j: usize| j < u.len() ==> #[trigger] t[j] == u[j])
+    }
+
+    proof fn kept_at(t: &[u8], u: &[u8], j: usize)
+        requires kept(t, u),
+        ensures u.len() <= t.len(), j < u.len() ==> t[j] == u[j],
+    {}
+
+    #[summary("The fields v[k..] are those that t[i..p] says: the parts between `&`, without the empty ones")]
+    spec fn lists(t: &[u8], i: usize, p: usize, v: &[Field], k: usize) -> bool
+        decreases p - i,
+    {
+        if i >= p {
+            i == p && k == v.len()
+        } else if t[i] == 38 {
+            lists(t, i + 1, p, v, k)
+        } else {
+            i < next(t, i) && next(t, i) <= p && k < v.len() && says(t, i, until(t, i, t.len(), 38), &v[k]) && lists(t, next(t, i), p, v, k + 1)
+        }
+    }
+
+    #[summary("No part more says no field more")]
+    proof fn lists_end(t: &[u8], p: usize, v: &[Field])
+        ensures lists(t, p, p, v, v.len()),
+    {}
+
+    #[summary("One more field")]
+    proof fn lists_on(t: &[u8], i: usize, p: usize, v: &[Field], w: &[Field], k: usize)
+        requires lists(t, i, p, v, k), i <= p, p < t.len(), k <= v.len(), t[p] != 38, p < next(t, p), next(t, p) <= t.len(), grown(v, w), w.len() == v.len() + 1, says(t, p, until(t, p, t.len(), 38), &w[v.len()]),
+        ensures lists(t, i, next(t, p), w, k),
+        decreases p - i,
+    {
+        if i < p {
+            if t[i] == 38 {
+                lists_on(t, i + 1, p, v, w, k);
+            } else {
+                until_in(t, i, t.len(), 38);
+                grown_at(t, i, until(t, i, t.len(), 38), v, w, k);
+                lists_on(t, next(t, i), p, v, w, k + 1);
+            }
+        } else {
+            assert(k == v.len());
+            lists_end(t, next(t, p), w);
+        }
+    }
+
+    #[summary("One more `&` where a field would begin")]
+    proof fn lists_past(t: &[u8], i: usize, p: usize, v: &[Field], k: usize)
+        requires lists(t, i, p, v, k), i <= p, p < t.len(), k <= v.len(), t[p] == 38,
+        ensures lists(t, i, p + 1, v, k),
+        decreases p - i,
+    {
+        if i < p {
+            if t[i] == 38 {
+                lists_past(t, i + 1, p, v, k);
+            } else {
+                lists_past(t, next(t, i), p, v, k + 1);
+            }
+        } else {
+            assert(lists(t, p + 1, p + 1, v, k));
+        }
+    }
+
+    #[summary("w is v and the byte b after it")]
+    spec fn longer(v: &[u8], w: &[u8], b: u8) -> bool {
+        w.len() == v.len() + 1 && w[v.len()] == b && (forall|j: usize| j < v.len() ==> #[trigger] w[j] == v[j])
+    }
+
+    proof fn longer_at(v: &[u8], w: &[u8], b: u8, k: usize)
+        requires longer(v, w, b),
+        ensures w.len() == v.len() + 1, k < v.len() ==> w[k] == v[k], k == v.len() ==> w[k] == b,
+    {}
+
+    #[summary("Where the part after the one that begins at i begins")]
+    spec fn next(t: &[u8], i: usize) -> usize {
+        after(until(t, i, t.len(), 38), t.len())
+    }
+
+    #[summary("Reads the byte at i, and gives how many it takes")]
+    #[effects(alloc)]
+    #[uses(hex::is_hex, triple)]
+    fn one(t: &[u8], a: usize, i: usize, n: usize, v: &mut Vec<u8>) -> (d: usize)
+        requires i < n, n <= t.len(), stands(t, a, i, n, v.as_slice(), 0),
+        ensures d == step(t, i, n), 1 <= d && i + d <= n, stands(t, a, i + d, n, v.as_slice(), 0),
+    {
+        let c: u8 = t[i];
+        let mut took: usize = 1;
+        let mut b: u8 = if c == 43 {
+            32
+        } else {
+            c
+        };
+        if c == 37 && i + 2 < n {
+            let h: u8 = hex::value(t[i + 1]);
+            let l: u8 = hex::value(t[i + 2]);
+            if h < 16 && l < 16 {
+                b = h * 16 + l;
+                took = 3;
+            }
+        }
+        v.push(b);
+        proof {
+            stands_on(t, a, i, n, old(v).as_slice(), v.as_slice(), 0, b);
+        }
+        took
+    }
+
+    #[summary("The byte that is read at i")]
+    spec fn out_at(t: &[u8], i: usize, n: usize) -> u8 {
+        if triple(t, i, n) {
+            hex::val_of(t[i + 1]) * 16 + hex::val_of(t[i + 2])
+        } else if t[i] == 43 {
+            32
+        } else {
+            t[i]
+        }
+    }
+
+    #[summary("The names and values that t says, in their order (Rust: `parse(t)`, before the bytes are made text: `text` does that). Empty parts say nothing, and a part without `=` is a name with an empty value")]
+    #[effects(alloc)]
+    #[uses(after, grown)]
+    fn parse(t: &[u8]) -> (r: Vec<Field>)
+        ensures read(t, r.as_slice()),
+    {
+        let mut all: Vec<Field> = Vec::new();
+        let mut i: usize = 0;
+        proof {
+            assert(lists(t, 0, 0, all.as_slice(), 0));
+        }
+        while i < t.len()
+            invariant i <= t.len(), lists(t, 0, i, all.as_slice(), 0),
+            decreases t.len() - i,
+        {
+            i = part(t, i, &mut all);
+        }
+        all
+    }
+
+    #[summary("Reads the part that begins at i, and gives where the next one begins")]
+    #[effects(alloc)]
+    #[uses(after, alike, same)]
+    fn part(t: &[u8], i: usize, r: &mut Vec<Field>) -> (n: usize)
+        requires i < t.len(), lists(t, 0, i, r.as_slice(), 0),
+        ensures i < n && n <= t.len(), lists(t, 0, n, r.as_slice(), 0),
+    {
+        if t[i] == 38 {
+            proof {
+                lists_past(t, 0, i, r.as_slice(), 0);
+            }
+            return i + 1;
+        }
+        let e: usize = find(t, i, t.len(), 38);
+        r.push(field(t, i, e));
+        proof {
+            lists_on(t, 0, i, old(r).as_slice(), r.as_slice(), 0);
+        }
+        if e < t.len() {
+            e + 1
+        } else {
+            e
+        }
+    }
+
+    #[summary("At o of t stands the escape of b: itself, `+` for a space, or `%` and two digits")]
+    spec fn piece(b: u8, t: &[u8], o: usize) -> bool {
+        o + width(b) <= t.len() && (if plain(b) { t[o] == b } else if b == 32 { t[o] == 43 } else { t[o] == 37 && t[o + 1] == hex::digit(b / 16, true) && t[o + 2] == hex::digit(b % 16, true) })
+    }
+
+    #[uses(width)]
+    proof fn piece_kept(b: u8, t: &[u8], u: &[u8], o: usize)
+        requires piece(b, u, o), kept(t, u),
+        ensures piece(b, t, o),
+    {}
+
+    proof fn piece_of(x: &[u8], n: usize, t: &[u8], o: usize, j: usize)
+        requires escaped_to(x, n, t, o), j < n, n <= x.len(),
+        ensures piece(x[j], t, o + elen(x, j)), elen(x, j) + width(x[j]) == elen(x, j + 1), elen(x, j + 1) <= elen(x, n),
+        decreases n,
+    {
+        if j + 1 < n {
+            piece_of(x, n - 1, t, o, j);
+        }
+    }
+
+    #[summary("The escape of a byte is read as the byte, in one step")]
+    #[uses(hex::digit, hex::is_hex, hex::val_of, plain, triple)]
+    proof fn piece_read(b: u8, t: &[u8], p: usize, n: usize)
+        requires piece(b, t, p), p + width(b) <= n, n <= t.len(),
+        ensures step(t, p, n) == width(b), out_at(t, p, n) == b, 1 <= width(b),
+    {}
+
+    #[summary("A byte that stands for itself: a digit, a letter, `*`, `-`, `.` or `_`")]
+    spec fn plain(b: u8) -> bool {
+        48 <= b && b <= 57 || 65 <= b && b <= 90 || 97 <= b && b <= 122 || b == 42 || b == 45 || b == 46 || b == 95
+    }
+
+    #[summary("Where the field k begins, when every field before it is followed by `&`")]
+    spec fn pos(v: &[Field], k: usize) -> usize
+        decreases k,
+    {
+        if k == 0 || k > v.len() {
+            0
+        } else {
+            pos(v, k - 1) + size(v[k - 1].name.as_slice(), v[k - 1].value.as_slice()) + 1
+        }
+    }
+
+    #[summary("A field is at least `=`, and `&` follows it")]
+    #[uses(size)]
+    proof fn pos_in(v: &[Field], k: usize)
+        requires k <= v.len(),
+        ensures 2 * k <= pos(v, k),
+        decreases k,
+    {
+        if k > 0 {
+            pos_in(v, k - 1);
+            elen_in(v[k - 1].name.as_slice(), v[k - 1].name.len());
+            elen_in(v[k - 1].value.as_slice(), v[k - 1].value.len());
+        }
+    }
+
+    proof fn pos_none(v: &[Field])
+        ensures pos(v, 0) == 0,
+    {}
+
+    #[summary("Appends the escape of b")]
+    #[effects(alloc)]
+    fn push_byte(t: &mut String, b: u8) -> ()
+        ensures t.len() == old(t).len() + width(b), kept(t.as_bytes(), old(t).as_bytes()), piece(b, t.as_bytes(), old(t).len()),
+    {
+        if is_plain(b) {
+            match char::from_u32(b as u32) {
+                None => { assert(false); },
+                Some(c) => t.push(c),
+            }
+        } else if b == 32 {
+            t.push('+');
+        } else {
+            t.push('%');
+            t.push(hex::hex_char(b / 16, true));
+            t.push(hex::hex_char(b % 16, true));
+        }
+    }
+
+    #[summary("Appends `=` after the escape of a name")]
+    #[effects(alloc)]
+    fn push_equals(t: &mut String, name: &[u8], o: usize) -> ()
+        requires escaped(name, t.as_bytes(), o),
+        ensures kept(t.as_bytes(), old(t).as_bytes()), t.len() == old(t).len() + 1, t.as_bytes()[old(t).len()] == 61, escaped(name, t.as_bytes(), o),
+    {
+        t.push('=');
+        proof {
+            escaped_kept(name, name.len(), t.as_bytes(), old(t).as_bytes(), o);
+        }
+    }
+
+    #[summary("Appends the escape of x (Rust: `byte_serialize`): a digit, a letter, `*`, `-`, `.` and `_` stand for themselves, a space is `+`, and any other byte is `%` and two digits")]
+    #[effects(alloc)]
+    #[uses(width)]
+    fn push_escaped(t: &mut String, x: &[u8]) -> ()
+        ensures t.len() == old(t).len() + elen(x, x.len()), kept(t.as_bytes(), old(t).as_bytes()), escaped(x, t.as_bytes(), old(t).len()),
+    {
+        let o: usize = t.len();
+        for i in 0..x.len()
+            invariant o == old(t).len(), t.len() == o + elen(x, i), kept(t.as_bytes(), old(t).as_bytes()), escaped_to(x, i, t.as_bytes(), o),
+        {
+            escape_next(t, x, i, o);
+        }
+    }
+
+    #[summary("Appends the name, `=` and the value")]
+    #[effects(alloc)]
+    fn push_field(t: &mut String, name: &[u8], value: &[u8]) -> ()
+        ensures kept(t.as_bytes(), old(t).as_bytes()), t.len() == old(t).len() + size(name, value), stood(name, value, t.as_bytes(), old(t).len()),
+    {
+        let o: usize = t.len();
+        push_escaped(t, name);
+        push_equals(t, name, o);
+        push_value(t, name, value, o);
+    }
+
+    #[summary("Appends the value of a field whose name stands at o")]
+    #[effects(alloc)]
+    fn push_value(t: &mut String, name: &[u8], value: &[u8], o: usize) -> ()
+        requires escaped(name, t.as_bytes(), o), t.len() == o + elen(name, name.len()) + 1, t.as_bytes()[o + elen(name, name.len())] == 61,
+        ensures kept(t.as_bytes(), old(t).as_bytes()), t.len() == o + size(name, value), stood(name, value, t.as_bytes(), o),
+    {
+        push_escaped(t, value);
+        proof {
+            escaped_kept(name, name.len(), t.as_bytes(), old(t).as_bytes(), o);
+            elen_in(name, name.len());
+            kept_at(t.as_bytes(), old(t).as_bytes(), o + elen(name, name.len()));
+        }
+    }
+
+    #[summary("The fields that t says, in their order: `r` is all of them")]
+    spec fn read(t: &[u8], r: &[Field]) -> bool {
+        lists(t, 0, t.len(), r, 0)
+    }
+
+    #[summary("Writes the fields and reads them again")]
+    #[effects(alloc)]
+    fn round_trip(v: &[Field]) -> (r: Vec<Field>)
+        ensures same_fields(v, r.as_slice()),
+    {
+        let t: String = write(v);
+        let again: Vec<Field> = parse(t.as_bytes());
+        proof {
+            back(v, t.as_bytes(), again.as_slice());
+        }
+        again
+    }
+
+    spec fn same(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && (forall|j: usize| j < a.len() ==> #[trigger] b[j] == a[j])
+    }
+
+    #[summary("The two lists of fields have the same names and values, in the same order")]
+    spec fn same_fields(v: &[Field], r: &[Field]) -> bool {
+        v.len() == r.len() && agree(v, r, v.len())
+    }
+
+    #[summary("The two are the same from j on")]
+    spec fn same_from(x: &[u8], y: &[u8], j: usize) -> bool {
+        x.len() == y.len() && (forall|k: usize| j <= k && k < x.len() ==> #[trigger] y[k] == x[k])
+    }
+
+    #[summary("t[i..e] says the field f: the name up to the first `=`, and the value after it")]
+    spec fn says(t: &[u8], i: usize, e: usize, f: &Field) -> bool {
+        until(t, i, e, 61) <= e && stands(t, i, until(t, i, e, 61), until(t, i, e, 61), f.name.as_slice(), 0) && stands(t, after(until(t, i, e, 61), e), e, e, f.value.as_slice(), 0)
+    }
+
+    #[summary("A field with the same bytes is said by the same part")]
+    proof fn says_same(t: &[u8], i: usize, e: usize, f: &Field, g: &Field)
+        requires says(t, i, e, f), alike(f, g), i <= e, e <= t.len(),
+        ensures says(t, i, e, g),
+    {
+        until_in(t, i, e, 61);
+        stands_same(t, i, until(t, i, e, 61), until(t, i, e, 61), f.name.as_slice(), g.name.as_slice(), 0);
+        stands_same(t, after(until(t, i, e, 61), e), e, e, f.value.as_slice(), g.value.as_slice(), 0);
+    }
+
+    #[summary("Appends `&` to a text that is not empty")]
+    #[effects(alloc)]
+    fn separate(t: &mut String) -> ()
+        ensures kept(t.as_bytes(), old(t).as_bytes()), t.len() == start(old(t).len()), 0 < old(t).len() ==> t.as_bytes()[old(t).len()] == 38,
+    {
+        if t.len() > 0 {
+            t.push('&');
+        }
+    }
+
+    #[summary("How many bytes the field takes: its name, `=` and its value")]
+    spec fn size(name: &[u8], value: &[u8]) -> usize {
+        elen(name, name.len()) + 1 + elen(value, value.len())
+    }
+
+    #[summary("v[k..] is what t[i..p] stands for, a part of t[..n]")]
+    spec fn stands(t: &[u8], i: usize, p: usize, n: usize, v: &[u8], k: usize) -> bool
+        decreases p - i,
+    {
+        if i >= p {
+            i == p && k == v.len()
+        } else {
+            i + step(t, i, n) <= p && k < v.len() && v[k] == out_at(t, i, n) && 1 <= step(t, i, n) && stands(t, i + step(t, i, n), p, n, v, k + 1)
+        }
+    }
+
+    #[summary("One more byte is read")]
+    proof fn stands_on(t: &[u8], i: usize, p: usize, n: usize, v: &[u8], w: &[u8], k: usize, b: u8)
+        requires stands(t, i, p, n, v, k), i <= p, p < n, k <= v.len(), b == out_at(t, p, n), longer(v, w, b), p + step(t, p, n) <= n,
+        ensures stands(t, i, p + step(t, p, n), n, w, k),
+        decreases p - i,
+    {
+        if i < p {
+            stands_on(t, i + step(t, i, n), p, n, v, w, k + 1, b);
+            longer_at(v, w, b, k);
+        } else {
+            assert(k == v.len());
+            longer_at(v, w, b, k);
+            ends(t, p + step(t, p, n), n, w);
+        }
+    }
+
+    #[summary("What bytes stand for the same bytes elsewhere do too")]
+    proof fn stands_same(t: &[u8], i: usize, p: usize, n: usize, v: &[u8], w: &[u8], k: usize)
+        requires stands(t, i, p, n, v, k), same(v, w), i <= p, k <= v.len(),
+        ensures stands(t, i, p, n, w, k),
+        decreases p - i,
+    {
+        if i < p {
+            stands_same(t, i + step(t, i, n), p, n, v, w, k + 1);
+            assert(w[k] == v[k]);
+        }
+    }
+
+    #[summary("Where a field that is added to a text of n bytes begins")]
+    spec fn start(n: usize) -> usize {
+        if n == 0 {
+            0
+        } else {
+            n + 1
+        }
+    }
+
+    #[summary("How many bytes are read at i for one byte")]
+    spec fn step(t: &[u8], i: usize, n: usize) -> usize {
+        if triple(t, i, n) {
+            3
+        } else {
+            1
+        }
+    }
+
+    #[summary("At o of t stands the field: the escape of its name, `=` and the escape of its value")]
+    spec fn stood(name: &[u8], value: &[u8], t: &[u8], o: usize) -> bool {
+        escaped(name, t, o) && o + size(name, value) <= t.len() && t[o + elen(name, name.len())] == 61 && escaped(value, t, o + elen(name, name.len()) + 1)
+    }
+
+    #[uses(escaped, size)]
+    proof fn stood_kept(name: &[u8], value: &[u8], t: &[u8], u: &[u8], o: usize)
+        requires stood(name, value, u, o), kept(t, u), u.len() <= t.len(),
+        ensures stood(name, value, t, o),
+    {
+        elen_in(name, name.len());
+        elen_in(value, value.len());
+        escaped_kept(name, name.len(), t, u, o);
+        escaped_kept(value, value.len(), t, u, o + elen(name, name.len()) + 1);
+        kept_at(t, u, o + elen(name, name.len()));
+    }
+
+    #[summary("At i of t, before n, stand `%` and two hexadecimal digits")]
+    spec fn triple(t: &[u8], i: usize, n: usize) -> bool {
+        i + 2 < n && t[i] == 37 && hex::is_hex(t[i + 1]) && hex::is_hex(t[i + 2])
+    }
+
+    #[summary("The bytes that t[a..n] stands for: `+` is a space, `%` and two hexadecimal digits are a byte, and any other byte is itself")]
+    #[effects(alloc)]
+    #[uses(hex::is_hex, longer, out_at, triple)]
+    fn unescape(t: &[u8], a: usize, n: usize) -> (v: Vec<u8>)
+        requires a <= n, n <= t.len(),
+        ensures stands(t, a, n, n, v.as_slice(), 0),
+    {
+        let mut out: Vec<u8> = Vec::with_capacity(n - a);
+        let mut i: usize = a;
+        proof {
+            assert(stands(t, a, a, n, out.as_slice(), 0));
+        }
+        while i < n
+            invariant a <= i, i <= n, n <= t.len(), stands(t, a, i, n, out.as_slice(), 0),
+            decreases n - i,
+        {
+            i = i + one(t, a, i, n, &mut out);
+        }
+        out
+    }
+
+    #[summary("The first position from i to n where c stands in t, or n")]
+    spec fn until(t: &[u8], i: usize, n: usize, c: u8) -> usize
+        decreases n - i,
+    {
+        if i >= n || t[i] == c {
+            i
+        } else {
+            until(t, i + 1, n, c)
+        }
+    }
+
+    proof fn until_here(t: &[u8], p: usize, e: usize, c: u8)
+        requires p <= e, e <= t.len(), p < e ==> t[p] == c,
+        ensures until(t, p, e, c) == p,
+    {}
+
+    proof fn until_in(t: &[u8], i: usize, n: usize, c: u8)
+        requires i <= n,
+        ensures i <= until(t, i, n, c), until(t, i, n, c) <= n,
+        decreases n - i,
+    {
+        if i < n && t[i] != c {
+            until_in(t, i + 1, n, c);
+        }
+    }
+
+    proof fn until_past(t: &[u8], p: usize, e: usize, c: u8)
+        requires p < e, e <= t.len(), t[p] != c,
+        ensures until(t, p, e, c) == until(t, p + 1, e, c),
+    {}
+
+    #[summary("How many bytes the escape of b takes")]
+    spec fn width(b: u8) -> usize {
+        if plain(b) || b == 32 {
+            1
+        } else {
+            3
+        }
+    }
+
+    #[summary("The fields as text (Rust: a `Serializer` with `extend_pairs`). `parse` reads it as the same fields (`back`)")]
+    #[effects(alloc)]
+    #[uses(holds)]
+    fn write(v: &[Field]) -> (r: String)
+        ensures written(v, r.as_bytes()),
+    {
+        let mut t: String = String::new();
+        for k in 0..v.len()
+            invariant written_to(v, k, t.as_bytes()),
+        {
+            write_next(&mut t, v, k);
+        }
+        t
+    }
+
+    #[summary("Appends the field k")]
+    #[effects(alloc)]
+    fn write_next(t: &mut String, v: &[Field], k: usize) -> ()
+        requires k < v.len(), written_to(v, k, t.as_bytes()),
+        ensures written_to(v, k + 1, t.as_bytes()),
+    {
+        append(t, v[k].name.as_slice(), v[k].value.as_slice());
+        proof {
+            holds_kept(v, k, t.as_bytes(), old(t).as_bytes());
+            pos_in(v, k);
+            pos_none(v);
+            assert(pos(v, k) == start(old(t).len()));
+            written_on(v, k, t.as_bytes());
+        }
+    }
+
+    #[summary("t is the fields as text, with `&` between them")]
+    spec fn written(v: &[Field], t: &[u8]) -> bool {
+        written_to(v, v.len(), t)
+    }
+
+    #[summary("One more field stands")]
+    proof fn written_on(v: &[Field], k: usize, t: &[u8])
+        requires k < v.len(), holds(v, k, t), stood(v[k].name.as_slice(), v[k].value.as_slice(), t, pos(v, k)), t.len() == pos(v, k) + size(v[k].name.as_slice(), v[k].value.as_slice()), 0 < k ==> t[pos(v, k) - 1] == 38,
+        ensures written_to(v, k + 1, t),
+    {
+        pos_in(v, k);
+        elen_in(v[k].name.as_slice(), v[k].name.len());
+        elen_in(v[k].value.as_slice(), v[k].value.len());
+    }
+
+    #[summary("t is the first n fields, and ends there")]
+    spec fn written_to(v: &[Field], n: usize, t: &[u8]) -> bool {
+        holds(v, n, t) && (if n == 0 { t.len() == 0 } else { t.len() + 1 == pos(v, n) })
+    }
+}
