@@ -3,7 +3,7 @@ mod ureq_proto {
     #[summary("A request without a body: the method, the address with its scheme and host, and the fields")]
     struct Call { method: Vec<u8>, uri: Vec<u8>, fields: Vec<http1_write::Field> }
 
-    #[summary("What a redirect leads to: the next request; no request, since the old one had a body that would have to be sent again, or the place is not said; or an address that cannot be read")]
+    #[summary("What a redirect leads to: the next request; no request, since the old one had a body that would have to be sent again, or the place is not said; or an address that cannot be read or names no host")]
     enum Next { Go(Step), Stop, Bad }
 
     #[summary("What of the old request may go on: the credentials, the field Host, and the fields about a body")]
@@ -138,7 +138,7 @@ mod ureq_proto {
     #[uses(carried, fluent_uri::answers, follows)]
     fn follow(c: &Call, code: u16, t: &[u8], keep: bool) -> (r: Next)
         requires c.uri.len() <= 72057594037927936, t.len() <= 72057594037927936,
-        ensures match r { Next::Go(n) => 0 < t.len() && follows(c, code, t, keep, &n), Next::Stop => t.len() == 0 || turns(c.method.as_slice(), code) == Turn::Stop, Next::Bad => 0 < t.len(), },
+        ensures match r { Next::Go(n) => 0 < t.len() && follows(c, code, t, keep, &n) && fluent_uri::ordered(n.call.uri.as_slice(), &n.to), Next::Stop => t.len() == 0 || turns(c.method.as_slice(), code) == Turn::Stop, Next::Bad => 0 < t.len(), },
     {
         if t.len() == 0 {
             return Next::Stop;
@@ -160,6 +160,9 @@ mod ureq_proto {
             None => { return Next::Bad; },
             Some(p) => p,
         };
+        if !z.authority || z.host == z.end {
+            return Next::Bad;
+        }
         let same: bool = match turn(c.method.as_slice(), code) {
             Turn::Keep => true,
             Turn::Get => false,
@@ -177,7 +180,7 @@ mod ureq_proto {
 
     #[summary("n is the request that follows the redirect with the code from c to the place t")]
     spec fn follows(c: &Call, code: u16, t: &[u8], keep: bool, n: &Step) -> bool {
-        mended(t, fluent_uri::hash_at(t), n.place.as_slice()) && fluent_uri::answers(c.uri.as_slice(), Some(n.from)) && fluent_uri::answers(n.place.as_slice(), Some(n.by)) && fluent_uri::answers(n.call.uri.as_slice(), Some(n.to)) && fluent_uri_resolve::resolved(c.uri.as_slice(), &n.from, n.place.as_slice(), &n.by, n.call.uri.as_slice()) && (match turns(c.method.as_slice(), code) { Turn::Keep => std::bytes::same(n.call.method.as_slice(), c.method.as_slice()) && carried(c, keep, true, n), Turn::Get => std::bytes::same(n.call.method.as_slice(), b"GET") && carried(c, keep, false, n), Turn::Stop => false, })
+        mended(t, fluent_uri::hash_at(t), n.place.as_slice()) && fluent_uri::answers(c.uri.as_slice(), Some(n.from)) && fluent_uri::answers(n.place.as_slice(), Some(n.by)) && fluent_uri::answers(n.call.uri.as_slice(), Some(n.to)) && n.to.authority && n.to.host < n.to.end && fluent_uri_resolve::resolved(c.uri.as_slice(), &n.from, n.place.as_slice(), &n.by, n.call.uri.as_slice()) && (match turns(c.method.as_slice(), code) { Turn::Keep => std::bytes::same(n.call.method.as_slice(), c.method.as_slice()) && carried(c, keep, true, n), Turn::Get => std::bytes::same(n.call.method.as_slice(), b"GET") && carried(c, keep, false, n), Turn::Stop => false, })
     }
 
     #[effects(pure)]
@@ -571,13 +574,16 @@ mod ureq_proto {
         }
     }
 
-    #[summary("The bytes of the request (Rust: `Call<SendRequest>::write`); None when a part of it cannot stand in one (`http1_ask::can_ask`)")]
+    #[summary("The bytes of the request (Rust: `Call<SendRequest>::write`); None when a part of it cannot stand in one (`http1_ask::can_ask`), or for CONNECT, whose target is no path")]
     #[effects(alloc)]
     #[uses(fluent_uri::ordered)]
     fn write(c: &Call, p: &fluent_uri::Parts) -> (r: Option<Sent>)
         requires fluent_uri::ordered(c.uri.as_slice(), p),
-        ensures match r { None => true, Some(s) => aimed(c.uri.as_slice(), p, s.target.as_slice()) && headed(c.uri.as_slice(), p, c.fields.as_slice(), s.fields.as_slice()) && http1_ask::can_ask(c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()) && http1_ask::gives_bare(&s.ask, c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()), },
+        ensures match r { None => true, Some(s) => !std::bytes::same(c.method.as_slice(), b"CONNECT") && aimed(c.uri.as_slice(), p, s.target.as_slice()) && headed(c.uri.as_slice(), p, c.fields.as_slice(), s.fields.as_slice()) && http1_ask::can_ask(c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()) && http1_ask::gives_bare(&s.ask, c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()), },
     {
+        if is_text(c.method.as_slice(), b"CONNECT") {
+            return None;
+        }
         let target: Vec<u8> = aim(c.uri.as_slice(), p);
         let fields: Vec<http1_write::Field> = head(c.uri.as_slice(), p, c.fields.as_slice());
         match http1_ask::ask(c.method.as_slice(), target.as_slice(), fields.as_slice()) {

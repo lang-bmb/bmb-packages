@@ -1,0 +1,104 @@
+#[summary("Reads redirects, each up to a byte 30, and writes the request that follows each. The lines are the method, the address, the code, the place, `k` where the credentials may be kept, and then a name, `=` and a value for each field")]
+mod driver {
+    #[effects(pure)]
+    fn after(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures i <= r, r <= s.len(), i < s.len() ==> i < r,
+    {
+        if i < s.len() {
+            i + 1
+        } else {
+            i
+        }
+    }
+
+    #[effects(alloc)]
+    fn cut(s: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires a <= b, b <= s.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(&s[a..b]);
+        v
+    }
+
+    #[effects(alloc)]
+    fn fields(s: &[u8], first: usize) -> Vec<http1_write::Field>
+        requires first <= s.len(),
+    {
+        let mut fs: Vec<http1_write::Field> = Vec::new();
+        let mut i: usize = first;
+        while i < s.len()
+            invariant i <= s.len(),
+            decreases s.len() - i,
+        {
+            let e: usize = stop(s, i, s.len(), 10);
+            let c: usize = stop(s, i, e, 61);
+            fs.push(http1_write::Field { name: cut(s, i, c), value: if c < e { cut(s, c + 1, e) } else { Vec::new() } });
+            i = after(s, e);
+        }
+        fs
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 && a <= i {
+                one(&mut out, &s[a..i]);
+                out.push(30);
+                a = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[effects(alloc)]
+    fn one(out: &mut Vec<u8>, s: &[u8]) -> () {
+        let m: usize = stop(s, 0, s.len(), 10);
+        let u0: usize = after(s, m);
+        let u1: usize = stop(s, u0, s.len(), 10);
+        let c0: usize = after(s, u1);
+        let c1: usize = stop(s, c0, s.len(), 10);
+        let p0: usize = after(s, c1);
+        let p1: usize = stop(s, p0, s.len(), 10);
+        let k0: usize = after(s, p1);
+        let k1: usize = stop(s, k0, s.len(), 10);
+        let code: u16 = match std::num::parse_u64_bytes(&s[c0..c1]) {
+            None => 0,
+            Some(n) => if n < 65536 { n as u16 } else { 0 },
+        };
+        let c: ureq_proto::Call = ureq_proto::Call { method: cut(s, 0, m), uri: cut(s, u0, u1), fields: fields(s, after(s, k1)) };
+        if c.uri.len() > 72057594037927936 || p1 - p0 > 72057594037927936 {
+            return;
+        }
+        match ureq_proto::follow(&c, code, &s[p0..p1], k0 < k1) {
+            ureq_proto::Next::Go(g) => match ureq_proto::write(&g.call, &g.to) { None => out.extend_from_slice(b"unsent"), Some(w) => { out.extend_from_slice(g.call.uri.as_slice()); out.push(10); out.extend_from_slice(w.ask.bytes.as_slice()); }, },
+            ureq_proto::Next::Stop => out.extend_from_slice(b"stop"),
+            ureq_proto::Next::Bad => out.extend_from_slice(b"bad"),
+        }
+    }
+
+    #[summary("Where the byte b stands in s from i up to n, or n")]
+    #[effects(pure)]
+    fn stop(s: &[u8], i: usize, n: usize, b: u8) -> (r: usize)
+        requires i <= n, n <= s.len(),
+        ensures i <= r, r <= n,
+    {
+        let mut k: usize = i;
+        while k < n && s[k] != b
+            invariant i <= k, k <= n, n <= s.len(),
+            decreases n - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+}

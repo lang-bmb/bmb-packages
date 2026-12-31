@@ -1,0 +1,27 @@
+|GET\nhttp://a.example/x\n302\nhttp://b.example/\nk\nauthorization=s\ncookie=c\nhost=a.example\nx-a=1\n\x1e|http://b.example/\nGET / HTTP/1.1\x0d\nHost: b.example\x0d\nx-a: 1\x0d\n\x0d\n\x1e
+|GET\nhttp://a.example/x\n302\nhttp://a.example/y\nk\nauthorization=s\ncookie=c\nhost=a.example\n\x1e|http://a.example/y\nGET /y HTTP/1.1\x0d\nauthorization: s\x0d\nhost: a.example\x0d\n\x0d\n\x1e
+|GET\nhttp://a.example/x\n302\nhttps://A.example/y\nk\nauthorization=s\n\x1e|https://A.example/y\nGET /y HTTP/1.1\x0d\nHost: A.example\x0d\nauthorization: s\x0d\n\x0d\n\x1e
+|GET\nhttps://a.example/x\n302\nhttp://a.example/y\nk\nauthorization=s\n\x1e|http://a.example/y\nGET /y HTTP/1.1\x0d\nHost: a.example\x0d\n\x0d\n\x1e
+|GET\nhttp://a.example/x\n302\nhttp://a.example:81/y\nk\nauthorization=s\nhost=a.example\n\x1e|http://a.example:81/y\nGET /y HTTP/1.1\x0d\nHost: a.example:81\x0d\n\x0d\n\x1e
+|GET\nhttp://a.example/x\n302\n/y\n\nauthorization=s\n\x1e|http://a.example/y\nGET /y HTTP/1.1\x0d\nHost: a.example\x0d\n\x0d\n\x1e
+|GET\nhttp://a.example/x\n301\nhttp://u@b.example/\nk\nauthorization=s\n\x1e|http://u@b.example/\nGET / HTTP/1.1\x0d\nHost: b.example\x0d\n\x0d\n\x1e
+|GET\nhttp://b.example/x\n302\n//a.example@b.example/\nk\nauthorization=s\n\x1e|http://a.example@b.example/\nGET / HTTP/1.1\x0d\nHost: b.example\x0d\nauthorization: s\x0d\n\x0d\n\x1e
+|POST\nhttp://a.example/x\n303\ny\n\ncontent-type=t\ncontent-length=3\n\x1e|http://a.example/y\nGET /y HTTP/1.1\x0d\nHost: a.example\x0d\n\x0d\n\x1e
+|POST\nhttp://a.example/x\n307\ny\n\ncontent-type=t\n\x1e|stop\x1e
+|DELETE\nhttp://a.example/x\n308\ny\n\n\x1e|stop\x1e
+|OPTIONS\nhttp://a.example/x\n307\ny\n\ncontent-type=t\n\x1e|http://a.example/y\nOPTIONS /y HTTP/1.1\x0d\nHost: a.example\x0d\ncontent-type: t\x0d\n\x0d\n\x1e
+|QUERY\nhttp://a.example/x\n302\ny\n\n\x1e|stop\x1e
+|QUERY\nhttp://a.example/x\n303\ny\n\n\x1e|http://a.example/y\nGET /y HTTP/1.1\x0d\nHost: a.example\x0d\n\x0d\n\x1e
+|HEAD\nhttp://a.example/x\n303\ny\n\n\x1e|http://a.example/y\nHEAD /y HTTP/1.1\x0d\nHost: a.example\x0d\n\x0d\n\x1e
+|CONNECT\nhttp://a.example/\n307\n/b\n\n\x1e|unsent\x1e
+|GET\nhttp://a.example/x\n302\n\n\n\x1e|stop\x1e
+|GET\nhttp://a.example/b/x?q\n302\n#f\n\n\x1e|http://a.example/b/x?q\nGET /b/x?q HTTP/1.1\x0d\nHost: a.example\x0d\n\x0d\n\x1e
+|GET\nhttp://a.example/b/x?q\n302\n../\xc3\xa9 "?a b#c d\n\n\x1e|http://a.example/%C3%A9%20%22?a+b\nGET /%C3%A9%20%22?a+b HTTP/1.1\x0d\nHost: a.example\x0d\n\x0d\n\x1e
+|GET\nhttp://a.example/x\n302\nmailto:a\n\n\x1e|bad\x1e
+|GET\nhttp://a.example/x\n302\nhttp:/y\n\n\x1e|bad\x1e
+|GET\nhttp://a.example/x\n302\n/%zz\n\n\x1e|bad\x1e
+|GET\nhttp://a.example/x\n302\n/a\x7cb\n\n\x1e|bad\x1e
+|GET\nhttp://a.example/../b/x\n302\n?q\n\n\x1e|http://a.example/b/x?q\nGET /b/x?q HTTP/1.1\x0d\nHost: a.example\x0d\n\x0d\n\x1e
+|GET\nhttp://a.example/x\n302\nhttp://b.example?q\n\n\x1e|http://b.example?q\nGET /?q HTTP/1.1\x0d\nHost: b.example\x0d\n\x0d\n\x1e
+|G T\nhttp://a.example/x\n307\n/y\n\n\x1e|unsent\x1e
+|GET\n/x\n302\n/y\n\n\x1e|bad\x1e
