@@ -1,0 +1,16 @@
+{
+  "name": "ureq_proto",
+  "version": "0.1.0",
+  "summary": "The request that follows a redirect (RFC 9110, section 15.4): a secret of the old request is proved to go nowhere but where it was given for",
+  "licence": "MIT",
+  "units": ["ureq_proto"],
+  "deps": {
+    "std": ["bytes", "num", "utf8"],
+    "packages": {
+      "fluent_uri": { "path": "../fluent_uri", "version": "0.2.1" },
+      "http1": { "path": "../http1", "version": "0.2.0" },
+      "chunked_transfer": { "path": "../chunked_transfer", "version": "0.1.0" },
+      "httparse": { "path": "../httparse", "version": "0.3.1" }
+    }
+  }
+}

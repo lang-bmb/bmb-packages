@@ -1,0 +1,588 @@
+#[summary("ureq_proto: the request that follows a redirect (RFC 9110, section 15.4), ported from the Rust crate ureq-proto 0.7.3. A secret of the old request is proved to go nowhere but where it was given for")]
+mod ureq_proto {
+    #[summary("A request without a body: the method, the address with its scheme and host, and the fields")]
+    struct Call { method: Vec<u8>, uri: Vec<u8>, fields: Vec<http1_write::Field> }
+
+    #[summary("What a redirect leads to: the next request; no request, since the old one had a body that would have to be sent again, or the place is not said; or an address that cannot be read")]
+    enum Next { Go(Step), Stop, Bad }
+
+    #[summary("What of the old request may go on: the credentials, the field Host, and the fields about a body")]
+    struct Pass { secret: bool, host: bool, body: bool }
+
+    #[summary("The bytes of a request, and what stands in them: the target and the fields")]
+    struct Sent { ask: http1_ask::Ask, target: Vec<u8>, fields: Vec<http1_write::Field> }
+
+    #[summary("The next request, and what it rests on: the place as it is read (`place`), and the parts of the old address, of the place and of the new address")]
+    struct Step { call: Call, place: Vec<u8>, from: fluent_uri::Parts, by: fluent_uri::Parts, to: fluent_uri::Parts }
+
+    #[summary("What becomes of the method")]
+    enum Turn { Keep, Get, Stop }
+
+    #[effects(alloc)]
+    #[uses(passed, picked)]
+    fn add(out: &mut Vec<http1_write::Field>, fs: &[http1_write::Field], n: usize, p: &Pass) -> ()
+        requires passed(out.as_slice(), fs, n, *p), n < fs.len(), out.len() <= n, stays(fs[n].name.as_slice(), *p),
+        ensures passed(out.as_slice(), fs, n + 1, *p), out.len() == old(out).len() + 1,
+    {
+        let f: http1_write::Field = copy_field(&fs[n]);
+        proof {
+            stays_same(f.name.as_slice(), fs[n].name.as_slice(), *p);
+        }
+        out.push(f);
+    }
+
+    #[effects(alloc)]
+    #[uses(aimed)]
+    fn aim(t: &[u8], p: &fluent_uri::Parts) -> (r: Vec<u8>)
+        requires p.path <= p.query, p.query <= p.hash, p.hash <= t.len(),
+        ensures aimed(t, p, r.as_slice()),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        if p.path == p.query {
+            v.push(47);
+        }
+        v.extend_from_slice(&t[p.path..p.hash]);
+        v
+    }
+
+    #[summary("The target is the path and the query of the address, and `/` stands for an empty path")]
+    spec fn aimed(t: &[u8], p: &fluent_uri::Parts, w: &[u8]) -> bool {
+        if p.path == p.query {
+            w.len() == 1 + (p.hash - p.path) && w[0] == 47 && (forall|k: usize| k < p.hash - p.path ==> w[1 + k] == #[trigger] t[p.path + k])
+        } else {
+            w.len() == p.hash - p.path && (forall|k: usize| k < p.hash - p.path ==> w[k] == #[trigger] t[p.path + k])
+        }
+    }
+
+    #[summary("t[i..e] and u[j..f] are the same letters, great or small")]
+    spec fn alike(t: &[u8], i: usize, e: usize, u: &[u8], j: usize, f: usize) -> bool {
+        e - i == f - j && (forall|k: usize| k < e - i ==> http1::small(#[trigger] t[i + k]) == http1::small(u[j + k]))
+    }
+
+    #[summary("A `?` stands in the first n bytes")]
+    spec fn asked(t: &[u8], n: usize) -> bool
+        decreases n,
+    {
+        n > 0 && (t[n - 1] == 63 || asked(t, n - 1))
+    }
+
+    #[summary("out from `first` on is the fields fs")]
+    spec fn behind(out: &[http1_write::Field], first: usize, fs: &[http1_write::Field], n: usize) -> bool {
+        n <= fs.len() && out.len() == first + n && (forall|j: usize| first <= j && j < first + n ==> #[trigger] same_field(&out[j], &fs[j - first]))
+    }
+
+    #[summary("The fields of n are those of c that may go on to its address")]
+    spec fn carried(c: &Call, keep: bool, body: bool, n: &Step) -> bool {
+        passed(n.call.fields.as_slice(), c.fields.as_slice(), c.fields.len(), Pass { secret: keep && trusted(c.uri.as_slice(), &n.from, n.call.uri.as_slice(), &n.to), host: same_host(c.uri.as_slice(), &n.from, n.call.uri.as_slice(), &n.to), body: body })
+    }
+
+    #[effects(alloc)]
+    #[uses(std::bytes::copied, std::bytes::same, std::bytes::same_upto)]
+    fn copy(a: &[u8]) -> (r: Vec<u8>)
+        ensures std::bytes::same(r.as_slice(), a),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(a);
+        v
+    }
+
+    #[effects(alloc)]
+    #[uses(behind)]
+    fn copy_all(fs: &[http1_write::Field]) -> (r: Vec<http1_write::Field>)
+        ensures behind(r.as_slice(), 0, fs, fs.len()),
+    {
+        let mut out: Vec<http1_write::Field> = Vec::new();
+        for n in 0..fs.len()
+            invariant behind(out.as_slice(), 0, fs, n),
+        {
+            out.push(copy_field(&fs[n]));
+        }
+        out
+    }
+
+    #[effects(alloc)]
+    #[uses(behind)]
+    fn copy_behind(t: &[u8], p: &fluent_uri::Parts, fs: &[http1_write::Field]) -> (r: Vec<http1_write::Field>)
+        requires p.host <= p.path, p.path <= t.len(),
+        ensures 0 < r.len(), titled(t, p, &r[0]), behind(r.as_slice(), 1, fs, fs.len()),
+    {
+        let mut out: Vec<http1_write::Field> = Vec::new();
+        out.push(title(t, p));
+        for n in 0..fs.len()
+            invariant 0 < out.len(), titled(t, p, &out[0]), behind(out.as_slice(), 1, fs, n),
+        {
+            out.push(copy_field(&fs[n]));
+        }
+        out
+    }
+
+    #[effects(alloc)]
+    #[uses(same_field)]
+    fn copy_field(f: &http1_write::Field) -> (r: http1_write::Field)
+        ensures same_field(&r, f),
+    {
+        http1_write::Field { name: copy(f.name.as_slice()), value: copy(f.value.as_slice()) }
+    }
+
+    #[summary("The digit for d")]
+    spec fn digit(d: u8) -> u8 {
+        if d < 10 {
+            48 + d
+        } else {
+            55 + d
+        }
+    }
+
+    #[summary("The request that follows a redirect (Rust: `Call<Redirect>::as_new_call`): c is the old one, code the code of the response, t its field Location. The credentials go on only where `keep` allows it and the new address is trusted with them")]
+    #[effects(alloc)]
+    #[uses(carried, fluent_uri::answers, follows)]
+    fn follow(c: &Call, code: u16, t: &[u8], keep: bool) -> (r: Next)
+        requires c.uri.len() <= 72057594037927936, t.len() <= 72057594037927936,
+        ensures match r { Next::Go(n) => 0 < t.len() && follows(c, code, t, keep, &n), Next::Stop => t.len() == 0 || turns(c.method.as_slice(), code) == Turn::Stop, Next::Bad => 0 < t.len(), },
+    {
+        if t.len() == 0 {
+            return Next::Stop;
+        }
+        let place: Vec<u8> = mend(t);
+        let a: fluent_uri::Parts = match fluent_uri::read(c.uri.as_slice()) {
+            None => { return Next::Bad; },
+            Some(p) => p,
+        };
+        let b: fluent_uri::Parts = match fluent_uri::read(place.as_slice()) {
+            None => { return Next::Bad; },
+            Some(p) => p,
+        };
+        let uri: Vec<u8> = match fluent_uri_resolve::resolve(c.uri.as_slice(), &a, place.as_slice(), &b) {
+            Ok(o) => o,
+            Err(e) => { return Next::Bad; },
+        };
+        let z: fluent_uri::Parts = match fluent_uri::read(uri.as_slice()) {
+            None => { return Next::Bad; },
+            Some(p) => p,
+        };
+        let same: bool = match turn(c.method.as_slice(), code) {
+            Turn::Keep => true,
+            Turn::Get => false,
+            Turn::Stop => { return Next::Stop; },
+        };
+        let method: Vec<u8> = if same {
+            copy(c.method.as_slice())
+        } else {
+            copy(b"GET")
+        };
+        let y: Pass = pass(c.uri.as_slice(), &a, uri.as_slice(), &z, keep, same);
+        let fields: Vec<http1_write::Field> = pick(c.fields.as_slice(), &y);
+        Next::Go(Step { call: Call { method: method, uri: uri, fields: fields }, place: place, from: a, by: b, to: z })
+    }
+
+    #[summary("n is the request that follows the redirect with the code from c to the place t")]
+    spec fn follows(c: &Call, code: u16, t: &[u8], keep: bool, n: &Step) -> bool {
+        mended(t, fluent_uri::hash_at(t), n.place.as_slice()) && fluent_uri::answers(c.uri.as_slice(), Some(n.from)) && fluent_uri::answers(n.place.as_slice(), Some(n.by)) && fluent_uri::answers(n.call.uri.as_slice(), Some(n.to)) && fluent_uri_resolve::resolved(c.uri.as_slice(), &n.from, n.place.as_slice(), &n.by, n.call.uri.as_slice()) && (match turns(c.method.as_slice(), code) { Turn::Keep => std::bytes::same(n.call.method.as_slice(), c.method.as_slice()) && carried(c, keep, true, n), Turn::Get => std::bytes::same(n.call.method.as_slice(), b"GET") && carried(c, keep, false, n), Turn::Stop => false, })
+    }
+
+    #[effects(pure)]
+    #[uses(stays)]
+    fn goes_on(w: &[u8], p: &Pass) -> (r: bool)
+        ensures r == stays(w, *p),
+    {
+        !names(w, b"cookie") && !names(w, b"content-length") && (p.secret || !names(w, b"authorization")) && (p.host || !names(w, b"host")) && (p.body || !is_of_body(w))
+    }
+
+    #[summary("One of the first n fields is Host")]
+    spec fn has_host(fs: &[http1_write::Field], n: usize) -> bool
+        decreases n,
+    {
+        n > 0 && (is(fs[n - 1].name.as_slice(), b"host") || has_host(fs, n - 1))
+    }
+
+    #[effects(alloc)]
+    #[uses(behind, has_host, headed)]
+    fn head(t: &[u8], p: &fluent_uri::Parts, fs: &[http1_write::Field]) -> (r: Vec<http1_write::Field>)
+        requires p.host <= p.path, p.path <= t.len(),
+        ensures headed(t, p, fs, r.as_slice()),
+    {
+        let mut found: bool = false;
+        for n in 0..fs.len()
+            invariant found == has_host(fs, n),
+        {
+            found = names(fs[n].name.as_slice(), b"host") || found;
+        }
+        if found {
+            copy_all(fs)
+        } else {
+            copy_behind(t, p, fs)
+        }
+    }
+
+    #[summary("The fields as they are sent: those of the request, and before them the host and the port of the address, unless a field says them")]
+    spec fn headed(t: &[u8], p: &fluent_uri::Parts, fs: &[http1_write::Field], out: &[http1_write::Field]) -> bool {
+        if has_host(fs, fs.len()) {
+            behind(out, 0, fs, fs.len())
+        } else {
+            behind(out, 1, fs, fs.len()) && titled(t, p, &out[0])
+        }
+    }
+
+    #[summary("The letters of w are those of the name, which is written in small ones")]
+    spec fn is(w: &[u8], name: &[u8]) -> bool {
+        http1::named(w, httparse::Span { from: 0, to: w.len() }, name.len(), name)
+    }
+
+    #[effects(pure)]
+    #[uses(alike, http1::small)]
+    fn is_alike(t: &[u8], i: usize, e: usize, u: &[u8], j: usize, f: usize) -> (r: bool)
+        requires i <= e, e <= t.len(), j <= f, f <= u.len(),
+        ensures r == alike(t, i, e, u, j, f),
+    {
+        if e - i != f - j {
+            return false;
+        }
+        for k in 0..e - i
+            invariant e - i == f - j, i <= e, e <= t.len(), j <= f, f <= u.len(), forall|x: usize| x < k ==> http1::small(#[trigger] t[i + x]) == http1::small(u[j + x]),
+        {
+            if lower(t[i + k]) != lower(u[j + k]) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(of_body)]
+    fn is_of_body(w: &[u8]) -> (r: bool)
+        ensures r == of_body(w),
+    {
+        names(w, b"content-encoding") || names(w, b"content-language") || names(w, b"content-location") || names(w, b"content-range") || names(w, b"content-type") || names(w, b"last-modified") || names(w, b"digest") || names(w, b"content-digest") || names(w, b"repr-digest") || names(w, b"trailer") || names(w, b"transfer-encoding") || names(w, b"expect")
+    }
+
+    #[summary("The same bytes are the same name")]
+    #[uses(http1::named, is, std::bytes::same, std::bytes::same_upto)]
+    proof fn is_same(a: &[u8], b: &[u8], name: &[u8])
+        requires std::bytes::same(a, b),
+        ensures is(a, name) == is(b, name),
+    {
+        assert(forall|k: usize| k < a.len() ==> #[trigger] a[0 + k] == b[0 + k]);
+    }
+
+    #[effects(pure)]
+    #[uses(std::bytes::eq_result)]
+    fn is_text(a: &[u8], b: &[u8]) -> (r: bool)
+        ensures r == std::bytes::same(a, b),
+    {
+        std::bytes::eq(a, b)
+    }
+
+    #[effects(pure)]
+    #[uses(http1::small)]
+    fn lower(b: u8) -> (r: u8)
+        ensures r == http1::small(b),
+    {
+        if 65 <= b && b <= 90 {
+            b + 32
+        } else {
+            b
+        }
+    }
+
+    #[summary("The place without its fragment, the odd bytes written as an address has them")]
+    #[effects(alloc)]
+    #[uses(asked, mended, mends, wide)]
+    fn mend(t: &[u8]) -> (r: Vec<u8>)
+        requires t.len() <= 72057594037927936,
+        ensures mended(t, fluent_uri::hash_at(t), r.as_slice()), r.len() <= 3 * t.len(),
+    {
+        let mut o: Vec<u8> = Vec::new();
+        let mut query: bool = false;
+        let mut n: usize = 0;
+        while n < t.len() && t[n] != 35
+            invariant n <= t.len(), t.len() <= 72057594037927936, mended(t, n, o.as_slice()), query == asked(t, n), o.len() <= 3 * n, fluent_uri::first(t, 0, t.len(), 35, 35) == fluent_uri::first(t, n, t.len(), 35, 35),
+            decreases t.len() - n,
+        {
+            put(&mut o, t, n, query);
+            query = query || t[n] == 63;
+            n = n + 1;
+        }
+        o
+    }
+
+    #[summary("o is the first n bytes of the place t, the odd ones written so that they may stand in an address")]
+    spec fn mended(t: &[u8], n: usize, o: &[u8]) -> bool {
+        n <= t.len() && o.len() == wide(t, n) && mends(t, n, o)
+    }
+
+    #[summary("Each of the first n bytes of t stands in o as it is written")]
+    spec fn mends(t: &[u8], n: usize, o: &[u8]) -> bool {
+        forall|k: usize| k < n ==> #[trigger] shown(t[k], asked(t, k), o, wide(t, k))
+    }
+
+    #[uses(mends)]
+    proof fn mends_on(t: &[u8], n: usize, o: &[u8], u: &[u8])
+        requires mends(t, n, o), n <= t.len(), t.len() <= 72057594037927936, std::bytes::kept(u, o),
+        ensures mends(t, n, u),
+        decreases n,
+    {
+        if n > 0 {
+            mends_on(t, n - 1, o, u);
+            wide_in(t, n - 1);
+            assert(shown(t[n - 1], asked(t, n - 1), o, wide(t, n - 1)));
+            shown_on(t[n - 1], asked(t, n - 1), o, u, wide(t, n - 1));
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is)]
+    fn names(w: &[u8], name: &[u8]) -> (r: bool)
+        ensures r == is(w, name),
+    {
+        let x: httparse::Span = httparse::Span { from: 0, to: w.len() };
+        http1::is_named(w, &x, name)
+    }
+
+    #[summary("**A secret goes nowhere else.** When a field Authorization stands in the next request, its address has the host and the port of the old one, and it goes the same way or by https; and no field Cookie goes on at all")]
+    #[uses(carried, follows, passed, stays, turns)]
+    proof fn no_leak(c: &Call, code: u16, t: &[u8], keep: bool, n: &Step, j: usize)
+        requires follows(c, code, t, keep, n), j < n.call.fields.len(),
+        ensures is(n.call.fields[j].name.as_slice(), b"authorization") ==> keep && trusted(c.uri.as_slice(), &n.from, n.call.uri.as_slice(), &n.to), !is(n.call.fields[j].name.as_slice(), b"cookie"),
+    {
+        match turns(c.method.as_slice(), code) {
+            Turn::Keep => { let p: Pass = Pass { secret: keep && trusted(c.uri.as_slice(), &n.from, n.call.uri.as_slice(), &n.to), host: same_host(c.uri.as_slice(), &n.from, n.call.uri.as_slice(), &n.to), body: true }; assert(stays(n.call.fields[j].name.as_slice(), p)); },
+            Turn::Get => { let q: Pass = Pass { secret: keep && trusted(c.uri.as_slice(), &n.from, n.call.uri.as_slice(), &n.to), host: same_host(c.uri.as_slice(), &n.from, n.call.uri.as_slice(), &n.to), body: false }; assert(stays(n.call.fields[j].name.as_slice(), q)); },
+            Turn::Stop => {},
+        }
+    }
+
+    #[summary("The bytes that stand in no address: a blank, `\"`, `<`, `>`, a back quote, and what is not ASCII. Servers write them all the same")]
+    spec fn odd(b: u8) -> bool {
+        b == 32 || b == 34 || b == 60 || b == 62 || b == 96 || 128 <= b
+    }
+
+    #[summary("The field says something of a body")]
+    spec fn of_body(w: &[u8]) -> bool {
+        is(w, b"content-encoding") || is(w, b"content-language") || is(w, b"content-location") || is(w, b"content-range") || is(w, b"content-type") || is(w, b"last-modified") || is(w, b"digest") || is(w, b"content-digest") || is(w, b"repr-digest") || is(w, b"trailer") || is(w, b"transfer-encoding") || is(w, b"expect")
+    }
+
+    #[summary("What of a request to t may go on to u")]
+    #[effects(pure)]
+    #[uses(fluent_uri::ordered, same_host, trusted)]
+    fn pass(t: &[u8], a: &fluent_uri::Parts, u: &[u8], b: &fluent_uri::Parts, keep: bool, body: bool) -> (r: Pass)
+        requires fluent_uri::ordered(t, a), fluent_uri::ordered(u, b),
+        ensures r.secret == (keep && trusted(t, a, u, b)), r.host == same_host(t, a, u, b), r.body == body,
+    {
+        let host: bool = a.authority && b.authority && is_alike(t, a.host, a.path, u, b.host, b.path);
+        let way: bool = is_alike(t, 0, a.rest, u, 0, b.rest) || is_alike(u, 0, b.rest, b"https:", 0, 6);
+        Pass { secret: keep && host && way, host: host, body: body }
+    }
+
+    #[summary("out holds those of the first n fields that go on, in their order, and no other")]
+    spec fn passed(out: &[http1_write::Field], fs: &[http1_write::Field], n: usize, p: Pass) -> bool {
+        n <= fs.len() && out.len() == picked(fs, n, p) && (forall|k: usize| k < n && #[trigger] stays(fs[k].name.as_slice(), p) ==> picked(fs, k, p) < out.len() && same_field(&out[picked(fs, k, p)], &fs[k])) && (forall|j: usize| j < out.len() ==> #[trigger] stays(out[j].name.as_slice(), p))
+    }
+
+    #[summary("The fields that go on")]
+    #[effects(alloc)]
+    #[uses(passed, picked, same_field)]
+    fn pick(fs: &[http1_write::Field], p: &Pass) -> (r: Vec<http1_write::Field>)
+        ensures passed(r.as_slice(), fs, fs.len(), *p),
+    {
+        let mut out: Vec<http1_write::Field> = Vec::new();
+        for n in 0..fs.len()
+            invariant passed(out.as_slice(), fs, n, *p), out.len() <= n,
+        {
+            if goes_on(fs[n].name.as_slice(), p) {
+                add(&mut out, fs, n, p);
+            }
+        }
+        out
+    }
+
+    #[summary("How many of the first n fields go on")]
+    spec fn picked(fs: &[http1_write::Field], n: usize, p: Pass) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else if stays(fs[n - 1].name.as_slice(), p) {
+            picked(fs, n - 1, p) + 1
+        } else {
+            picked(fs, n - 1, p)
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(mended, mends, wide)]
+    fn put(o: &mut Vec<u8>, t: &[u8], n: usize, query: bool) -> ()
+        requires mended(t, n, o.as_slice()), n < t.len(), t.len() <= 72057594037927936, query == asked(t, n), o.len() <= 216172782113783808,
+        ensures mended(t, n + 1, o.as_slice()), o.len() <= old(o).len() + 3,
+    {
+        put_byte(o, t[n], query);
+        proof {
+            mends_on(t, n, old(o).as_slice(), o.as_slice());
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(digit, odd, shown, std::bytes::kept)]
+    fn put_byte(o: &mut Vec<u8>, b: u8, query: bool) -> ()
+        requires o.len() <= 216172782113783808,
+        ensures std::bytes::kept(o.as_slice(), old(o).as_slice()), shown(b, query, o.as_slice(), old(o).len()), o.len() == old(o).len() + (if odd(b) && !(b == 32 && query) { 3 } else { 1 }),
+    {
+        if b == 32 && query {
+            o.push(43);
+        } else if b == 32 || b == 34 || b == 60 || b == 62 || b == 96 || 128 <= b {
+            o.push(37);
+            o.push(if b / 16 < 10 { 48 + b / 16 } else { 55 + b / 16 });
+            o.push(if b % 16 < 10 { 48 + b % 16 } else { 55 + b % 16 });
+        } else {
+            o.push(b);
+        }
+    }
+
+    spec fn same_field(a: &http1_write::Field, b: &http1_write::Field) -> bool {
+        std::bytes::same(a.name.as_slice(), b.name.as_slice()) && std::bytes::same(a.value.as_slice(), b.value.as_slice())
+    }
+
+    #[summary("The two addresses name the same host and port")]
+    spec fn same_host(t: &[u8], a: &fluent_uri::Parts, u: &[u8], b: &fluent_uri::Parts) -> bool {
+        a.authority && b.authority && alike(t, a.host, a.path, u, b.host, b.path)
+    }
+
+    #[summary("o has the byte b from p on as it is written: a blank of the query as `+`, another odd byte as `%` and two digits, and else the byte")]
+    spec fn shown(b: u8, query: bool, o: &[u8], p: usize) -> bool {
+        if b == 32 && query {
+            p < o.len() && o[p] == 43
+        } else if odd(b) {
+            p + 2 < o.len() && o[p] == 37 && o[p + 1] == digit(b / 16) && o[p + 2] == digit(b % 16)
+        } else {
+            p < o.len() && o[p] == b
+        }
+    }
+
+    #[uses(shown, std::bytes::kept)]
+    proof fn shown_on(b: u8, query: bool, o: &[u8], u: &[u8], p: usize)
+        requires shown(b, query, o, p), std::bytes::kept(u, o),
+        ensures shown(b, query, u, p),
+    {}
+
+    #[summary("The field with the name w goes on")]
+    spec fn stays(w: &[u8], p: Pass) -> bool {
+        !is(w, b"cookie") && !is(w, b"content-length") && (is(w, b"authorization") ==> p.secret) && (is(w, b"host") ==> p.host) && (of_body(w) ==> p.body)
+    }
+
+    #[uses(of_body, stays)]
+    proof fn stays_same(a: &[u8], b: &[u8], p: Pass)
+        requires std::bytes::same(a, b),
+        ensures stays(a, p) == stays(b, p),
+    {
+        is_same(a, b, b"cookie");
+        is_same(a, b, b"content-length");
+        is_same(a, b, b"authorization");
+        is_same(a, b, b"host");
+        is_same(a, b, b"content-encoding");
+        is_same(a, b, b"content-language");
+        is_same(a, b, b"content-location");
+        is_same(a, b, b"content-range");
+        is_same(a, b, b"content-type");
+        is_same(a, b, b"last-modified");
+        is_same(a, b, b"digest");
+        is_same(a, b, b"content-digest");
+        is_same(a, b, b"repr-digest");
+        is_same(a, b, b"trailer");
+        is_same(a, b, b"transfer-encoding");
+        is_same(a, b, b"expect");
+    }
+
+    #[effects(alloc)]
+    #[uses(titled)]
+    fn title(t: &[u8], p: &fluent_uri::Parts) -> (r: http1_write::Field)
+        requires p.host <= p.path, p.path <= t.len(),
+        ensures titled(t, p, &r),
+    {
+        http1_write::Field { name: copy(b"Host"), value: copy(&t[p.host..p.path]) }
+    }
+
+    #[summary("The field Host with the host and the port of the address")]
+    spec fn titled(t: &[u8], p: &fluent_uri::Parts, f: &http1_write::Field) -> bool {
+        std::bytes::same(f.name.as_slice(), b"Host") && std::bytes::same(f.value.as_slice(), &t[p.host..p.path])
+    }
+
+    #[summary("What was given in secret for the first address may be told the second: the same host and port, by the same way or by https")]
+    spec fn trusted(t: &[u8], a: &fluent_uri::Parts, u: &[u8], b: &fluent_uri::Parts) -> bool {
+        same_host(t, a, u, b) && (alike(t, 0, a.rest, u, 0, b.rest) || alike(u, 0, b.rest, b"https:", 0, 6))
+    }
+
+    #[effects(pure)]
+    #[uses(turns)]
+    fn turn(m: &[u8], code: u16) -> (r: Turn)
+        ensures r == turns(m, code),
+    {
+        if code == 307 || code == 308 {
+            if is_text(m, b"POST") || is_text(m, b"PUT") || is_text(m, b"PATCH") || is_text(m, b"QUERY") || is_text(m, b"DELETE") {
+                Turn::Stop
+            } else {
+                Turn::Keep
+            }
+        } else if is_text(m, b"GET") || is_text(m, b"HEAD") {
+            Turn::Keep
+        } else if is_text(m, b"QUERY") && (code == 301 || code == 302) {
+            Turn::Stop
+        } else {
+            Turn::Get
+        }
+    }
+
+    #[summary("The method of the next request, or nothing when none is sent: 307 and 308 keep it, and a request with a body is not sent again; else GET and HEAD stay and another becomes GET, but for QUERY after 301 and 302 (RFC 10008, section 2.5)")]
+    spec fn turns(m: &[u8], code: u16) -> Turn {
+        if code == 307 || code == 308 {
+            if std::bytes::same(m, b"POST") || std::bytes::same(m, b"PUT") || std::bytes::same(m, b"PATCH") || std::bytes::same(m, b"QUERY") || std::bytes::same(m, b"DELETE") {
+                Turn::Stop
+            } else {
+                Turn::Keep
+            }
+        } else if std::bytes::same(m, b"GET") || std::bytes::same(m, b"HEAD") {
+            Turn::Keep
+        } else if std::bytes::same(m, b"QUERY") && (code == 301 || code == 302) {
+            Turn::Stop
+        } else {
+            Turn::Get
+        }
+    }
+
+    #[summary("How many bytes the first n become")]
+    spec fn wide(t: &[u8], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else if odd(t[n - 1]) && !(t[n - 1] == 32 && asked(t, n - 1)) {
+            wide(t, n - 1) + 3
+        } else {
+            wide(t, n - 1) + 1
+        }
+    }
+
+    #[uses(wide)]
+    proof fn wide_in(t: &[u8], n: usize)
+        requires n <= t.len(), t.len() <= 72057594037927936,
+        ensures wide(t, n) <= 3 * n, 0 <= wide(t, n),
+        decreases n,
+    {
+        if n > 0 {
+            wide_in(t, n - 1);
+        }
+    }
+
+    #[summary("The bytes of the request (Rust: `Call<SendRequest>::write`); None when a part of it cannot stand in one (`http1_ask::can_ask`)")]
+    #[effects(alloc)]
+    #[uses(fluent_uri::ordered)]
+    fn write(c: &Call, p: &fluent_uri::Parts) -> (r: Option<Sent>)
+        requires fluent_uri::ordered(c.uri.as_slice(), p),
+        ensures match r { None => true, Some(s) => aimed(c.uri.as_slice(), p, s.target.as_slice()) && headed(c.uri.as_slice(), p, c.fields.as_slice(), s.fields.as_slice()) && http1_ask::can_ask(c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()) && http1_ask::gives_bare(&s.ask, c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()), },
+    {
+        let target: Vec<u8> = aim(c.uri.as_slice(), p);
+        let fields: Vec<http1_write::Field> = head(c.uri.as_slice(), p, c.fields.as_slice());
+        match http1_ask::ask(c.method.as_slice(), target.as_slice(), fields.as_slice()) {
+            None => None,
+            Some(a) => Some(Sent { ask: a, target: target, fields: fields }),
+        }
+    }
+}
