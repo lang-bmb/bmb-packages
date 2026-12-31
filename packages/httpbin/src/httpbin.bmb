@@ -1,0 +1,511 @@
+#[summary("What httpbin answers: a request is told back as JSON")]
+mod httpbin {
+    #[summary("What a body holds: the fields and the files of a form, or bytes that are no form")]
+    struct Content { fields: Vec<httpbin_json::Pair>, files: Vec<httpbin_json::Pair>, data: Vec<u8> }
+
+    #[summary("A code, the media type and the body of an answer, and the methods that would be allowed")]
+    struct Reply { code: u16, kind: String, body: Vec<u8>, allow: String }
+
+    #[summary("The most bytes that a compressed body may hold")]
+    const MOST: usize = 16777216;
+
+    #[effects(alloc)]
+    fn text(s: &[u8]) -> String {
+        std::utf8::from_utf8_lossy(s)
+    }
+
+    #[effects(alloc)]
+    fn pair(name: &[u8], value: &[u8]) -> httpbin_json::Pair {
+        httpbin_json::Pair { name: text(name), value: text(value) }
+    }
+
+    #[summary("The bytes of one part of the head")]
+    #[effects(alloc)]
+    fn part(s: &[u8], x: &httparse::Span) -> Vec<u8>
+        requires x.from <= x.to, x.to <= s.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(&s[x.from..x.to]);
+        v
+    }
+
+    #[summary("The value of the first header with the name, in small letters; empty when there is none")]
+    #[effects(alloc)]
+    fn header(s: &[u8], h: &httparse::Request, name: &[u8]) -> Vec<u8>
+        requires httparse::is_request(s, h),
+    {
+        for k in 0..h.headers.len()
+            invariant httparse::is_request(s, h),
+        {
+            proof {
+                http1::header_in(s, h, k);
+            }
+            if http1::is_named(s, &h.headers[k].name, name) {
+                return part(s, &h.headers[k].value);
+            }
+        }
+        Vec::new()
+    }
+
+    #[summary("The name of a header with large letters where a word begins")]
+    #[effects(alloc)]
+    fn titled(name: &[u8]) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        let mut first: bool = true;
+        for k in 0..name.len() {
+            let b: u8 = name[k];
+            v.push(if first && b >= b'a' && b <= b'z' { b - 32 } else if !first && b >= b'A' && b <= b'Z' { b + 32 } else { b });
+            first = b == b'-';
+        }
+        v
+    }
+
+    #[summary("The headers, each name once; the values of a name that came more than once stand behind each other")]
+    #[effects(alloc)]
+    fn headers(s: &[u8], h: &httparse::Request) -> Vec<httpbin_json::Pair>
+        requires httparse::is_request(s, h),
+    {
+        let mut all: Vec<httpbin_json::Pair> = Vec::new();
+        for k in 0..h.headers.len()
+            invariant httparse::is_request(s, h),
+        {
+            proof {
+                http1::header_in(s, h, k);
+            }
+            all.push(pair(titled(part(s, &h.headers[k].name).as_slice()).as_slice(), part(s, &h.headers[k].value).as_slice()));
+        }
+        let o: Vec<usize> = httpbin_json::order(all.as_slice());
+        let mut v: Vec<httpbin_json::Pair> = Vec::new();
+        for k in 0..o.len() {
+            if o[k] < all.len() {
+                let n: usize = v.len();
+                if n > 0 && v[n - 1].name == all[o[k]].name {
+                    v[n - 1].value.push_str(", ");
+                    v[n - 1].value.push_str(all[o[k]].value.as_str());
+                } else {
+                    v.push(httpbin_json::Pair { name: all[o[k]].name.clone(), value: all[o[k]].value.clone() });
+                }
+            }
+        }
+        v
+    }
+
+    #[summary("Where the path of a target ends")]
+    #[effects(pure)]
+    fn path_end(t: &[u8]) -> (r: usize)
+        ensures r <= t.len(),
+    {
+        for k in 0..t.len() {
+            if t[k] == b'?' {
+                return k;
+            }
+        }
+        t.len()
+    }
+
+    #[summary("The fields of a text in the form of a query")]
+    #[effects(alloc)]
+    fn fields(t: &[u8]) -> Vec<httpbin_json::Pair> {
+        let f: Vec<form_urlencoded::Field> = form_urlencoded::parse(t);
+        let mut v: Vec<httpbin_json::Pair> = Vec::new();
+        for k in 0..f.len() {
+            v.push(pair(f[k].name.as_slice(), f[k].value.as_slice()));
+        }
+        v
+    }
+
+    #[summary("The cookies of a line Cookie: of those with the same name the first")]
+    #[effects(alloc)]
+    fn cookies(t: &[u8]) -> Vec<httpbin_json::Pair> {
+        let mut v: Vec<httpbin_json::Pair> = Vec::new();
+        let mut i: usize = 0;
+        while i <= t.len()
+            decreases t.len() + 1 - i,
+        {
+            match cookie::next(t, i) {
+                None => { break; },
+                Some(p) => {
+                    match p.pair {
+                        Ok(c) => v.push(pair(c.name.as_slice(), c.value.as_slice())),
+                        Err(e) => {},
+                    }
+                    i = p.end + 1;
+                },
+            }
+        }
+        let o: Vec<usize> = httpbin_json::order(v.as_slice());
+        let mut w: Vec<httpbin_json::Pair> = Vec::new();
+        for k in 0..o.len() {
+            if o[k] < v.len() && (w.len() == 0 || w[w.len() - 1].name != v[o[k]].name) {
+                w.push(httpbin_json::Pair { name: v[o[k]].name.clone(), value: v[o[k]].value.clone() });
+            }
+        }
+        w
+    }
+
+    #[summary("Bytes as a text; those that are none as a `data:` address")]
+    #[effects(alloc)]
+    fn shown(v: &[u8], kind: &str) -> String {
+        if std::utf8::is_valid(v) {
+            return text(v);
+        }
+        let mut t: String = String::from("data:");
+        t.push_str(kind);
+        t.push_str(";base64,");
+        t.push_str(text(std::base64::encode(v).as_slice()).as_str());
+        t
+    }
+
+    #[summary("The body of a message, without the compression that the line Content-Encoding tells; None when it is not what the line says")]
+    #[effects(alloc)]
+    fn unpacked(b: &[u8], packed: bool) -> Option<Vec<u8>> {
+        let mut v: Vec<u8> = Vec::new();
+        if !packed {
+            v.extend_from_slice(b);
+            return Some(v);
+        }
+        if b.len() > 576460752303423488 {
+            return None;
+        }
+        let mut i: usize = 0;
+        while i < b.len()
+            invariant v.len() <= MOST, b.len() <= 576460752303423488,
+            decreases b.len() - i,
+        {
+            match gzip::member(b, i, MOST - v.len()) {
+                Ok(m) => { v.extend_from_slice(m.data.as_slice()); i = m.next; },
+                Err(e) => { return None; },
+            }
+        }
+        Some(v)
+    }
+
+    #[summary("Takes a body apart as its media type says")]
+    #[effects(alloc)]
+    fn content(b: Vec<u8>, kind: &[u8]) -> Content {
+        let mut c: Content = Content { fields: Vec::new(), files: Vec::new(), data: Vec::new() };
+        match mime::parse(kind) {
+            Ok(m) => {
+                if mime::is(&m, b"application/x-www-form-urlencoded") {
+                    c.fields = fields(b.as_slice());
+                    return c;
+                }
+                match multer::boundary(&m) {
+                    None => {},
+                    Some(x) => {
+                        if x.from <= x.to && x.to <= m.text.len() && x.to - x.from <= 1000 {
+                            form(b.as_slice(), &m.text[x.from..x.to], &mut c);
+                            return c;
+                        }
+                    },
+                }
+            },
+            Err(e) => {},
+        }
+        c.data = b;
+        c
+    }
+
+    #[summary("Adds the parts of a form, up to the first that is not whole")]
+    #[effects(alloc)]
+    fn form(b: &[u8], mark: &[u8], c: &mut Content) -> ()
+        requires mark.len() <= 1000,
+    {
+        let mut i: usize = match multer::open(b, mark).next {
+            None => { return; },
+            Some(n) => n,
+        };
+        while i <= b.len()
+            invariant mark.len() <= 1000,
+            decreases b.len() + 1 - i,
+        {
+            match multer::next(b, i) {
+                multer::Read::Whole(x) => match x {
+                    multer::Next::Last => { return; },
+                    multer::Next::One(p) => {
+                        let d: multer::Data = multer::data(b, mark, p.data);
+                        match d.next {
+                            None => { return; },
+                            Some(n) => { add(b, &p, d.to, c); i = n; },
+                        }
+                    },
+                },
+                multer::Read::Part => { return; },
+                multer::Read::Bad(f) => { return; },
+            }
+        }
+    }
+
+    #[summary("Adds one part, whose data ends at `to`")]
+    #[effects(alloc)]
+    fn add(b: &[u8], p: &multer::Part, to: usize, c: &mut Content) -> ()
+        requires multer::held(b, p), p.data <= to, to <= b.len(),
+    {
+        let name: Vec<u8> = match multer::name(b, p) {
+            None => { return; },
+            Some(n) => n,
+        };
+        match multer::file_name(b, p) {
+            None => c.fields.push(pair(name.as_slice(), &b[p.data..to])),
+            Some(f) => {
+                let mut kind: String = String::from("application/octet-stream");
+                match multer::kind(b, p) {
+                    None => {},
+                    Some(m) => { kind = text(m.text.as_slice()); },
+                }
+                c.files.push(httpbin_json::Pair { name: text(name.as_slice()), value: shown(&b[p.data..to], kind.as_str()) });
+            },
+        }
+    }
+
+    #[summary("Writes a member of the object that is the answer: a comma behind the one before, and the name")]
+    #[effects(alloc)]
+    fn member(out: &mut String, name: &str) -> () {
+        if out.len() > 1 {
+            out.push(',');
+        }
+        httpbin_json::line(out, 1);
+        std::json::push_string(out, name);
+        out.push_str(": ");
+    }
+
+    #[effects(alloc)]
+    fn group(out: &mut String, name: &str, v: &[httpbin_json::Pair]) -> () {
+        member(out, name);
+        httpbin_json::put_group(out, v, 1);
+    }
+
+    #[effects(alloc)]
+    fn string(out: &mut String, name: &str, v: &str) -> () {
+        member(out, name);
+        std::json::push_string(out, v);
+    }
+
+    #[summary("The body as a JSON text written anew, or `null` when it is none")]
+    #[effects(alloc)]
+    #[uses(std::json::doc_sound, std::json::node_pos, std::json::of_text, std::json::parsed, std::json::short)]
+    fn json(out: &mut String, b: &[u8]) -> () {
+        member(out, "json");
+        let mut v: String = String::new();
+        let mut done: bool = false;
+        if b.len() < 1152921504606846975 && std::utf8::is_valid(b) {
+            match std::json::parse(b) {
+                None => {},
+                Some(d) => { done = httpbin_json::put_node(&mut v, &d, b, 0, 1, 900); },
+            }
+        }
+        if done {
+            out.push_str(v.as_str());
+        } else {
+            out.push_str("null");
+        }
+    }
+
+    #[summary("The address of the request: the name of the host that the request gives and the target as it came")]
+    #[effects(alloc)]
+    fn address(host: &[u8], target: &[u8]) -> String {
+        let mut t: String = String::from("http://");
+        t.push_str(text(host).as_str());
+        t.push_str(text(target).as_str());
+        t
+    }
+
+    #[summary("Tells the request back; `full` with what its body holds, and `method` with the method")]
+    #[effects(alloc)]
+    fn told(s: &[u8], h: &httparse::Request, body: Vec<u8>, full: bool, method: bool) -> String
+        requires httparse::is_request(s, h),
+    {
+        proof {
+            target_in(s, h);
+        }
+        let target: Vec<u8> = part(s, &h.target);
+        let q: usize = path_end(target.as_slice());
+        let mut out: String = String::from("{");
+        group(&mut out, "args", fields(&target[if q < target.len() { q + 1 } else { q }..target.len()]).as_slice());
+        if full {
+            let c: Content = content(body, header(s, h, b"content-type").as_slice());
+            string(&mut out, "data", shown(c.data.as_slice(), "application/octet-stream").as_str());
+            group(&mut out, "files", c.files.as_slice());
+            group(&mut out, "form", c.fields.as_slice());
+            group(&mut out, "headers", headers(s, h).as_slice());
+            json(&mut out, c.data.as_slice());
+        } else {
+            group(&mut out, "headers", headers(s, h).as_slice());
+        }
+        if method {
+            string(&mut out, "method", text(part(s, &h.method).as_slice()).as_str());
+        }
+        string(&mut out, "origin", text(header(s, h, b"x-forwarded-for").as_slice()).as_str());
+        string(&mut out, "url", address(header(s, h, b"host").as_slice(), target.as_slice()).as_str());
+        out.push_str("\n}\n");
+        out
+    }
+
+    #[uses(httparse::is_request, httparse::visibles)]
+    proof fn target_in(s: &[u8], h: &httparse::Request)
+        requires httparse::is_request(s, h),
+        ensures h.method.from <= h.method.to, h.method.to <= s.len(), h.target.from <= h.target.to, h.target.to <= s.len(),
+    {
+        http1::end_in(s, h);
+    }
+
+    #[summary("An object with one member")]
+    #[effects(alloc)]
+    fn single(name: &str, v: &[u8]) -> String {
+        let mut out: String = String::from("{");
+        string(&mut out, name, text(v).as_str());
+        out.push_str("\n}\n");
+        out
+    }
+
+    #[effects(alloc)]
+    fn good(t: String) -> Reply {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(t.as_bytes());
+        Reply { code: 200, kind: String::from("application/json"), body: v, allow: String::new() }
+    }
+
+    #[effects(alloc)]
+    fn bad(code: u16, allow: &str) -> Reply {
+        let mut t: Vec<u8> = Vec::new();
+        t.extend_from_slice(reason(code).as_bytes());
+        t.push(10);
+        Reply { code: code, kind: String::from("text/plain"), body: t, allow: String::from(allow) }
+    }
+
+    #[effects(alloc)]
+    fn reason(code: u16) -> String {
+        if code == 200 {
+            String::from("OK")
+        } else if code == 400 {
+            String::from("Bad Request")
+        } else if code == 404 {
+            String::from("Not Found")
+        } else if code == 405 {
+            String::from("Method Not Allowed")
+        } else if code == 415 {
+            String::from("Unsupported Media Type")
+        } else if code == 501 {
+            String::from("Not Implemented")
+        } else {
+            String::new()
+        }
+    }
+
+    #[summary("The answer to a request that was read, whose body without the coding of its transfer is `b`")]
+    #[effects(alloc)]
+    fn reply(s: &[u8], h: &httparse::Request, b: &[u8]) -> Reply
+        requires httparse::is_request(s, h),
+    {
+        proof {
+            target_in(s, h);
+        }
+        let method: Vec<u8> = part(s, &h.method);
+        let target: Vec<u8> = part(s, &h.target);
+        let path: String = text(&target[0..path_end(target.as_slice())]);
+        let coding: Vec<u8> = header(s, h, b"content-encoding");
+        let packed: bool = std::bytes::eq(coding.as_slice(), b"gzip");
+        if !packed && coding.len() > 0 {
+            return bad(415, "");
+        }
+        let body: Vec<u8> = match unpacked(b, packed) {
+            None => { return bad(400, ""); },
+            Some(v) => v,
+        };
+        if path == "/anything" || std::str::starts_with(path.as_str(), "/anything/") {
+            return good(told(s, h, body, true, true));
+        }
+        let mut want: String = String::from("GET");
+        if path == "/post" {
+            want = String::from("POST");
+        } else if path == "/put" {
+            want = String::from("PUT");
+        } else if path == "/patch" {
+            want = String::from("PATCH");
+        } else if path == "/delete" {
+            want = String::from("DELETE");
+        } else if path != "/get" && path != "/headers" && path != "/cookies" && path != "/ip" && path != "/user-agent" {
+            return bad(404, "");
+        }
+        if !std::bytes::eq(method.as_slice(), want.as_bytes()) {
+            return bad(405, want.as_str());
+        }
+        if path == "/headers" || path == "/cookies" {
+            let mut out: String = String::from("{");
+            if path == "/headers" {
+                group(&mut out, "headers", headers(s, h).as_slice());
+            } else {
+                group(&mut out, "cookies", cookies(header(s, h, b"cookie").as_slice()).as_slice());
+            }
+            out.push_str("\n}\n");
+            return good(out);
+        }
+        if path == "/ip" {
+            return good(single("origin", header(s, h, b"x-forwarded-for").as_slice()));
+        }
+        if path == "/user-agent" {
+            return good(single("user-agent", header(s, h, b"user-agent").as_slice()));
+        }
+        good(told(s, h, body, want != "GET", false))
+    }
+
+    #[effects(alloc)]
+    fn field(fs: &mut Vec<http1_write::Field>, name: &str, value: &[u8]) -> () {
+        let mut n: Vec<u8> = Vec::new();
+        n.extend_from_slice(name.as_bytes());
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(value);
+        fs.push(http1_write::Field { name: n, value: v });
+    }
+
+    #[summary("The reply as a response; the connection stays open when `stay` says so")]
+    #[effects(alloc)]
+    fn sealed(r: &Reply, origin: &[u8], stay: bool) -> Vec<u8> {
+        let mut fs: Vec<http1_write::Field> = Vec::new();
+        field(&mut fs, "Content-Type", r.kind.as_bytes());
+        if r.allow.len() > 0 {
+            field(&mut fs, "Allow", r.allow.as_bytes());
+        }
+        if origin.len() > 0 {
+            field(&mut fs, "Access-Control-Allow-Origin", origin);
+        } else {
+            field(&mut fs, "Access-Control-Allow-Origin", b"*");
+        }
+        field(&mut fs, "Access-Control-Allow-Credentials", b"true");
+        if !stay {
+            field(&mut fs, "Connection", b"close");
+        }
+        match http1_write::answer(r.code, reason(r.code).as_bytes(), fs.as_slice(), r.body.as_slice()) {
+            None => Vec::new(),
+            Some(a) => a.bytes,
+        }
+    }
+
+    #[summary("Answers the request that starts the bytes, and gives where the next one starts; 0 when the connection ends")]
+    #[effects(alloc)]
+    #[uses(http1::is_got)]
+    fn serve(out: &mut Vec<u8>, s: &[u8]) -> usize {
+        let code: u16 = match http1::read(s, 100) {
+            http1::Got::Whole(m) => {
+                proof {
+                    http1::end_in(s, &m.head);
+                }
+                let stay: bool = http1::stays(s, &m.head);
+                let origin: Vec<u8> = header(s, &m.head, b"origin");
+                let r: Reply = match &m.data {
+                    None => if m.head.end <= m.end && m.end <= s.len() { reply(s, &m.head, &s[m.head.end..m.end]) } else { bad(400, "") },
+                    Some(v) => reply(s, &m.head, v.as_slice()),
+                };
+                out.extend_from_slice(sealed(&r, origin.as_slice(), stay).as_slice());
+                return if stay { m.end } else { 0 };
+            },
+            http1::Got::Part => { return 0; },
+            http1::Got::Head(h) => { return 0; },
+            http1::Got::Bad(f, at) => 400,
+            http1::Got::Refused(h, e) => match e { http1::Refusal::Length => 400, http1::Refusal::Coding => 501, http1::Refusal::Both => 400, http1::Refusal::Old => 400, },
+            http1::Got::Broken(h, w) => 400,
+        };
+        out.extend_from_slice(sealed(&bad(code, ""), b"", false).as_slice());
+        0
+    }
+}

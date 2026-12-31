@@ -1,0 +1,207 @@
+#[summary("JSON as httpbin writes it: members in the order of their names, two spaces for each level")]
+mod httpbin_json {
+    #[summary("A name and a value")]
+    struct Pair { name: String, value: String }
+
+    #[summary("Begins a line with `n` levels of space")]
+    #[effects(alloc)]
+    fn line(out: &mut String, n: usize) -> () {
+        out.push('\n');
+        for k in 0..n {
+            out.push_str("  ");
+        }
+    }
+
+    #[summary("The names in the order of their bytes; names that are the same stay in the order they came")]
+    #[effects(alloc)]
+    fn order(v: &[Pair]) -> Vec<usize> {
+        let mut names: Vec<String> = Vec::new();
+        for k in 0..v.len() {
+            names.push(v[k].name.clone());
+        }
+        std::slice::sort_indices::<String>(names.as_slice())
+    }
+
+    #[summary("Writes an object with a member for each name: its value, or a list when the name came more than once")]
+    #[effects(alloc)]
+    fn put_group(out: &mut String, v: &[Pair], at: usize) -> ()
+        requires at <= 1000,
+    {
+        let o: Vec<usize> = order(v);
+        let mut k: usize = 0;
+        out.push('{');
+        while k < o.len()
+            decreases o.len() - k,
+        {
+            if k > 0 {
+                out.push(',');
+            }
+            line(out, at + 1);
+            let e: usize = run(v, o.as_slice(), k);
+            put_run(out, v, &o[k..e], at + 1);
+            k = e;
+        }
+        if o.len() > 0 {
+            line(out, at);
+        }
+        out.push('}');
+    }
+
+    #[effects(alloc)]
+    fn put_run(out: &mut String, v: &[Pair], o: &[usize], at: usize) -> ()
+        requires at <= 1001,
+    {
+        for k in 0..o.len() {
+            if o[k] >= v.len() {
+                return;
+            }
+            if k == 0 {
+                std::json::push_string(out, v[o[0]].name.as_str());
+                out.push_str(": ");
+                if o.len() > 1 {
+                    out.push('[');
+                }
+            } else {
+                out.push(',');
+            }
+            if o.len() > 1 {
+                line(out, at + 1);
+            }
+            std::json::push_string(out, v[o[k]].value.as_str());
+        }
+        if o.len() > 1 {
+            line(out, at);
+            out.push(']');
+        }
+    }
+
+    #[summary("Where the run of the name that stands at `k` ends")]
+    #[effects(alloc)]
+    fn run(v: &[Pair], o: &[usize], k: usize) -> (r: usize)
+        requires k < o.len(),
+        ensures k < r, r <= o.len(),
+    {
+        let mut e: usize = k + 1;
+        while e < o.len() && o[k] < v.len() && o[e] < v.len() && v[o[k]].name == v[o[e]].name
+            invariant k < e, e <= o.len(), k < o.len(),
+            decreases o.len() - e,
+        {
+            e = e + 1;
+        }
+        e
+    }
+
+    #[summary("Writes the node `i` of a JSON text anew. False when it lies too deep")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::span_end, std::json::span_start)]
+    fn put_node(out: &mut String, d: &std::json::Doc, t: &[u8], i: usize, at: usize, depth: usize) -> bool
+        requires std::json::node_pos(d, i), std::json::of_text(d, t), depth <= 900, at <= 1000 - depth,
+        decreases depth,
+    {
+        let k: u8 = d.kind(i);
+        if k == STRING {
+            match d.string_value(t, i) {
+                None => { return false; },
+                Some(s) => std::json::push_string(out, s.as_str()),
+            }
+            return true;
+        }
+        if k != ARRAY && k != OBJECT {
+            out.push_str(std::utf8::from_utf8_lossy(&t[d.start(i)..d.end(i)]).as_str());
+            return true;
+        }
+        if depth < 2 {
+            return false;
+        }
+        if k == ARRAY {
+            return put_items(out, d, t, i, at, depth - 1);
+        }
+        put_members(out, d, t, i, at, depth - 1)
+    }
+
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::of_text)]
+    fn put_items(out: &mut String, d: &std::json::Doc, t: &[u8], i: usize, at: usize, depth: usize) -> bool
+        requires std::json::node_pos(d, i), std::json::of_text(d, t), 0 < depth, depth < 900, at <= 999 - depth,
+        decreases depth,
+    {
+        let end: usize = d.next(i);
+        let mut c: usize = i + 1;
+        out.push('[');
+        while c < end
+            invariant std::json::node_pos(d, i), std::json::of_text(d, t), i < c, end <= d.nodes.len(), 0 < depth, depth < 900, at <= 999 - depth,
+            decreases end - c,
+        {
+            if c > i + 1 {
+                out.push(',');
+            }
+            line(out, at + 1);
+            if !put_node(out, d, t, c, at + 1, depth - 1) {
+                return false;
+            }
+            c = d.next(c);
+        }
+        if end > i + 1 {
+            line(out, at);
+        }
+        out.push(']');
+        true
+    }
+
+    #[summary("Of members with the same name the last one counts")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::of_text)]
+    fn put_members(out: &mut String, d: &std::json::Doc, t: &[u8], i: usize, at: usize, depth: usize) -> bool
+        requires std::json::node_pos(d, i), std::json::of_text(d, t), 0 < depth, depth < 900, at <= 999 - depth,
+        decreases depth,
+    {
+        let end: usize = d.next(i);
+        let mut c: usize = i + 1;
+        let mut names: Vec<String> = Vec::new();
+        let mut nodes: Vec<usize> = Vec::new();
+        while c < end
+            invariant std::json::node_pos(d, i), std::json::of_text(d, t), i < c, end <= d.nodes.len(),
+            decreases end - c,
+        {
+            match d.string_value(t, c) {
+                None => { return false; },
+                Some(s) => names.push(s),
+            }
+            nodes.push(c + 1);
+            if c + 1 >= end {
+                return false;
+            }
+            c = d.next(c + 1);
+        }
+        let o: Vec<usize> = std::slice::sort_indices::<String>(names.as_slice());
+        let mut first: bool = true;
+        out.push('{');
+        for k in 0..o.len()
+            invariant std::json::of_text(d, t), 0 < depth, depth < 900, at <= 999 - depth,
+        {
+            let m: usize = o[k];
+            if m >= names.len() || m >= nodes.len() || k + 1 < o.len() && o[k + 1] < names.len() && names[o[k + 1]] == names[m] {
+                continue;
+            }
+            if !first {
+                out.push(',');
+            }
+            first = false;
+            line(out, at + 1);
+            std::json::push_string(out, names[m].as_str());
+            out.push_str(": ");
+            if nodes[m] >= d.count() || !put_node(out, d, t, nodes[m], at + 1, depth - 1) {
+                return false;
+            }
+        }
+        if !first {
+            line(out, at);
+        }
+        out.push('}');
+        true
+    }
+
+    const STRING: u8 = 4;
+    const ARRAY: u8 = 5;
+    const OBJECT: u8 = 6;
+}
