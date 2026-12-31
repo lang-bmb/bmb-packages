@@ -1,0 +1,155 @@
+#[summary("Plays stories: each line of the input is one, its events parted by `~`, the fields of an event by `^`. The moment is always the same, 2026-12-31")]
+mod driver {
+    #[effects(pure)]
+    fn begins(t: &[u8], c: u8) -> bool {
+        t.len() > 0 && t[0] == c
+    }
+
+    #[effects(alloc, io)]
+    fn event(out: &mut Vec<u8>, v: &mut Vec<cookie_store::Kept>, e: &[u8]) -> ()
+        requires cookie_store::all_sendable(v.as_slice(), v.len()),
+        ensures cookie_store::all_sendable(v.as_slice(), v.len()),
+    {
+        let now: i64 = 1798675200;
+        let f: Vec<Vec<u8>> = fields(e, 94);
+        let what: Vec<u8> = field(f.as_slice(), 0);
+        if begins(what.as_slice(), 68) {
+            match cookie_store_date::read(field(f.as_slice(), 1).as_slice()) {
+                None => out.push(45),
+                Some(m) => std::bytes::push_i64(out, m),
+            }
+            return;
+        }
+        let q: cookie_store::Place = place(f.as_slice());
+        if begins(what.as_slice(), 71) {
+            let t: Vec<u8> = cookie_store::line(v.as_slice(), &q, now);
+            sorted(out, t.as_slice());
+            return;
+        }
+        let l: Vec<u8> = field(f.as_slice(), 4);
+        if l.len() >= 1000000 || v.len() >= 1000000 {
+            std::process::exit(6);
+        } else {
+            match cookie::read(l.as_slice()) {
+                Ok(c) => keep(out, v, &c, &q, now),
+                Err(g) => { std::process::exit(5); },
+            }
+        }
+    }
+
+    #[summary("The field k, and an empty one when there is none")]
+    #[effects(alloc)]
+    fn field(f: &[Vec<u8>], k: usize) -> Vec<u8> {
+        if k < f.len() {
+            f[k].clone()
+        } else {
+            Vec::new()
+        }
+    }
+
+    #[effects(alloc)]
+    fn fields(t: &[u8], c: u8) -> Vec<Vec<u8>> {
+        let mut r: Vec<Vec<u8>> = Vec::new();
+        let mut one: Vec<u8> = Vec::new();
+        for i in 0..t.len() {
+            if t[i] == c {
+                r.push(std::mem::replace(&mut one, Vec::new()));
+            } else {
+                one.push(t[i]);
+            }
+        }
+        r.push(one);
+        r
+    }
+
+    #[effects(alloc)]
+    fn insert(out: &mut Vec<u8>, v: &mut Vec<cookie_store::Kept>, k: cookie_store::Kept, http: bool, now: i64) -> ()
+        requires cookie_store::sendable(&k), cookie_store::all_sendable(v.as_slice(), v.len()), v.len() < 9223372036854775807,
+        ensures cookie_store::all_sendable(v.as_slice(), v.len()),
+    {
+        let g: cookie_store::Change = cookie_store::put(v, k, http, now);
+        proof {
+            cookie_store::stays_sendable(v.as_slice(), old(v).as_slice(), &k, http, now, g);
+        }
+        match g {
+            cookie_store::Change::Added => out.extend_from_slice(b"added"),
+            cookie_store::Change::Replaced(p) => out.extend_from_slice(b"replaced"),
+            cookie_store::Change::Removed(p) => out.extend_from_slice(b"removed"),
+            cookie_store::Change::Nothing => out.extend_from_slice(b"nothing"),
+            cookie_store::Change::Barred(p) => out.extend_from_slice(b"http"),
+        }
+    }
+
+    #[summary("A cookie that came")]
+    #[effects(alloc)]
+    fn keep(out: &mut Vec<u8>, v: &mut Vec<cookie_store::Kept>, c: &cookie::Cookie, q: &cookie_store::Place, now: i64) -> ()
+        requires 0 <= now, cookie_store::all_sendable(v.as_slice(), v.len()), v.len() < 9223372036854775807,
+        ensures cookie_store::all_sendable(v.as_slice(), v.len()),
+    {
+        match cookie_store::receive(c, q, now) {
+            Ok(k) => { proof { cookie_store::taken_sendable(&k, c, q, now); } insert(out, v, k, q.http, now); },
+            Err(r) => match r { cookie_store::Refusal::Text => out.extend_from_slice(b"text"), cookie_store::Refusal::Domain => out.extend_from_slice(b"domain"), cookie_store::Refusal::Http => out.extend_from_slice(b"http"), },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(got) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let ls: Vec<Vec<u8>> = fields(s.as_slice(), 10);
+        for i in 0..ls.len() {
+            if i + 1 < ls.len() {
+                let es: Vec<Vec<u8>> = fields(ls[i].as_slice(), 126);
+                let mut v: Vec<cookie_store::Kept> = Vec::new();
+                for j in 0..es.len()
+                    invariant cookie_store::all_sendable(v.as_slice(), v.len()),
+                {
+                    if j > 0 {
+                        out.push(124);
+                    }
+                    event(&mut out, &mut v, es[j].as_slice());
+                }
+                out.push(10);
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[effects(alloc)]
+    fn place(f: &[Vec<u8>]) -> cookie_store::Place {
+        let way: Vec<u8> = field(f, 1);
+        let host: Vec<u8> = field(f, 2);
+        let safe: bool = std::bytes::eq(way.as_slice(), b"https") || begins(host.as_slice(), 91);
+        cookie_store::Place { host: host, path: field(f, 3), safe: safe, http: begins(way.as_slice(), 104) }
+    }
+
+    #[summary("The pieces of a Cookie line in the order of their bytes")]
+    #[effects(alloc, io)]
+    fn sorted(out: &mut Vec<u8>, t: &[u8]) -> () {
+        let mut names: Vec<String> = Vec::new();
+        let mut i: usize = 0;
+        while i <= t.len()
+            decreases t.len() + 1 - i,
+        {
+            match cookie::next(t, i) {
+                None => { i = t.len() + 1; },
+                Some(p) => { match p.pair { Ok(a) => { let mut n: Vec<u8> = Vec::new(); n.extend_from_slice(a.name.as_slice()); n.push(61); n.extend_from_slice(a.value.as_slice()); names.push(std::utf8::from_utf8_lossy(n.as_slice())); }, Err(e) => { std::process::exit(4); }, } i = p.end + 1; },
+            }
+        }
+        let order: Vec<usize> = std::slice::sort_indices::<String>(names.as_slice());
+        out.push(91);
+        for k in 0..order.len() {
+            if k > 0 {
+                out.extend_from_slice(b"; ");
+            }
+            if order[k] < names.len() {
+                out.extend_from_slice(names[order[k]].as_bytes());
+            }
+        }
+        out.push(93);
+    }
+}

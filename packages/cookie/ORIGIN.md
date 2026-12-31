@@ -12,6 +12,7 @@
 | Origin (Rust) | Port (BMB, `src/cookie.bmb`) |
 | --- | --- |
 | `Cookie::parse` | `read` |
+| `Cookie::split_parse` | `next`, which gives a `Piece` with its `Pair` |
 | `Cookie`'s `Display` (`to_string`) | `write` |
 | `Cookie`, its fields | `Cookie` |
 | `ParseError` | `Fault` |
@@ -28,9 +29,9 @@ The proof of the round trip goes attribute by attribute: what a line says stays 
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): PROOF
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 114 functions and lemmas, 1,347 obligations, total rlimit 18,345,056, the largest single query 502,352.
 
-**Wrong versions.** MUTANTS
+**Wrong versions.** 329 versions with one change each were tried. The proof refuses 328, among them every one whose output on 20,000 lines differs. The one that is proved behaves the same: `next` with `j <= t.len()` goes round once more at the end of the text and gives the same answer.
 
 ## What was changed, and why
 
@@ -39,22 +40,28 @@ Every function has a contract with an `ensures`.
 - Only the blanks of ASCII are cut from a text. The origin cuts those of Unicode as well.
 - `Secure` is there or not. The origin tells a cookie on which nothing was said of `Secure` from one with `secure(false)`, and writes `SameSite=None` without `Secure` for the second.
 - A dot at the beginning of a domain stays in `domain`. The origin's `domain()` leaves it out, and so does its line.
+- Of a piece of the Cookie line with two faults, the missing `=` is named first. The origin looks at the characters first.
 - The text is bytes: it need not be UTF-8.
 
-There is no other difference: 400,000 lines drawn at random, 286,251 of them with a cookie, are read alike, and the lines written for those cookies are the same, but for the dot, the date and the lines with a control character as said above. The first version of the reading to be proved had no difference either.
+There is no other difference: 400,000 lines drawn at random, 286,251 of them with a cookie, are read alike, and the lines written for those cookies are the same, but for the dot, the date and the lines with a control character as said above. The 1,588,723 pieces of the same texts, read as Cookie lines, are the same as well. The first version of the reading to be proved had no difference either.
 
 ## What was left out
 
-The jar (`CookieJar`) with its signed and private children, the percent-encoded forms (`parse_encoded`, `encoded`, for which there is the package `percent_encoding`), `split_parse` for the `Cookie` header of a request, and `CookieBuilder`.
+The jar (`CookieJar`) with its signed and private children, the percent-encoded forms (`parse_encoded`, `encoded`, for which there is the package `percent_encoding`), and `CookieBuilder`.
 
 ## Speed
 
 A whole program that reads or writes each line 200,000 times; nanoseconds for each, best of 9 runs.
 
-SPEED
+| Line | Work | Origin | Port |
+| --- | --- | ---: | ---: |
+| `sid=..; Path=/; Secure; ..` and three like it | read | 216 | 230 |
+| | write | 166 | 146 |
+| one with `Expires` | read | 359 | 218 |
+| | write | 405 | 160 |
 
 The origin reads the date with the rest; the port keeps its text.
 
 ## Tests
 
-`gotgan test` builds `tests/driver.bmb` with the package and runs 100 cases of 50 lines each, drawn at random: what is read, the moment of Expires and the line that is written. The expected output was computed by the origin crate and by `httpdate` 1.0.4 (`tests/reference/`, a Cargo program depending on `cookie = "=0.18.4"` and `httpdate = "=1.0.4"`).
+`gotgan test` builds `tests/driver.bmb` with the package and runs 100 cases of 50 lines each, drawn at random: what is read, the moment of Expires, the line that is written, and the pieces of the text read as a Cookie line. The expected output was computed by the origin crate and by `httpdate` 1.0.4 (`tests/reference/`, a Cargo program depending on `cookie = "=0.18.4"` and `httpdate = "=1.0.4"`).

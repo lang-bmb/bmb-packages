@@ -1,0 +1,398 @@
+#[summary("The dates of cookies as a browser reads them (RFC 6265, section 5.1.1): the time, the day, the month and the year in any order, with anything between them")]
+mod cookie_store_date {
+    #[summary("A time of the day, as it is written")]
+    struct Clock { hour: i32, minute: i32, second: i32 }
+
+    #[summary("What was seen of a date: -1 for what was not. The three numbers of the time are seen together")]
+    struct Seen { hour: i32, minute: i32, second: i32, day: i32, month: i32, year: i32 }
+
+    #[summary("t[i..n] is digits")]
+    spec fn all_digits(t: &[u8], i: usize, n: usize) -> bool {
+        forall|k: usize| i <= k && k < n ==> 48 <= #[trigger] t[k] && t[k] <= 57
+    }
+
+    #[summary("The days from 1970-01-01 to a date, less than none before it; nothing when there is no such date")]
+    #[effects(pure)]
+    #[uses(calendar::day_number, calendar::day_of, calendar::is_date, calendar::unix_day)]
+    fn days(y: i32, m: u8, d: u8) -> (r: Option<i64>)
+        requires 1601 <= y, y <= 9999, 1 <= m, m <= 12,
+        ensures match r { None => d < 1 || d > calendar::month_len(calendar::leap(y), m), Some(n) => 1 <= d && d <= calendar::month_len(calendar::leap(y), m) && n == calendar::unix_day(y, m, d) && -9000000 <= n && n <= 9000000, },
+    {
+        if d < 1 || d > calendar::days_in_month(calendar::Month::at(m), y) {
+            return None;
+        }
+        match calendar::Date::from_calendar_date(y, calendar::Month::at(m), d) {
+            Ok(a) => Some(a.to_julian_day() as i64 - 2440588),
+            Err(e) => None,
+        }
+    }
+
+    #[summary("The digits t[i..n] are one or two")]
+    spec fn few(i: usize, n: usize) -> bool {
+        i < n && n - i <= 2
+    }
+
+    #[effects(pure)]
+    fn find_run(t: &[u8], i: usize, e: usize) -> (r: usize)
+        requires i <= e, e <= t.len(),
+        ensures r == run(t, i, e), i <= r, r <= e, all_digits(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < e && 48 <= t[j] && t[j] <= 57
+            invariant i <= j, j <= e, e <= t.len(), run(t, i, e) == run(t, j, e), all_digits(t, i, j),
+            decreases e - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    fn find_stop(t: &[u8], i: usize) -> (r: usize)
+        requires i <= t.len(),
+        ensures r == stop(t, i), i <= r, r <= t.len(), i < t.len() && !parts(t[i]) ==> i < r,
+    {
+        let mut j: usize = i;
+        while j < t.len() && !is_part(t[j])
+            invariant i <= j, j <= t.len(), stop(t, i) == stop(t, j), i == j || i < j,
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The year that the digits mean: two of them are one of 1970 to 2069")]
+    spec fn full_year(y: i32) -> i32 {
+        if 70 <= y && y <= 99 {
+            1900 + y
+        } else if 0 <= y && y <= 69 {
+            2000 + y
+        } else {
+            y
+        }
+    }
+
+    #[effects(pure)]
+    fn is_part(b: u8) -> (r: bool)
+        ensures r == parts(b),
+    {
+        b == 9 || 32 <= b && b <= 47 || 59 <= b && b <= 64 || 91 <= b && b <= 96 || 123 <= b && b <= 126
+    }
+
+    #[effects(pure)]
+    #[uses(few)]
+    fn look(t: &[u8], i: usize, e: usize, s: Seen) -> (r: Seen)
+        requires i < e, e <= t.len(), sound(s),
+        ensures r == see(t, i, e, s), sound(r),
+    {
+        if s.hour < 0 {
+            match read_time(t, i, e) {
+                None => {},
+                Some(c) => { return Seen { hour: c.hour, minute: c.minute, second: c.second, day: s.day, month: s.month, year: s.year }; },
+            }
+        }
+        let a: usize = find_run(t, i, e);
+        if s.day < 0 && i < a && a - i <= 2 {
+            return Seen { hour: s.hour, minute: s.minute, second: s.second, day: read_number(t, i, a), month: s.month, year: s.year };
+        }
+        if s.month < 0 {
+            let m: i32 = read_month(t, i, e);
+            if m > 0 {
+                return Seen { hour: s.hour, minute: s.minute, second: s.second, day: s.day, month: m, year: s.year };
+            }
+        }
+        if s.year < 0 && 2 <= a - i && a - i <= 4 {
+            return Seen { hour: s.hour, minute: s.minute, second: s.second, day: s.day, month: s.month, year: read_number(t, i, a) };
+        }
+        s
+    }
+
+    #[summary("The small letter of b; other bytes may change, but to no letter")]
+    spec fn low(b: u8) -> u8 {
+        if 65 <= b && b <= 90 {
+            b + 32
+        } else {
+            b
+        }
+    }
+
+    #[effects(pure)]
+    fn lower(b: u8) -> (r: u8)
+        ensures r == low(b),
+    {
+        if 65 <= b && b <= 90 {
+            b + 32
+        } else {
+            b
+        }
+    }
+
+    #[effects(pure)]
+    fn mean_year(y: i32) -> (r: i32)
+        requires -1 <= y, y <= 9999,
+        ensures r == full_year(y), r <= 9999,
+    {
+        if 70 <= y && y <= 99 {
+            1900 + y
+        } else if 0 <= y && y <= 69 {
+            2000 + y
+        } else {
+            y
+        }
+    }
+
+    #[summary("The moment of what was seen, in seconds since 1970-01-01T00:00:00Z")]
+    spec fn moment(s: Seen) -> i64 {
+        86400 * calendar::unix_day(full_year(s.year), s.month, s.day) + 3600 * s.hour + 60 * s.minute + s.second
+    }
+
+    #[summary("The number of the month whose first three letters t[i..i + 3] are, whatever their case, and 0 for none")]
+    spec fn month_at(t: &[u8], i: usize, e: usize) -> i32 {
+        if e - i < 3 {
+            0
+        } else {
+            named(low(t[i]), low(t[i + 1]), low(t[i + 2]))
+        }
+    }
+
+    spec fn named(a: u8, b: u8, c: u8) -> i32 {
+        if a == 106 && b == 97 && c == 110 {
+            1
+        } else if a == 102 && b == 101 && c == 98 {
+            2
+        } else if a == 109 && b == 97 && c == 114 {
+            3
+        } else if a == 97 && b == 112 && c == 114 {
+            4
+        } else if a == 109 && b == 97 && c == 121 {
+            5
+        } else if a == 106 && b == 117 && c == 110 {
+            6
+        } else if a == 106 && b == 117 && c == 108 {
+            7
+        } else if a == 97 && b == 117 && c == 103 {
+            8
+        } else if a == 115 && b == 101 && c == 112 {
+            9
+        } else if a == 111 && b == 99 && c == 116 {
+            10
+        } else if a == 110 && b == 111 && c == 118 {
+            11
+        } else if a == 100 && b == 101 && c == 99 {
+            12
+        } else {
+            0
+        }
+    }
+
+    #[summary("Nothing was seen")]
+    spec fn nothing() -> Seen {
+        Seen { hour: -1, minute: -1, second: -1, day: -1, month: -1, year: -1 }
+    }
+
+    #[summary("The number that the one to four digits t[i..n] say")]
+    spec fn number(t: &[u8], i: usize, n: usize) -> i32 {
+        if n - i == 1 {
+            t[i] - 48
+        } else if n - i == 2 {
+            10 * (t[i] - 48) + (t[i + 1] - 48)
+        } else if n - i == 3 {
+            100 * (t[i] - 48) + 10 * (t[i + 1] - 48) + (t[i + 2] - 48)
+        } else {
+            1000 * (t[i] - 48) + 100 * (t[i + 1] - 48) + 10 * (t[i + 2] - 48) + (t[i + 3] - 48)
+        }
+    }
+
+    #[summary("A byte that parts two pieces of a date")]
+    spec fn parts(b: u8) -> bool {
+        b == 9 || 32 <= b && b <= 47 || 59 <= b && b <= 64 || 91 <= b && b <= 96 || 123 <= b && b <= 126
+    }
+
+    #[summary("The moment that a text says as the date of a cookie, in seconds since 1970-01-01T00:00:00Z; nothing when it says none (RFC 6265, section 5.1.1)")]
+    #[effects(pure)]
+    #[uses(moment, whole)]
+    fn read(t: &[u8]) -> (r: Option<i64>)
+        ensures match r { None => !whole(scan(t, 0, nothing())), Some(m) => whole(scan(t, 0, nothing())) && m == moment(scan(t, 0, nothing())), },
+    {
+        let s: Seen = read_seen(t);
+        let y: i32 = mean_year(s.year);
+        if s.hour < 0 || s.hour > 23 || s.minute < 0 || s.minute > 59 || s.second < 0 || s.second > 59 || s.month < 1 || s.day < 1 || y < 1601 {
+            return None;
+        }
+        match days(y, s.month as u8, s.day as u8) {
+            None => None,
+            Some(n) => Some(86400 * n + 3600 * s.hour as i64 + 60 * s.minute as i64 + s.second as i64),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(named)]
+    fn read_month(t: &[u8], i: usize, e: usize) -> (r: i32)
+        requires i <= e, e <= t.len(),
+        ensures r == month_at(t, i, e), 0 <= r, r <= 12,
+    {
+        if e - i < 3 {
+            return 0;
+        }
+        let a: u8 = lower(t[i]);
+        let b: u8 = lower(t[i + 1]);
+        let c: u8 = lower(t[i + 2]);
+        if a == 106 && b == 97 && c == 110 {
+            1
+        } else if a == 102 && b == 101 && c == 98 {
+            2
+        } else if a == 109 && b == 97 && c == 114 {
+            3
+        } else if a == 97 && b == 112 && c == 114 {
+            4
+        } else if a == 109 && b == 97 && c == 121 {
+            5
+        } else if a == 106 && b == 117 && c == 110 {
+            6
+        } else if a == 106 && b == 117 && c == 108 {
+            7
+        } else if a == 97 && b == 117 && c == 103 {
+            8
+        } else if a == 115 && b == 101 && c == 112 {
+            9
+        } else if a == 111 && b == 99 && c == 116 {
+            10
+        } else if a == 110 && b == 111 && c == 118 {
+            11
+        } else if a == 100 && b == 101 && c == 99 {
+            12
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    fn read_number(t: &[u8], i: usize, n: usize) -> (r: i32)
+        requires 1 <= n - i, n - i <= 4, n <= t.len(), all_digits(t, i, n),
+        ensures r == number(t, i, n), 0 <= r, r <= 9999, n - i <= 2 ==> r <= 99,
+    {
+        let mut r0: i32 = (t[i] - 48) as i32;
+        if n - i >= 2 {
+            r0 = r0 * 10 + (t[i + 1] - 48) as i32;
+        }
+        if n - i >= 3 {
+            r0 = r0 * 10 + (t[i + 2] - 48) as i32;
+        }
+        if n - i >= 4 {
+            r0 = r0 * 10 + (t[i + 3] - 48) as i32;
+        }
+        r0
+    }
+
+    #[effects(pure)]
+    fn read_seen(t: &[u8]) -> (r: Seen)
+        ensures r == scan(t, 0, nothing()), sound(r),
+    {
+        let mut s: Seen = Seen { hour: -1, minute: -1, second: -1, day: -1, month: -1, year: -1 };
+        let mut i: usize = 0;
+        while i < t.len()
+            invariant i <= t.len(), sound(s), scan(t, 0, nothing()) == scan(t, i, s),
+            decreases t.len() - i,
+        {
+            if is_part(t[i]) {
+                i = i + 1;
+            } else {
+                let e: usize = find_stop(t, i);
+                s = look(t, i, e, s);
+                i = e;
+            }
+        }
+        s
+    }
+
+    #[effects(pure)]
+    #[uses(few, second_run, timed)]
+    fn read_time(t: &[u8], i: usize, e: usize) -> (r: Option<Clock>)
+        requires i <= e, e <= t.len(),
+        ensures match r { None => !timed(t, i, e), Some(c) => timed(t, i, e) && c.hour == number(t, i, run(t, i, e)) && c.minute == number(t, run(t, i, e) + 1, second_run(t, i, e)) && c.second == number(t, second_run(t, i, e) + 1, run(t, second_run(t, i, e) + 1, e)) && 0 <= c.hour && c.hour <= 99 && 0 <= c.minute && c.minute <= 99 && 0 <= c.second && c.second <= 99, },
+    {
+        let a: usize = find_run(t, i, e);
+        if a == i || a - i > 2 || a == e || t[a] != 58 {
+            return None;
+        }
+        let b: usize = find_run(t, a + 1, e);
+        if b == a + 1 || b - a > 3 || b == e || t[b] != 58 {
+            return None;
+        }
+        let d: usize = find_run(t, b + 1, e);
+        if d == b + 1 || d - b > 3 {
+            return None;
+        }
+        Some(Clock { hour: read_number(t, i, a), minute: read_number(t, a + 1, b), second: read_number(t, b + 1, d) })
+    }
+
+    #[summary("Where the digits from i on end, looked for up to e")]
+    spec fn run(t: &[u8], i: usize, e: usize) -> usize
+        decreases e - i,
+    {
+        if i < e && 48 <= t[i] && t[i] <= 57 {
+            run(t, i + 1, e)
+        } else {
+            i
+        }
+    }
+
+    #[summary("What is seen of the text from i on, after s")]
+    spec fn scan(t: &[u8], i: usize, s: Seen) -> Seen
+        decreases t.len() - i,
+    {
+        if i >= t.len() {
+            s
+        } else if parts(t[i]) || stop(t, i) <= i {
+            scan(t, i + 1, s)
+        } else {
+            scan(t, stop(t, i), see(t, i, stop(t, i), s))
+        }
+    }
+
+    spec fn second_run(t: &[u8], i: usize, e: usize) -> usize {
+        run(t, run(t, i, e) + 1, e)
+    }
+
+    #[summary("What is seen after the piece t[i..e]: it is the first of the time, the day, the month and the year that it can be and that was not seen yet")]
+    spec fn see(t: &[u8], i: usize, e: usize, s: Seen) -> Seen {
+        if s.hour < 0 && timed(t, i, e) {
+            Seen { hour: number(t, i, run(t, i, e)), minute: number(t, run(t, i, e) + 1, second_run(t, i, e)), second: number(t, second_run(t, i, e) + 1, run(t, second_run(t, i, e) + 1, e)), day: s.day, month: s.month, year: s.year }
+        } else if s.day < 0 && few(i, run(t, i, e)) {
+            Seen { hour: s.hour, minute: s.minute, second: s.second, day: number(t, i, run(t, i, e)), month: s.month, year: s.year }
+        } else if s.month < 0 && month_at(t, i, e) > 0 {
+            Seen { hour: s.hour, minute: s.minute, second: s.second, day: s.day, month: month_at(t, i, e), year: s.year }
+        } else if s.year < 0 && 2 <= run(t, i, e) - i && run(t, i, e) - i <= 4 {
+            Seen { hour: s.hour, minute: s.minute, second: s.second, day: s.day, month: s.month, year: number(t, i, run(t, i, e)) }
+        } else {
+            s
+        }
+    }
+
+    #[summary("The numbers of s are such as one to four digits give")]
+    spec fn sound(s: Seen) -> bool {
+        -1 <= s.hour && s.hour <= 99 && -1 <= s.minute && s.minute <= 99 && -1 <= s.second && s.second <= 99 && -1 <= s.day && s.day <= 99 && -1 <= s.month && s.month <= 12 && -1 <= s.year && s.year <= 9999
+    }
+
+    #[summary("Where the piece that begins at i ends")]
+    spec fn stop(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i < t.len() && !parts(t[i]) {
+            stop(t, i + 1)
+        } else {
+            i
+        }
+    }
+
+    #[summary("The piece t[i..e] begins with a time as `8:49:37`")]
+    spec fn timed(t: &[u8], i: usize, e: usize) -> bool {
+        few(i, run(t, i, e)) && run(t, i, e) < e && t[run(t, i, e)] == 58 && few(run(t, i, e) + 1, second_run(t, i, e)) && second_run(t, i, e) < e && t[second_run(t, i, e)] == 58 && few(second_run(t, i, e) + 1, run(t, second_run(t, i, e) + 1, e))
+    }
+
+    #[summary("All of a date was seen, and there is such a date from 1601 on and such a time of the day")]
+    spec fn whole(s: Seen) -> bool {
+        0 <= s.hour && s.hour <= 23 && 0 <= s.minute && s.minute <= 59 && 0 <= s.second && s.second <= 59 && 1 <= s.month && s.month <= 12 && 1601 <= full_year(s.year) && 1 <= s.day && s.day <= calendar::month_len(calendar::leap(full_year(s.year)), s.month)
+    }
+}

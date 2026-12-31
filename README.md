@@ -30,7 +30,9 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`uuid`](packages/uuid) | the Rust crate `uuid` 1.30.0 | universally unique identifiers (RFC 9562) as text: reading each of the four forms, and writing proved to be read back as the same |
 | [`httpdate`](packages/httpdate) | the Rust crate `httpdate` 1.0.4 | the dates of HTTP (RFC 9110) as text: reading the three forms, and writing proved to be read back as the same moment |
 | [`httparse`](packages/httparse) | the Rust crate `httparse` 1.10.1 | the head of an HTTP/1 request or response, and the line before a chunk, read in place; "wrong" is proved to stay wrong whatever follows |
+| [`chunked_transfer`](packages/chunked_transfer) | the Rust crate `chunked_transfer` 1.6.0 | the chunked bodies of HTTP/1.1 (RFC 9112): reading one that comes in pieces, wherever they are cut, and writing one proved to be read back |
 | [`cookie`](packages/cookie) | the Rust crate `cookie` 0.18.4 | the Set-Cookie lines of HTTP (RFC 6265): reading the cookie of a line, and writing proved to be read back as the same cookie |
+| [`cookie_store`](packages/cookie_store) | the Rust crate `cookie_store` 0.22.1 | the cookies that a client of HTTP keeps (RFC 6265, section 5): which it takes, how they are kept, and the Cookie line of a request, proved to be read back as the cookies that go with it |
 | [`tar`](packages/tar) | the Rust crate `tar` 0.4.47 | the members of a tar archive in memory, with their GNU and pax long names, proved to be exactly what a specification of the format gives, and whether a name stays inside a directory; and writing files and directories into one, proved to be read back as what was put in |
 | [`glob`](packages/glob) | the Rust crate `glob` 0.3.3 | names matched against shell patterns with `*`, `**`, `?` and `[a-z]`, proved to answer what the pattern says |
 

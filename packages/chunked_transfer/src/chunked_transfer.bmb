@@ -1,0 +1,893 @@
+#[summary("The chunked transfer coding of HTTP/1.1 (RFC 9112, section 7.1): a body whose length is not known before, sent in pieces")]
+mod chunked_transfer {
+    #[summary("The data of a body, and where the body ended in the text")]
+    struct Body { data: Vec<u8>, end: usize }
+
+    #[summary("A decoder. `size` is what was read of the size of a chunk, and then what is left of its data; `line` counts the bytes of the line of the size")]
+    struct Decoder { state: State, size: u64, line: u64 }
+
+    #[summary("Where a decoder stands: before the first digit of a size, among its digits, in the blanks after it, in the extensions, before the line feed of its line, in the data, before the two bytes after the data, before the two bytes after the last chunk, behind the body, or in a text that is no chunked body")]
+    enum State { SizeStart, Size, Blank, Extension, SizeLf, Data, DataCr, DataLf, EndCr, EndLf, Done, Failed }
+
+    #[summary("One chunk more")]
+    #[effects(alloc)]
+    fn add_chunk(out: &mut Vec<u8>, i: usize, v: &[u8], a: usize, n: usize, most: u64) -> ()
+        requires 1 <= n, n <= most, n < 4294967296, a + n <= v.len(), i <= out.len(), chunks(out.as_slice(), i, out.len(), v, 0, a, most),
+        ensures old(out).len() <= out.len(), alike(old(out).as_slice(), out.as_slice(), 0, old(out).len()), chunks(out.as_slice(), i, out.len(), v, 0, a + n, most),
+    {
+        write_chunk(out, v, a, n, most);
+        proof {
+            follow(old(out).as_slice(), out.as_slice(), i, old(out).len(), v, 0, a, a + n, most);
+        }
+    }
+
+    #[summary("One digit more")]
+    #[effects(alloc)]
+    #[uses(in_data, longer, sized, step)]
+    fn add_digit(out: &mut Vec<u8>, i: usize, n: u64, k: u64, b: u8) -> ()
+        requires i <= out.len(), k <= 8, n < 268435456, digit(b) < 16, is_size(out.as_slice(), i, out.len(), n, k),
+        ensures out.len() == old(out).len() + 1, alike(old(out).as_slice(), out.as_slice(), 0, old(out).len()), is_size(out.as_slice(), i, out.len(), 16 * n + digit(b), k + 1),
+    {
+        out.push(b);
+        proof {
+            grown(first(), old(out).as_slice(), out.as_slice(), i, old(out).len(), out.as_slice(), 0);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(done)]
+    fn advance(d: Decoder, b: u8) -> (r: Decoder)
+        requires sound(d),
+        ensures r == step(d, b), sound(r),
+    {
+        match d.state {
+            State::SizeStart => if value(b) == 16 { failure() } else { read_digit(d.size, d.line + 1, b) },
+            State::Size => if d.line >= 4096 { failure() } else if value(b) < 16 { read_digit(d.size, d.line + 1, b) } else { read_after(d.size, d.line + 1, b) },
+            State::Blank => if d.line >= 4096 { failure() } else { read_after(d.size, d.line + 1, b) },
+            State::Extension => if d.line >= 4096 { failure() } else if b == 13 { Decoder { state: State::SizeLf, size: d.size, line: d.line + 1 } } else if b == 9 || 32 <= b && b != 127 { Decoder { state: State::Extension, size: d.size, line: d.line + 1 } } else { failure() },
+            State::SizeLf => if b != 10 { failure() } else if d.size == 0 { Decoder { state: State::EndCr, size: 0, line: 0 } } else { Decoder { state: State::Data, size: d.size, line: 0 } },
+            State::Data => if d.size <= 1 { Decoder { state: State::DataCr, size: 0, line: 0 } } else { Decoder { state: State::Data, size: d.size - 1, line: 0 } },
+            State::DataCr => if b == 13 { Decoder { state: State::DataLf, size: 0, line: 0 } } else { failure() },
+            State::DataLf => if b == 10 { start() } else { failure() },
+            State::EndCr => if b == 13 { Decoder { state: State::EndLf, size: 0, line: 0 } } else { failure() },
+            State::EndLf => if b == 10 { Decoder { state: State::Done, size: 0, line: 0 } } else { failure() },
+            State::Done => Decoder { state: State::Done, size: 0, line: 0 },
+            State::Failed => failure(),
+        }
+    }
+
+    #[summary("Where d stands after t[i..n]")]
+    spec fn after(d: Decoder, t: &[u8], i: usize, n: usize) -> Decoder
+        decreases n - i,
+    {
+        if n <= i {
+            d
+        } else {
+            step(after(d, t, i, n - 1), t[n - 1])
+        }
+    }
+
+    #[summary("After the size, the byte b: a blank, the beginning of the extensions, or the end of the line")]
+    spec fn after_size(size: u64, line: u64, b: u8) -> Decoder {
+        if b == 32 || b == 9 {
+            Decoder { state: State::Blank, size: size, line: line }
+        } else if b == 59 {
+            Decoder { state: State::Extension, size: size, line: line }
+        } else if b == 13 {
+            Decoder { state: State::SizeLf, size: size, line: line }
+        } else {
+            failed()
+        }
+    }
+
+    #[summary("u and v are the same up to n")]
+    spec fn agree(u: &[u8], v: &[u8], n: usize) -> bool {
+        n <= u.len() && n <= v.len() && (forall|k: usize| k < n ==> u[k] == #[trigger] v[k])
+    }
+
+    #[summary("t and u are the same from i up to n")]
+    spec fn alike(t: &[u8], u: &[u8], i: usize, n: usize) -> bool {
+        n <= t.len() && n <= u.len() && (forall|k: usize| i <= k && k < n ==> t[k] == #[trigger] u[k])
+    }
+
+    #[summary("n has at most k digits, for k up to 8")]
+    spec fn below(n: u64, k: u64) -> bool {
+        if k == 1 {
+            n < 16
+        } else if k == 2 {
+            n < 256
+        } else if k == 3 {
+            n < 4096
+        } else if k == 4 {
+            n < 65536
+        } else if k == 5 {
+            n < 1048576
+        } else if k == 6 {
+            n < 16777216
+        } else if k == 7 {
+            n < 268435456
+        } else {
+            k == 8 && n < 4294967296
+        }
+    }
+
+    #[summary("In the data the next m bytes are of the body, when so many are left")]
+    #[uses(in_data, step, with_left)]
+    proof fn bulk(d: Decoder, t: &[u8], i: usize, j: usize, m: usize, s: u64)
+        requires i <= j, j + m <= t.len(), after(d, t, i, j) == with_left(s), 1 <= s, m <= s,
+        ensures given(d, t, i, j + m) == given(d, t, i, j) + m, m < s ==> after(d, t, i, j + m) == with_left(s - m), m == s ==> after(d, t, i, j + m) == Decoder { state: State::DataCr, size: 0, line: 0 },
+        decreases m,
+    {
+        if m > 0 {
+            bulk(d, t, i, j, m - 1, s);
+        }
+    }
+
+    #[summary("Those m bytes stand in v")]
+    #[uses(in_data, with_left)]
+    proof fn bulk_holds(d: Decoder, t: &[u8], i: usize, j: usize, m: usize, s: u64, v: &[u8], at: usize)
+        requires i <= j, j + m <= t.len(), after(d, t, i, j) == with_left(s), 1 <= s, m <= s, holds(d, t, i, j, v, at), at + given(d, t, i, j) + m <= v.len(), is_copied(t, j, m, v, at + given(d, t, i, j)),
+        ensures holds(d, t, i, j + m, v, at),
+        decreases m,
+    {
+        few(d, t, i, j);
+        if m > 0 {
+            bulk_holds(d, t, i, j, m - 1, s, v, at);
+            bulk(d, t, i, j, m - 1, s);
+            assert(t[j + (m - 1)] == v[at + given(d, t, i, j) + (m - 1)]);
+        }
+    }
+
+    #[uses(in_data, with_left)]
+    proof fn bulk_within(t: &[u8], i: usize, j: usize, m: usize, s: u64)
+        requires i <= j, j + m <= t.len(), after(first(), t, i, j) == with_left(s), 1 <= s, m <= s, within(t, i, j, s),
+        ensures within(t, i, j + m, s),
+        decreases m,
+    {
+        if m > 0 {
+            bulk_within(t, i, j, m - 1, s);
+            bulk(first(), t, i, j, m, s);
+        }
+    }
+
+    #[summary("t is a whole body in chunks and nothing more, and its data is v")]
+    spec fn carries(t: &[u8], v: &[u8]) -> bool {
+        1 <= t.len() && after(first(), t, 0, t.len() - 1) != done() && after(first(), t, 0, t.len()) == done() && given(first(), t, 0, t.len()) == v.len() && holds(first(), t, 0, t.len(), v, 0)
+    }
+
+    #[summary("t[m..n] is whole chunks of at most `most` bytes, whose data is v[a..b]")]
+    spec fn chunks(t: &[u8], m: usize, n: usize, v: &[u8], a: usize, b: usize, most: u64) -> bool {
+        within(t, m, n, most) && after(first(), t, m, n) == first() && given(first(), t, m, n) == b - a && holds(first(), t, m, n, v, a)
+    }
+
+    #[summary("How many bytes of the body come next, one after the other")]
+    #[effects(pure)]
+    fn data_left(d: Decoder) -> (r: u64)
+        requires sound(d),
+        ensures in_data(d) ==> r == d.size && 1 <= r, !in_data(d) ==> r == 0,
+    {
+        match d.state {
+            State::SizeStart => 0,
+            State::Size => 0,
+            State::Blank => 0,
+            State::Extension => 0,
+            State::SizeLf => 0,
+            State::Data => d.size,
+            State::DataCr => 0,
+            State::DataLf => 0,
+            State::EndCr => 0,
+            State::EndLf => 0,
+            State::Done => 0,
+            State::Failed => 0,
+        }
+    }
+
+    #[summary("Reads a whole body in chunks from t, and gives its data and where it ends, or nothing when t is no such body or does not reach to its end")]
+    #[effects(alloc)]
+    #[uses(done, failed, is_whole, over, sound)]
+    fn decode(t: &[u8]) -> (r: Option<Body>)
+        ensures is_body(r, t),
+    {
+        let mut d: Decoder = start();
+        let mut out: Vec<u8> = Vec::new();
+        let n: usize = feed(&mut d, t, &mut out);
+        proof {
+            if d.state == State::Failed {
+                stays(first(), t, 0, n, t.len(), d);
+            }
+        }
+        match d.state {
+            State::SizeStart => None,
+            State::Size => None,
+            State::Blank => None,
+            State::Extension => None,
+            State::SizeLf => None,
+            State::Data => None,
+            State::DataCr => None,
+            State::DataLf => None,
+            State::EndCr => None,
+            State::EndLf => None,
+            State::Done => Some(Body { data: out, end: n }),
+            State::Failed => None,
+        }
+    }
+
+    #[summary("The value of the hexadecimal digit b, and 16 for any other byte")]
+    spec fn digit(b: u8) -> u64 {
+        if 48 <= b && b <= 57 {
+            b - 48
+        } else if 97 <= b && b <= 102 {
+            b - 87
+        } else if 65 <= b && b <= 70 {
+            b - 55
+        } else {
+            16
+        }
+    }
+
+    #[summary("Behind the last chunk and the two bytes after it")]
+    spec fn done() -> Decoder {
+        Decoder { state: State::Done, size: 0, line: 0 }
+    }
+
+    #[summary("The body v in chunks of at most size bytes")]
+    #[effects(alloc)]
+    #[uses(done, first)]
+    fn encode(v: &[u8], size: usize) -> (t: Vec<u8>)
+        ensures carries(t.as_slice(), v), within(t.as_slice(), 0, t.len(), limit(size)),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        write(&mut out, v, size);
+        seal(&mut out, v, if size == 0 { 1 } else if size > 4294967295 { 4294967295 } else { size as u64 });
+        out
+    }
+
+    #[summary("t[m..n] ends a body: the last chunk, without data, and the two bytes after it")]
+    spec fn ending(t: &[u8], m: usize, n: usize) -> bool {
+        after(first(), t, m, n) == done() && given(first(), t, m, n) == 0 && m < n && after(first(), t, m, n - 1) != done() && within(t, m, n, 0)
+    }
+
+    spec fn failed() -> Decoder {
+        Decoder { state: State::Failed, size: 0, line: 0 }
+    }
+
+    #[effects(pure)]
+    fn failure() -> (d: Decoder)
+        ensures d == failed(),
+    {
+        Decoder { state: State::Failed, size: 0, line: 0 }
+    }
+
+    #[summary("Reads t from the decoder on: the body in it goes to the end of out. Gives how much of t was read: all of it, or up to where the body or the reading ends. The next piece of the text is read with the same decoder")]
+    #[effects(alloc)]
+    fn feed(d: &mut Decoder, t: &[u8], out: &mut Vec<u8>) -> (r: usize)
+        requires sound(*d),
+        ensures sound(*d), r <= t.len(), *d == after(*old(d), t, 0, r), r < t.len() ==> over(*d), r > 0 ==> !over(after(*old(d), t, 0, r - 1)), old(out).len() <= out.len(), agree(old(out).as_slice(), out.as_slice(), old(out).len()), out.len() == old(out).len() + given(*old(d), t, 0, r), holds(*old(d), t, 0, r, out.as_slice(), old(out).len()),
+    {
+        let d0: Decoder = *d;
+        let at: usize = out.len();
+        let mut c: Decoder = d0;
+        let mut j: usize = 0;
+        while j < t.len() && !is_over(c)
+            invariant d0 == *old(d), at == old(out).len(), at <= out.len(), j <= t.len(), sound(c), c == after(d0, t, 0, j), j > 0 ==> !over(after(d0, t, 0, j - 1)), agree(old(out).as_slice(), out.as_slice(), old(out).len()), out.len() == old(out).len() + given(d0, t, 0, j), holds(d0, t, 0, j, out.as_slice(), old(out).len()),
+            decreases t.len() - j,
+        {
+            let m: u64 = data_left(c);
+            if m == 0 {
+                c = advance(c, t[j]);
+                j = j + 1;
+            } else {
+                let k: usize = if m < (t.len() - j) as u64 {
+                    m as usize
+                } else {
+                    t.len() - j
+                };
+                c = take(d0, t, j, k, m, out, at);
+                j = j + k;
+            }
+        }
+        *d = c;
+        j
+    }
+
+    #[summary("The body is no longer than the text")]
+    proof fn few(d: Decoder, t: &[u8], i: usize, n: usize)
+        requires i <= n, n <= t.len(),
+        ensures 0 <= given(d, t, i, n), given(d, t, i, n) <= n - i,
+        decreases n - i,
+    {
+        if n > i {
+            few(d, t, i, n - 1);
+        }
+    }
+
+    #[summary("Ends a body")]
+    #[effects(alloc)]
+    #[uses(after, after_size, digit, done, first, given, in_data, longer, sized, step, within)]
+    fn finish(out: &mut Vec<u8>) -> ()
+        ensures out.len() == old(out).len() + 5, alike(old(out).as_slice(), out.as_slice(), 0, old(out).len()), ending(out.as_slice(), old(out).len(), out.len()),
+    {
+        let i: usize = out.len();
+        out.extend_from_slice(b"0\r\n\r\n");
+        proof {
+            assert(after(first(), out.as_slice(), i, i) == first());
+            assert(after(first(), out.as_slice(), i, i + 1) == sized(0, 1));
+            assert(after(first(), out.as_slice(), i, i + 2) == Decoder { state: State::SizeLf, size: 0, line: 2 });
+            assert(after(first(), out.as_slice(), i, i + 3) == Decoder { state: State::EndCr, size: 0, line: 0 });
+            assert(after(first(), out.as_slice(), i, i + 4) == Decoder { state: State::EndLf, size: 0, line: 0 });
+        }
+    }
+
+    #[summary("Where a decoder begins, and where it stands again after each chunk")]
+    spec fn first() -> Decoder {
+        Decoder { state: State::SizeStart, size: 0, line: 0 }
+    }
+
+    #[summary("t[m..n] is whole chunks whose data is v[a..b], and more chunks with v[b..c] follow: together they are chunks with v[a..c]")]
+    #[uses(first)]
+    proof fn follow(t: &[u8], u: &[u8], m: usize, n: usize, v: &[u8], a: usize, b: usize, c: usize, most: u64)
+        requires m <= n, n <= u.len(), a <= b, b <= c, c <= v.len(), alike(t, u, 0, n), chunks(t, m, n, v, a, b, most), chunks(u, n, u.len(), v, b, c, most),
+        ensures chunks(u, m, u.len(), v, a, c, most),
+    {
+        grown(first(), t, u, m, n, v, a);
+        joined(first(), u, m, n, u.len(), first(), v, a);
+        within_grown(t, u, m, n, most);
+        within_joined(u, m, n, u.len(), most);
+    }
+
+    #[summary("What follows the size of a chunk")]
+    #[effects(alloc)]
+    #[uses(framed, is_copied)]
+    fn frame(out: &mut Vec<u8>, i: usize, e: usize, v: &[u8], a: usize, n: usize, k: u64, most: u64) -> ()
+        requires i <= e, e == out.len(), 1 <= n, n <= most, 1 <= k, k <= 8, a + n <= v.len(), is_size(out.as_slice(), i, e, n as u64, k),
+        ensures e <= out.len(), alike(old(out).as_slice(), out.as_slice(), 0, e), chunks(out.as_slice(), i, out.len(), v, a, a + n, most),
+    {
+        out.push(13);
+        out.push(10);
+        out.extend_from_slice(&v[a..a + n]);
+        out.push(13);
+        out.push(10);
+        proof {
+            grown(first(), old(out).as_slice(), out.as_slice(), i, e, v, a);
+            framed_chunk(out.as_slice(), i, e, v, a, n, k);
+            looser(out.as_slice(), i, out.len(), n as u64, most);
+        }
+    }
+
+    #[summary("After a size n of k digits come the ends of its line, then n bytes of v from a on, and the two bytes after them")]
+    spec fn framed(t: &[u8], i: usize, e: usize, v: &[u8], a: usize, n: usize) -> bool {
+        e + n + 4 == t.len() && t[e] == 13 && t[e + 1] == 10 && is_copied(v, a, n, t, e + 2) && t[e + 2 + n] == 13 && t[e + 3 + n] == 10
+    }
+
+    #[summary("That is a chunk")]
+    #[uses(after_size, digit, first, in_data, sized, step, with_left)]
+    proof fn framed_chunk(t: &[u8], i: usize, e: usize, v: &[u8], a: usize, n: usize, k: u64)
+        requires i <= e, e <= t.len(), 1 <= n, 1 <= k, k <= 8, a + n <= v.len(), is_size(t, i, e, n, k), framed(t, i, e, v, a, n),
+        ensures chunks(t, i, t.len(), v, a, a + n, n),
+    {
+        assert(after(first(), t, i, e + 1) == Decoder { state: State::SizeLf, size: n, line: k + 1 });
+        assert(after(first(), t, i, e + 2) == with_left(n));
+        quiet(t, i, e, n);
+        silent(first(), t, i, e + 2, v, a);
+        assert(is_copied(t, e + 2, n, v, a));
+        bulk_holds(first(), t, i, e + 2, n, n, v, a);
+        bulk(first(), t, i, e + 2, n, n);
+        bulk_within(t, i, e + 2, n, n);
+        assert(after(first(), t, i, e + 3 + n) == Decoder { state: State::DataLf, size: 0, line: 0 });
+    }
+
+    #[summary("How many bytes of t[i..n] are of the body, read from d on")]
+    spec fn given(d: Decoder, t: &[u8], i: usize, n: usize) -> usize
+        decreases n - i,
+    {
+        if n <= i {
+            0
+        } else if in_data(after(d, t, i, n - 1)) {
+            given(d, t, i, n - 1) + 1
+        } else {
+            given(d, t, i, n - 1)
+        }
+    }
+
+    #[summary("What is read from t[i..n] is read from u as well when the bytes there are the same")]
+    proof fn grown(d: Decoder, t: &[u8], u: &[u8], i: usize, n: usize, v: &[u8], at: usize)
+        requires i <= n, alike(t, u, i, n),
+        ensures after(d, u, i, n) == after(d, t, i, n), given(d, u, i, n) == given(d, t, i, n), holds(d, t, i, n, v, at) ==> holds(d, u, i, n, v, at),
+        decreases n - i,
+    {
+        if n > i {
+            grown(d, t, u, i, n - 1, v, at);
+        }
+    }
+
+    #[effects(pure)]
+    fn hex(n: u64) -> (b: u8)
+        requires n < 16,
+        ensures digit(b) == n, b != 13,
+    {
+        if n < 10 {
+            48 + n as u8
+        } else {
+            87 + n as u8
+        }
+    }
+
+    #[summary("The bytes of the body in t[i..n], read from d on, are those of v from at on")]
+    spec fn holds(d: Decoder, t: &[u8], i: usize, n: usize, v: &[u8], at: usize) -> bool
+        decreases n - i,
+    {
+        n <= i || holds(d, t, i, n - 1, v, at) && (in_data(after(d, t, i, n - 1)) ==> at + given(d, t, i, n - 1) < v.len() && v[at + given(d, t, i, n - 1)] == t[n - 1])
+    }
+
+    #[summary("The next byte is one of the body")]
+    spec fn in_data(d: Decoder) -> bool {
+        match d.state {
+            State::SizeStart => false,
+            State::Size => false,
+            State::Blank => false,
+            State::Extension => false,
+            State::SizeLf => false,
+            State::Data => true,
+            State::DataCr => false,
+            State::DataLf => false,
+            State::EndCr => false,
+            State::EndLf => false,
+            State::Done => false,
+            State::Failed => false,
+        }
+    }
+
+    #[summary("r is what t[0..] says: the first place at which reading is done, and the data up to there; nothing when reading does not come to the end of a body")]
+    spec fn is_body(r: Option<Body>, t: &[u8]) -> bool {
+        match r {
+            None => after(first(), t, 0, t.len()) != done(),
+            Some(b) => is_whole(&b, t),
+        }
+    }
+
+    #[summary("t[j..j + m] stands in v from at on")]
+    spec fn is_copied(t: &[u8], j: usize, m: usize, v: &[u8], at: usize) -> bool {
+        at + m <= v.len() && (forall|k: usize| k < m ==> t[j + k] == #[trigger] v[at + k])
+    }
+
+    #[summary("Whether nothing more is read: the body is whole, or the text is none")]
+    #[effects(pure)]
+    fn is_over(d: Decoder) -> (r: bool)
+        ensures r == over(d),
+    {
+        match d.state {
+            State::SizeStart => false,
+            State::Size => false,
+            State::Blank => false,
+            State::Extension => false,
+            State::SizeLf => false,
+            State::Data => false,
+            State::DataCr => false,
+            State::DataLf => false,
+            State::EndCr => false,
+            State::EndLf => false,
+            State::Done => true,
+            State::Failed => true,
+        }
+    }
+
+    #[summary("`decode` gives a body for what `encode` wrote")]
+    #[uses(carries, is_body)]
+    proof fn is_read(t: &[u8], v: &[u8], r: Option<Body>)
+        requires carries(t, v), is_body(r, t),
+        ensures r != None,
+    {}
+
+    #[summary("t[i..e] is a size of k digits for the decoder that begins at i")]
+    spec fn is_size(t: &[u8], i: usize, e: usize, n: u64, k: u64) -> bool {
+        after(first(), t, i, e) == sized(n, k) && given(first(), t, i, e) == 0
+    }
+
+    #[summary("b.end is the first place at which a body is whole, and b.data its data")]
+    spec fn is_whole(b: &Body, t: &[u8]) -> bool {
+        0 <= b.end && b.end <= t.len() && after(first(), t, 0, b.end) == done() && (b.end > 0 ==> after(first(), t, 0, b.end - 1) != done()) && b.data.len() == given(first(), t, 0, b.end) && holds(first(), t, 0, b.end, b.data.as_slice(), 0)
+    }
+
+    #[summary("Whether the body is whole")]
+    #[effects(pure)]
+    fn is_whole_body(d: Decoder) -> (r: bool)
+        requires sound(d),
+        ensures r == (d == done()),
+    {
+        match d.state {
+            State::SizeStart => false,
+            State::Size => false,
+            State::Blank => false,
+            State::Extension => false,
+            State::SizeLf => false,
+            State::Data => false,
+            State::DataCr => false,
+            State::DataLf => false,
+            State::EndCr => false,
+            State::EndLf => false,
+            State::Done => true,
+            State::Failed => false,
+        }
+    }
+
+    #[summary("Reading t[i..n] is reading t[i..m] and then the rest: **where a text is cut does not matter**")]
+    proof fn joined(d: Decoder, t: &[u8], i: usize, m: usize, n: usize, c: Decoder, v: &[u8], at: usize)
+        requires i <= m, m <= n, n <= t.len(), at <= v.len(), c == after(d, t, i, m),
+        ensures after(d, t, i, n) == after(c, t, m, n), given(d, t, i, n) == given(d, t, i, m) + given(c, t, m, n), holds(d, t, i, m, v, at) && holds(c, t, m, n, v, at + given(d, t, i, m)) ==> holds(d, t, i, n, v, at),
+        decreases n - m,
+    {
+        few(d, t, i, m);
+        if n > m {
+            few(c, t, m, n - 1);
+            joined(d, t, i, m, n - 1, c, v, at);
+        }
+    }
+
+    #[summary("The size of chunks that is meant by size: at least 1, at most 4294967295")]
+    spec fn limit(size: usize) -> u64 {
+        if size == 0 {
+            1
+        } else if size > 4294967295 {
+            4294967295
+        } else {
+            size
+        }
+    }
+
+    #[summary("A digit more: the size is 16 times what it was and the digit, when that is not over 18446744073709551615")]
+    spec fn longer(size: u64, line: u64, b: u8) -> Decoder {
+        if 16 * size + digit(b) <= 18446744073709551615 {
+            Decoder { state: State::Size, size: 16 * size + digit(b), line: line }
+        } else {
+            failed()
+        }
+    }
+
+    proof fn looser(t: &[u8], i: usize, n: usize, a: u64, b: u64)
+        requires a <= b, within(t, i, n, a), n <= t.len(),
+        ensures within(t, i, n, b),
+        decreases n - i,
+    {
+        if n > i {
+            looser(t, i, n - 1, a, b);
+        }
+    }
+
+    #[summary("What stands in u stands in v, when the two are the same as far as it goes")]
+    proof fn moved(d: Decoder, t: &[u8], i: usize, n: usize, u: &[u8], v: &[u8], at: usize)
+        requires i <= n, n <= t.len(), holds(d, t, i, n, u, at), agree(u, v, at + given(d, t, i, n)),
+        ensures holds(d, t, i, n, v, at),
+        decreases n - i,
+    {
+        if n > i {
+            few(d, t, i, n);
+            few(d, t, i, n - 1);
+            moved(d, t, i, n - 1, u, v, at);
+        }
+    }
+
+    #[summary("No text is no chunks")]
+    proof fn none(t: &[u8], m: usize, v: &[u8], most: u64)
+        requires m <= t.len(),
+        ensures chunks(t, m, m, v, 0, 0, most),
+    {
+        assert(after(first(), t, m, m) == first());
+        assert(given(first(), t, m, m) == 0);
+        assert(within(t, m, m, most));
+        silent(first(), t, m, m, v, 0);
+    }
+
+    #[summary("Two texts that hold the data of t[..n] are the same as far as it goes")]
+    proof fn one_data(t: &[u8], n: usize, v: &[u8], w: &[u8])
+        requires n <= t.len(), holds(first(), t, 0, n, v, 0), holds(first(), t, 0, n, w, 0),
+        ensures agree(v, w, given(first(), t, 0, n)),
+        decreases n,
+    {
+        few(first(), t, 0, n);
+        if n > 0 {
+            few(first(), t, 0, n - 1);
+            one_data(t, n - 1, v, w);
+        }
+    }
+
+    #[summary("Nothing more is read: the body is whole, or the text is none")]
+    spec fn over(d: Decoder) -> bool {
+        match d.state {
+            State::SizeStart => false,
+            State::Size => false,
+            State::Blank => false,
+            State::Extension => false,
+            State::SizeLf => false,
+            State::Data => false,
+            State::DataCr => false,
+            State::DataLf => false,
+            State::EndCr => false,
+            State::EndLf => false,
+            State::Done => true,
+            State::Failed => true,
+        }
+    }
+
+    #[summary("A piece u of a text t, from i on, reads as t[i..i + n] does. **With `joined` this says that the pieces of a text, read one after the other, give what the whole text gives, wherever it is cut**")]
+    proof fn piece(d: Decoder, t: &[u8], i: usize, u: &[u8], n: usize, v: &[u8], at: usize)
+        requires i + n <= t.len(), n <= u.len(), is_copied(u, 0, n, t, i),
+        ensures after(d, t, i, i + n) == after(d, u, 0, n), given(d, t, i, i + n) == given(d, u, 0, n), holds(d, u, 0, n, v, at) ==> holds(d, t, i, i + n, v, at),
+        decreases n,
+    {
+        if n > 0 {
+            piece(d, t, i, u, n - 1, v, at);
+            assert(u[0 + (n - 1)] == t[i + (n - 1)]);
+        }
+    }
+
+    #[summary("Before the first byte of data no chunk has begun")]
+    proof fn quiet(t: &[u8], i: usize, n: usize, most: u64)
+        requires i <= n, n <= t.len(), given(first(), t, i, n) == 0, !in_data(after(first(), t, i, n)),
+        ensures within(t, i, n, most),
+        decreases n - i,
+    {
+        if n > i {
+            few(first(), t, i, n - 1);
+            quiet(t, i, n - 1, most);
+        }
+    }
+
+    #[effects(pure)]
+    fn read_after(size: u64, line: u64, b: u8) -> (d: Decoder)
+        ensures d == after_size(size, line, b),
+    {
+        if b == 32 || b == 9 {
+            Decoder { state: State::Blank, size: size, line: line }
+        } else if b == 59 {
+            Decoder { state: State::Extension, size: size, line: line }
+        } else if b == 13 {
+            Decoder { state: State::SizeLf, size: size, line: line }
+        } else {
+            failure()
+        }
+    }
+
+    #[effects(pure)]
+    fn read_digit(size: u64, line: u64, b: u8) -> (d: Decoder)
+        requires digit(b) < 16,
+        ensures d == longer(size, line, b),
+    {
+        if size <= 1152921504606846975 {
+            Decoder { state: State::Size, size: 16 * size + value(b), line: line }
+        } else {
+            failure()
+        }
+    }
+
+    #[summary("a and b are the same bytes")]
+    spec fn same(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && (forall|k: usize| k < a.len() ==> #[trigger] a[k] == b[k])
+    }
+
+    #[effects(alloc)]
+    fn seal(out: &mut Vec<u8>, v: &[u8], most: u64) -> ()
+        requires chunks(out.as_slice(), 0, out.len(), v, 0, v.len(), most),
+        ensures carries(out.as_slice(), v), within(out.as_slice(), 0, out.len(), most),
+    {
+        finish(out);
+        proof {
+            grown(first(), old(out).as_slice(), out.as_slice(), 0, old(out).len(), v, 0);
+            silent(first(), out.as_slice(), old(out).len(), out.len(), v, v.len());
+            joined(first(), out.as_slice(), 0, old(out).len(), out.len(), first(), v, 0);
+            joined(first(), out.as_slice(), 0, old(out).len(), out.len() - 1, first(), v, 0);
+            within_grown(old(out).as_slice(), out.as_slice(), 0, old(out).len(), most);
+            looser(out.as_slice(), old(out).len(), out.len(), 0, most);
+            within_joined(out.as_slice(), 0, old(out).len(), out.len(), most);
+        }
+    }
+
+    #[summary("Where no byte of the body is, any v has them")]
+    proof fn silent(d: Decoder, t: &[u8], i: usize, n: usize, v: &[u8], at: usize)
+        requires i <= n, n <= t.len(), given(d, t, i, n) == 0,
+        ensures holds(d, t, i, n, v, at),
+        decreases n - i,
+    {
+        if n > i {
+            few(d, t, i, n - 1);
+            silent(d, t, i, n - 1, v, at);
+        }
+    }
+
+    #[summary("The decoder is among the digits of a size, n so far, k of them")]
+    spec fn sized(n: u64, k: u64) -> Decoder {
+        Decoder { state: State::Size, size: n, line: k }
+    }
+
+    #[summary("A decoder as reading makes them: in the data some of it is left, and the counts are the ones of its state")]
+    spec fn sound(d: Decoder) -> bool {
+        0 <= d.size && d.size <= 18446744073709551615 && 0 <= d.line && (match d.state { State::SizeStart => d.size == 0 && d.line == 0, State::Size => true, State::Blank => true, State::Extension => true, State::SizeLf => true, State::Data => 1 <= d.size && d.line == 0, State::DataCr => d.size == 0 && d.line == 0, State::DataLf => d.size == 0 && d.line == 0, State::EndCr => d.size == 0 && d.line == 0, State::EndLf => d.size == 0 && d.line == 0, State::Done => d.size == 0 && d.line == 0, State::Failed => d.size == 0 && d.line == 0, })
+    }
+
+    #[summary("A decoder at the beginning of a body")]
+    #[effects(pure)]
+    fn start() -> (d: Decoder)
+        ensures d == first(), sound(d),
+    {
+        Decoder { state: State::SizeStart, size: 0, line: 0 }
+    }
+
+    #[summary("Where reading is over it stays so")]
+    #[uses(done, failed, in_data, over, step)]
+    proof fn stays(d: Decoder, t: &[u8], i: usize, m: usize, n: usize, c: Decoder)
+        requires i <= m, m <= n, n <= t.len(), c == after(d, t, i, m), c == done() || c == failed(),
+        ensures after(d, t, i, n) == c, given(d, t, i, n) == given(d, t, i, m),
+        decreases n - m,
+    {
+        if n > m {
+            stays(d, t, i, m, n - 1, c);
+        }
+    }
+
+    #[summary("Where the decoder d stands after the byte b. The line of a size has at most 4096 bytes, its end not counted, a size has at least one digit, and the extensions hold no control character but the tab")]
+    spec fn step(d: Decoder, b: u8) -> Decoder {
+        match d.state {
+            State::SizeStart => if d.line >= 4096 || digit(b) == 16 { failed() } else { longer(d.size, d.line + 1, b) },
+            State::Size => if d.line >= 4096 { failed() } else if digit(b) < 16 { longer(d.size, d.line + 1, b) } else { after_size(d.size, d.line + 1, b) },
+            State::Blank => if d.line >= 4096 { failed() } else { after_size(d.size, d.line + 1, b) },
+            State::Extension => if d.line >= 4096 { failed() } else if b == 13 { Decoder { state: State::SizeLf, size: d.size, line: d.line + 1 } } else if b == 9 || 32 <= b && b != 127 { Decoder { state: State::Extension, size: d.size, line: d.line + 1 } } else { failed() },
+            State::SizeLf => if b != 10 { failed() } else if d.size == 0 { Decoder { state: State::EndCr, size: 0, line: 0 } } else { Decoder { state: State::Data, size: d.size, line: 0 } },
+            State::Data => if d.size <= 1 { Decoder { state: State::DataCr, size: 0, line: 0 } } else { Decoder { state: State::Data, size: d.size - 1, line: 0 } },
+            State::DataCr => if b == 13 { Decoder { state: State::DataLf, size: 0, line: 0 } } else { failed() },
+            State::DataLf => if b == 10 { first() } else { failed() },
+            State::EndCr => if b == 13 { Decoder { state: State::EndLf, size: 0, line: 0 } } else { failed() },
+            State::EndLf => if b == 10 { done() } else { failed() },
+            State::Done => done(),
+            State::Failed => failed(),
+        }
+    }
+
+    #[summary("The next k bytes of t are of the body: they go to the end of out")]
+    #[effects(alloc)]
+    fn take(d: Decoder, t: &[u8], j: usize, k: usize, size: u64, out: &mut Vec<u8>, at: usize) -> (c: Decoder)
+        requires j + k <= t.len(), 1 <= k, after(d, t, 0, j) == with_left(size), k <= size, out.len() == at + given(d, t, 0, j), holds(d, t, 0, j, out.as_slice(), at),
+        ensures c == after(d, t, 0, j + k), sound(c), !over(after(d, t, 0, j + k - 1)), agree(old(out).as_slice(), out.as_slice(), old(out).len()), out.len() == at + given(d, t, 0, j + k), holds(d, t, 0, j + k, out.as_slice(), at),
+    {
+        out.extend_from_slice(&t[j..j + k]);
+        let left: u64 = size - k as u64;
+        proof {
+            few(d, t, 0, j);
+            moved(d, t, 0, j, old(out).as_slice(), out.as_slice(), at);
+            bulk_holds(d, t, 0, j, k, size, out.as_slice(), at);
+            bulk(d, t, 0, j, k, size);
+            bulk(d, t, 0, j, k - 1, size);
+        }
+        if left == 0 {
+            Decoder { state: State::DataCr, size: 0, line: 0 }
+        } else {
+            Decoder { state: State::Data, size: left, line: 0 }
+        }
+    }
+
+    #[summary("**The body that `encode` wrote is read by `decode` as what it was made of, up to its end** (and `decode` does give one: `carries` says that reading comes to the end)")]
+    #[uses(agree, carries, done, is_whole, same)]
+    proof fn trip(t: &[u8], v: &[u8], b: &Body)
+        requires carries(t, v), is_whole(b, t),
+        ensures b.end == t.len(), same(b.data.as_slice(), v),
+    {
+        if b.end < t.len() {
+            stays(first(), t, 0, b.end, t.len() - 1, done());
+        }
+        one_data(t, t.len(), b.data.as_slice(), v);
+    }
+
+    #[effects(pure)]
+    fn value(b: u8) -> (r: u64)
+        ensures r == digit(b), r <= 16,
+    {
+        if 48 <= b && b <= 57 {
+            (b - 48) as u64
+        } else if 97 <= b && b <= 102 {
+            (b - 87) as u64
+        } else if 65 <= b && b <= 70 {
+            (b - 55) as u64
+        } else {
+            16
+        }
+    }
+
+    #[summary("In the data, with n bytes of it left")]
+    spec fn with_left(n: u64) -> Decoder {
+        Decoder { state: State::Data, size: n, line: 0 }
+    }
+
+    #[summary("No chunk that begins in t[i..n] has more than `most` bytes: wherever the decoder stands in data, no more of it is left")]
+    spec fn within(t: &[u8], i: usize, n: usize, most: u64) -> bool
+        decreases n - i,
+    {
+        n <= i || within(t, i, n - 1, most) && (in_data(after(first(), t, i, n)) ==> after(first(), t, i, n).size <= most)
+    }
+
+    proof fn within_grown(t: &[u8], u: &[u8], i: usize, n: usize, most: u64)
+        requires i <= n, alike(t, u, i, n), within(t, i, n, most),
+        ensures within(u, i, n, most),
+        decreases n - i,
+    {
+        if n > i {
+            within_grown(t, u, i, n - 1, most);
+            grown(first(), t, u, i, n, t, 0);
+        }
+    }
+
+    proof fn within_joined(t: &[u8], i: usize, m: usize, n: usize, most: u64)
+        requires i <= m, m <= n, n <= t.len(), after(first(), t, i, m) == first(), within(t, i, m, most), within(t, m, n, most),
+        ensures within(t, i, n, most),
+        decreases n - m,
+    {
+        if n > m {
+            within_joined(t, i, m, n - 1, most);
+            joined(first(), t, i, m, n, first(), t, 0);
+        }
+    }
+
+    #[summary("Writes v in chunks of at most size bytes, and nothing when v is empty. A size of 0 is taken as 1, and one over 4294967295 as that. A part of a body: more may follow, and `finish` ends it")]
+    #[effects(alloc)]
+    fn write(out: &mut Vec<u8>, v: &[u8], size: usize) -> ()
+        ensures old(out).len() <= out.len(), alike(old(out).as_slice(), out.as_slice(), 0, old(out).len()), chunks(out.as_slice(), old(out).len(), out.len(), v, 0, v.len(), limit(size)),
+    {
+        let i: usize = out.len();
+        let most: usize = if size == 0 {
+            1
+        } else if size > 4294967295 {
+            4294967295
+        } else {
+            size
+        };
+        let mut a: usize = 0;
+        proof {
+            none(out.as_slice(), i, v, most as u64);
+        }
+        while a < v.len()
+            invariant a <= v.len(), i == old(out).len(), i <= out.len(), most == limit(size), 1 <= most, most <= 4294967295, alike(old(out).as_slice(), out.as_slice(), 0, i), chunks(out.as_slice(), i, out.len(), v, 0, a, limit(size)),
+            decreases v.len() - a,
+        {
+            let n: usize = if v.len() - a < most {
+                v.len() - a
+            } else {
+                most
+            };
+            add_chunk(out, i, v, a, n, most as u64);
+            a = a + n;
+        }
+    }
+
+    #[summary("Writes the bytes v as one chunk")]
+    #[effects(alloc)]
+    fn write_chunk(out: &mut Vec<u8>, v: &[u8], a: usize, n: usize, most: u64) -> ()
+        requires 1 <= n, n <= most, n < 4294967296, a + n <= v.len(),
+        ensures old(out).len() <= out.len(), alike(old(out).as_slice(), out.as_slice(), 0, old(out).len()), chunks(out.as_slice(), old(out).len(), out.len(), v, a, a + n, most),
+    {
+        let i: usize = out.len();
+        let k: u64 = write_size(out, n as u64, 8);
+        let e: usize = out.len();
+        frame(out, i, e, v, a, n, k, most);
+    }
+
+    #[summary("Writes n in hexadecimal digits")]
+    #[effects(alloc)]
+    #[uses(first, in_data, longer, sized, step)]
+    fn write_size(out: &mut Vec<u8>, n: u64, room: u64) -> (k: u64)
+        requires below(n, room), 1 <= room, room <= 8,
+        ensures 1 <= k, k <= room, out.len() == old(out).len() + k, alike(old(out).as_slice(), out.as_slice(), 0, old(out).len()), is_size(out.as_slice(), old(out).len(), out.len(), n, k),
+        decreases room,
+    {
+        let i: usize = out.len();
+        if n < 16 {
+            out.push(hex(n));
+            assert(after(first(), out.as_slice(), i, i) == first());
+            return 1;
+        }
+        let w: u64 = write_size(out, n / 16, room - 1);
+        let e: usize = out.len();
+        proof {
+            few(first(), out.as_slice(), i, e);
+        }
+        let b: u8 = hex(n % 16);
+        add_digit(out, i, n / 16, w, b);
+        w + 1
+    }
+}

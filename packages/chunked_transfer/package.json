@@ -1,0 +1,18 @@
+{
+  "name": "chunked_transfer",
+  "version": "0.1.0",
+  "summary": "The chunked transfer coding of HTTP/1.1 (RFC 9112): reading a body that comes in pieces, wherever they are cut, and writing one proved to be read back",
+  "licence": "MIT",
+  "units": ["chunked_transfer"],
+  "deps": { "std": [], "packages": {} },
+  "origin": {
+    "crate": "chunked_transfer",
+    "version": "1.6.0",
+    "repository": "https://tangled.org/rwell.org/rust-chunked-transfer",
+    "commit": "8f141a44fc05ee7bc9ca96f97f4e56c7b2d43764",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

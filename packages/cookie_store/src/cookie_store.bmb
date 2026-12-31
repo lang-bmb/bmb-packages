@@ -1,0 +1,1217 @@
+#[summary("The cookies that a client of HTTP keeps (RFC 6265, section 5): which of them it takes from an answer and which it sends with a request")]
+mod cookie_store {
+    #[summary("What `put` did: the cookie is new, stands in the place of the one that was there, took that one away because it is void itself, is void and was not there, or is not taken because the one there is for HTTP alone")]
+    enum Change { Added, Replaced(usize), Removed(usize), Nothing, Barred(usize) }
+
+    #[summary("A cookie that is kept. `ends` is the moment from which on it is void, and nothing when it ends with the session")]
+    struct Kept { name: Vec<u8>, value: Vec<u8>, domain: Vec<u8>, host_only: bool, path: Vec<u8>, ends: Option<i64>, secure: bool, http_only: bool }
+
+    #[summary("A request, or where an answer came from: the host in small letters, the path, whether the way is safe (`https`) and whether it is HTTP at all")]
+    struct Place { host: Vec<u8>, path: Vec<u8>, safe: bool, http: bool }
+
+    #[summary("Where a cookie goes: the host that it came from alone, or a domain and what is below it")]
+    struct Reach { domain: Vec<u8>, host_only: bool }
+
+    #[summary("Why a cookie is not taken: a control character stands in its name or value or its name is empty, its Domain does not reach the host that it came from, or it is for HTTP alone and did not come by it")]
+    enum Refusal { Text, Domain, Http }
+
+    #[summary("Appends a cookie to the line of a request, after `; ` when it is not the first")]
+    #[effects(alloc)]
+    #[uses(cookie::grown, cookie::holds, cookie::more, spelled)]
+    fn add(out: &mut Vec<u8>, a: &[u8], b: &[u8]) -> ()
+        ensures old(out).len() == 0 ==> spelled(out.as_slice(), 0, 0, a, b), 0 < old(out).len() ==> cookie::more(old(out).as_slice(), out.as_slice()) && spelled(out.as_slice(), old(out).len() + 1, 1, a, b),
+    {
+        if out.len() > 0 {
+            out.push(59);
+            out.push(32);
+        }
+        out.extend_from_slice(a);
+        out.push(61);
+        out.extend_from_slice(b);
+    }
+
+    #[uses(begins, std::collections::inserted_at, std::collections::shifted)]
+    proof fn added_sendable(v: &[Kept], w: &[Kept], k: &Kept)
+        requires std::collections::inserted_at::<Kept>(v, w, w.len(), k), all_sendable(w, w.len()), sendable(k),
+        ensures all_sendable(v, v.len()),
+    {
+        begins_sendable(v, w, w.len(), w.len());
+        equal_sendable(&v[w.len()], k);
+    }
+
+    #[summary("The host is an address and no name: its last label is a number, or it stands in brackets")]
+    spec fn address(h: &[u8]) -> bool {
+        h.len() == 0 || h[0] == 91 || h[h.len() - 1] != 46 && numbered(h, h.len())
+    }
+
+    #[summary("What follows the line t would begin at: 0 when it is empty")]
+    spec fn after(t: &[u8]) -> usize {
+        if t.len() == 0 {
+            0
+        } else {
+            t.len() + 1
+        }
+    }
+
+    #[summary("r and the end of h from at on are the same from r[j] on")]
+    spec fn agree(h: &[u8], at: usize, r: &[u8], j: usize) -> bool {
+        h.len() - at == r.len() && (forall|k: usize| j <= k && k < r.len() ==> #[trigger] r[k] == h[at + k])
+    }
+
+    #[uses(lowered)]
+    proof fn agree_low(h: &[u8], at: usize, r: &[u8], d: &[u8], i: usize, j: usize)
+        requires lowered(r, d, i), i <= d.len(), at <= h.len(), j <= r.len(), at + j <= h.len(),
+        ensures agree(h, at, r, j) == tail_low(h, at + j, d, i + j),
+        decreases r.len() - j,
+    {
+        if j < r.len() {
+            assert(r[j] == small(d[i + j]));
+            if at + j < h.len() {
+                agree_low(h, at, r, d, i, j + 1);
+                agree_step(h, at, r, j);
+            }
+        }
+    }
+
+    #[uses(agree)]
+    proof fn agree_step(h: &[u8], at: usize, r: &[u8], j: usize)
+        requires j < r.len(), at <= h.len(), at + j < h.len(),
+        ensures agree(h, at, r, j) == (r[j] == h[at + j] && agree(h, at, r, j + 1)),
+    {}
+
+    #[summary("Each of the first n of v can be sent")]
+    spec fn all_sendable(v: &[Kept], n: usize) -> bool
+        decreases n,
+    {
+        n == 0 || sendable(&v[n - 1]) && all_sendable(v, n - 1)
+    }
+
+    #[summary("The first n of v and w are the same")]
+    spec fn begins(v: &[Kept], w: &[Kept], n: usize) -> bool {
+        n <= v.len() && n <= w.len() && (forall|j: usize| j < n ==> #[trigger] v[j] == w[j])
+    }
+
+    #[uses(begins)]
+    proof fn begins_sendable(v: &[Kept], w: &[Kept], n: usize, m: usize)
+        requires begins(v, w, n), all_sendable(w, w.len()), m <= n,
+        ensures all_sendable(v, m),
+        decreases m,
+    {
+        if m > 0 {
+            sendable_at(w, w.len(), m - 1);
+            equal_sendable(&v[m - 1], &w[m - 1]);
+            begins_sendable(v, w, n, m - 1);
+        }
+    }
+
+    #[summary("The host h is the name that stands in d from i on, or below it, whatever the case of the letters of d")]
+    spec fn below(h: &[u8], d: &[u8], i: usize) -> bool {
+        tail_low(h, 0, d, i) || d.len() - i < h.len() && !address(h) && h[h.len() - (d.len() - i) - 1] == 46 && tail_low(h, h.len() - (d.len() - i), d, i)
+    }
+
+    #[uses(cookie::grown)]
+    proof fn broken_grown(a: &[u8], b: &[u8], i: usize, n: usize)
+        requires cookie::grown(a, b), i <= n, n <= a.len(),
+        ensures cookie::broken(a, i, n) == cookie::broken(b, i, n),
+        decreases n - i,
+    {
+        if i < n {
+            broken_grown(a, b, i + 1, n);
+        }
+    }
+
+    #[summary("Read as the Cookie line of a request, t gives from i on the name and the value of each of v[m..n] that goes with q, in this order, and what follows would begin at e")]
+    spec fn chain(t: &[u8], i: usize, e: usize, v: &[Kept], m: usize, n: usize, q: &Place, now: i64) -> bool
+        decreases n - m,
+    {
+        if m >= n {
+            i == e
+        } else if goes(&v[m], q, now) {
+            link(t, i, v[m].name.as_slice(), v[m].value.as_slice()) && chain(t, cookie::ends(t, i) + 1, e, v, m + 1, n, q, now)
+        } else {
+            chain(t, i, e, v, m + 1, n, q, now)
+        }
+    }
+
+    #[uses(link)]
+    proof fn chain_forward(t: &[u8], i: usize, e: usize, v: &[Kept], m: usize, n: usize, q: &Place, now: i64)
+        requires chain(t, i, e, v, m, n, q, now), n <= v.len(),
+        ensures i <= e, i < e ==> e <= t.len() + 1,
+        decreases n - m,
+    {
+        if m < n {
+            if goes(&v[m], q, now) {
+                chain_forward(t, cookie::ends(t, i) + 1, e, v, m + 1, n, q, now);
+            } else {
+                chain_forward(t, i, e, v, m + 1, n, q, now);
+            }
+        }
+    }
+
+    #[summary("What the line gives stays when more is written after it")]
+    #[uses(link)]
+    proof fn chain_grown(a: &[u8], b: &[u8], i: usize, e: usize, v: &[Kept], m: usize, n: usize, q: &Place, now: i64)
+        requires cookie::more(a, b), chain(a, i, e, v, m, n, q, now), n <= v.len(),
+        ensures chain(b, i, e, v, m, n, q, now),
+        decreases n - m,
+    {
+        if m < n {
+            if goes(&v[m], q, now) {
+                link_grown(a, b, i, v[m].name.as_slice(), v[m].value.as_slice());
+                chain_grown(a, b, cookie::ends(a, i) + 1, e, v, m + 1, n, q, now);
+            } else {
+                chain_grown(a, b, i, e, v, m + 1, n, q, now);
+            }
+        }
+    }
+
+    #[summary("When none goes, any line gives none")]
+    #[uses(link)]
+    proof fn chain_none(a: &[u8], b: &[u8], i: usize, v: &[Kept], m: usize, n: usize, q: &Place, now: i64)
+        requires chain(a, i, i, v, m, n, q, now), n <= v.len(),
+        ensures chain(b, i, i, v, m, n, q, now),
+        decreases n - m,
+    {
+        if m < n {
+            if goes(&v[m], q, now) {
+                chain_forward(a, cookie::ends(a, i) + 1, i, v, m + 1, n, q, now);
+            } else {
+                chain_none(a, b, i, v, m + 1, n, q, now);
+            }
+        }
+    }
+
+    #[summary("One cookie more: v[n] goes and its piece begins at e, or it does not go")]
+    #[uses(link)]
+    proof fn chain_on(t: &[u8], i: usize, e: usize, v: &[Kept], m: usize, n: usize, q: &Place, now: i64)
+        requires chain(t, i, e, v, m, n, q, now), m <= n, n < v.len(), goes(&v[n], q, now) ==> link(t, e, v[n].name.as_slice(), v[n].value.as_slice()),
+        ensures chain(t, i, if goes(&v[n], q, now) { cookie::ends(t, e) + 1 } else { e }, v, m, n + 1, q, now),
+        decreases n - m,
+    {
+        if m < n {
+            if goes(&v[m], q, now) {
+                chain_on(t, cookie::ends(t, i) + 1, e, v, m + 1, n, q, now);
+            } else {
+                chain_on(t, i, e, v, m + 1, n, q, now);
+            }
+        }
+    }
+
+    #[summary("v is w after the cookie k came at now, by HTTP or not (RFC 6265, section 5.3, step 11)")]
+    spec fn changed(v: &[Kept], w: &[Kept], k: &Kept, http: bool, now: i64, r: Change) -> bool {
+        match r {
+            Change::Added => !void(k, now) && lacks(w, w.len(), k) && std::collections::inserted_at::<Kept>(v, w, w.len(), k),
+            Change::Replaced(p) => 0 <= p && p < w.len() && !void(k, now) && open_to(w, p, k, http) && std::collections::replaced::<Kept>(v, w, p, *k),
+            Change::Removed(p) => 0 <= p && p < w.len() && void(k, now) && open_to(w, p, k, http) && std::collections::removed_at::<Kept>(v, w, p),
+            Change::Nothing => void(k, now) && lacks(w, w.len(), k) && unchanged(v, w),
+            Change::Barred(p) => p < w.len() && same_key(&w[p], k) && w[p].http_only && !http && unchanged(v, w),
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(same)]
+    fn copy(t: &[u8]) -> (v: Vec<u8>)
+        ensures same(v.as_slice(), t),
+    {
+        let mut r: Vec<u8> = Vec::new();
+        r.extend_from_slice(t);
+        r
+    }
+
+    #[effects(alloc)]
+    #[uses(head_is, is_default_path)]
+    fn default_path(p: &[u8]) -> (d: Vec<u8>)
+        ensures is_default_path(d.as_slice(), p),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let n: usize = find_slash(p);
+        if p.len() == 0 || p[0] != 47 || n == 0 {
+            v.push(47);
+        } else {
+            v.extend_from_slice(&p[0..n]);
+        }
+        v
+    }
+
+    #[uses(cookie::disguised, cookie::equals_at, cookie::name_from, cookie::name_to, cookie::prefixed, cookie::starts)]
+    proof fn disguise_grown(a: &[u8], b: &[u8], i: usize, e: usize)
+        requires cookie::grown(a, b), i <= e, e <= a.len(), cookie::name_from(a, i, e) == cookie::name_from(b, i, e), cookie::name_to(a, i, e) == cookie::name_to(b, i, e), i <= cookie::name_from(a, i, e), cookie::name_from(a, i, e) <= cookie::name_to(a, i, e), cookie::name_to(a, i, e) <= e,
+        ensures cookie::disguised(a, i, e) == cookie::disguised(b, i, e),
+    {
+        let f: usize = cookie::name_from(a, i, e);
+        if f + 7 <= cookie::name_to(a, i, e) {
+            cookie::word_same(a, b, f, f + 7, b"__host-");
+            cookie::word_same(a, b, f, f + 7, b"__http-");
+        }
+        if f + 9 <= cookie::name_to(a, i, e) {
+            cookie::word_same(a, b, f, f + 9, b"__secure-");
+        }
+        broken_grown(a, b, i, f);
+    }
+
+    #[summary("The host h is d or a name below d (RFC 6265, section 5.1.3)")]
+    spec fn domain_fits(h: &[u8], d: &[u8]) -> bool {
+        tail_is(h, 0, d) || d.len() < h.len() && !address(h) && h[h.len() - d.len() - 1] == 46 && tail_is(h, h.len() - d.len(), d)
+    }
+
+    #[effects(pure)]
+    #[uses(is_end, later)]
+    fn end_of(age: Option<u64>, date: &Option<Vec<u8>>, now: i64) -> (e: Option<i64>)
+        requires 0 <= now,
+        ensures is_end(e, age, date, now),
+    {
+        match age {
+            None => match date { None => None, Some(t) => cookie_store_date::read(t.as_slice()), },
+            Some(a) => Some(if a > (9223372036854775807 - now) as u64 { 9223372036854775807 } else { now + a as i64 }),
+        }
+    }
+
+    #[uses(same, same_key)]
+    proof fn equal_key(a: &Kept, b: &Kept)
+        requires *a == *b,
+        ensures same_key(a, b),
+    {}
+
+    #[uses(same, sendable)]
+    proof fn equal_sendable(a: &Kept, b: &Kept)
+        requires *a == *b, sendable(b),
+        ensures sendable(a),
+    {
+        plain_same(a.name.as_slice(), a.value.as_slice(), b.name.as_slice(), b.value.as_slice());
+    }
+
+    #[effects(alloc)]
+    #[uses(after, plain_pair, sendable)]
+    fn extend(o: &mut Vec<u8>, v: &[Kept], m: usize, q: &Place, now: i64) -> ()
+        requires m < v.len(), sendable(&v[m]), chain(o.as_slice(), 0, after(o.as_slice()), v, 0, m, q, now),
+        ensures chain(o.as_slice(), 0, after(o.as_slice()), v, 0, m + 1, q, now),
+    {
+        if is_sent(&v[m], q, now) {
+            add(o, v[m].name.as_slice(), v[m].value.as_slice());
+            proof {
+                if old(o).len() == 0 {
+                    chain_none(old(o).as_slice(), o.as_slice(), 0, v, 0, m, q, now);
+                    spelled_links(o.as_slice(), 0, 0, v[m].name.as_slice(), v[m].value.as_slice());
+                    chain_on(o.as_slice(), 0, 0, v, 0, m, q, now);
+                } else {
+                    chain_grown(old(o).as_slice(), o.as_slice(), 0, old(o).len() + 1, v, 0, m, q, now);
+                    spelled_links(o.as_slice(), old(o).len() + 1, 1, v[m].name.as_slice(), v[m].value.as_slice());
+                    chain_on(o.as_slice(), 0, old(o).len() + 1, v, 0, m, q, now);
+                }
+            }
+        } else {
+            proof {
+                chain_on(o.as_slice(), 0, after(o.as_slice()), v, 0, m, q, now);
+            }
+        }
+    }
+
+    #[effects(pure)]
+    fn find(v: &[Kept], k: &Kept) -> (p: usize)
+        ensures p <= v.len(), lacks(v, p, k), p < v.len() ==> same_key(&v[p], k),
+    {
+        for j in 0..v.len()
+            invariant lacks(v, j, k),
+        {
+            if is_same_key(&v[j], k) {
+                return j;
+            }
+        }
+        v.len()
+    }
+
+    #[effects(pure)]
+    fn find_slash(p: &[u8]) -> (r: usize)
+        ensures r == last_slash(p, p.len()), r <= p.len(),
+    {
+        let mut n: usize = p.len();
+        while n > 0
+            invariant n <= p.len(), last_slash(p, p.len()) == last_slash(p, n),
+            decreases n,
+        {
+            if p[n - 1] == 47 {
+                return n - 1;
+            }
+            n = n - 1;
+        }
+        0
+    }
+
+    #[uses(below, domain_fits, lowered)]
+    proof fn fits_below(h: &[u8], r: &[u8], d: &[u8], i: usize)
+        requires lowered(r, d, i), i <= d.len(),
+        ensures domain_fits(h, r) == below(h, d, i),
+    {
+        tail_lowered(h, 0, r, d, i);
+        if r.len() < h.len() {
+            tail_lowered(h, h.len() - r.len(), r, d, i);
+        }
+    }
+
+    #[summary("Whether a cookie of the domain d goes to the host h; both in small letters")]
+    #[effects(pure)]
+    #[uses(domain_fits)]
+    fn fits_domain(h: &[u8], d: &[u8]) -> (r: bool)
+        ensures r == domain_fits(h, d),
+    {
+        is_tail(h, 0, d) || d.len() < h.len() && h[h.len() - d.len() - 1] == 46 && is_tail(h, h.len() - d.len(), d) && !is_address(h)
+    }
+
+    #[summary("Whether a cookie of the path p goes to a request for the path r")]
+    #[effects(pure)]
+    #[uses(path_fits)]
+    fn fits_path(r: &[u8], p: &[u8]) -> (b: bool)
+        ensures b == path_fits(r, p),
+    {
+        is_head(r, p) && (r.len() == p.len() || p.len() > 0 && p[p.len() - 1] == 47 || r[p.len()] == 47)
+    }
+
+    #[summary("The cookie goes with a request to q at the moment now (RFC 6265, section 5.4)")]
+    spec fn goes(k: &Kept, q: &Place, now: i64) -> bool {
+        (if k.host_only { tail_is(q.host.as_slice(), 0, k.domain.as_slice()) } else { domain_fits(q.host.as_slice(), k.domain.as_slice()) }) && path_fits(q.path.as_slice(), k.path.as_slice()) && (k.secure ==> q.safe) && (k.http_only ==> q.http) && !void(k, now)
+    }
+
+    #[summary("p begins r")]
+    spec fn head_is(r: &[u8], p: &[u8]) -> bool {
+        p.len() <= r.len() && (forall|k: usize| k < p.len() ==> #[trigger] p[k] == r[k])
+    }
+
+    #[uses(cookie::holds, cookie::is_part)]
+    proof fn holds_part(t: &[u8], i: usize, n: usize, a: &[u8])
+        requires cookie::holds(t, i, n, a), i <= n, n <= t.len(),
+        ensures cookie::is_part(a, t, i, n),
+    {}
+
+    #[effects(pure)]
+    fn is_address(h: &[u8]) -> (r: bool)
+        ensures r == address(h),
+    {
+        if h.len() == 0 || h[0] == 91 {
+            return true;
+        }
+        if h[h.len() - 1] == 46 {
+            return false;
+        }
+        let mut n: usize = h.len();
+        while n > 0
+            invariant n <= h.len(), numbered(h, h.len()) == numbered(h, n),
+            decreases n,
+        {
+            if h[n - 1] == 46 {
+                return true;
+            }
+            if h[n - 1] < 48 || h[n - 1] > 57 {
+                return false;
+            }
+            n = n - 1;
+        }
+        true
+    }
+
+    #[summary("d is the path of a cookie that says none, for a request for the path p: what stands before its last `/`, and `/` when that is nothing (RFC 6265, section 5.1.4)")]
+    spec fn is_default_path(d: &[u8], p: &[u8]) -> bool {
+        if p.len() == 0 || p[0] != 47 || last_slash(p, p.len()) == 0 {
+            d.len() == 1 && d[0] == 47
+        } else {
+            d.len() == last_slash(p, p.len()) && head_is(p, d)
+        }
+    }
+
+    #[summary("e is when a cookie with these attributes ends that comes at now: Max-Age counts before Expires, and an Expires that is no date does not count")]
+    spec fn is_end(e: Option<i64>, age: Option<u64>, date: &Option<Vec<u8>>, now: i64) -> bool {
+        match age {
+            None => match date { None => e == None, Some(t) => match e { None => !cookie_store_date::whole(cookie_store_date::scan(t.as_slice(), 0, cookie_store_date::nothing())), Some(m) => cookie_store_date::whole(cookie_store_date::scan(t.as_slice(), 0, cookie_store_date::nothing())) && m == cookie_store_date::moment(cookie_store_date::scan(t.as_slice(), 0, cookie_store_date::nothing())), }, },
+            Some(a) => e == Some(later(now, a)),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(head_is)]
+    fn is_head(r: &[u8], p: &[u8]) -> (b: bool)
+        ensures b == head_is(r, p),
+    {
+        if p.len() > r.len() {
+            return false;
+        }
+        for j in 0..p.len()
+            invariant p.len() <= r.len(), forall|k: usize| k < j ==> #[trigger] p[k] == r[k],
+        {
+            if p[j] != r[j] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("p is the path of a cookie with this Path from a request for the path r: the Path when it begins with `/`, and else the default one")]
+    spec fn is_path(p: &[u8], o: &Option<Vec<u8>>, r: &[u8]) -> bool {
+        match o {
+            None => is_default_path(p, r),
+            Some(w) => if 0 < w.len() && w[0] == 47 { same(p, w.as_slice()) } else { is_default_path(p, r) },
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(plain_pair)]
+    fn is_plain_pair(a: &[u8], b: &[u8]) -> (r: bool)
+        ensures r == plain_pair(a, b),
+    {
+        a.len() > 0 && cookie::is_clean(a) && cookie::is_without(a, 61) && cookie::is_clean(b)
+    }
+
+    #[effects(pure)]
+    #[uses(same, tail_is)]
+    fn is_same(a: &[u8], b: &[u8]) -> (r: bool)
+        ensures r == same(a, b),
+    {
+        is_tail(b, 0, a)
+    }
+
+    #[effects(pure)]
+    #[uses(same_key)]
+    fn is_same_key(a: &Kept, b: &Kept) -> (r: bool)
+        ensures r == same_key(a, b),
+    {
+        is_same(a.name.as_slice(), b.name.as_slice()) && is_same(a.domain.as_slice(), b.domain.as_slice()) && is_same(a.path.as_slice(), b.path.as_slice())
+    }
+
+    #[summary("Whether the cookie goes with a request to q at the moment now")]
+    #[effects(pure)]
+    #[uses(goes)]
+    fn is_sent(k: &Kept, q: &Place, now: i64) -> (r: bool)
+        ensures r == goes(k, q, now),
+    {
+        !is_void(k, now) && (!k.secure || q.safe) && (!k.http_only || q.http) && (if k.host_only { is_tail(q.host.as_slice(), 0, k.domain.as_slice()) } else { fits_domain(q.host.as_slice(), k.domain.as_slice()) }) && fits_path(q.path.as_slice(), k.path.as_slice())
+    }
+
+    #[effects(pure)]
+    #[uses(tail_is)]
+    fn is_tail(h: &[u8], at: usize, a: &[u8]) -> (r: bool)
+        requires at <= h.len(),
+        ensures r == tail_is(h, at, a),
+    {
+        if h.len() - at != a.len() {
+            return false;
+        }
+        for j in 0..a.len()
+            invariant h.len() - at == a.len(), forall|k: usize| k < j ==> #[trigger] a[k] == h[at + k],
+        {
+            if a[j] != h[at + j] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(void)]
+    fn is_void(k: &Kept, now: i64) -> (r: bool)
+        ensures r == void(k, now),
+    {
+        match k.ends {
+            None => false,
+            Some(e) => e <= now,
+        }
+    }
+
+    #[summary("k is the cookie c as it is kept when it comes from q at now (RFC 6265, section 5.3)")]
+    spec fn kept(k: &Kept, c: &cookie::Cookie, q: &Place, now: i64) -> bool {
+        plain_pair(c.name.as_slice(), c.value.as_slice()) && same(k.name.as_slice(), c.name.as_slice()) && same(k.value.as_slice(), c.value.as_slice()) && reaches(k.domain.as_slice(), k.host_only, &c.domain, q.host.as_slice()) && (k.host_only || domain_fits(q.host.as_slice(), k.domain.as_slice())) && is_path(k.path.as_slice(), &c.path, q.path.as_slice()) && is_end(k.ends, c.max_age, &c.expires, now) && k.secure == c.secure && k.http_only == c.http_only && (c.http_only ==> q.http)
+    }
+
+    #[uses(same_key)]
+    proof fn key_back(a: &Kept, b: &Kept)
+        requires same_key(a, b),
+        ensures same_key(b, a),
+    {
+        same_back(a.name.as_slice(), b.name.as_slice());
+        same_back(a.domain.as_slice(), b.domain.as_slice());
+        same_back(a.path.as_slice(), b.path.as_slice());
+    }
+
+    #[summary("What is the same cookie as x is the same as y, when x and y are the same")]
+    proof fn key_right(c: &Kept, x: &Kept, y: &Kept)
+        requires same_key(x, y), !same_key(c, x),
+        ensures !same_key(c, y),
+    {
+        if same_key(c, y) {
+            key_back(c, y);
+            key_two(x, y, c);
+            key_back(x, c);
+        }
+    }
+
+    #[uses(same_key)]
+    proof fn key_two(a: &Kept, b: &Kept, c: &Kept)
+        requires same_key(a, b),
+        ensures same_key(a, c) == same_key(b, c),
+    {
+        same_two(a.name.as_slice(), b.name.as_slice(), c.name.as_slice());
+        same_two(a.domain.as_slice(), b.domain.as_slice(), c.domain.as_slice());
+        same_two(a.path.as_slice(), b.path.as_slice(), c.path.as_slice());
+    }
+
+    #[summary("None of the first n of v is the same cookie as k")]
+    spec fn lacks(v: &[Kept], n: usize, k: &Kept) -> bool
+        decreases n,
+    {
+        n == 0 || !same_key(&v[n - 1], k) && lacks(v, n - 1, k)
+    }
+
+    #[uses(begins)]
+    proof fn lacks_begins(v: &[Kept], w: &[Kept], n: usize, m: usize, k: &Kept)
+        requires begins(v, w, n), m <= n, lacks(w, m, k),
+        ensures lacks(v, m, k),
+        decreases m,
+    {
+        if m > 0 {
+            equal_key(&v[m - 1], &w[m - 1]);
+            key_two(&v[m - 1], &w[m - 1], k);
+            lacks_begins(v, w, n, m - 1, k);
+        }
+    }
+
+    proof fn lacks_key(v: &[Kept], n: usize, x: &Kept, y: &Kept)
+        requires n <= v.len(), same_key(x, y), lacks(v, n, x),
+        ensures lacks(v, n, y),
+        decreases n,
+    {
+        if n > 0 {
+            key_right(&v[n - 1], x, y);
+            lacks_key(v, n - 1, x, y);
+        }
+    }
+
+    proof fn lacks_removed(v: &[Kept], w: &[Kept], p: usize, m: usize, k: &Kept)
+        requires std::collections::removed_at::<Kept>(v, w, p), p <= m, m <= v.len(), lacks(w, m + 1, k),
+        ensures lacks(v, m, k),
+        decreases m,
+    {
+        if p < m {
+            removed_key(v, w, p, m - 1);
+            key_two(&v[m - 1], &w[m], k);
+            lacks_removed(v, w, p, m - 1, k);
+        } else {
+            removed_begins(v, w, p);
+            lacks_begins(v, w, p, p, k);
+        }
+    }
+
+    #[uses(std::collections::replaced)]
+    proof fn lacks_replaced(v: &[Kept], w: &[Kept], p: usize, k: &Kept, m: usize, x: &Kept)
+        requires std::collections::replaced::<Kept>(v, w, p, *k), p < m, m <= w.len(), same_key(&w[p], k), lacks(w, m, x),
+        ensures lacks(v, m, x),
+        decreases m,
+    {
+        if p + 1 < m {
+            equal_key(&v[m - 1], &w[m - 1]);
+            key_two(&v[m - 1], &w[m - 1], x);
+            lacks_replaced(v, w, p, k, m - 1, x);
+        } else {
+            replaced_begins(v, w, p, k);
+            lacks_begins(v, w, p, p, x);
+            key_two(&w[p], k, x);
+            equal_key(&v[p], k);
+            key_two(&v[p], k, x);
+        }
+    }
+
+    #[summary("Where the last `/` of p before n stands, or 0")]
+    spec fn last_slash(p: &[u8], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else if p[n - 1] == 47 {
+            n - 1
+        } else {
+            last_slash(p, n - 1)
+        }
+    }
+
+    #[summary("The moment a seconds after now, or the last one there is")]
+    spec fn later(now: i64, a: u64) -> i64 {
+        if now + a > 9223372036854775807 {
+            9223372036854775807
+        } else {
+            now + a
+        }
+    }
+
+    #[summary("The value of the Cookie header of a request to q at now, empty when no cookie goes with it: read piece by piece with `cookie::next` it gives those cookies of the store that go, in their order (RFC 6265, section 5.4)")]
+    #[effects(alloc)]
+    fn line(v: &[Kept], q: &Place, now: i64) -> (t: Vec<u8>)
+        requires all_sendable(v, v.len()),
+        ensures chain(t.as_slice(), 0, after(t.as_slice()), v, 0, v.len(), q, now),
+    {
+        let mut o: Vec<u8> = Vec::new();
+        for m in 0..v.len()
+            invariant all_sendable(v, v.len()), chain(o.as_slice(), 0, after(o.as_slice()), v, 0, m, q, now),
+        {
+            proof {
+                sendable_at(v, v.len(), m);
+            }
+            extend(&mut o, v, m, q, now);
+        }
+        o
+    }
+
+    #[summary("The piece of t from i on is the name a and the value b")]
+    spec fn link(t: &[u8], i: usize, a: &[u8], b: &[u8]) -> bool {
+        i < t.len() && cookie::turn(t, i) == i && cookie::ends(t, i) <= t.len() && i <= cookie::ends(t, i) && cookie::paired(t, i, cookie::ends(t, i), a, b)
+    }
+
+    #[summary("A piece stays when more is written after the line")]
+    #[uses(cookie::equals_at, cookie::more, cookie::name_from, cookie::name_to, cookie::paired, link)]
+    proof fn link_grown(a: &[u8], b: &[u8], i: usize, n: &[u8], v: &[u8])
+        requires cookie::more(a, b), link(a, i, n, v),
+        ensures link(b, i, n, v), cookie::ends(b, i) == cookie::ends(a, i),
+    {
+        cookie::ends_same(a, b, i);
+        cookie::pair_in(a, i, cookie::ends(a, i));
+        cookie::value_in(a, i, cookie::ends(a, i));
+        cookie::value_same(a, b, i, cookie::ends(a, i));
+        cookie::first_same(a, b, i, cookie::ends(a, i), 61);
+        cookie::front_same(a, b, i, cookie::equals_at(a, i, cookie::ends(a, i)));
+        cookie::back_same(a, b, cookie::name_from(a, i, cookie::ends(a, i)), cookie::equals_at(a, i, cookie::ends(a, i)));
+        disguise_grown(a, b, i, cookie::ends(a, i));
+        part_grown(a, b, n, cookie::name_from(a, i, cookie::ends(a, i)), cookie::name_to(a, i, cookie::ends(a, i)));
+        part_grown(a, b, v, cookie::value_from(a, i, cookie::ends(a, i)), cookie::value_to(a, i, cookie::ends(a, i)));
+        cookie::front_same(a, b, i, cookie::ends(a, i));
+        turn_front(a, i);
+        turn_here(b, i);
+    }
+
+    #[effects(alloc)]
+    #[uses(lowered, small)]
+    fn lower(t: &[u8], i: usize) -> (d: Vec<u8>)
+        requires i <= t.len(),
+        ensures lowered(d.as_slice(), t, i),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        for j in i..t.len()
+            invariant i <= j, v.len() == j - i, forall|k: usize| k < v.len() ==> #[trigger] v[k] == small(t[i + k]),
+        {
+            let b: u8 = t[j];
+            v.push(if 65 <= b && b <= 90 { b + 32 } else { b });
+        }
+        v
+    }
+
+    #[summary("d is t from i on in small letters")]
+    spec fn lowered(d: &[u8], t: &[u8], i: usize) -> bool {
+        d.len() == t.len() - i && (forall|k: usize| k < d.len() ==> #[trigger] d[k] == small(t[i + k]))
+    }
+
+    #[summary("The last label of the host up to n is digits only")]
+    spec fn numbered(h: &[u8], n: usize) -> bool
+        decreases n,
+    {
+        n == 0 || h[n - 1] == 46 || 48 <= h[n - 1] && h[n - 1] <= 57 && numbered(h, n - 1)
+    }
+
+    #[summary("The cookie at p is the same one as k, and k may change it")]
+    spec fn open_to(w: &[Kept], p: usize, k: &Kept, http: bool) -> bool {
+        p < w.len() && same_key(&w[p], k) && lacks(w, p, k) && (w[p].http_only ==> http)
+    }
+
+    #[uses(open_to)]
+    proof fn opened(w: &[Kept], p: usize, k: &Kept, http: bool)
+        requires open_to(w, p, k, http),
+        ensures same_key(&w[p], k), lacks(w, p, k),
+    {}
+
+    #[uses(cookie::grown, cookie::is_part)]
+    proof fn part_grown(a: &[u8], b: &[u8], v: &[u8], i: usize, n: usize)
+        requires cookie::grown(a, b), cookie::is_part(v, a, i, n), i <= n, n <= a.len(),
+        ensures cookie::is_part(v, b, i, n),
+    {}
+
+    #[summary("The path r is p or lies below p (RFC 6265, section 5.1.4)")]
+    spec fn path_fits(r: &[u8], p: &[u8]) -> bool {
+        head_is(r, p) && (r.len() == p.len() || 0 < p.len() && p[p.len() - 1] == 47 || r[p.len()] == 47)
+    }
+
+    #[effects(alloc)]
+    #[uses(is_path)]
+    fn path_of(o: &Option<Vec<u8>>, r: &[u8]) -> (p: Vec<u8>)
+        ensures is_path(p.as_slice(), o, r),
+    {
+        match o {
+            None => default_path(r),
+            Some(w) => if w.len() > 0 && w[0] == 47 { copy(w.as_slice()) } else { default_path(r) },
+        }
+    }
+
+    #[uses(cookie::broken, cookie::disguised, cookie::equals_at, cookie::name_from)]
+    proof fn plain(t: &[u8], i: usize, s: usize, e: usize)
+        requires i + s <= t.len(), s <= 1, s == 1 ==> t[i] == 32, cookie::front(t, i, cookie::first(t, i, e, 61)) == i + s,
+        ensures !cookie::disguised(t, i, e),
+    {
+        assert(cookie::name_from(t, i, e) == i + s);
+        if s == 1 {
+            assert(!cookie::broken(t, i + 1, i + s));
+        }
+        assert(!cookie::broken(t, i, i + s));
+    }
+
+    #[summary("The name a and the value b can stand in a line: a is not empty and holds no `=`, and both are `cookie::clean`")]
+    spec fn plain_pair(a: &[u8], b: &[u8]) -> bool {
+        0 < a.len() && cookie::clean(a) && cookie::without(a, 0, a.len(), 61) && cookie::clean(b)
+    }
+
+    #[uses(cookie::clean, cookie::without, plain_pair, same)]
+    proof fn plain_same(a: &[u8], b: &[u8], x: &[u8], y: &[u8])
+        requires same(a, x), same(b, y), plain_pair(x, y),
+        ensures plain_pair(a, b),
+    {}
+
+    #[summary("Puts a cookie that came into the store")]
+    #[effects(alloc)]
+    #[uses(changed, open_to, std::collections::inserted_at, std::collections::replaced, std::collections::shifted, unchanged)]
+    fn put(v: &mut Vec<Kept>, k: Kept, http: bool, now: i64) -> (r: Change)
+        requires v.len() < 9223372036854775807,
+        ensures changed(v.as_slice(), old(v).as_slice(), &k, http, now, r),
+    {
+        let p: usize = find(v.as_slice(), &k);
+        let gone: bool = is_void(&k, now);
+        if p == v.len() {
+            if gone {
+                return Change::Nothing;
+            }
+            v.push(k);
+            return Change::Added;
+        }
+        if v[p].http_only && !http {
+            return Change::Barred(p);
+        }
+        if gone {
+            std::collections::shift_out::<Kept>(v, p);
+            return Change::Removed(p);
+        }
+        v[p] = k;
+        Change::Replaced(p)
+    }
+
+    #[effects(alloc)]
+    #[uses(reaches, undotted)]
+    fn reach_of(o: &Option<Vec<u8>>, h: &[u8]) -> (r: Reach)
+        ensures reaches(r.domain.as_slice(), r.host_only, o, h),
+    {
+        match o {
+            None => Reach { domain: copy(h), host_only: true },
+            Some(d) => { let i: usize = if d.len() > 0 && d[0] == 46 { 1 } else { 0 }; if d.len() <= i { return Reach { domain: copy(h), host_only: true }; } Reach { domain: lower(d.as_slice(), i), host_only: false } },
+        }
+    }
+
+    #[summary("r is the reach that a Domain gives to a cookie from the host h: the domain without its first dot, in small letters, or the host alone when that is empty or there is no Domain")]
+    spec fn reaches(r: &[u8], alone: bool, o: &Option<Vec<u8>>, h: &[u8]) -> bool {
+        match o {
+            None => alone && same(r, h),
+            Some(d) => if d.len() <= undotted(d.as_slice()) { alone && same(r, h) } else { !alone && lowered(r, d.as_slice(), undotted(d.as_slice())) },
+        }
+    }
+
+    #[summary("The cookie as it is kept when it comes with an answer from q at the moment now, in seconds since 1970-01-01T00:00:00Z")]
+    #[effects(alloc)]
+    #[uses(kept, reaches, refused, undotted)]
+    fn receive(c: &cookie::Cookie, q: &Place, now: i64) -> (r: Result<Kept, Refusal>)
+        requires 0 <= now,
+        ensures match r { Ok(k) => kept(&k, c, q, now), Err(f) => refused(c, q, f), },
+    {
+        if !is_plain_pair(c.name.as_slice(), c.value.as_slice()) {
+            return Err(Refusal::Text);
+        }
+        if c.http_only && !q.http {
+            return Err(Refusal::Http);
+        }
+        let to: Reach = reach_of(&c.domain, q.host.as_slice());
+        if !to.host_only && !fits_domain(q.host.as_slice(), to.domain.as_slice()) {
+            proof {
+                match &c.domain {
+                    None => {},
+                    Some(d) => { fits_below(q.host.as_slice(), to.domain.as_slice(), d.as_slice(), undotted(d.as_slice())); },
+                }
+            }
+            return Err(Refusal::Domain);
+        }
+        Ok(Kept { name: copy(c.name.as_slice()), value: copy(c.value.as_slice()), domain: to.domain, host_only: to.host_only, path: path_of(&c.path, q.path.as_slice()), ends: end_of(c.max_age, &c.expires, now), secure: c.secure, http_only: c.http_only })
+    }
+
+    #[summary("The cookie is refused for f")]
+    spec fn refused(c: &cookie::Cookie, q: &Place, f: Refusal) -> bool {
+        match f {
+            Refusal::Text => !plain_pair(c.name.as_slice(), c.value.as_slice()),
+            Refusal::Domain => match c.domain { None => false, Some(d) => undotted(d.as_slice()) < d.len() && !below(q.host.as_slice(), d.as_slice(), undotted(d.as_slice())), },
+            Refusal::Http => c.http_only && !q.http,
+        }
+    }
+
+    #[uses(begins, std::collections::removed_at)]
+    proof fn removed_begins(v: &[Kept], w: &[Kept], p: usize)
+        requires std::collections::removed_at::<Kept>(v, w, p),
+        ensures begins(v, w, p),
+    {}
+
+    #[uses(std::collections::removed_at)]
+    proof fn removed_key(v: &[Kept], w: &[Kept], p: usize, j: usize)
+        requires std::collections::removed_at::<Kept>(v, w, p), p <= j, j < v.len(),
+        ensures same_key(&w[j + 1], &v[j]), same_key(&v[j], &w[j + 1]),
+    {
+        equal_key(&w[j + 1], &v[j]);
+        key_back(&w[j + 1], &v[j]);
+    }
+
+    #[uses(std::collections::removed_at)]
+    proof fn removed_sendable(v: &[Kept], w: &[Kept], p: usize, m: usize)
+        requires std::collections::removed_at::<Kept>(v, w, p), all_sendable(w, w.len()), m <= v.len(),
+        ensures all_sendable(v, m),
+        decreases m,
+    {
+        if m > 0 {
+            if m - 1 < p {
+                sendable_at(w, w.len(), m - 1);
+                equal_sendable(&v[m - 1], &w[m - 1]);
+            } else {
+                sendable_at(w, w.len(), m);
+                equal_sendable(&v[m - 1], &w[m]);
+            }
+            removed_sendable(v, w, p, m - 1);
+        }
+    }
+
+    #[uses(std::collections::removed_at)]
+    proof fn removed_size(v: &[Kept], w: &[Kept], p: usize)
+        requires std::collections::removed_at::<Kept>(v, w, p),
+        ensures p <= v.len(), v.len() + 1 == w.len(),
+    {}
+
+    #[uses(begins, std::collections::replaced)]
+    proof fn replaced_begins(v: &[Kept], w: &[Kept], p: usize, k: &Kept)
+        requires std::collections::replaced::<Kept>(v, w, p, *k),
+        ensures begins(v, w, p),
+    {}
+
+    #[uses(std::collections::replaced)]
+    proof fn replaced_sendable(v: &[Kept], w: &[Kept], p: usize, k: &Kept, m: usize)
+        requires std::collections::replaced::<Kept>(v, w, p, *k), all_sendable(w, w.len()), sendable(k), m <= v.len(),
+        ensures all_sendable(v, m),
+        decreases m,
+    {
+        if m > 0 {
+            if m - 1 == p {
+                equal_sendable(&v[p], k);
+            } else {
+                sendable_at(w, w.len(), m - 1);
+                equal_sendable(&v[m - 1], &w[m - 1]);
+            }
+            replaced_sendable(v, w, p, k, m - 1);
+        }
+    }
+
+    #[summary("a and b are the same bytes")]
+    spec fn same(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && (forall|k: usize| k < a.len() ==> #[trigger] a[k] == b[k])
+    }
+
+    #[uses(same)]
+    proof fn same_back(a: &[u8], b: &[u8])
+        requires same(a, b),
+        ensures same(b, a),
+    {
+        assert(forall|k: usize| k < b.len() ==> a[k] == #[trigger] b[k]);
+    }
+
+    #[summary("The two are the same cookie of the store: the name, the domain and the path are the same")]
+    spec fn same_key(a: &Kept, b: &Kept) -> bool {
+        same(a.name.as_slice(), b.name.as_slice()) && same(a.domain.as_slice(), b.domain.as_slice()) && same(a.path.as_slice(), b.path.as_slice())
+    }
+
+    #[uses(same)]
+    proof fn same_on(a: &[u8], b: &[u8], c: &[u8])
+        requires same(a, b), same(a, c),
+        ensures same(b, c),
+    {
+        same_back(a, b);
+        same_through(b, a, c);
+    }
+
+    #[uses(same)]
+    proof fn same_through(a: &[u8], b: &[u8], c: &[u8])
+        requires same(a, b), same(b, c),
+        ensures same(a, c),
+    {}
+
+    #[uses(same)]
+    proof fn same_two(a: &[u8], b: &[u8], c: &[u8])
+        requires same(a, b),
+        ensures same(a, c) == same(b, c),
+    {
+        if same(a, c) {
+            same_on(a, b, c);
+        }
+        if same(b, c) {
+            same_through(a, b, c);
+        }
+    }
+
+    #[summary("The cookie can stand in the line of a request: its name and value are a `plain_pair`")]
+    spec fn sendable(k: &Kept) -> bool {
+        plain_pair(k.name.as_slice(), k.value.as_slice())
+    }
+
+    proof fn sendable_at(v: &[Kept], n: usize, m: usize)
+        requires all_sendable(v, n), m < n, n <= v.len(),
+        ensures sendable(&v[m]),
+        decreases n,
+    {
+        if m + 1 < n {
+            sendable_at(v, n - 1, m);
+        }
+    }
+
+    #[summary("No cookie stands twice among the first n of the store")]
+    spec fn single(v: &[Kept], n: usize) -> bool
+        decreases n,
+    {
+        n == 0 || lacks(v, n - 1, &v[n - 1]) && single(v, n - 1)
+    }
+
+    #[uses(begins, std::collections::inserted_at, std::collections::shifted)]
+    proof fn single_added(v: &[Kept], w: &[Kept], k: &Kept)
+        requires single(w, w.len()), lacks(w, w.len(), k), std::collections::inserted_at::<Kept>(v, w, w.len(), k),
+        ensures single(v, v.len()),
+    {
+        single_begins(v, w, w.len(), w.len());
+        lacks_begins(v, w, w.len(), w.len(), k);
+        equal_key(k, &v[w.len()]);
+        lacks_key(v, w.len(), k, &v[w.len()]);
+    }
+
+    #[uses(begins)]
+    proof fn single_begins(v: &[Kept], w: &[Kept], n: usize, m: usize)
+        requires begins(v, w, n), single(w, m), m <= n,
+        ensures single(v, m),
+        decreases m,
+    {
+        if m > 0 {
+            equal_key(&w[m - 1], &v[m - 1]);
+            single_begins(v, w, n, m - 1);
+            lacks_begins(v, w, n, m - 1, &w[m - 1]);
+            lacks_key(v, m - 1, &w[m - 1], &v[m - 1]);
+        }
+    }
+
+    #[uses(std::collections::removed_at)]
+    proof fn single_removed(v: &[Kept], w: &[Kept], p: usize, m: usize)
+        requires std::collections::removed_at::<Kept>(v, w, p), p <= m, m <= v.len(), single(w, m + 1),
+        ensures single(v, m),
+        decreases m,
+    {
+        if p < m {
+            single_removed(v, w, p, m - 1);
+            removed_key(v, w, p, m - 1);
+            lacks_removed(v, w, p, m - 1, &w[m]);
+            lacks_key(v, m - 1, &w[m], &v[m - 1]);
+        } else {
+            single_upto(w, m + 1, m);
+            removed_begins(v, w, p);
+            single_begins(v, w, m, m);
+        }
+    }
+
+    #[uses(std::collections::replaced)]
+    proof fn single_replaced(v: &[Kept], w: &[Kept], p: usize, k: &Kept, m: usize)
+        requires std::collections::replaced::<Kept>(v, w, p, *k), p < m, m <= w.len(), same_key(&w[p], k), lacks(w, p, k), single(w, m),
+        ensures single(v, m),
+        decreases m,
+    {
+        if p + 1 < m {
+            single_replaced(v, w, p, k, m - 1);
+            equal_key(&w[m - 1], &v[m - 1]);
+            lacks_replaced(v, w, p, k, m - 1, &w[m - 1]);
+            lacks_key(v, m - 1, &w[m - 1], &v[m - 1]);
+        } else {
+            replaced_begins(v, w, p, k);
+            single_upto(w, m, p);
+            single_begins(v, w, p, p);
+            lacks_begins(v, w, p, p, k);
+            equal_key(k, &v[p]);
+            lacks_key(v, p, k, &v[p]);
+        }
+    }
+
+    #[uses(begins, unchanged)]
+    proof fn single_unchanged(v: &[Kept], w: &[Kept])
+        requires single(w, w.len()), unchanged(v, w),
+        ensures single(v, v.len()),
+    {
+        single_begins(v, w, w.len(), w.len());
+    }
+
+    proof fn single_upto(w: &[Kept], n: usize, m: usize)
+        requires single(w, n), m <= n, n <= w.len(),
+        ensures single(w, m),
+        decreases n - m,
+    {
+        if m < n {
+            single_upto(w, n - 1, m);
+        }
+    }
+
+    spec fn small(b: u8) -> u8 {
+        if 65 <= b && b <= 90 {
+            b + 32
+        } else {
+            b
+        }
+    }
+
+    #[summary("t from i on is s spaces, none or one, the name a, `=` and the value b")]
+    spec fn spelled(t: &[u8], i: usize, s: usize, a: &[u8], b: &[u8]) -> bool {
+        s <= 1 && i + s + a.len() + 1 + b.len() == t.len() && (s == 1 ==> t[i] == 32) && t[i + s + a.len()] == 61 && cookie::holds(t, i + s, i + s + a.len(), a) && cookie::holds(t, i + s + a.len() + 1, t.len(), b)
+    }
+
+    #[uses(cookie::clean, cookie::holds, cookie::safe, cookie::without, spelled)]
+    proof fn spelled_apart(t: &[u8], i: usize, s: usize, a: &[u8], b: &[u8])
+        requires spelled(t, i, s, a, b), cookie::clean(a), cookie::without(a, 0, a.len(), 61), cookie::clean(b),
+        ensures cookie::without(t, i, t.len(), 59), cookie::without(t, i, i + s + a.len(), 61),
+    {}
+
+    #[uses(cookie::equals_at, cookie::name_from, cookie::name_to, cookie::paired, link, spelled)]
+    proof fn spelled_links(t: &[u8], i: usize, s: usize, a: &[u8], b: &[u8])
+        requires spelled(t, i, s, a, b), 0 < a.len(), cookie::clean(a), cookie::without(a, 0, a.len(), 61), cookie::clean(b),
+        ensures link(t, i, a, b), cookie::ends(t, i) == t.len(),
+    {
+        spelled_stops(t, i, s, a, b);
+        turn_here(t, i);
+        plain(t, i, s, t.len());
+        holds_part(t, i + s, i + s + a.len(), a);
+        holds_part(t, i + s + a.len() + 1, t.len(), b);
+    }
+
+    #[uses(cookie::back, cookie::blank, cookie::clean, cookie::front, cookie::holds, cookie::safe, spelled)]
+    proof fn spelled_stops(t: &[u8], i: usize, s: usize, a: &[u8], b: &[u8])
+        requires spelled(t, i, s, a, b), 0 < a.len(), cookie::clean(a), cookie::without(a, 0, a.len(), 61), cookie::clean(b),
+        ensures cookie::ends(t, i) == t.len(), cookie::first(t, i, t.len(), 61) == i + s + a.len(), cookie::front(t, i, i + s + a.len()) == i + s, cookie::front(t, i, t.len()) == i + s, cookie::back(t, i + s, i + s + a.len()) == i + s + a.len(), cookie::value_from(t, i, t.len()) == i + s + a.len() + 1, cookie::value_to(t, i, t.len()) == t.len(),
+    {
+        spelled_apart(t, i, s, a, b);
+        cookie::first_none(t, i, t.len(), 59);
+        cookie::first_one(t, i, i + s + a.len(), t.len(), 61);
+    }
+
+    #[summary("A store whose cookies can be sent stays so")]
+    #[uses(changed)]
+    proof fn stays_sendable(v: &[Kept], w: &[Kept], k: &Kept, http: bool, now: i64, r: Change)
+        requires all_sendable(w, w.len()), sendable(k), changed(v, w, k, http, now, r),
+        ensures all_sendable(v, v.len()),
+    {
+        match r {
+            Change::Added => { added_sendable(v, w, k); },
+            Change::Replaced(p) => { replaced_sendable(v, w, p, k, v.len()); },
+            Change::Removed(p) => { removed_sendable(v, w, p, v.len()); },
+            Change::Nothing => { unchanged_sendable(v, w); },
+            Change::Barred(p) => { unchanged_sendable(v, w); },
+        }
+    }
+
+    #[summary("A store in which no cookie stands twice stays so")]
+    #[uses(changed)]
+    proof fn stays_single(v: &[Kept], w: &[Kept], k: &Kept, http: bool, now: i64, r: Change)
+        requires w.len() < 9223372036854775807, single(w, w.len()), changed(v, w, k, http, now, r),
+        ensures single(v, v.len()),
+    {
+        match r {
+            Change::Added => { single_added(v, w, k); },
+            Change::Replaced(p) => { opened(w, p, k, http); single_replaced(v, w, p, k, w.len()); },
+            Change::Removed(p) => { removed_size(v, w, p); single_removed(v, w, p, v.len()); },
+            Change::Nothing => { single_unchanged(v, w); },
+            Change::Barred(p) => { single_unchanged(v, w); },
+        }
+    }
+
+    #[summary("a is the end of h from at on")]
+    spec fn tail_is(h: &[u8], at: usize, a: &[u8]) -> bool {
+        h.len() - at == a.len() && (forall|k: usize| k < a.len() ==> #[trigger] a[k] == h[at + k])
+    }
+
+    spec fn tail_low(h: &[u8], at: usize, d: &[u8], i: usize) -> bool
+        decreases d.len() - i,
+    {
+        if i >= d.len() {
+            at == h.len()
+        } else {
+            at < h.len() && small(d[i]) == h[at] && tail_low(h, at + 1, d, i + 1)
+        }
+    }
+
+    #[uses(agree, tail_is)]
+    proof fn tail_lowered(h: &[u8], at: usize, r: &[u8], d: &[u8], i: usize)
+        requires lowered(r, d, i), i <= d.len(), at <= h.len(),
+        ensures tail_is(h, at, r) == tail_low(h, at, d, i),
+    {
+        agree_low(h, at, r, d, i, 0);
+    }
+
+    #[summary("A cookie that was taken can be sent")]
+    #[uses(kept, sendable)]
+    proof fn taken_sendable(k: &Kept, c: &cookie::Cookie, q: &Place, now: i64)
+        requires kept(k, c, q, now),
+        ensures sendable(k),
+    {
+        plain_same(k.name.as_slice(), k.value.as_slice(), c.name.as_slice(), c.value.as_slice());
+    }
+
+    #[summary("A piece that is the first from its own place on is not all blanks")]
+    proof fn turn_front(t: &[u8], i: usize)
+        requires i < t.len(), i <= cookie::ends(t, i), cookie::ends(t, i) <= t.len(), cookie::turn(t, i) == i,
+        ensures cookie::front(t, i, cookie::ends(t, i)) < cookie::ends(t, i),
+    {
+        turn_on(t, cookie::ends(t, i) + 1);
+    }
+
+    proof fn turn_here(t: &[u8], i: usize)
+        requires i < t.len(), i <= cookie::ends(t, i), cookie::front(t, i, cookie::ends(t, i)) < cookie::ends(t, i),
+        ensures cookie::turn(t, i) == i,
+    {}
+
+    #[summary("The first piece from i on is not before i")]
+    proof fn turn_on(t: &[u8], i: usize)
+        ensures i <= t.len() ==> i <= cookie::turn(t, i), cookie::turn(t, i) <= t.len(),
+        decreases t.len() + 1 - i,
+    {
+        if i < t.len() {
+            cookie::first_in(t, i, t.len(), 59);
+            turn_on(t, cookie::ends(t, i) + 1);
+        }
+    }
+
+    spec fn unchanged(v: &[Kept], w: &[Kept]) -> bool {
+        v.len() == w.len() && (forall|j: usize| j < v.len() ==> #[trigger] v[j] == w[j])
+    }
+
+    #[uses(begins, unchanged)]
+    proof fn unchanged_sendable(v: &[Kept], w: &[Kept])
+        requires unchanged(v, w), all_sendable(w, w.len()),
+        ensures all_sendable(v, v.len()),
+    {
+        begins_sendable(v, w, w.len(), w.len());
+    }
+
+    #[summary("Where the name of a Domain begins: after a dot at its beginning")]
+    spec fn undotted(t: &[u8]) -> usize {
+        if 0 < t.len() && t[0] == 46 {
+            1
+        } else {
+            0
+        }
+    }
+
+    #[summary("The cookie is void at the moment now")]
+    spec fn void(k: &Kept, now: i64) -> bool {
+        match k.ends {
+            None => false,
+            Some(e) => e <= now,
+        }
+    }
+}
