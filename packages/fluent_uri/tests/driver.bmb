@@ -1,6 +1,15 @@
 #[summary("Reads lines and writes the parts of each as an address: the scheme, the user, the host after a letter for its kind, the port, the path, the query and the fragment, each after `=`, or `-` where it is missing. `none` for a line that is no address")]
 mod driver {
     #[effects(alloc)]
+    fn against(out: &mut Vec<u8>, base: &[u8], t: &[u8]) -> () {
+        match fluent_uri::read(base) {
+            None => out.extend_from_slice(b"none"),
+            Some(b) => match fluent_uri::read(t) { None => out.extend_from_slice(b"none"), Some(p) => if base.len() <= 1000000 && t.len() <= 1000000 { match fluent_uri_resolve::resolve(base, &b, t, &p) { Ok(a) => { out.push(b'='); out.extend_from_slice(a.as_slice()); }, Err(e) => match e { fluent_uri_resolve::Refusal::NoScheme => out.extend_from_slice(b"no scheme"), fluent_uri_resolve::Refusal::Fragment => out.extend_from_slice(b"fragment"), fluent_uri_resolve::Refusal::Opaque => out.extend_from_slice(b"opaque"), }, } }, },
+        }
+        out.push(10);
+    }
+
+    #[effects(alloc)]
     fn line(out: &mut Vec<u8>, t: &[u8]) -> () {
         match fluent_uri::read(t) {
             None => out.extend_from_slice(b"none"),
@@ -17,12 +26,24 @@ mod driver {
             Err(e) => { std::process::exit(2); },
         }
         let mut out: Vec<u8> = Vec::new();
+        let args: Vec<String> = std::env::args();
         let mut from: usize = 0;
+        let mut base_from: usize = 0;
+        let mut second: bool = false;
         for i in 0..s.len()
-            invariant from <= i,
+            invariant from <= i, base_from <= from, second ==> base_from < from,
         {
             if s[i] == 10 {
-                line(&mut out, &s[from..i]);
+                if args.len() < 2 {
+                    line(&mut out, &s[from..i]);
+                    base_from = from;
+                } else if second {
+                    against(&mut out, &s[base_from..from - 1], &s[from..i]);
+                    second = false;
+                } else {
+                    base_from = from;
+                    second = true;
+                }
                 from = i + 1;
             }
         }

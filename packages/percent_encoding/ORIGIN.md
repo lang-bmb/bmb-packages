@@ -22,7 +22,7 @@
 
 ## Contracts
 
-All of them are stated and proved. `gotgan verify` proves the 27 definitions with no `assume`, no `#[external_body]` and no unproved termination, together with those of the package it depends on.
+All of them are stated and proved. `gotgan verify` proves the 24 definitions with no `assume`, no `#[external_body]` and no unproved termination, together with those of the package it depends on.
 
 - **The encoder** (`encoded`):
   - Byte `i` of the input becomes the piece at offset `elen(s, x, i)` of the output, where `elen` adds up the widths of the pieces before it (3 for an encoded byte, 1 otherwise).
@@ -31,17 +31,17 @@ All of them are stated and proved. `gotgan verify` proves the 27 definitions wit
 - **The decoder** (`decoded`):
   - The scan the origin does is stated as spec functions: `pos(t, k)` is where output byte `k` starts in the input, `step` is 3 at `%` followed by two hex digits (either case) and 1 otherwise, and `out_at` is the byte written there.
   - The result has one byte per step up to the end of the input, so a `%` not followed by two hex digits stays, as in the origin. The result is no longer than the input.
-- **The round trip:** `round_trip(x, s)` requires `holds(s, 37)` (`%` is in the set) and ensures the result is `x`, byte for byte. It is proved from the two contracts by the lemmas `rt_step`, `rt_pos`, `rt_byte` and `rt_all`.
+- **The round trip:** `round_trip(x, s)` requires `holds(s, 37)` (`%` is in the set) and ensures the result is `x`, byte for byte. It is proved from the two contracts by one lemma, `reads_back`: `x` itself fits what the decoder's contract says of the encoded text, and only one list of bytes does. (Up to 0.1.1 four lemmas compared the two results byte by byte.)
   - The precondition is right as it is: without `%` in the set, a literal `%41` in the input is encoded as itself and decoded to `A`.
 - **The set operations:** `add`/`remove` state for every ASCII byte whether it is in the result; `union` and `complement` the same.
 
 **Hex digits come from the package `hex`.** `package.json` declares it, `"deps": { "std": [], "packages": { "hex": { "path": "../hex" } } }`, and gotgan passes `hex`'s unit with this one to the compiler. The encoder calls `hex::hex_char(x, true)`, the decoder `hex::value(c)`. The contracts name `hex`'s spec functions directly (`piece_of` says `t[o + 1] == hex::digit(b / 16, true)`; `out_at` and `triple` use `hex::val_of` and `hex::is_hex`). Spec functions stay opaque across the package boundary just as inside a unit. The lemmas `rt_byte` and `rt_step` list `hex::digit`, `hex::is_hex` and `hex::val_of` in `#[uses(..)]`, and `percent_decode` lists `hex::is_hex`. Each of those names is needed: with any one of them removed, that definition fails. `std::num`, which `hex` uses, is declared by `hex`, not here.
 
-**Proof cost** (the compiler of 2026-12-25, Z3 4.15.4): 27 definitions of this package, 234 obligations, total rlimit 2,556,682, the largest single query 500,865. The 14 definitions of `hex` and the 24 of `std::num` are proved with them (`gotgan verify`: `defs` 27, `dep_defs` 14, `std_defs` 24).
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 24 definitions of this package, 170 obligations, total rlimit 2,633,676, the largest single query 500,767. The 14 definitions of `hex` and the 24 of `std::num` are proved with them (`gotgan verify`: `defs` 24, `dep_defs` 14, `std_defs` 24).
 
-- The largest definitions are `round_trip` (858,157), `percent_decode` (340,075) and `percent_encode` (234,530).
+- The largest definitions are `round_trip` (737,235), `reads_back` (444,768) and `percent_decode` (340,075).
 - `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed, here or in `hex`. The largest spread is 3.24x.
-- The earlier version, with an array of `bool`s for the set and a vector of offsets in the encoder, had 19 definitions. The eight more are `bit_of` and the lemmas on the bits of a word, less one lemma on the offsets.
+- The first version, with an array of `bool`s for the set and a vector of offsets in the encoder, had 19 definitions. What came with the masks is `bit_of` and the lemmas on the bits of a word, less one lemma on the offsets.
 
 ## What was changed, and why
 

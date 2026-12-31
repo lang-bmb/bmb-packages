@@ -31,10 +31,6 @@ mod percent_encoding {
         forall|c: usize| c < 128 ==> #[trigger] holds(r, c) == (holds(s, c) || c == b)
     }
 
-    spec fn agree(s: AsciiSet, x: &[u8], t: &[u8], n: usize) -> bool {
-        forall|j: usize| j < n ==> pos(t, j) == elen(s, x, j) && out_at(t, pos(t, j)) == #[trigger] x[j]
-    }
-
     #[summary("Every byte of t is ASCII")]
     spec fn ascii(t: &[u8]) -> bool {
         forall|k: usize| k < t.len() ==> #[trigger] t[k] < 128
@@ -256,6 +252,20 @@ mod percent_encoding {
         forall|i: usize| i < n ==> 0 <= #[trigger] elen(s, x, i) && elen(s, x, i) <= 3 * i
     }
 
+    #[summary("Where % is in s, the encoding of x is read back as x")]
+    #[uses(decoded_upto, elen, encoded, encoded_upto, encodes, fits, hex::digit, hex::is_hex, hex::val_of, out_at, piece_of, pos, step, triple, width)]
+    proof fn reads_back(s: AsciiSet, x: &[u8], t: &[u8], n: usize)
+        requires encoded(s, x, t), holds(s, 37), fits(x), n <= x.len(),
+        ensures pos(t, n) == elen(s, x, n), decoded_upto(t, x, n),
+        decreases n,
+    {
+        if n > 0 {
+            reads_back(s, x, t, n - 1);
+            elen_le(s, x, n - 1);
+            assert(piece_of(s, x[n - 1], t, elen(s, x, n - 1)));
+        }
+    }
+
     #[summary("s without the ASCII byte b")]
     #[effects(pure)]
     #[uses(holds, removed, word_removed, word_removed_bits)]
@@ -279,7 +289,7 @@ mod percent_encoding {
 
     #[summary("The round trip: when % is in s, decoding the encoding of x gives x. Proved from the contracts of the two functions; it runs both")]
     #[effects(alloc)]
-    #[uses(agree, decoded, decoded_upto, encoded_upto, same)]
+    #[uses(decoded, decoded_upto, encoded, encoded_upto, same)]
     fn round_trip(x: &[u8], s: AsciiSet) -> (r: Vec<u8>)
         requires fits(x), holds(s, 37),
         ensures same(r.as_slice(), x),
@@ -287,67 +297,9 @@ mod percent_encoding {
         let t: String = percent_encode(x, s);
         let v: Vec<u8> = percent_decode(t.as_bytes());
         proof {
-            rt_all(s, x, t.as_bytes(), x.len());
-            rt_pos(s, x, t.as_bytes(), x.len());
-            if v.len() < x.len() {
-                rt_pos(s, x, t.as_bytes(), v.len());
-                elen_le(s, x, v.len());
-                rt_byte(s, x, t.as_bytes(), v.len(), elen(s, x, v.len()));
-                assert(false);
-            }
-            if v.len() > x.len() {
-                assert(pos(t.as_bytes(), x.len()) < t.len());
-                assert(false);
-            }
-            assert(v.len() == x.len());
+            reads_back(s, x, t.as_bytes(), x.len());
         }
         v
-    }
-
-    #[uses(agree, fits)]
-    proof fn rt_all(s: AsciiSet, x: &[u8], t: &[u8], n: usize)
-        requires encoded(s, x, t), holds(s, 37), n <= x.len(), fits(x),
-        ensures agree(s, x, t, n),
-        decreases n,
-    {
-        if n > 0 {
-            rt_all(s, x, t, n - 1);
-            rt_pos(s, x, t, n - 1);
-            elen_le(s, x, n - 1);
-            rt_byte(s, x, t, n - 1, elen(s, x, n - 1));
-        }
-    }
-
-    #[summary("and the byte the decoder writes there is byte k of x")]
-    #[uses(encoded_upto, encodes, hex::digit, hex::is_hex, hex::val_of, out_at, piece_of, triple)]
-    proof fn rt_byte(s: AsciiSet, x: &[u8], t: &[u8], k: usize, o: usize)
-        requires encoded(s, x, t), holds(s, 37), k < x.len(), o == elen(s, x, k),
-        ensures out_at(t, o) == x[k], o < t.len(),
-    {
-        assert(piece_of(s, x[k], t, o));
-    }
-
-    #[summary("so output byte k of the decoder starts where piece k does")]
-    #[uses(elen, fits, pos)]
-    proof fn rt_pos(s: AsciiSet, x: &[u8], t: &[u8], k: usize)
-        requires encoded(s, x, t), holds(s, 37), k <= x.len(), fits(x),
-        ensures pos(t, k) == elen(s, x, k),
-        decreases k,
-    {
-        if k > 0 {
-            rt_pos(s, x, t, k - 1);
-            elen_le(s, x, k - 1);
-            rt_step(s, x, t, k - 1, elen(s, x, k - 1));
-        }
-    }
-
-    #[summary("Where % is in s, the decoder steps over piece k of the encoding of x, at offset o, in one step")]
-    #[uses(encoded_upto, encodes, hex::digit, hex::is_hex, hex::val_of, piece_of, step, triple, width)]
-    proof fn rt_step(s: AsciiSet, x: &[u8], t: &[u8], k: usize, o: usize)
-        requires encoded(s, x, t), holds(s, 37), k < x.len(), o == elen(s, x, k),
-        ensures step(t, o) == width(s, x[k]),
-    {
-        assert(piece_of(s, x[k], t, o));
     }
 
     spec fn same(a: &[u8], b: &[u8]) -> bool {

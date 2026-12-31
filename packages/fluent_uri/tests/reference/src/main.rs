@@ -1,7 +1,7 @@
 //! Writes `reference.txt`: lines and the parts that the origin gives of each, in gotgan's format
 //! `ARGS|STDIN|STDOUT`. With an argument it answers the lines of its input; with `many N` it
-//! writes N lines to answer.
-use fluent_uri::{component::Host, UriRef};
+//! writes N lines to answer, and with `r` and `bases N` it does so for pairs of a base and a reference.
+use fluent_uri::{component::Host, resolve::ResolveError, Uri, UriRef};
 use std::io::Read;
 
 fn part(o: Option<&str>) -> String {
@@ -25,6 +25,35 @@ fn answer(l: &str) -> String {
         + &part(Some(u.path().as_str()))
         + &part(u.query().map(|s| s.as_str()))
         + &part(u.fragment().map(|s| s.as_str()))
+}
+
+/// The address of `l` against `b`, or why there is none.
+fn against(b: &str, l: &str) -> String {
+    let (Ok(r), Ok(u)) = (UriRef::parse(b), UriRef::parse(l)) else { return "none".into() };
+    if !r.has_scheme() {
+        return "no scheme".into();
+    }
+    match u.resolve_against(&Uri::parse(b).unwrap()) {
+        Ok(a) => format!("={a}"),
+        Err(ResolveError::BaseWithFragment) => "fragment".into(),
+        Err(_) => "opaque".into(),
+    }
+}
+
+const STEPS: [&str; 20] = ["/", "/", "/", "a", "b", "..", "..", "../", "../", ".", "./", "%2e", "%2E.", ".%2e/", "...", "..a", "//", "%2F", "g", "%2e%2E/"];
+
+fn base(d: &mut Dice) -> String {
+    let steps = |d: &mut Dice| (0..d.to(8)).map(|_| d.of(&STEPS)).collect::<String>();
+    let mut b = d.of(&["http://h/", "http://h/", "http://u@h:1/", "http://h", "a:/", "a:/", "a:", "s:b", "//h/", "x/"]).to_string();
+    if !b.ends_with('h') {
+        b += &steps(d);
+    }
+    b + d.of(&["", "", "", "?q", "?", "#f", "?q/../r"])
+}
+
+fn step(d: &mut Dice) -> String {
+    let steps = (0..d.to(8)).map(|_| d.of(&STEPS)).collect::<String>();
+    format!("{}{steps}{}", d.of(&["", "", "", "", "/", "//k", "//k/", "z:", "z:/", "http://m/"]), d.of(&["", "", "", "?y", "?", "#s", "#", "?y#s", "?a/../b"]))
 }
 
 struct Dice(u64);
@@ -98,14 +127,23 @@ fn main() {
     let mut d = Dice(88172645463325252);
     if a.len() == 3 {
         for _ in 0..a[2].parse::<u64>().unwrap() {
-            println!("{}", line(&mut d));
+            if a[1] == "bases" {
+                println!("{}\n{}", base(&mut d), step(&mut d));
+            } else {
+                println!("{}", line(&mut d));
+            }
         }
         return;
     }
     if a.len() == 2 {
         let mut s = String::new();
         std::io::stdin().read_to_string(&mut s).unwrap();
-        let out: String = s.split_terminator('\n').map(|l| answer(l) + "\n").collect();
+        let ls: Vec<&str> = s.split_terminator('\n').collect();
+        let out: String = if a[1] == "r" {
+            ls.chunks(2).map(|p| against(p[0], p[1]) + "\n").collect()
+        } else {
+            ls.iter().map(|l| answer(l) + "\n").collect()
+        };
         print!("{out}");
         return;
     }
@@ -122,6 +160,13 @@ fn main() {
         let i: String = c.iter().map(|l| escaped(l) + "\\n").collect();
         let o: String = c.iter().map(|l| escaped(&answer(l)) + "\\n").collect();
         println!("|{i}|{o}");
+    }
+    let mut ps: Vec<(String, String)> = KNOWN.iter().flat_map(|l| ["http://a/b/c/d;p?q", "a:b", "a:/b", "http://h?q"].map(|b| (b.to_string(), l.to_string()))).collect();
+    ps.extend((0..3000).map(|_| (base(&mut d), step(&mut d))));
+    for c in ps.chunks(50) {
+        let i: String = c.iter().map(|(b, l)| escaped(b) + "\\n" + &escaped(l) + "\\n").collect();
+        let o: String = c.iter().map(|(b, l)| escaped(&against(b, l)) + "\\n").collect();
+        println!("r|{i}|{o}");
     }
 }
 

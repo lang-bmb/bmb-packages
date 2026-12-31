@@ -1,0 +1,618 @@
+#[summary("References resolved against a base address (RFC 3986 section 5.2), ported from the Rust crate fluent-uri 0.4.1")]
+mod fluent_uri_resolve {
+    #[summary("The most bytes that two addresses resolved together may have")]
+    const MOST: usize = 4611686018427387904;
+
+    #[summary("Why a reference has no address against a base: the base has no scheme, or a fragment, or it is like `mailto:a` and the reference is more than a fragment")]
+    enum Refusal { NoScheme, Fragment, Opaque }
+
+    #[summary("The segment of t[i..n] before the one at j")]
+    struct Segment { start: usize, stop: usize }
+
+    #[summary("How many names a text takes away, how many of its bytes stay, and whether they begin with `/`")]
+    struct Sum { above: usize, size: usize, opens: bool }
+
+    #[summary("How a path is laid out: what y takes away from x, the bytes that stay of each, and the guard before them")]
+    struct Way { above: usize, of_x: usize, of_y: usize, guard: usize }
+
+    #[summary("How many names before i the segments of t[i..n] take away, when what follows takes k away")]
+    spec fn above(t: &[u8], i: usize, n: usize, k: usize) -> usize
+        decreases n - i,
+    {
+        if i >= n || next(t, i, n) <= i {
+            k
+        } else {
+            step(says(t, i, slash(t, i, n)), above(t, next(t, i, n), n, k))
+        }
+    }
+
+    #[effects(pure)]
+    fn before(t: &[u8], i: usize, j: usize, n: usize) -> (r: Segment)
+        requires begins(t, i, j, n), i < j, n <= t.len(),
+        ensures begins(t, i, r.start, n), r.start < j, r.start <= r.stop, r.stop <= j, next(t, r.start, n) == j, slash(t, r.start, n) == r.stop,
+    {
+        let stop: usize = if t[j - 1] == 47 {
+            j - 1
+        } else {
+            j
+        };
+        let mut x: usize = stop;
+        while x > i && t[x - 1] != 47
+            invariant i <= x, x <= stop, stop <= j, j <= n, n <= t.len(), slash(t, x, n) == stop, stop == j ==> t[j - 1] != 47,
+            decreases x,
+        {
+            x = x - 1;
+        }
+        Segment { start: x, stop: stop }
+    }
+
+    #[summary("Whether a segment of t[i..n] begins at j, or j is n")]
+    spec fn begins(t: &[u8], i: usize, j: usize, n: usize) -> bool {
+        i <= j && j <= n && (j == i || j == n || t[j - 1] == 47)
+    }
+
+    #[effects(alloc)]
+    #[uses(path_end)]
+    fn compose(bare: bool, s: &[u8], sn: usize, a: &[u8], a0: usize, a1: usize, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize, q: &[u8], q0: usize, q1: usize, f: &[u8], f0: usize) -> (o: Vec<u8>)
+        requires sn <= s.len(), a0 <= a1, a1 <= a.len(), x0 <= x1, x1 <= x.len(), y0 <= y1, y1 <= y.len(), q0 <= q1, q1 <= q.len(), f0 <= f.len(), sn <= 1152921504606846976, a1 - a0 <= 1152921504606846976, x1 - x0 <= 1152921504606846976, y1 - y0 <= 1152921504606846976, q1 - q0 <= 1152921504606846976, f.len() - f0 <= 1152921504606846976,
+        ensures composed(o.as_slice(), bare, s, sn, a, a0, a1, x, x0, x1, y, y0, y1, q, q0, q1, f, f0),
+    {
+        let g: usize = sn + (a1 - a0);
+        let mut r: Vec<u8> = Vec::new();
+        if x0 < x1 && x[x0] == 47 {
+            let w: Way = measure(bare, x, x0, x1, y, y0, y1);
+            let e: usize = g + w.guard + 1 + w.of_x + w.of_y;
+            r.resize(e + (q1 - q0) + (f.len() - f0), 0);
+            put(&mut r, 0, s, 0, sn);
+            put(&mut r, sn, a, a0, a1);
+            put(&mut r, e, q, q0, q1);
+            put(&mut r, e + (q1 - q0), f, f0, f.len());
+            put_path(&mut r, g, bare, x, x0, x1, y, y0, y1, &w);
+        } else {
+            let e: usize = g + (x1 - x0);
+            r.resize(e + (q1 - q0) + (f.len() - f0), 0);
+            put(&mut r, 0, s, 0, sn);
+            put(&mut r, sn, a, a0, a1);
+            put(&mut r, g, x, x0, x1);
+            put(&mut r, e, q, q0, q1);
+            put(&mut r, e + (q1 - q0), f, f0, f.len());
+        }
+        r
+    }
+
+    #[summary("o is the scheme s[..sn], the authority a[a0..a1], the path of x[x0..x1] and y[y0..y1], the query q[q0..q1] and the fragment f[f0..], one after the other")]
+    spec fn composed(o: &[u8], bare: bool, s: &[u8], sn: usize, a: &[u8], a0: usize, a1: usize, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize, q: &[u8], q0: usize, q1: usize, f: &[u8], f0: usize) -> bool {
+        copied(s, 0, sn, o, 0) && copied(a, a0, a1, o, sn) && pathed(o, sn + (a1 - a0), bare, x, x0, x1, y, y0, y1) && copied(q, q0, q1, o, path_end(bare, sn, a0, a1, x, x0, x1, y, y0, y1)) && copied(f, f0, f.len(), o, path_end(bare, sn, a0, a1, x, x0, x1, y, y0, y1) + (q1 - q0)) && o.len() == path_end(bare, sn, a0, a1, x, x0, x1, y, y0, y1) + (q1 - q0) + (f.len() - f0)
+    }
+
+    #[summary("o from p on holds t[i..e]")]
+    spec fn copied(t: &[u8], i: usize, e: usize, o: &[u8], p: usize) -> bool {
+        p + (e - i) <= o.len() && (forall|x: usize| i <= x && x < e ==> #[trigger] t[x] == o[p + (x - i)])
+    }
+
+    proof fn copied_kept(t: &[u8], i: usize, e: usize, a: &[u8], b: &[u8], p: usize)
+        requires i <= e, e <= t.len(), copied(t, i, e, a, p), same(a, b, p, p + (e - i)),
+        ensures copied(t, i, e, b, p),
+    {
+        assert(p + (e - i) <= b.len());
+    }
+
+    #[summary("How many bytes at i, before e, write a dot: 1 for `.`, 3 for `%2E` or `%2e`, 0 for anything else")]
+    spec fn dot(t: &[u8], i: usize, e: usize) -> usize {
+        if i < e && t[i] == 46 {
+            1
+        } else if i + 3 <= e && t[i] == 37 && t[i + 1] == 50 && (t[i + 2] == 69 || t[i + 2] == 101) {
+            3
+        } else {
+            0
+        }
+    }
+
+    #[summary("Whether the path of x[x0..x1] and y[y0..y1] would begin with `//`")]
+    spec fn doubled(x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize) -> bool {
+        opens(x, x0 + 1, x1, above(y, y0, y1, 0)) || size(x, x0 + 1, x1, above(y, y0, y1, 0)) == 0 && opens(y, y0, y1, 0)
+    }
+
+    #[summary("How many bytes the path of x[x0..x1] and y[y0..y1] has")]
+    spec fn extent(bare: bool, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize) -> usize {
+        if rooted(x, x0, x1) {
+            guard(bare, x, x0, x1, y, y0, y1) + 1 + size(x, x0 + 1, x1, above(y, y0, y1, 0)) + size(y, y0, y1, 0)
+        } else {
+            x1 - x0
+        }
+    }
+
+    #[summary("Writes the segments of t[i..n] that stay, so that they end at q")]
+    #[effects(pure)]
+    fn fill(out: &mut Vec<u8>, q: usize, t: &[u8], i: usize, n: usize, k: usize) -> (r: usize)
+        requires i <= n, n <= t.len(), k <= 4611686018427387904, q <= out.len(), size(t, i, n, k) <= q,
+        ensures r + size(t, i, n, k) == q, tidied(t, i, n, k, out.as_slice(), r), same(old(out).as_slice(), out.as_slice(), 0, r), same(old(out).as_slice(), out.as_slice(), q, out.len()),
+    {
+        let mut j: usize = n;
+        let mut a: usize = k;
+        let mut p: usize = q;
+        while j > i
+            invariant begins(t, i, j, n), n <= t.len(), a == above(t, j, n, k), a <= k + (n - j), k <= 4611686018427387904, p + size(t, j, n, k) == q, q <= out.len(), out.len() == old(out).len(), tidied(t, j, n, k, out.as_slice(), p), same(old(out).as_slice(), out.as_slice(), 0, p), same(old(out).as_slice(), out.as_slice(), q, out.len()), size(t, i, n, k) <= q,
+            decreases j,
+        {
+            let g: Segment = before(t, i, j, n);
+            let s: usize = read_says(t, g.start, g.stop);
+            proof {
+                size_from(t, i, g.start, n, k);
+                size_in(t, j, n, k);
+            }
+            p = place(out, p, t, g.start, j, n, k, s, a);
+            a = stepped(s, a);
+            j = g.start;
+        }
+        p
+    }
+
+    #[summary("Writes the segments of x[i..n] that stay before those of y, which stand from q on")]
+    #[effects(pure)]
+    fn fill_before(out: &mut Vec<u8>, q: usize, x: &[u8], i: usize, n: usize, k: usize, y: &[u8], j: usize, m: usize) -> (r: usize)
+        requires i <= n, n <= x.len(), k <= 4611686018427387904, q <= out.len(), size(x, i, n, k) <= q, j <= m, m <= y.len(), q + size(y, j, m, 0) <= out.len(), tidied(y, j, m, 0, out.as_slice(), q),
+        ensures r + size(x, i, n, k) == q, tidied(x, i, n, k, out.as_slice(), r), tidied(y, j, m, 0, out.as_slice(), q), same(old(out).as_slice(), out.as_slice(), 0, r), same(old(out).as_slice(), out.as_slice(), q, out.len()),
+    {
+        let r1: usize = fill(out, q, x, i, n, k);
+        proof {
+            size_in(y, j, m, 0);
+            same_part(old(out).as_slice(), out.as_slice(), q, out.len(), q + size(y, j, m, 0));
+            tidied_kept(y, j, m, 0, old(out).as_slice(), out.as_slice(), q);
+        }
+        r1
+    }
+
+    #[effects(pure)]
+    fn find_stem(t: &[u8], i: usize, n: usize) -> (r: usize)
+        requires i <= n, n <= t.len(),
+        ensures r == stem(t, i, n), i <= r, r <= n,
+    {
+        let mut x: usize = n;
+        while x > i && t[x - 1] != 47
+            invariant i <= x, x <= n, n <= t.len(), slash(t, x, n) == n,
+            decreases x,
+        {
+            x = x - 1;
+        }
+        proof {
+            last_from(t, i, x, n);
+        }
+        if read_says(t, x, n) == 2 {
+            n
+        } else {
+            x
+        }
+    }
+
+    #[summary("How many bytes stand before the path of x and y: `/.` when it would begin with `//` and nothing would tell it from an authority")]
+    spec fn guard(bare: bool, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize) -> usize {
+        if bare && doubled(x, x0, x1, y, y0, y1) {
+            2
+        } else {
+            0
+        }
+    }
+
+    #[summary("o from g on holds `/`, after `/.` when d is 2")]
+    spec fn guarded(o: &[u8], g: usize, d: usize) -> bool {
+        g + d < o.len() && o[g] == 47 && o[g + d] == 47 && (d == 2 ==> o[g + 1] == 46)
+    }
+
+    #[summary("Where the last segment of the path t[i..n] begins")]
+    spec fn last(t: &[u8], i: usize, n: usize) -> usize
+        decreases n - i,
+    {
+        if i >= n || slash(t, i, n) >= n || slash(t, i, n) < i {
+            i
+        } else {
+            last(t, slash(t, i, n) + 1, n)
+        }
+    }
+
+    proof fn last_from(t: &[u8], i: usize, x: usize, n: usize)
+        requires begins(t, i, x, n), x < n || i < x && t[x - 1] == 47 || x == i, n <= t.len(),
+        ensures last(t, i, n) == last(t, x, n),
+        decreases x - i,
+    {
+        if i < x {
+            slash_in(t, i, n);
+            slash_by(t, i, x - 1, n);
+            last_from(t, slash(t, i, n) + 1, x, n);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(doubled)]
+    fn measure(bare: bool, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize) -> (w: Way)
+        requires rooted(x, x0, x1), x1 <= x.len(), y0 <= y1, y1 <= y.len(), y1 - y0 <= 4611686018427387904,
+        ensures w.above == above(y, y0, y1, 0), w.above <= y1 - y0, w.of_x == size(x, x0 + 1, x1, w.above), w.of_y == size(y, y0, y1, 0), w.guard == guard(bare, x, x0, x1, y, y0, y1), w.of_x <= x1 - x0 - 1, w.of_y <= y1 - y0, w.guard <= 2,
+    {
+        let b: Sum = sum(y, y0, y1, 0);
+        let a: Sum = sum(x, x0 + 1, x1, b.above);
+        Way { above: b.above, of_x: a.size, of_y: b.size, guard: if bare && (a.opens || a.size == 0 && b.opens) { 2 } else { 0 } }
+    }
+
+    #[summary("Where the segment after the one at i begins: past its `/`, or n")]
+    spec fn next(t: &[u8], i: usize, n: usize) -> usize {
+        if slash(t, i, n) < n {
+            slash(t, i, n) + 1
+        } else {
+            n
+        }
+    }
+
+    #[summary("The base has no authority and its path does not begin with `/`, and the reference t has no scheme and is more than a fragment")]
+    spec fn opaque(base: &[u8], b: &fluent_uri::Parts, p: &fluent_uri::Parts) -> bool {
+        !b.authority && !rooted(base, b.path, b.query) && p.rest == 0 && 0 < p.hash
+    }
+
+    #[summary("Whether the first segment of t[i..n] that stays is an empty name, so that it begins with `/`")]
+    spec fn opens(t: &[u8], i: usize, n: usize, k: usize) -> bool
+        decreases n - i,
+    {
+        i < n && next(t, i, n) > i && (if says(t, i, slash(t, i, n)) == 0 && above(t, next(t, i, n), n, k) == 0 { t[i] == 47 } else { opens(t, next(t, i, n), n, k) })
+    }
+
+    #[summary("Where the path of the result ends")]
+    spec fn path_end(bare: bool, sn: usize, a0: usize, a1: usize, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize) -> usize {
+        sn + (a1 - a0) + extent(bare, x, x0, x1, y, y0, y1)
+    }
+
+    #[summary("o from g on holds the path of x[x0..x1] and y[y0..y1]: without its `.` and `..` when it begins with `/`, or else as it stands")]
+    spec fn pathed(o: &[u8], g: usize, bare: bool, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize) -> bool {
+        if rooted(x, x0, x1) {
+            guarded(o, g, guard(bare, x, x0, x1, y, y0, y1)) && tidied(x, x0 + 1, x1, above(y, y0, y1, 0), o, g + guard(bare, x, x0, x1, y, y0, y1) + 1) && tidied(y, y0, y1, 0, o, g + guard(bare, x, x0, x1, y, y0, y1) + 1 + size(x, x0 + 1, x1, above(y, y0, y1, 0)))
+        } else {
+            copied(x, x0, x1, o, g)
+        }
+    }
+
+    #[summary("Puts the segment t[i..e] before the ones that stand from p on, if it stays")]
+    #[effects(pure)]
+    fn place(out: &mut Vec<u8>, p: usize, t: &[u8], i: usize, e: usize, n: usize, k: usize, s: usize, a: usize) -> (r: usize)
+        requires i < e, e <= n, n <= t.len(), next(t, i, n) == e, s == says(t, i, slash(t, i, n)), a == above(t, e, n, k), size(t, i, n, k) <= p + size(t, e, n, k), p + size(t, e, n, k) <= out.len(), tidied(t, e, n, k, out.as_slice(), p),
+        ensures r + size(t, i, n, k) == p + size(t, e, n, k), r <= p, tidied(t, i, n, k, out.as_slice(), r), same(old(out).as_slice(), out.as_slice(), 0, r), same(old(out).as_slice(), out.as_slice(), p, out.len()),
+    {
+        if s == 0 && a == 0 {
+            put_before(out, p - (e - i), t, i, e, n, k);
+            return p - (e - i);
+        }
+        p
+    }
+
+    #[effects(pure)]
+    fn put(out: &mut Vec<u8>, p: usize, t: &[u8], i: usize, e: usize) -> ()
+        requires i <= e, e <= t.len(), p + (e - i) <= out.len(),
+        ensures copied(t, i, e, out.as_slice(), p), same(old(out).as_slice(), out.as_slice(), 0, p), same(old(out).as_slice(), out.as_slice(), p + (e - i), out.len()),
+    {
+        for x in i..e
+            invariant out.len() == old(out).len(), p + (e - i) <= out.len(), copied(t, i, x, out.as_slice(), p), same(old(out).as_slice(), out.as_slice(), 0, p), same(old(out).as_slice(), out.as_slice(), p + (x - i), out.len()),
+        {
+            out[p + (x - i)] = t[x];
+        }
+    }
+
+    #[summary("Puts the segment t[i..e] before the ones that stand from p + (e - i) on")]
+    #[effects(pure)]
+    fn put_before(out: &mut Vec<u8>, p: usize, t: &[u8], i: usize, e: usize, n: usize, k: usize) -> ()
+        requires i < e, e <= n, n <= t.len(), p + (e - i) + size(t, e, n, k) <= out.len(), tidied(t, e, n, k, out.as_slice(), p + (e - i)),
+        ensures copied(t, i, e, out.as_slice(), p), tidied(t, e, n, k, out.as_slice(), p + (e - i)), same(old(out).as_slice(), out.as_slice(), 0, p), same(old(out).as_slice(), out.as_slice(), p + (e - i), out.len()),
+    {
+        proof {
+            size_in(t, e, n, k);
+        }
+        put(out, p, t, i, e);
+        proof {
+            tidied_kept(t, e, n, k, old(out).as_slice(), out.as_slice(), p + (e - i));
+        }
+    }
+
+    #[effects(pure)]
+    fn put_guard(out: &mut Vec<u8>, g: usize, d: usize) -> ()
+        requires g + d < out.len(), d == 0 || d == 2,
+        ensures guarded(out.as_slice(), g, d), same(old(out).as_slice(), out.as_slice(), 0, g), same(old(out).as_slice(), out.as_slice(), g + d + 1, out.len()),
+    {
+        out[g] = 47;
+        if d == 2 {
+            out[g + 1] = 46;
+            out[g + 2] = 47;
+        }
+    }
+
+    #[effects(pure)]
+    fn put_names(out: &mut Vec<u8>, g: usize, d: usize, w: &Way, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize) -> ()
+        requires x0 < x1, x1 <= x.len(), y0 <= y1, y1 <= y.len(), y1 - y0 <= 4611686018427387904, w.above == above(y, y0, y1, 0), w.above <= y1 - y0, w.of_x == size(x, x0 + 1, x1, w.above), w.of_y == size(y, y0, y1, 0), d <= 2, guarded(out.as_slice(), g, d), g + d + 1 + w.of_x + w.of_y <= out.len(),
+        ensures guarded(out.as_slice(), g, d), tidied(x, x0 + 1, x1, w.above, out.as_slice(), g + d + 1), tidied(y, y0, y1, 0, out.as_slice(), g + d + 1 + w.of_x), same(old(out).as_slice(), out.as_slice(), 0, g), same(old(out).as_slice(), out.as_slice(), g + d + 1 + w.of_x + w.of_y, out.len()),
+    {
+        let r2: usize = fill(out, g + d + 1 + w.of_x + w.of_y, y, y0, y1, 0);
+        let r1: usize = fill_before(out, r2, x, x0 + 1, x1, w.above, y, y0, y1);
+    }
+
+    #[effects(pure)]
+    fn put_path(out: &mut Vec<u8>, g: usize, bare: bool, x: &[u8], x0: usize, x1: usize, y: &[u8], y0: usize, y1: usize, w: &Way) -> ()
+        requires rooted(x, x0, x1), x1 <= x.len(), y0 <= y1, y1 <= y.len(), y1 - y0 <= 4611686018427387904, w.above == above(y, y0, y1, 0), w.above <= y1 - y0, w.of_x == size(x, x0 + 1, x1, w.above), w.of_y == size(y, y0, y1, 0), w.guard == guard(bare, x, x0, x1, y, y0, y1), g + extent(bare, x, x0, x1, y, y0, y1) <= out.len(),
+        ensures pathed(out.as_slice(), g, bare, x, x0, x1, y, y0, y1), same(old(out).as_slice(), out.as_slice(), 0, g), same(old(out).as_slice(), out.as_slice(), g + extent(bare, x, x0, x1, y, y0, y1), out.len()),
+    {
+        proof {
+            size_in(x, x0 + 1, x1, w.above);
+            size_in(y, y0, y1, 0);
+        }
+        put_guard(out, g, w.guard);
+        put_names(out, g, w.guard, w, x, x0, x1, y, y0, y1);
+    }
+
+    #[effects(pure)]
+    fn read_dot(t: &[u8], i: usize, e: usize) -> (r: usize)
+        requires i <= e, e <= t.len(),
+        ensures r == dot(t, i, e), i + r <= e,
+    {
+        if i < e && t[i] == 46 {
+            1
+        } else if e - i >= 3 && t[i] == 37 && t[i + 1] == 50 && (t[i + 2] == 69 || t[i + 2] == 101) {
+            3
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    fn read_says(t: &[u8], i: usize, e: usize) -> (r: usize)
+        requires i <= e, e <= t.len(),
+        ensures r == says(t, i, e), r <= 2,
+    {
+        let a: usize = read_dot(t, i, e);
+        if a == 0 {
+            return 0;
+        }
+        if i + a == e {
+            return 1;
+        }
+        let b: usize = read_dot(t, i + a, e);
+        if i + a + b == e {
+            2
+        } else {
+            0
+        }
+    }
+
+    #[summary("The address that the reference t, whose parts are p, has against the base, whose parts are b (Rust: `UriRef::resolve_against`)")]
+    #[effects(alloc)]
+    #[uses(rooted)]
+    fn resolve(base: &[u8], b: &fluent_uri::Parts, t: &[u8], p: &fluent_uri::Parts) -> (r: Result<Vec<u8>, Refusal>)
+        requires fluent_uri::ordered(base, b), fluent_uri::ordered(t, p), base.len() <= 1152921504606846976, t.len() <= 1152921504606846976,
+        ensures match r { Ok(o) => resolved(base, b, t, p, o.as_slice()) && 0 < b.rest && b.hash == base.len() && !opaque(base, b, p), Err(e) => match e { Refusal::NoScheme => b.rest == 0, Refusal::Fragment => b.hash < base.len(), Refusal::Opaque => opaque(base, b, p), }, },
+    {
+        if b.rest == 0 {
+            return Err(Refusal::NoScheme);
+        }
+        if b.hash < base.len() {
+            return Err(Refusal::Fragment);
+        }
+        if !b.authority && !(b.path < b.query && base[b.path] == 47) && p.rest == 0 && 0 < p.hash {
+            return Err(Refusal::Opaque);
+        }
+        if 0 < p.rest {
+            return Ok(compose(!p.authority, t, p.rest, t, p.rest, p.path, t, p.path, p.query, t, 0, 0, t, p.query, p.hash, t, p.hash));
+        }
+        if p.authority {
+            return Ok(compose(false, base, b.rest, t, p.rest, p.path, t, p.path, p.query, t, 0, 0, t, p.query, p.hash, t, p.hash));
+        }
+        if p.path == p.query {
+            return Ok(if p.query < p.hash { compose(!b.authority, base, b.rest, base, b.rest, b.path, base, b.path, b.query, t, 0, 0, t, p.query, p.hash, t, p.hash) } else { compose(!b.authority, base, b.rest, base, b.rest, b.path, base, b.path, b.query, t, 0, 0, base, b.query, b.hash, t, p.hash) });
+        }
+        if t[p.path] == 47 {
+            return Ok(compose(!b.authority, base, b.rest, base, b.rest, b.path, t, p.path, p.query, t, 0, 0, t, p.query, p.hash, t, p.hash));
+        }
+        if b.path < b.query && base[b.path] == 47 {
+            return Ok(compose(!b.authority, base, b.rest, base, b.rest, b.path, base, b.path, find_stem(base, b.path, b.query), t, p.path, p.query, t, p.query, p.hash, t, p.hash));
+        }
+        Ok(compose(!b.authority, base, b.rest, base, b.rest, b.path, b"/", 0, 1, t, p.path, p.query, t, p.query, p.hash, t, p.hash))
+    }
+
+    #[summary("o is the address of the reference t against base (RFC 3986 section 5.2.2)")]
+    spec fn resolved(base: &[u8], b: &fluent_uri::Parts, t: &[u8], p: &fluent_uri::Parts, o: &[u8]) -> bool {
+        if 0 < p.rest {
+            composed(o, !p.authority, t, p.rest, t, p.rest, p.path, t, p.path, p.query, t, 0, 0, t, p.query, p.hash, t, p.hash)
+        } else if p.authority {
+            composed(o, false, base, b.rest, t, p.rest, p.path, t, p.path, p.query, t, 0, 0, t, p.query, p.hash, t, p.hash)
+        } else if p.path == p.query && p.query < p.hash {
+            composed(o, !b.authority, base, b.rest, base, b.rest, b.path, base, b.path, b.query, t, 0, 0, t, p.query, p.hash, t, p.hash)
+        } else if p.path == p.query {
+            composed(o, !b.authority, base, b.rest, base, b.rest, b.path, base, b.path, b.query, t, 0, 0, base, b.query, b.hash, t, p.hash)
+        } else if t[p.path] == 47 {
+            composed(o, !b.authority, base, b.rest, base, b.rest, b.path, t, p.path, p.query, t, 0, 0, t, p.query, p.hash, t, p.hash)
+        } else if rooted(base, b.path, b.query) {
+            composed(o, !b.authority, base, b.rest, base, b.rest, b.path, base, b.path, stem(base, b.path, b.query), t, p.path, p.query, t, p.query, p.hash, t, p.hash)
+        } else {
+            composed(o, !b.authority, base, b.rest, base, b.rest, b.path, b"/", 0, 1, t, p.path, p.query, t, p.query, p.hash, t, p.hash)
+        }
+    }
+
+    #[summary("Whether x[x0..x1] begins with `/`")]
+    spec fn rooted(x: &[u8], x0: usize, x1: usize) -> bool {
+        x0 < x1 && x[x0] == 47
+    }
+
+    #[summary("a and b hold the same from p to q")]
+    spec fn same(a: &[u8], b: &[u8], p: usize, q: usize) -> bool {
+        a.len() == b.len() && (forall|x: usize| p <= x && x < q ==> #[trigger] a[x] == b[x])
+    }
+
+    proof fn same_part(a: &[u8], b: &[u8], p: usize, q: usize, v: usize)
+        requires same(a, b, p, q), v <= q,
+        ensures same(a, b, p, v),
+    {}
+
+    #[summary("What the segment t[i..e] says: 1 to stay (`.`), 2 to go up (`..`), 0 a name")]
+    spec fn says(t: &[u8], i: usize, e: usize) -> usize {
+        if dot(t, i, e) == 0 {
+            0
+        } else if i + dot(t, i, e) == e {
+            1
+        } else if dot(t, i + dot(t, i, e), e) > 0 && i + dot(t, i, e) + dot(t, i + dot(t, i, e), e) == e {
+            2
+        } else {
+            0
+        }
+    }
+
+    #[summary("How many bytes of t[i..n] stay")]
+    spec fn size(t: &[u8], i: usize, n: usize, k: usize) -> usize
+        decreases n - i,
+    {
+        if i >= n || next(t, i, n) <= i {
+            0
+        } else if says(t, i, slash(t, i, n)) == 0 && above(t, next(t, i, n), n, k) == 0 {
+            next(t, i, n) - i + size(t, next(t, i, n), n, k)
+        } else {
+            size(t, next(t, i, n), n, k)
+        }
+    }
+
+    #[summary("What stays from a later segment on is no more than what stays from an earlier one on")]
+    proof fn size_from(t: &[u8], i: usize, j: usize, n: usize, k: usize)
+        requires begins(t, i, j, n), n <= t.len(),
+        ensures size(t, j, n, k) <= size(t, i, n, k),
+        decreases j - i,
+    {
+        if i < j {
+            slash_in(t, i, n);
+            if j < n {
+                slash_by(t, i, j - 1, n);
+            }
+            size_from(t, next(t, i, n), j, n, k);
+        }
+    }
+
+    proof fn size_in(t: &[u8], i: usize, n: usize, k: usize)
+        requires i <= n, n <= t.len(),
+        ensures 0 <= size(t, i, n, k), size(t, i, n, k) <= n - i,
+        decreases n - i,
+    {
+        if i < n {
+            slash_in(t, i, n);
+            size_in(t, next(t, i, n), n, k);
+        }
+    }
+
+    #[summary("The first `/` from i to n, or n")]
+    spec fn slash(t: &[u8], i: usize, n: usize) -> usize
+        decreases n - i,
+    {
+        if i >= n || t[i] == 47 {
+            i
+        } else {
+            slash(t, i + 1, n)
+        }
+    }
+
+    proof fn slash_by(t: &[u8], i: usize, x: usize, n: usize)
+        requires i <= x, x < n, n <= t.len(), t[x] == 47,
+        ensures slash(t, i, n) <= x,
+        decreases x - i,
+    {
+        if i < x && t[i] != 47 {
+            slash_by(t, i + 1, x, n);
+        }
+    }
+
+    proof fn slash_in(t: &[u8], i: usize, n: usize)
+        requires i <= n, n <= t.len(),
+        ensures i <= slash(t, i, n), slash(t, i, n) <= n,
+        decreases n - i,
+    {
+        if i < n && t[i] != 47 {
+            slash_in(t, i + 1, n);
+        }
+    }
+
+    #[summary("How far the path t[i..n] goes that a relative one is added to: without its last segment, unless that is `..`")]
+    spec fn stem(t: &[u8], i: usize, n: usize) -> usize {
+        if says(t, last(t, i, n), n) == 2 {
+            n
+        } else {
+            last(t, i, n)
+        }
+    }
+
+    #[summary("What a segment of the kind s makes of k names to take away")]
+    spec fn step(s: usize, k: usize) -> usize {
+        if s == 2 {
+            k + 1
+        } else if s == 1 || k == 0 {
+            k
+        } else {
+            k - 1
+        }
+    }
+
+    #[effects(pure)]
+    fn stepped(s: usize, k: usize) -> (r: usize)
+        requires k < 18446744073709551615,
+        ensures r == step(s, k), r <= k + 1,
+    {
+        if s == 2 {
+            k + 1
+        } else if s == 1 || k == 0 {
+            k
+        } else {
+            k - 1
+        }
+    }
+
+    #[effects(pure)]
+    fn sum(t: &[u8], i: usize, n: usize, k: usize) -> (r: Sum)
+        requires i <= n, n <= t.len(), k <= 4611686018427387904,
+        ensures r.above == above(t, i, n, k), r.size == size(t, i, n, k), r.opens == opens(t, i, n, k), r.size <= n - i, r.above <= k + (n - i),
+    {
+        let mut j: usize = n;
+        let mut a: usize = k;
+        let mut z: usize = 0;
+        let mut o: bool = false;
+        while j > i
+            invariant begins(t, i, j, n), n <= t.len(), a == above(t, j, n, k), z == size(t, j, n, k), o == opens(t, j, n, k), z <= n - j, a <= k + (n - j), k <= 4611686018427387904,
+            decreases j,
+        {
+            let g: Segment = before(t, i, j, n);
+            let s: usize = read_says(t, g.start, g.stop);
+            if s == 0 && a == 0 {
+                z = z + (j - g.start);
+                o = t[g.start] == 47;
+            }
+            a = stepped(s, a);
+            j = g.start;
+        }
+        Sum { above: a, size: z, opens: o }
+    }
+
+    #[summary("o from p on holds the segments of t[i..n] that stay")]
+    spec fn tidied(t: &[u8], i: usize, n: usize, k: usize, o: &[u8], p: usize) -> bool
+        decreases n - i,
+    {
+        if i >= n || next(t, i, n) <= i {
+            true
+        } else if says(t, i, slash(t, i, n)) == 0 && above(t, next(t, i, n), n, k) == 0 {
+            copied(t, i, next(t, i, n), o, p) && tidied(t, next(t, i, n), n, k, o, p + (next(t, i, n) - i))
+        } else {
+            tidied(t, next(t, i, n), n, k, o, p)
+        }
+    }
+
+    proof fn tidied_kept(t: &[u8], i: usize, n: usize, k: usize, a: &[u8], b: &[u8], p: usize)
+        requires i <= n, n <= t.len(), tidied(t, i, n, k, a, p), same(a, b, p, p + size(t, i, n, k)), p + size(t, i, n, k) <= a.len(),
+        ensures tidied(t, i, n, k, b, p),
+        decreases n - i,
+    {
+        if i < n {
+            slash_in(t, i, n);
+            size_in(t, next(t, i, n), n, k);
+            if says(t, i, slash(t, i, n)) == 0 && above(t, next(t, i, n), n, k) == 0 {
+                copied_kept(t, i, next(t, i, n), a, b, p);
+                tidied_kept(t, next(t, i, n), n, k, a, b, p + (next(t, i, n) - i));
+            } else {
+                tidied_kept(t, next(t, i, n), n, k, a, b, p);
+            }
+        }
+    }
+}

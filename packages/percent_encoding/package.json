@@ -1,6 +1,6 @@
 {
   "name": "percent_encoding",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "summary": "Percent-encoding of bytes under a set of ASCII bytes and lenient percent-decoding, with exact contracts and a proved round trip",
   "licence": "MIT",
   "units": ["percent_encoding"],

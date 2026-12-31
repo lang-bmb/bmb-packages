@@ -1,9 +1,9 @@
 {
   "name": "fluent_uri",
-  "version": "0.1.0",
-  "summary": "Addresses (URI references, RFC 3986) taken apart where they stand: which texts are addresses, and where the scheme, the user, the host, the port, the path, the query and the fragment begin and end",
+  "version": "0.2.0",
+  "summary": "Addresses (URI references, RFC 3986) taken apart where they stand: which texts are addresses, and where the scheme, the user, the host, the port, the path, the query and the fragment begin and end; and the address that a reference has against another one",
   "licence": "MIT",
-  "units": ["fluent_uri"],
+  "units": ["fluent_uri", "fluent_uri_resolve"],
   "deps": { "std": [], "packages": {} },
   "origin": {
     "crate": "fluent-uri",
