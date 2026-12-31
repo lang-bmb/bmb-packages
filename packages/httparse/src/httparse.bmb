@@ -1875,4 +1875,18 @@ mod httparse {
             16
         }
     }
+
+    #[summary("One more line behind the lines that end at `at`")]
+    #[uses(row, rows)]
+    proof fn rows_push(s: &[u8], v: &[Header], w: &[Header], first: usize, at: usize, b: usize)
+        requires rows(s, v, first, at), w.len() == v.len() + 1, first <= at, line(s, w[v.len()], at, b), same_first(v, w),
+        ensures rows(s, w, first, b),
+    {
+        line_in(s, w[v.len()], at, b);
+    }
+
+    #[summary("The headers `v` stand at the front of `w`")]
+    spec fn same_first(v: &[Header], w: &[Header]) -> bool {
+        v.len() <= w.len() && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k])
+    }
 }

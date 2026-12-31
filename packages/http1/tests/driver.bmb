@@ -25,12 +25,32 @@ mod driver {
         }
     }
 
+    #[effects(pure)]
+    fn line_end(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures i <= r, r <= s.len(),
+    {
+        let mut k: usize = i;
+        while k < s.len() && s[k] != 10
+            invariant i <= k, k <= s.len(),
+            decreases s.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
     #[effects(alloc, io, nondet)]
     fn main() -> () {
         let mut s: Vec<u8> = Vec::new();
         match std::io::read_to_end(&mut s) {
             Ok(n) => {},
             Err(e) => { std::process::exit(2); },
+        }
+        let args: Vec<String> = std::env::args();
+        if args.len() > 1 && args[1] == "w" {
+            respond(s.as_slice());
+            return;
         }
         let mut out: Vec<u8> = Vec::new();
         let mut a: usize = 0;
@@ -89,6 +109,62 @@ mod driver {
             } else {
                 out.push(s[i]);
             }
+        }
+    }
+
+    #[summary("Writes the response that the lines ask for: the code, the reason, a name and a value for each field, an empty line, and the body; or `-` when it cannot be written")]
+    #[effects(alloc, io)]
+    fn respond(s: &[u8]) -> () {
+        let mut i: usize = line_end(s, 0);
+        let code: u16 = match std::num::parse_u64_bytes(&s[0..i]) {
+            None => 0,
+            Some(n) => if n < 65536 { n as u16 } else { 0 },
+        };
+        let a: usize = if i < s.len() {
+            i + 1
+        } else {
+            i
+        };
+        let b: usize = line_end(s, a);
+        let mut fs: Vec<http1_write::Field> = Vec::new();
+        i = if b < s.len() {
+            b + 1
+        } else {
+            b
+        };
+        while i < s.len() && s[i] != 10
+            invariant i <= s.len(),
+            decreases s.len() - i,
+        {
+            let e: usize = line_end(s, i);
+            let mut c: usize = i;
+            while c < e && s[c] != 61
+                invariant i <= c, c <= e, e <= s.len(),
+                decreases e - c,
+            {
+                c = c + 1;
+            }
+            let mut name: Vec<u8> = Vec::new();
+            name.extend_from_slice(&s[i..c]);
+            let mut value: Vec<u8> = Vec::new();
+            if c < e {
+                value.extend_from_slice(&s[c + 1..e]);
+            }
+            fs.push(http1_write::Field { name: name, value: value });
+            i = if e < s.len() {
+                e + 1
+            } else {
+                e
+            };
+        }
+        let d: usize = if i < s.len() {
+            i + 1
+        } else {
+            i
+        };
+        match http1_write::answer(code, &s[a..b], fs.as_slice(), &s[d..s.len()]) {
+            None => print_bytes(b"-"),
+            Some(w) => print_bytes(w.bytes.as_slice()),
         }
     }
 

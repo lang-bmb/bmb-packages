@@ -22,3 +22,15 @@ r|POST / HTTP/1.1\x0d\nHost: a\x0d\nContent-Length: 3\x0d\nContent-Length: 4\x0d
 r|POST / HTTP/1.0\x0d\nTransfer-Encoding: chunked\x0d\n\x0d\n0\x0d\n\x0d\n\x1e|!\n
 # `close` in a list ends the connection: the second request is not read.
 r|GET /a HTTP/1.1\x0d\nConnection: x , CLOSE\x0d\n\x0d\nGET /b HTTP/1.1\x0d\n\x0d\n\x1e|GET /a[]\n
+# A response is written with the length of its body behind the fields.
+w|200\nOK\nContent-Type=text/plain\nX-A=\n\nhello\n|HTTP/1.1 200 OK\x0d\nContent-Type: text/plain\x0d\nX-A: \x0d\nContent-Length: 6\x0d\n\x0d\nhello\n
+# No body, no field, no reason.
+w|404\n\n|HTTP/1.1 404 \x0d\nContent-Length: 0\x0d\n\x0d\n
+# A value that would end its line is refused, and so is a name with a blank, a name that says a length, a blank at an end, and a code of two digits.
+w|200\nOK\nA=b\x0d\n\n|-
+w|200\nOK\nA =b\n\n|-
+w|200\nOK\ncontent-LENGTH=3\n\nabc|-
+w|200\nOK\nTransfer-Encoding=chunked\n\n0|-
+w|200\nOK\nA= b\n\n|-
+w|99\nOK\n\n|-
+w|200\nO\x07K\n\n|-

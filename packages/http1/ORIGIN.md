@@ -14,6 +14,7 @@
 | `Server::parse`: the lines Content-Length and Transfer-Encoding | `length`, which gives a `Length` or a `Refusal` |
 | `Decoder` for a body of a length and one in chunks | `body`, with the package `chunked_transfer` |
 | `Server::parse`: `keep_alive`, `connection_has` | `stays` |
+| `Server::encode`: the first line, the header lines and Content-Length | `answer` in `src/http1_write.bmb` |
 | the head, which the origin reads with `httparse` | `read`, with the package `httparse`, which gives the whole message |
 
 The origin is a server that waits for bytes and hands the body on as it comes. Here the caller keeps the bytes, and `read` says what they are: a whole message, the start of one, or why they are none. Who wants a long body as it comes calls `length`, and `chunked_transfer::feed` for one in chunks.
@@ -26,6 +27,8 @@ The origin is a server that waits for bytes and hands the body on as it comes. H
 - **What follows a message does not change it** (`later`).
 - `stays` says whether the connection stays open: `close` in the list of any line Connection ends it; else HTTP/1.1 keeps it, and HTTP/1.0 only where `keep-alive` asks for it (`asks`, `listed`, `item`).
 
+- `answer` of the unit `http1_write` writes a response, or says that it cannot (`can_answer`): exactly when the code has not three digits, or the reason, a name or a value could not be read back from where it would stand, or a field says a length. The answer comes with the head that its bytes hold (`gives`): it is one that `httparse` reads (`is_response`), its headers are the fields in their order and then the length of the body, and the body follows it to the end. So no value can end its line and begin a header or a body of its own.
+
 Every function has a contract with an `ensures`.
 
 @COST@
@@ -37,6 +40,7 @@ Every function has a contract with an `ensures`.
 - **Both a Content-Length and a Transfer-Encoding is refused.** The origin takes the chunks, as RFC 9112 (section 6.3) allows, which also says that such a request ought to be handled as an error: a reader before this one may have taken the number.
 - **`chunked` alone is the one form of transfer that is known.** The origin looks at the last form only and passes on a body of `gzip, chunked` without a word about the rest, and takes `chunked` twice as once, which RFC 9112 (section 6.1) forbids.
 - **Trailer fields are not read**, as `chunked_transfer` says: such a body is broken. The origin reads them.
+- A response has the fields that the caller gives, as it gives them, and no Date.
 - A length of more than 18446744073709551613 is a length like any other, whose bytes have not all come. The origin refuses it at once, since it uses the last numbers for something else.
 - A list in the line Connection is read byte by byte. The origin passes over a line with a byte that is not ASCII.
 
@@ -44,8 +48,8 @@ There is no other difference: of 200,000 connections drawn at random, each with 
 
 ## What was left out
 
-Responses, whose body may also end with the connection; `Expect: 100-continue`; and `Upgrade` and `CONNECT`, after which the bytes are no longer HTTP/1.1.
+Reading responses, whose body may also end with the connection; `Expect: 100-continue`; and `Upgrade` and `CONNECT`, after which the bytes are no longer HTTP/1.1.
 
 ## Tests
 
-`gotgan test` builds `tests/driver.bmb` with the package and runs 112 cases: a connection, and the requests that are read from it. `tests/reference.txt` has 100 drawn at random, whose expected output was computed by the server of the origin (`tests/reference/`, a Cargo project of its own).
+`gotgan test` builds `tests/driver.bmb` with the package and runs 121 cases: a connection, and the requests that are read from it; and responses to write. `tests/reference.txt` has 100 drawn at random, whose expected output was computed by the server of the origin (`tests/reference/`, a Cargo project of its own).
