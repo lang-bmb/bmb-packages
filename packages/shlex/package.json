@@ -1,10 +1,10 @@
 {
   "name": "shlex",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Splitting a line into words as the POSIX shell does, and quoting words so that they read back, with exact contracts",
   "licence": "MIT",
   "units": ["shlex"],
-  "deps": { "std": [], "packages": {} },
+  "deps": { "std": ["bytes"], "packages": {} },
   "origin": {
     "crate": "shlex",
     "version": "2.0.1",

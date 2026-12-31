@@ -24,7 +24,7 @@
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-30, Z3 4.15.4): 21 definitions, 152 obligations, total rlimit 2,799,339, the largest single query 165,597.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 21 definitions, 152 obligations, total rlimit 2,777,033, the largest single query 162,467.
 
 **Wrong versions.** Of the 507 one-place changes `bmb mutate` makes, 268 give another answer or end the program on the tests below, and the proof refuses 267. The one that it takes writes capital digits for small ones, which is not promised, only tested. 234 do not build, and the other 5 give the same answers (2 of them are refused).
 

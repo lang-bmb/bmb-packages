@@ -175,7 +175,7 @@ mod uuid {
     #[summary("The text with the two digits of a byte more")]
     #[effects(alloc)]
     fn put_byte(text: String, b: u8, upper: bool) -> (r: String)
-        ensures starts(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 2, digit(r.as_bytes()[text.len()]), digit(r.as_bytes()[text.len() + 1]), b == 16 * worth(r.as_bytes()[text.len()]) + worth(r.as_bytes()[text.len() + 1]),
+        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 2, digit(r.as_bytes()[text.len()]), digit(r.as_bytes()[text.len() + 1]), b == 16 * worth(r.as_bytes()[text.len()]) + worth(r.as_bytes()[text.len() + 1]),
     {
         let mut out: String = text;
         out.push(sign(b / 16, upper));
@@ -341,15 +341,10 @@ mod uuid {
         }
     }
 
-    #[summary("`b` begins with `a`")]
-    spec fn starts(a: &[u8], b: &[u8]) -> bool {
-        a.len() <= b.len() && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
-    }
-
     #[summary("What a text tells it still tells when more is written")]
     #[uses(place)]
     proof fn still(a: &[u8], b: &[u8], f: Form, u: &Uuid, j: usize)
-        requires starts(a, b), told(a, f, u, j), j <= 16, before(f) + reached(f, j) <= a.len(),
+        requires std::bytes::prefix(a, b), told(a, f, u, j), j <= 16, before(f) + reached(f, j) <= a.len(),
         ensures told(b, f, u, j),
         decreases j,
     {
@@ -362,7 +357,7 @@ mod uuid {
 
     #[uses(before, reached)]
     proof fn still_framed(a: &[u8], b: &[u8], f: Form, u: &Uuid, j: usize)
-        requires starts(a, b), written(a, f, u, j), j <= 16,
+        requires std::bytes::prefix(a, b), written(a, f, u, j), j <= 16,
         ensures headed(b, f), dashed(b, f, j),
     {}
 

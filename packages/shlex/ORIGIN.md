@@ -56,4 +56,4 @@ The suite is declared in `package.json` and run by `gotgan test` (gotgan's forma
 - The build with the proofs and all 2,234 cases: every one passes.
 - **Mutants:** of the 300 that `bmb mutate` makes, 283 change what the package answers on 4,681 lines, 2,955 words and 784 lists of words, and the proof refuses each of the 283.
 
-**Proof cost** (Z3 4.15.4): 61 definitions, total rlimit 9,161,681, the largest single query 501,046. `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed; the largest spread is 3.31x (`over_selves`).
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 61 definitions, total rlimit 8,908,326, the largest single query 501,046. Before its predicate for the beginning of a text gave way to `std::bytes::prefix`, `bmb stability` over seeds 0 to 4 finds no definition whose verdict depends on the seed; the largest spread is 3.31x (`over_selves`).

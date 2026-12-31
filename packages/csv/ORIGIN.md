@@ -24,7 +24,7 @@ A `Table` keeps the bytes of all fields one after another, where each field ends
 - `one`: a text tells one table only. So `read` gives back, field by field, what `write` wrote.
 - `read` gives a table that can be written (`sound`), and so do `empty` and `end_row`.
 
-**Proof cost** (the compiler of 2026-12-30, Z3 4.15.4): 43 definitions, 449 obligations, total rlimit 4,760,569, the largest single query 327,190.
+**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 43 definitions, 449 obligations, total rlimit 4,760,569, the largest single query 327,190.
 
 **Wrong versions.** Of the 162 one-place changes `bmb mutate` makes, 151 give a wrong table, a text of another table, or end the program on the tests below, and the proof refuses every one. 3 are proved and write quotes where none are needed: that `write` uses them only where it must is not promised, only tested. The other 8 give the same answers and are refused.
 

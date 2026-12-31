@@ -106,7 +106,7 @@ mod humantime {
     #[summary("What follows the first 19 bytes does not change what they say")]
     #[uses(dig, ranged, secs_of, shaped, year)]
     proof fn carried(a: &[u8], b: &[u8])
-        requires starts(a, b), a.len() == 19, shaped(a),
+        requires std::bytes::prefix(a, b), a.len() == 19, shaped(a),
         ensures shaped(b), ranged(b) == ranged(a), secs_of(b) == secs_of(a), b[10] == a[10],
     {
         same_two(a, b, 0);
@@ -632,7 +632,7 @@ mod humantime {
     #[uses(at)]
     fn put_end(text: String, nanos: u32, n: u8) -> (r: String)
         requires text.len() == 19, nanos <= 999999999, n == 0 || n == 3 || n == 6 || n == 9,
-        ensures starts(text.as_bytes(), r.as_bytes()), r.len() == (if n == 0 { 20 } else { 21 + n }), tailed(r.as_bytes()), end(r.as_bytes()) == r.len() - 1, nanos_of(r.as_bytes()) == kept(nanos, n),
+        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == (if n == 0 { 20 } else { 21 + n }), tailed(r.as_bytes()), end(r.as_bytes()) == r.len() - 1, nanos_of(r.as_bytes()) == kept(nanos, n),
     {
         let mut out: String = text;
         if n > 0 {
@@ -743,7 +743,7 @@ mod humantime {
     #[effects(alloc)]
     fn put_three(text: String, v: u32) -> (r: String)
         requires v <= 999, text.len() <= 100,
-        ensures starts(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 3, digits(r.as_bytes(), text.len(), r.len()), 100 * (r.as_bytes()[text.len()] - 48) + 10 * (r.as_bytes()[text.len() + 1] - 48) + (r.as_bytes()[text.len() + 2] - 48) == v,
+        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 3, digits(r.as_bytes(), text.len(), r.len()), 100 * (r.as_bytes()[text.len()] - 48) + 10 * (r.as_bytes()[text.len() + 1] - 48) + (r.as_bytes()[text.len() + 2] - 48) == v,
     {
         let mut out: String = text;
         out.push(char_of((v / 100) as u8));
@@ -757,7 +757,7 @@ mod humantime {
     #[uses(dig)]
     fn put_two(text: String, v: u8) -> (r: String)
         requires v <= 99, text.len() <= 100,
-        ensures starts(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 2, dig(r.as_bytes(), text.len()), dig(r.as_bytes(), text.len() + 1), two(r.as_bytes(), text.len()) == v,
+        ensures std::bytes::prefix(text.as_bytes(), r.as_bytes()), r.len() == text.len() + 2, dig(r.as_bytes(), text.len()), dig(r.as_bytes(), text.len() + 1), two(r.as_bytes(), text.len()) == v,
     {
         let mut out: String = text;
         out.push(char_of(v / 10));
@@ -900,7 +900,7 @@ mod humantime {
 
     #[summary("What a reader knows after `j` bytes does not depend on the bytes after them")]
     proof fn same(a: &[u8], b: &[u8], j: usize)
-        requires starts(a, b), j <= a.len(),
+        requires std::bytes::prefix(a, b), j <= a.len(),
         ensures known(a, j) == known(b, j),
         decreases j,
     {
@@ -910,7 +910,7 @@ mod humantime {
     }
 
     proof fn same_two(a: &[u8], b: &[u8], i: usize)
-        requires starts(a, b), i + 1 < a.len(),
+        requires std::bytes::prefix(a, b), i + 1 < a.len(),
         ensures two(a, i) == two(b, i), dig(a, i) == dig(b, i), dig(a, i + 1) == dig(b, i + 1),
     {}
 
@@ -984,11 +984,6 @@ mod humantime {
         ensures r == begun(*t, c),
     {
         State { place: Place::Number, whole: (c - 48) as u64, part: 0, over: 1, name: 0, secs: t.secs, nanos: t.nanos }
-    }
-
-    #[summary("`b` begins with `a`")]
-    spec fn starts(a: &[u8], b: &[u8]) -> bool {
-        a.len() <= b.len() && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
     }
 
     #[summary("What a reader knows after the byte `c` more")]

@@ -258,7 +258,7 @@ mod csv {
     #[summary("The reading of a text that begins with the same bytes goes the same way")]
     #[uses(bytes, fields, rows, state)]
     proof fn keeps(t: &[u8], u: &[u8], d: u8, n: usize)
-        requires starts(t, u, n),
+        requires std::bytes::same_upto(u, t, n),
         ensures level(t, u, d, n),
         decreases n,
     {
@@ -587,7 +587,7 @@ mod csv {
 
     #[uses(told)]
     proof fn read_keeps(t: &[u8], u: &[u8], d: u8, x: &Table, n: usize)
-        requires starts(t, u, n), read_to(t, d, x, n),
+        requires std::bytes::same_upto(u, t, n), read_to(t, d, x, n),
         ensures read_to(u, d, x, n),
         decreases n,
     {
@@ -658,11 +658,6 @@ mod csv {
     #[summary("The text says the first `b` bytes, `f` fields and `r` rows of the table, and the reading is at `s` after it")]
     spec fn stands(t: &[u8], d: u8, x: &Table, s: At, b: usize, f: usize, r: usize) -> bool {
         read_to(t, d, x, t.len()) && s == state(t, d, t.len()) && b == bytes(t, d, t.len()) && f == fields(t, d, t.len()) && r == rows(t, d, t.len())
-    }
-
-    #[summary("The first `n` bytes of `t` and of `u` are the same")]
-    spec fn starts(t: &[u8], u: &[u8], n: usize) -> bool {
-        n <= t.len() && n <= u.len() && (forall|i: usize| i < n ==> #[trigger] u[i] == t[i])
     }
 
     #[summary("Where the reading of `t` is after `i` bytes")]

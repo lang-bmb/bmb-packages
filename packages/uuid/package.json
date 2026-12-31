@@ -1,10 +1,10 @@
 {
   "name": "uuid",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Universally unique identifiers (RFC 9562) as text: reading each of the four forms, and writing proved to be read back as the same",
   "licence": "MIT",
   "units": ["uuid"],
-  "deps": { "std": [], "packages": {} },
+  "deps": { "std": ["bytes"], "packages": {} },
   "origin": {
     "crate": "uuid",
     "version": "1.30.0",

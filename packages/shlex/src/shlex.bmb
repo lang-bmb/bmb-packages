@@ -48,11 +48,6 @@ mod shlex {
         48 <= c && c <= 57 || 65 <= c && c <= 90 || 97 <= c && c <= 122 || c == 43 || c == 45 || c == 46 || c == 47 || c == 58 || c == 64 || c == 93 || c == 95
     }
 
-    #[summary("`w` begins with `v`")]
-    spec fn begins(w: &[u8], v: &[u8]) -> bool {
-        v.len() <= w.len() && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k])
-    }
-
     #[summary("White space between words: a space, a tab or a newline")]
     spec fn blank(b: u8) -> bool {
         b == 32 || b == 9 || b == 10
@@ -76,9 +71,9 @@ mod shlex {
     }
 
     #[summary("A word stays the same when white space follows what was the end of the text")]
-    #[uses(begins, blank, ends, same_word, step, word_end)]
+    #[uses(blank, ends, same_word, std::bytes::prefix, step, word_end)]
     proof fn end_stays(w: &[u8], v: &[u8], i: usize, mode: u8)
-        requires begins(w, v), v.len() < w.len(), blank(w[v.len()]), i <= v.len(), mode < 3, word_end(v, i, mode) <= v.len(),
+        requires std::bytes::prefix(v, w), v.len() < w.len(), blank(w[v.len()]), i <= v.len(), mode < 3, word_end(v, i, mode) <= v.len(),
         ensures word_end(w, i, mode) == word_end(v, i, mode), same_word(w, v, i, mode),
         decreases v.len() - i,
     {
@@ -300,9 +295,9 @@ mod shlex {
         m < n && n <= ws.len() && i < v.len() && !blank(v[i]) && v[i] != 35 && safe(v, i, 0) && i < word_end(v, i, 0) && word_end(v, i, 0) <= v.len() && holds_at(ws, m, v, i) && (if m + 1 == n { word_end(v, i, 0) == v.len() } else { word_end(v, i, 0) < v.len() && v[word_end(v, i, 0)] == 32 && line(v, ws, word_end(v, i, 0) + 1, m + 1, n) })
     }
 
-    #[uses(begins, blank, line)]
+    #[uses(blank, line, std::bytes::prefix)]
     proof fn line_more(w: &[u8], v: &[u8], ws: &[Vec<u8>], i: usize, m: usize, n: usize)
-        requires line(v, ws, i, m, n), n < ws.len(), begins(w, v), v.len() + 1 < w.len(), w[v.len()] == 32, line(w, ws, v.len() + 1, n, n + 1),
+        requires line(v, ws, i, m, n), n < ws.len(), std::bytes::prefix(v, w), v.len() + 1 < w.len(), w[v.len()] == 32, line(w, ws, v.len() + 1, n, n + 1),
         ensures line(w, ws, i, m, n + 1),
         decreases n - m,
     {
@@ -445,9 +440,9 @@ mod shlex {
         ensures i < t.len(), !ends(t, i, mode), step(t, i, mode) == 1, gives(t, i, mode) == 1, turn(t, i, mode) == mode, given(t, i, mode, 0) == t[i],
     {}
 
-    #[uses(adds, begins, blank, ends, given, gives, mode_at, special, step, turn, word_at, word_len)]
+    #[uses(adds, blank, ends, given, gives, mode_at, special, std::bytes::prefix, step, turn, word_at, word_len)]
     proof fn one_step(w: &[u8], v: &[u8], i: usize, mode: u8, last: u8)
-        requires begins(w, v), i <= v.len(), mode < 3, mode_at(v, i, mode) == last, last < 3, v.len() < w.len(), !ends(w, v.len(), last), v.len() + step(w, v.len(), last) == w.len(),
+        requires std::bytes::prefix(v, w), i <= v.len(), mode < 3, mode_at(v, i, mode) == last, last < 3, v.len() < w.len(), !ends(w, v.len(), last), v.len() + step(w, v.len(), last) == w.len(),
         ensures mode_at(w, i, mode) == turn(w, v.len(), last), adds(w, v, i, mode, last),
         decreases v.len() - i,
     {
@@ -560,19 +555,19 @@ mod shlex {
 
     #[summary("`w` is `v` and the byte `b`")]
     spec fn pushed(w: &[u8], v: &[u8], b: u8) -> bool {
-        w.len() == v.len() + 1 && w[v.len()] == b && begins(w, v)
+        w.len() == v.len() + 1 && w[v.len()] == b && std::bytes::prefix(v, w)
     }
 
     #[uses(adds, blank, ends, given, gives, quoted_to, special, stands, step, turn)]
     proof fn put_escaped(w: &[u8], v: &[u8], a: usize, s: &[u8], j: usize)
-        requires quoted_to(v, a, s, j, 1), j < s.len(), s[j] == 34 || s[j] == 92, begins(w, v), w.len() == v.len() + 2, w[v.len()] == 92, w[v.len() + 1] == s[j],
+        requires quoted_to(v, a, s, j, 1), j < s.len(), s[j] == 34 || s[j] == 92, std::bytes::prefix(v, w), w.len() == v.len() + 2, w[v.len()] == 92, w[v.len() + 1] == s[j],
         ensures quoted_to(w, a, s, j + 1, 1),
     {
         one_step(w, v, a, 0, 1);
         safe_more(w, v, a, 0, 1);
     }
 
-    #[uses(adds, bare, begins, blank, double_ok, ends, given, gives, may, pushed, quoted_to, single_ok, stands, step, turn)]
+    #[uses(adds, bare, blank, double_ok, ends, given, gives, may, pushed, quoted_to, single_ok, stands, std::bytes::prefix, step, turn)]
     proof fn put_plain(w: &[u8], v: &[u8], a: usize, s: &[u8], j: usize, mode: u8)
         requires quoted_to(v, a, s, j, mode), mode < 3, j < s.len(), may(v, s[j], mode), pushed(w, v, s[j]), v.len() == a ==> mode == 0,
         ensures quoted_to(w, a, s, j + 1, mode),
@@ -687,7 +682,7 @@ mod shlex {
 
     #[uses(ends, mode_at, safe, same_step, turn)]
     proof fn safe_more(w: &[u8], v: &[u8], i: usize, mode: u8, last: u8)
-        requires begins(w, v), i <= v.len(), mode < 3, mode_at(v, i, mode) == last, last < 3, v.len() < w.len(), step(w, v.len(), last) > 0, v.len() + step(w, v.len(), last) == w.len(), safe(v, i, mode), stands(w, v.len(), last),
+        requires std::bytes::prefix(v, w), i <= v.len(), mode < 3, mode_at(v, i, mode) == last, last < 3, v.len() < w.len(), step(w, v.len(), last) > 0, v.len() + step(w, v.len(), last) == w.len(), safe(v, i, mode), stands(w, v.len(), last),
         ensures safe(w, i, mode),
         decreases v.len() - i,
     {
@@ -698,9 +693,9 @@ mod shlex {
         }
     }
 
-    #[uses(begins, blank, ends, safe, same_step, turn, word_end)]
+    #[uses(blank, ends, safe, same_step, std::bytes::prefix, turn, word_end)]
     proof fn safe_stays(w: &[u8], v: &[u8], i: usize, mode: u8)
-        requires begins(w, v), v.len() < w.len(), blank(w[v.len()]), i <= v.len(), mode < 3, word_end(v, i, mode) <= v.len(), safe(v, i, mode),
+        requires std::bytes::prefix(v, w), v.len() < w.len(), blank(w[v.len()]), i <= v.len(), mode < 3, word_end(v, i, mode) <= v.len(), safe(v, i, mode),
         ensures safe(w, i, mode),
         decreases v.len() - i,
     {
@@ -859,9 +854,9 @@ mod shlex {
         }
     }
 
-    #[uses(begins, stands, step)]
+    #[uses(stands, std::bytes::prefix, step)]
     proof fn stands_same(w: &[u8], v: &[u8], i: usize, mode: u8)
-        requires begins(w, v), i < v.len(), mode < 3, step(v, i, mode) > 0, i + step(v, i, mode) <= v.len(),
+        requires std::bytes::prefix(v, w), i < v.len(), mode < 3, step(v, i, mode) > 0, i + step(v, i, mode) <= v.len(),
         ensures stands(w, i, mode) == stands(v, i, mode),
     {}
 
@@ -897,9 +892,9 @@ mod shlex {
         }
     }
 
-    #[uses(begins, blank, ends, given, gives, same_step, special, step, turn)]
+    #[uses(blank, ends, given, gives, same_step, special, std::bytes::prefix, step, turn)]
     proof fn step_same(w: &[u8], v: &[u8], i: usize, mode: u8)
-        requires begins(w, v), i < v.len(), mode < 3, step(v, i, mode) > 0,
+        requires std::bytes::prefix(v, w), i < v.len(), mode < 3, step(v, i, mode) > 0,
         ensures same_step(w, v, i, mode),
     {}
 
@@ -1040,10 +1035,10 @@ mod shlex {
 
     #[summary("Writes the byte `s[j]` after a backslash, inside double quotes")]
     #[effects(alloc)]
-    #[uses(begins)]
+    #[uses(std::bytes::prefix)]
     fn write_escaped(v: &mut Vec<u8>, a: usize, s: &[u8], j: usize) -> ()
         requires quoted_to(v.as_slice(), a, s, j, 1), j < s.len(), s[j] == 34 || s[j] == 92,
-        ensures quoted_to(v.as_slice(), a, s, j + 1, 1), v.len() == old(v).len() + 2, begins(v.as_slice(), old(v).as_slice()),
+        ensures quoted_to(v.as_slice(), a, s, j + 1, 1), v.len() == old(v).len() + 2, std::bytes::prefix(old(v).as_slice(), v.as_slice()),
     {
         v.push(b'\\');
         v.push(s[j]);
@@ -1054,7 +1049,7 @@ mod shlex {
 
     #[summary("Writes a space and word `n` after the words before it")]
     #[effects(alloc)]
-    #[uses(begins, quoted_nth)]
+    #[uses(quoted_nth, std::bytes::prefix)]
     fn write_next(v: &mut Vec<u8>, ws: &[Vec<u8>], n: usize) -> ()
         requires n < ws.len(), n == 0 ==> v.len() == 0, n > 0 ==> line(v.as_slice(), ws, 0, 0, n),
         ensures line(v.as_slice(), ws, 0, 0, n + 1),
@@ -1073,17 +1068,17 @@ mod shlex {
 
     #[summary("Writes the bytes `i..e` of `s` in the quotes `way`")]
     #[effects(alloc)]
-    #[uses(bare, begins, blank, double_ok, fits_way, may, single_ok, way_ok)]
+    #[uses(bare, blank, double_ok, fits_way, may, single_ok, std::bytes::prefix, way_ok)]
     fn write_piece(v: &mut Vec<u8>, a: usize, s: &[u8], i: usize, e: usize, way: u8) -> ()
         requires quoted_to(v.as_slice(), a, s, i, 0), i < e, e <= s.len(), way < 3, fits_way(s, i, e, way),
-        ensures quoted_to(v.as_slice(), a, s, e, 0), v.len() > a, begins(v.as_slice(), old(v).as_slice()),
+        ensures quoted_to(v.as_slice(), a, s, e, 0), v.len() > a, std::bytes::prefix(old(v).as_slice(), v.as_slice()),
     {
         if way != 0 {
             write_quote(v, a, s, i, 0, way);
         }
         let mut j: usize = i;
         while j < e
-            invariant i <= j, j <= e, begins(v.as_slice(), old(v).as_slice()), quoted_to(v.as_slice(), a, s, j, way), v.len() > a || j == i && way == 0, way == 2 && j == i ==> v.len() > 0 && v[v.len() - 1] == 39,
+            invariant i <= j, j <= e, std::bytes::prefix(old(v).as_slice(), v.as_slice()), quoted_to(v.as_slice(), a, s, j, way), v.len() > a || j == i && way == 0, way == 2 && j == i ==> v.len() > 0 && v[v.len() - 1] == 39,
             decreases e - j,
         {
             let c: u8 = s[j];
@@ -1101,10 +1096,10 @@ mod shlex {
 
     #[summary("Writes the byte `s[j]` as it is")]
     #[effects(alloc)]
-    #[uses(begins, pushed)]
+    #[uses(pushed, std::bytes::prefix)]
     fn write_plain(v: &mut Vec<u8>, a: usize, s: &[u8], j: usize, mode: u8) -> ()
         requires quoted_to(v.as_slice(), a, s, j, mode), mode < 3, j < s.len(), may(v.as_slice(), s[j], mode), v.len() == a ==> mode == 0,
-        ensures quoted_to(v.as_slice(), a, s, j + 1, mode), v.len() == old(v).len() + 1, begins(v.as_slice(), old(v).as_slice()),
+        ensures quoted_to(v.as_slice(), a, s, j + 1, mode), v.len() == old(v).len() + 1, std::bytes::prefix(old(v).as_slice(), v.as_slice()),
     {
         v.push(s[j]);
         proof {
@@ -1114,10 +1109,10 @@ mod shlex {
 
     #[summary("Opens (`next` 1 or 2) or closes (`next` 0) quotes")]
     #[effects(alloc)]
-    #[uses(begins, pushed)]
+    #[uses(pushed, std::bytes::prefix)]
     fn write_quote(v: &mut Vec<u8>, a: usize, s: &[u8], j: usize, mode: u8, next: u8) -> ()
         requires quoted_to(v.as_slice(), a, s, j, mode), mode == 0 && (next == 1 || next == 2) || next == 0 && (mode == 1 || mode == 2),
-        ensures quoted_to(v.as_slice(), a, s, j, next), next == 2 ==> v[v.len() - 1] == 39, v.len() == old(v).len() + 1, begins(v.as_slice(), old(v).as_slice()),
+        ensures quoted_to(v.as_slice(), a, s, j, next), next == 2 ==> v[v.len() - 1] == 39, v.len() == old(v).len() + 1, std::bytes::prefix(old(v).as_slice(), v.as_slice()),
     {
         if mode == 1 || next == 1 {
             v.push(b'"');
@@ -1131,9 +1126,9 @@ mod shlex {
 
     #[summary("Writes `s` as one word of a shell line")]
     #[effects(alloc)]
-    #[uses(begins, mode_at, quoted_to, safe, word_len)]
+    #[uses(mode_at, quoted_to, safe, std::bytes::prefix, word_len)]
     fn write_word(v: &mut Vec<u8>, s: &[u8]) -> ()
-        ensures quoted_to(v.as_slice(), old(v).len(), s, s.len(), 0), v.len() > old(v).len(), begins(v.as_slice(), old(v).as_slice()),
+        ensures quoted_to(v.as_slice(), old(v).len(), s, s.len(), 0), v.len() > old(v).len(), std::bytes::prefix(old(v).as_slice(), v.as_slice()),
     {
         let a: usize = v.len();
         if s.len() == 0 {
@@ -1143,7 +1138,7 @@ mod shlex {
         }
         let mut i: usize = 0;
         while i < s.len()
-            invariant begins(v.as_slice(), old(v).as_slice()), quoted_to(v.as_slice(), a, s, i, 0),
+            invariant std::bytes::prefix(old(v).as_slice(), v.as_slice()), quoted_to(v.as_slice(), a, s, i, 0),
             decreases s.len() - i,
         {
             let p: Piece = piece(s, i);
