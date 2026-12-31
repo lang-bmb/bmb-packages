@@ -60,8 +60,8 @@ A form read whole, with the names, the names of files and the media types of its
 
 | Form | origin | this package |
 | --- | --- | --- |
-| three short fields, 380 bytes | 2.9 | 0.63 |
-| a field and a file of 1 MiB, random bytes | 89 | 203 |
-| the same without a CR in the file | 88 | 36 |
+| three short fields, 380 bytes | 2.9 | 0.58 |
+| a field and a file of 1 MiB, random bytes | 89 | 51 |
+| the same without a CR in the file | 88 | 48 |
 
-The origin looks for two bytes of the boundary at once with the vector instructions that it finds when it runs. Here the CR is looked for in blocks of 64 bytes, and random bytes have one in every 256.
+Both look for the first two bytes of the boundary at once: the origin with the vector instructions that it finds when it runs, this package with `next_pair` of the package `memchr`.

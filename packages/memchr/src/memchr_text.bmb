@@ -1,0 +1,429 @@
+#[summary("A text prepared once and looked for many times (Rust's `memchr::memmem`). Two of its bytes that are rare in most texts are looked for first, 64 places at once; when that is of no use, the search goes on in a way that never looks back, so the time is linear in what is searched whatever the text")]
+mod memchr_text {
+    #[summary("How many bytes may be compared in vain beside one for each place passed, before the search goes on without looking back")]
+    const PATIENCE: usize = 4096;
+
+    #[summary("A text that was prepared: its bytes; for every `j` how much of it can still stand after its first `j` bytes stood and the next one did not; and the places of the two bytes that are looked for first")]
+    struct Finder { text: Vec<u8>, back: Vec<usize>, rare: usize, other: usize }
+
+    #[summary("How many of the first bytes of `p` stand at `a`")]
+    #[effects(pure)]
+    #[uses(at, here)]
+    fn agree(s: &[u8], p: &[u8], a: usize) -> (r: usize)
+        requires a + p.len() <= s.len(),
+        ensures r <= p.len(), r == p.len() ==> at(s, p, a), r < p.len() ==> !at(s, p, a),
+    {
+        let mut n: usize = 0;
+        while n < p.len() && s[a + n] == p[n]
+            invariant n <= p.len(), a + p.len() <= s.len(), here(s, p, a, n),
+            decreases p.len() - n,
+        {
+            n = n + 1;
+        }
+        n
+    }
+
+    #[uses(clear, memchr::apart)]
+    proof fn all_unlike(s: &[u8], p: &[u8], h: usize, g: usize, a: usize, b: usize)
+        requires h < p.len(), g < p.len(), a <= b, memchr::apart(s, p[h], p[g], h, g, a, b),
+        ensures clear(s, p, a, b),
+        decreases b,
+    {
+        if a < b {
+            all_unlike(s, p, h, g, a, b - 1);
+            assert(!memchr::both(s, p[h], p[g], h, g, b - 1));
+            unlike(s, p, h, g, b - 1);
+        }
+    }
+
+    #[summary("The same answer in the words of the standard library")]
+    #[uses(at, found, here, std::bytes::found, std::bytes::nowhere)]
+    proof fn as_std(r: Option<usize>, s: &[u8], t: &[u8], p: &[u8])
+        requires found(r, s, t, 0), 0 < p.len(), std::bytes::same(t, p),
+        ensures std::bytes::found(r, s, p),
+    {
+        match r {
+            None => { if p.len() <= s.len() { none_std(s, t, p, s.len() - p.len() + 1, s.len() + 1); } },
+            Some(a) => { none_std(s, t, p, a, a); at_std(s, t, p, a); },
+        }
+    }
+
+    #[summary("`p` stands at `a`")]
+    spec fn at(s: &[u8], p: &[u8], a: usize) -> bool {
+        here(s, p, a, p.len())
+    }
+
+    #[summary("Standing at `a`, in the words of the standard library")]
+    #[uses(at, here, std::bytes::at, std::bytes::same, std::bytes::same_upto)]
+    proof fn at_std(s: &[u8], t: &[u8], p: &[u8], a: usize)
+        requires std::bytes::same(t, p),
+        ensures at(s, t, a) == std::bytes::at(s, p, a, p.len()),
+    {
+        assert(at(s, t, a) ==> std::bytes::at(s, p, a, p.len()));
+        assert(std::bytes::at(s, p, a, p.len()) ==> at(s, t, a));
+    }
+
+    #[summary("`p` stands at no place from `a` on and before `b`")]
+    spec fn clear(s: &[u8], p: &[u8], a: usize, b: usize) -> bool {
+        forall|k: usize| a <= k && k < b ==> !#[trigger] at(s, p, k)
+    }
+
+    #[summary("How common a byte is in most texts, from 0 to 5: only the speed depends on it")]
+    #[effects(pure)]
+    fn common(b: u8) -> (r: u8)
+        ensures r <= 5,
+    {
+        if b == b' ' || b == b'e' || b == b't' || b == b'a' || b == 0 {
+            5
+        } else if b == b'o' || b == b'i' || b == b'n' || b == b's' || b == b'r' || b == b'l' {
+            4
+        } else if b >= b'a' && b <= b'z' {
+            if b == b'j' || b == b'q' || b == b'x' || b == b'z' {
+                1
+            } else {
+                3
+            }
+        } else if b >= b'0' && b <= b'9' || b == 10 || b == 13 || b == b',' || b == b'.' || b == b'-' || b == 255 {
+            2
+        } else if b >= b'A' && b <= b'Z' || b == b'"' || b == b'=' || b == b'/' || b == b'_' || b == b':' || b == b';' {
+            1
+        } else {
+            0
+        }
+    }
+
+    #[summary("The first place of `p` in `s`: exactly what `std::bytes::find` answers")]
+    #[effects(alloc)]
+    fn find(s: &[u8], p: &[u8]) -> (r: Option<usize>)
+        ensures std::bytes::found(r, s, p),
+    {
+        if p.len() == 0 || p.len() > 1073741824 {
+            return std::bytes::find(s, p);
+        }
+        let f: Finder = finder(p);
+        let a: Option<usize> = next(&f, s, 0);
+        proof {
+            as_std(a, s, f.text.as_slice(), p);
+        }
+        a
+    }
+
+    #[summary("Prepares `p`")]
+    #[effects(alloc)]
+    #[uses(ready, std::bytes::same, std::bytes::same_upto)]
+    fn finder(p: &[u8]) -> (r: Finder)
+        requires p.len() <= 1073741824,
+        ensures ready(&r), std::bytes::same(r.text.as_slice(), p),
+    {
+        if p.len() == 0 {
+            return Finder { text: Vec::new(), back: Vec::new(), rare: 0, other: 0 };
+        }
+        let mut text: Vec<u8> = Vec::with_capacity(p.len());
+        text.extend_from_slice(p);
+        let back: Vec<usize> = table(text.as_slice());
+        let mut h: usize = p.len() - 1;
+        let mut g: usize = 0;
+        for i in 0..p.len()
+            invariant h < p.len(), g < p.len(),
+        {
+            if i != h && common(p[i]) < common(p[h]) {
+                g = h;
+                h = i;
+            } else if i != h && (g == h || common(p[i]) < common(p[g])) {
+                g = i;
+            }
+        }
+        Finder { text: text, back: back, rare: h, other: g }
+    }
+
+    #[summary("`r` is the first place from `i` on where `p` stands, or there is none")]
+    spec fn found(r: Option<usize>, s: &[u8], p: &[u8], i: usize) -> bool {
+        match r {
+            None => clear(s, p, i, s.len() + 1),
+            Some(a) => i <= a && a + p.len() <= s.len() && at(s, p, a) && clear(s, p, i, a),
+        }
+    }
+
+    #[summary("The empty beginning ends anywhere, and none has fewer bytes")]
+    #[uses(here, none_upto, tail)]
+    proof fn fresh(s: &[u8], p: &[u8], i: usize)
+        requires i <= s.len(),
+        ensures tail(s, p, i, i, 0),
+    {}
+
+    #[summary("The first `n` bytes of `p` stand at `a`")]
+    spec fn here(s: &[u8], p: &[u8], a: usize, n: usize) -> bool {
+        0 <= n && a + n <= s.len() && n <= p.len() && (forall|k: usize| k < n ==> #[trigger] p[k] == s[a + k])
+    }
+
+    #[summary("What `back` says of the first `j` bytes of `p`")]
+    spec fn is_back(p: &[u8], back: &[usize], j: usize) -> bool {
+        back[j - 1] < j && tail(p, p, 1, j, back[j - 1])
+    }
+
+    spec fn is_table(p: &[u8], back: &[usize], n: usize) -> bool {
+        n <= back.len() && n <= p.len() && (forall|j: usize| 1 <= j && j <= n ==> #[trigger] is_back(p, back, j))
+    }
+
+    #[summary("One place fewer: what stood up to `i` and did not go on may still go on from later, but not before `i - q`")]
+    #[uses(here, tail)]
+    proof fn later(s: &[u8], p: &[u8], i: usize, k: usize, q: usize)
+        requires k <= i, i < s.len(), 0 < k, k < p.len(), here(s, p, i - k, k), s[i] != p[k], tail(p, p, 1, k, q),
+        ensures here(s, p, i - q, q), none_upto(s, p, i + 1, i - k, i - q),
+    {
+        skips(s, p, i, k, q, i - q);
+    }
+
+    #[summary("Where a beginning stands, a shorter one does")]
+    #[uses(here, none_upto, upto)]
+    proof fn longer(s: &[u8], p: &[u8], i: usize, a: usize, b: usize)
+        requires i < s.len(), b <= i, none_upto(s, p, i, a, b),
+        ensures none_upto(s, p, i + 1, a, b),
+    {}
+
+    #[summary("The first place from `i` on where the text of `f` stands. For the next one behind it go on from `r + max(1, f.text.len())`, or from `r + 1` for those that overlap")]
+    #[effects(pure)]
+    #[uses(at, clear, found, here, ready)]
+    fn next(f: &Finder, s: &[u8], i: usize) -> (r: Option<usize>)
+        requires i <= s.len(), ready(f), f.text.len() <= 1073741824,
+        ensures found(r, s, f.text.as_slice(), i),
+    {
+        if f.text.len() == 0 {
+            return Some(i);
+        }
+        search(s, f.text.as_slice(), f.back.as_slice(), f.rare, f.other, i)
+    }
+
+    #[uses(clear, std::bytes::none_before)]
+    proof fn none_std(s: &[u8], t: &[u8], p: &[u8], b: usize, z: usize)
+        requires std::bytes::same(t, p), b <= z, clear(s, t, 0, z),
+        ensures std::bytes::none_before(s, p, b),
+        decreases b,
+    {
+        if 0 < b {
+            none_std(s, t, p, b - 1, z);
+            at_std(s, t, p, b - 1);
+        }
+    }
+
+    #[summary("From no place from `a` on and before `b` a beginning of `p` stands up to `i`")]
+    spec fn none_upto(s: &[u8], p: &[u8], i: usize, a: usize, b: usize) -> bool {
+        forall|k: usize| a <= k && k < b ==> !#[trigger] upto(s, p, i, k)
+    }
+
+    #[summary("Where the longest beginning is not the whole text, the text does not end")]
+    #[uses(at, clear, here, none_upto, tail, upto)]
+    proof fn not_yet(s: &[u8], p: &[u8], from: usize, i: usize, j: usize)
+        requires tail(s, p, from, i, j), j < p.len(), 0 <= from,
+        ensures from + p.len() <= i ==> !at(s, p, i - p.len()),
+    {
+        if from + p.len() <= i {
+            assert(!upto(s, p, i, i - p.len()));
+        }
+    }
+
+    #[summary("Shifted onto `p` itself, what stands in `s` stands in `p`")]
+    #[uses(here)]
+    proof fn onto(s: &[u8], p: &[u8], i: usize, k: usize, a: usize)
+        requires k <= i, i < s.len(), k < p.len(), here(s, p, i - k, k), i - k < a, a <= i, here(s, p, a, i + 1 - a),
+        ensures here(p, p, a - (i - k), i - a),
+    {}
+
+    #[summary("The search that never looks back: every byte is read once, and what is given up was counted before")]
+    #[effects(pure)]
+    #[uses(at, clear, here, seen, tail)]
+    fn onward(s: &[u8], p: &[u8], back: &[usize], from: usize) -> (r: Option<usize>)
+        requires from <= s.len(), 0 < p.len(), p.len() <= back.len(), is_table(p, back, p.len()),
+        ensures found(r, s, p, from),
+    {
+        let mut i: usize = from;
+        let mut j: usize = 0;
+        proof {
+            fresh(s, p, from);
+        }
+        while i < s.len()
+            invariant from <= i, i <= s.len(), j < p.len(), tail(s, p, from, i, j), seen(s, p, from, i),
+            decreases s.len() - i,
+        {
+            j = step(s, p, back, from, i, j);
+            i = i + 1;
+            if j == p.len() {
+                return Some(i - j);
+            }
+            proof {
+                not_yet(s, p, from, i, j);
+            }
+        }
+        None
+    }
+
+    #[summary("The finder is as `finder` makes it")]
+    spec fn ready(f: &Finder) -> bool {
+        f.back.len() == f.text.len() && is_table(f.text.as_slice(), f.back.as_slice(), f.text.len()) && (0 < f.text.len() ==> f.rare < f.text.len() && f.other < f.text.len())
+    }
+
+    #[summary("The first place from `from` on: the two rare bytes first, 64 places at once, and onward when too much was compared in vain")]
+    #[effects(pure)]
+    #[uses(at, clear, found, here, memchr::both)]
+    fn search(s: &[u8], p: &[u8], back: &[usize], h: usize, g: usize, from: usize) -> (r: Option<usize>)
+        requires from <= s.len(), h < p.len(), g < p.len(), p.len() <= 1073741824, p.len() <= back.len(), is_table(p, back, p.len()),
+        ensures found(r, s, p, from),
+    {
+        let c: u8 = p[h];
+        let d: u8 = p[g];
+        let mut a: usize = from;
+        let mut vain: usize = 0;
+        while s.len() - a >= p.len()
+            invariant from <= a, a <= s.len(), h < p.len(), g < p.len(), c == p[h], d == p[g], p.len() <= 1073741824, p.len() <= back.len(), is_table(p, back, p.len()), clear(s, p, from, a), vain <= a - from + 1073745920,
+            decreases s.len() - a,
+        {
+            let room: usize = s.len() - a - p.len();
+            if room >= memchr::BLOCK && memchr::pairs(s, c, d, h, g, a) == 0 {
+                proof {
+                    all_unlike(s, p, h, g, a, a + 64);
+                }
+                a = a + memchr::BLOCK;
+            } else if room >= memchr::FEW && memchr::few(s, c, d, h, g, a) == 0 {
+                proof {
+                    all_unlike(s, p, h, g, a, a + 16);
+                }
+                a = a + memchr::FEW;
+            } else {
+                let stop: usize = if room >= memchr::FEW {
+                    a + memchr::FEW
+                } else {
+                    a + room + 1
+                };
+                while a < stop
+                    invariant from <= a, a <= stop, stop + p.len() <= s.len() + 1, h < p.len(), g < p.len(), c == p[h], d == p[g], p.len() <= 1073741824, p.len() <= back.len(), is_table(p, back, p.len()), clear(s, p, from, a), vain <= a - from + 1073745920,
+                    decreases stop - a,
+                {
+                    if s[a + h] == c && s[a + g] == d {
+                        if vain > a - from + PATIENCE {
+                            return onward(s, p, back, a);
+                        }
+                        let n: usize = agree(s, p, a);
+                        if n == p.len() {
+                            return Some(a);
+                        }
+                        vain = vain + n;
+                    } else {
+                        proof {
+                            unlike(s, p, h, g, a);
+                        }
+                    }
+                    a = a + 1;
+                }
+            }
+        }
+        None
+    }
+
+    #[summary("`p` stands at no place from `a` on where it ends by `i`")]
+    spec fn seen(s: &[u8], p: &[u8], a: usize, i: usize) -> bool {
+        forall|k: usize| a <= k && k + p.len() <= i ==> !#[trigger] at(s, p, k)
+    }
+
+    #[uses(tail)]
+    proof fn shorter(p: &[u8], j: usize, k: usize)
+        requires tail(p, p, 1, j, k),
+        ensures k < j,
+    {}
+
+    #[summary("From `a` on `p` does not stand with the byte at `i`")]
+    #[uses(here, none_upto, tail, upto)]
+    proof fn skip(s: &[u8], p: &[u8], i: usize, k: usize, q: usize, a: usize)
+        requires k <= i, i < s.len(), 0 < k, k < p.len(), here(s, p, i - k, k), s[i] != p[k], tail(p, p, 1, k, q), i - k <= a, a < i - q,
+        ensures !upto(s, p, i + 1, a),
+    {
+        if a > i - k {
+            assert(!upto(p, p, k, a - (i - k)));
+            if upto(s, p, i + 1, a) {
+                onto(s, p, i, k, a);
+            }
+        }
+    }
+
+    #[uses(none_upto)]
+    proof fn skips(s: &[u8], p: &[u8], i: usize, k: usize, q: usize, b: usize)
+        requires k <= i, i < s.len(), 0 < k, k < p.len(), here(s, p, i - k, k), s[i] != p[k], 0 <= q, tail(p, p, 1, k, q), i - k <= b, b <= i - q,
+        ensures none_upto(s, p, i + 1, i - k, b),
+        decreases b,
+    {
+        if i - k < b {
+            skip(s, p, i, k, q, b - 1);
+            skips(s, p, i, k, q, b - 1);
+        }
+    }
+
+    #[summary("One byte more: the longest beginning of `p` that ends behind the byte at `i`")]
+    #[effects(pure)]
+    #[uses(here, is_back, is_table, none_upto, tail, upto)]
+    fn step(s: &[u8], p: &[u8], back: &[usize], from: usize, i: usize, j: usize) -> (r: usize)
+        requires i < s.len(), j < p.len(), tail(s, p, from, i, j), is_table(p, back, j),
+        ensures r <= j + 1, tail(s, p, from, i + 1, r),
+    {
+        let mut k: usize = j;
+        proof {
+            longer(s, p, i, from, i - j);
+        }
+        while k > 0 && s[i] != p[k]
+            invariant k <= j, j < p.len(), i < s.len(), from + k <= i, is_table(p, back, j), here(s, p, i - k, k), none_upto(s, p, i + 1, from, i - k),
+            decreases k,
+        {
+            let q: usize = back[k - 1];
+            proof {
+                assert(is_back(p, back, k));
+                later(s, p, i, k, q);
+            }
+            k = q;
+        }
+        if s[i] == p[k] {
+            k + 1
+        } else {
+            0
+        }
+    }
+
+    #[summary("How the text can stand in itself")]
+    #[effects(alloc)]
+    #[uses(is_back, is_table)]
+    fn table(p: &[u8]) -> (r: Vec<usize>)
+        requires 0 < p.len(), p.len() <= 1073741824,
+        ensures r.len() == p.len(), is_table(p, r.as_slice(), p.len()),
+    {
+        let mut v: Vec<usize> = Vec::with_capacity(p.len());
+        v.push(0);
+        proof {
+            fresh(p, p, 1);
+        }
+        let mut k: usize = 0;
+        for i in 1..p.len()
+            invariant v.len() == i, p.len() <= 1073741824, k < i, tail(p, p, 1, i, k), is_table(p, v.as_slice(), i),
+        {
+            k = step(p, p, v.as_slice(), 1, i, k);
+            proof {
+                shorter(p, i + 1, k);
+            }
+            v.push(k);
+        }
+        v
+    }
+
+    #[summary("The longest beginning of `p` that ends at `i` and does not begin before `from` has `j` bytes")]
+    spec fn tail(s: &[u8], p: &[u8], from: usize, i: usize, j: usize) -> bool {
+        0 <= j && from + j <= i && i <= s.len() && here(s, p, i - j, j) && none_upto(s, p, i, from, i - j)
+    }
+
+    #[summary("Where the two bytes do not stand, the text does not")]
+    #[uses(at, here, memchr::both)]
+    proof fn unlike(s: &[u8], p: &[u8], h: usize, g: usize, a: usize)
+        requires h < p.len(), g < p.len(), !memchr::both(s, p[h], p[g], h, g, a),
+        ensures !at(s, p, a),
+    {}
+
+    #[summary("From `a` up to `i` a beginning of `p` stands")]
+    spec fn upto(s: &[u8], p: &[u8], i: usize, a: usize) -> bool {
+        here(s, p, a, i - a)
+    }
+}

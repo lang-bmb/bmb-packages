@@ -1,0 +1,511 @@
+#[summary("Bytes and texts found fast: one byte, any of two or three, from the front or the back, and a text prepared once and looked for many times, in time linear in what is searched whatever the text")]
+mod memchr {
+    #[summary("How many bytes are looked at at once. The loops over a block have no way out in the middle, so that the compiler can look at 16 bytes with one instruction")]
+    const BLOCK: usize = 64;
+    #[summary("How many bytes are looked at at once near the end, and to come closer to a byte that a block has")]
+    const FEW: usize = 16;
+
+    #[summary("`x` is one of `c`, `d`, `e`")]
+    spec fn among(x: u8, c: u8, d: u8, e: u8) -> bool {
+        x == c || x == d || x == e
+    }
+
+    spec fn apart(s: &[u8], c: u8, d: u8, h: usize, g: usize, a: usize, b: usize) -> bool {
+        forall|k: usize| a <= k && k < b ==> !#[trigger] both(s, c, d, h, g, k)
+    }
+
+    #[summary("Behind `a` the byte at `h` is `c` and the one at `g` is `d`")]
+    spec fn both(s: &[u8], c: u8, d: u8, h: usize, g: usize, a: usize) -> bool {
+        s[a + h] == c && s[a + g] == d
+    }
+
+    #[summary("How many of the 16 places from `a` on have `c` at `h` and `d` at `g` behind them")]
+    #[effects(pure)]
+    #[uses(apart, both)]
+    fn few(s: &[u8], c: u8, d: u8, h: usize, g: usize, a: usize) -> (r: u8)
+        requires a + h + 16 <= s.len(), a + g + 16 <= s.len(),
+        ensures r <= 16, r == 0 ==> apart(s, c, d, h, g, a, a + 16),
+    {
+        let mut n: u8 = 0;
+        for k in 0..FEW
+            invariant n <= k, n == 0 ==> apart(s, c, d, h, g, a, a + k),
+        {
+            let x: u8 = s[a + h + k];
+            let y: u8 = s[a + g + k];
+            let m: u8 = if x == c {
+                1
+            } else {
+                0
+            };
+            if y == d {
+                n = n + m;
+            }
+        }
+        n
+    }
+
+    #[summary("`r` is the first place from `i` on with `c`, `d` or `e`, or the end")]
+    spec fn first(r: usize, s: &[u8], c: u8, d: u8, e: u8, i: usize) -> bool {
+        i <= r && r <= s.len() && without(s, c, d, e, i, r) && (r < s.len() ==> among(s[r], c, d, e))
+    }
+
+    #[summary("`r` is the first place with `c`, `d` or `e`, or there is none")]
+    spec fn found(r: Option<usize>, s: &[u8], c: u8, d: u8, e: u8) -> bool {
+        match r {
+            None => without(s, c, d, e, 0, s.len()),
+            Some(i) => i < s.len() && among(s[i], c, d, e) && without(s, c, d, e, 0, i),
+        }
+    }
+
+    #[summary("`r` is the last place before `n` with `c`, `d` or `e`, or there is none")]
+    spec fn found_back(r: Option<usize>, s: &[u8], c: u8, d: u8, e: u8, n: usize) -> bool {
+        match r {
+            None => without(s, c, d, e, 0, n),
+            Some(i) => i < n && among(s[i], c, d, e) && without(s, c, d, e, i + 1, n),
+        }
+    }
+
+    #[summary("How many of the 64 bytes from `i` on are `c`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn hits(s: &[u8], c: u8, i: usize) -> (r: u8)
+        requires i + 64 <= s.len(),
+        ensures r <= 64, r == 0 ==> without(s, c, c, c, i, i + 64),
+    {
+        let mut n: u8 = 0;
+        for k in 0..BLOCK
+            invariant n <= k, n == 0 ==> without(s, c, c, c, i, i + k),
+        {
+            if s[i + k] == c {
+                n = n + 1;
+            }
+        }
+        n
+    }
+
+    #[summary("How many of the 64 bytes from `i` on are `c` or `d`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn hits2(s: &[u8], c: u8, d: u8, i: usize) -> (r: u8)
+        requires i + 64 <= s.len(),
+        ensures r <= 64, r == 0 ==> without(s, c, d, d, i, i + 64),
+    {
+        let mut n: u8 = 0;
+        for k in 0..BLOCK
+            invariant n <= k, n == 0 ==> without(s, c, d, d, i, i + k),
+        {
+            if s[i + k] == c || s[i + k] == d {
+                n = n + 1;
+            }
+        }
+        n
+    }
+
+    #[summary("How many of the 64 bytes from `i` on are `c`, `d` or `e`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn hits3(s: &[u8], c: u8, d: u8, e: u8, i: usize) -> (r: u8)
+        requires i + 64 <= s.len(),
+        ensures r <= 64, r == 0 ==> without(s, c, d, e, i, i + 64),
+    {
+        let mut n: u8 = 0;
+        for k in 0..BLOCK
+            invariant n <= k, n == 0 ==> without(s, c, d, e, i, i + k),
+        {
+            if s[i + k] == c || s[i + k] == d || s[i + k] == e {
+                n = n + 1;
+            }
+        }
+        n
+    }
+
+    #[summary("At `k` stands `c`, and `d` behind it unless `k` is the last place")]
+    spec fn joined(s: &[u8], c: u8, d: u8, k: usize) -> bool {
+        s[k] == c && (k + 1 < s.len() ==> s[k + 1] == d)
+    }
+
+    #[summary("The last place before `n` with `c`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn last(c: u8, s: &[u8], n: usize) -> (r: Option<usize>)
+        requires n <= s.len(),
+        ensures found_back(r, s, c, c, c, n),
+    {
+        let mut j: usize = n;
+        while j >= BLOCK && hits(s, c, j - BLOCK) == 0
+            invariant j <= n, n <= s.len(), without(s, c, c, c, j, n),
+            decreases j,
+        {
+            j = j - BLOCK;
+        }
+        while j >= FEW && near(s, c, j - FEW) == 0
+            invariant j <= n, n <= s.len(), without(s, c, c, c, j, n),
+            decreases j,
+        {
+            j = j - FEW;
+        }
+        while j > 0 && s[j - 1] != c
+            invariant j <= n, n <= s.len(), without(s, c, c, c, j, n),
+            decreases j,
+        {
+            j = j - 1;
+        }
+        if j == 0 {
+            None
+        } else {
+            Some(j - 1)
+        }
+    }
+
+    #[summary("The last place before `n` with `c` or `d`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn last2(c: u8, d: u8, s: &[u8], n: usize) -> (r: Option<usize>)
+        requires n <= s.len(),
+        ensures found_back(r, s, c, d, d, n),
+    {
+        let mut j: usize = n;
+        while j >= BLOCK && hits2(s, c, d, j - BLOCK) == 0
+            invariant j <= n, n <= s.len(), without(s, c, d, d, j, n),
+            decreases j,
+        {
+            j = j - BLOCK;
+        }
+        while j >= FEW && near2(s, c, d, j - FEW) == 0
+            invariant j <= n, n <= s.len(), without(s, c, d, d, j, n),
+            decreases j,
+        {
+            j = j - FEW;
+        }
+        while j > 0 && s[j - 1] != c && s[j - 1] != d
+            invariant j <= n, n <= s.len(), without(s, c, d, d, j, n),
+            decreases j,
+        {
+            j = j - 1;
+        }
+        if j == 0 {
+            None
+        } else {
+            Some(j - 1)
+        }
+    }
+
+    #[summary("The last place before `n` with `c`, `d` or `e`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn last3(c: u8, d: u8, e: u8, s: &[u8], n: usize) -> (r: Option<usize>)
+        requires n <= s.len(),
+        ensures found_back(r, s, c, d, e, n),
+    {
+        let mut j: usize = n;
+        while j >= BLOCK && hits3(s, c, d, e, j - BLOCK) == 0
+            invariant j <= n, n <= s.len(), without(s, c, d, e, j, n),
+            decreases j,
+        {
+            j = j - BLOCK;
+        }
+        while j >= FEW && near3(s, c, d, e, j - FEW) == 0
+            invariant j <= n, n <= s.len(), without(s, c, d, e, j, n),
+            decreases j,
+        {
+            j = j - FEW;
+        }
+        while j > 0 && s[j - 1] != c && s[j - 1] != d && s[j - 1] != e
+            invariant j <= n, n <= s.len(), without(s, c, d, e, j, n),
+            decreases j,
+        {
+            j = j - 1;
+        }
+        if j == 0 {
+            None
+        } else {
+            Some(j - 1)
+        }
+    }
+
+    #[summary("The first place with `c`")]
+    #[effects(pure)]
+    fn memchr(c: u8, s: &[u8]) -> (r: Option<usize>)
+        ensures found(r, s, c, c, c),
+    {
+        let i: usize = next(c, s, 0);
+        if i < s.len() {
+            Some(i)
+        } else {
+            None
+        }
+    }
+
+    #[summary("The first place with `c` or `d`")]
+    #[effects(pure)]
+    fn memchr2(c: u8, d: u8, s: &[u8]) -> (r: Option<usize>)
+        ensures found(r, s, c, d, d),
+    {
+        let i: usize = next2(c, d, s, 0);
+        if i < s.len() {
+            Some(i)
+        } else {
+            None
+        }
+    }
+
+    #[summary("The first place with `c`, `d` or `e`")]
+    #[effects(pure)]
+    fn memchr3(c: u8, d: u8, e: u8, s: &[u8]) -> (r: Option<usize>)
+        ensures found(r, s, c, d, e),
+    {
+        let i: usize = next3(c, d, e, s, 0);
+        if i < s.len() {
+            Some(i)
+        } else {
+            None
+        }
+    }
+
+    #[summary("The last place with `c`")]
+    #[effects(pure)]
+    fn memrchr(c: u8, s: &[u8]) -> (r: Option<usize>)
+        ensures found_back(r, s, c, c, c, s.len()),
+    {
+        last(c, s, s.len())
+    }
+
+    #[summary("The last place with `c` or `d`")]
+    #[effects(pure)]
+    fn memrchr2(c: u8, d: u8, s: &[u8]) -> (r: Option<usize>)
+        ensures found_back(r, s, c, d, d, s.len()),
+    {
+        last2(c, d, s, s.len())
+    }
+
+    #[summary("The last place with `c`, `d` or `e`")]
+    #[effects(pure)]
+    fn memrchr3(c: u8, d: u8, e: u8, s: &[u8]) -> (r: Option<usize>)
+        ensures found_back(r, s, c, d, e, s.len()),
+    {
+        last3(c, d, e, s, s.len())
+    }
+
+    #[summary("How many of the 16 bytes from `i` on are `c`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn near(s: &[u8], c: u8, i: usize) -> (r: u8)
+        requires i + 16 <= s.len(),
+        ensures r <= 16, r == 0 ==> without(s, c, c, c, i, i + 16),
+    {
+        let mut n: u8 = 0;
+        for k in 0..FEW
+            invariant n <= k, n == 0 ==> without(s, c, c, c, i, i + k),
+        {
+            if s[i + k] == c {
+                n = n + 1;
+            }
+        }
+        n
+    }
+
+    #[summary("How many of the 16 bytes from `i` on are `c` or `d`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn near2(s: &[u8], c: u8, d: u8, i: usize) -> (r: u8)
+        requires i + 16 <= s.len(),
+        ensures r <= 16, r == 0 ==> without(s, c, d, d, i, i + 16),
+    {
+        let mut n: u8 = 0;
+        for k in 0..FEW
+            invariant n <= k, n == 0 ==> without(s, c, d, d, i, i + k),
+        {
+            if s[i + k] == c || s[i + k] == d {
+                n = n + 1;
+            }
+        }
+        n
+    }
+
+    #[summary("How many of the 16 bytes from `i` on are `c`, `d` or `e`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn near3(s: &[u8], c: u8, d: u8, e: u8, i: usize) -> (r: u8)
+        requires i + 16 <= s.len(),
+        ensures r <= 16, r == 0 ==> without(s, c, d, e, i, i + 16),
+    {
+        let mut n: u8 = 0;
+        for k in 0..FEW
+            invariant n <= k, n == 0 ==> without(s, c, d, e, i, i + k),
+        {
+            if s[i + k] == c || s[i + k] == d || s[i + k] == e {
+                n = n + 1;
+            }
+        }
+        n
+    }
+
+    #[summary("The first place from `i` on with `c`, or `s.len()`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn next(c: u8, s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures first(r, s, c, c, c, i),
+    {
+        let mut j: usize = i;
+        while s.len() - j >= BLOCK && hits(s, c, j) == 0
+            invariant i <= j, j <= s.len(), without(s, c, c, c, i, j),
+            decreases s.len() - j,
+        {
+            j = j + BLOCK;
+        }
+        while s.len() - j >= FEW && near(s, c, j) == 0
+            invariant i <= j, j <= s.len(), without(s, c, c, c, i, j),
+            decreases s.len() - j,
+        {
+            j = j + FEW;
+        }
+        while j < s.len() && s[j] != c
+            invariant i <= j, j <= s.len(), without(s, c, c, c, i, j),
+            decreases s.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The first place from `i` on with `c` or `d`, or `s.len()`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn next2(c: u8, d: u8, s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures first(r, s, c, d, d, i),
+    {
+        let mut j: usize = i;
+        while s.len() - j >= BLOCK && hits2(s, c, d, j) == 0
+            invariant i <= j, j <= s.len(), without(s, c, d, d, i, j),
+            decreases s.len() - j,
+        {
+            j = j + BLOCK;
+        }
+        while s.len() - j >= FEW && near2(s, c, d, j) == 0
+            invariant i <= j, j <= s.len(), without(s, c, d, d, i, j),
+            decreases s.len() - j,
+        {
+            j = j + FEW;
+        }
+        while j < s.len() && s[j] != c && s[j] != d
+            invariant i <= j, j <= s.len(), without(s, c, d, d, i, j),
+            decreases s.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The first place from `i` on with `c`, `d` or `e`, or `s.len()`")]
+    #[effects(pure)]
+    #[uses(among)]
+    fn next3(c: u8, d: u8, e: u8, s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures first(r, s, c, d, e, i),
+    {
+        let mut j: usize = i;
+        while s.len() - j >= BLOCK && hits3(s, c, d, e, j) == 0
+            invariant i <= j, j <= s.len(), without(s, c, d, e, i, j),
+            decreases s.len() - j,
+        {
+            j = j + BLOCK;
+        }
+        while s.len() - j >= FEW && near3(s, c, d, e, j) == 0
+            invariant i <= j, j <= s.len(), without(s, c, d, e, i, j),
+            decreases s.len() - j,
+        {
+            j = j + FEW;
+        }
+        while j < s.len() && s[j] != c && s[j] != d && s[j] != e
+            invariant i <= j, j <= s.len(), without(s, c, d, e, i, j),
+            decreases s.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("The first place from `i` on with `c` and `d` behind it, or with `c` at the very end, or `s.len()`: where what begins with these two can begin")]
+    #[effects(pure)]
+    #[uses(joined, without_pair)]
+    fn next_pair(c: u8, d: u8, s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures i <= r, r <= s.len(), without_pair(s, c, d, i, r), r < s.len() ==> joined(s, c, d, r),
+    {
+        let mut j: usize = i;
+        while s.len() - j > BLOCK && pairs(s, c, d, 0, 1, j) == 0
+            invariant i <= j, j <= s.len(), without_pair(s, c, d, i, j),
+            decreases s.len() - j,
+        {
+            proof {
+                unjoined(s, c, d, j, j + 64);
+            }
+            j = j + BLOCK;
+        }
+        while s.len() - j > FEW && few(s, c, d, 0, 1, j) == 0
+            invariant i <= j, j <= s.len(), without_pair(s, c, d, i, j),
+            decreases s.len() - j,
+        {
+            proof {
+                unjoined(s, c, d, j, j + 16);
+            }
+            j = j + FEW;
+        }
+        while j < s.len() && (s[j] != c || j + 1 < s.len() && s[j + 1] != d)
+            invariant i <= j, j <= s.len(), without_pair(s, c, d, i, j),
+            decreases s.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("How many of the 64 places from `a` on have `c` at `h` and `d` at `g` behind them")]
+    #[effects(pure)]
+    #[uses(apart, both)]
+    fn pairs(s: &[u8], c: u8, d: u8, h: usize, g: usize, a: usize) -> (r: u8)
+        requires a + h + 64 <= s.len(), a + g + 64 <= s.len(),
+        ensures r <= 64, r == 0 ==> apart(s, c, d, h, g, a, a + 64),
+    {
+        let mut n: u8 = 0;
+        for k in 0..BLOCK
+            invariant n <= k, n == 0 ==> apart(s, c, d, h, g, a, a + k),
+        {
+            let x: u8 = s[a + h + k];
+            let y: u8 = s[a + g + k];
+            let m: u8 = if x == c {
+                1
+            } else {
+                0
+            };
+            if y == d {
+                n = n + m;
+            }
+        }
+        n
+    }
+
+    #[uses(apart, both, joined, without_pair)]
+    proof fn unjoined(s: &[u8], c: u8, d: u8, i: usize, j: usize)
+        requires i <= j, j < s.len(), apart(s, c, d, 0, 1, i, j),
+        ensures without_pair(s, c, d, i, j),
+        decreases j,
+    {
+        if i < j {
+            unjoined(s, c, d, i, j - 1);
+            assert(!both(s, c, d, 0, 1, j - 1));
+        }
+    }
+
+    #[summary("None of the bytes from `i` up to `j` is `c`, `d` or `e`")]
+    spec fn without(s: &[u8], c: u8, d: u8, e: u8, i: usize, j: usize) -> bool {
+        forall|k: usize| i <= k && k < j ==> !among(#[trigger] s[k], c, d, e)
+    }
+
+    #[summary("From no place from `i` on and before `j` stand `c` and `d`")]
+    spec fn without_pair(s: &[u8], c: u8, d: u8, i: usize, j: usize) -> bool {
+        forall|k: usize| i <= k && k < j ==> !#[trigger] joined(s, c, d, k)
+    }
+}

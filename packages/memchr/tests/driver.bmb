@@ -1,0 +1,142 @@
+#[summary("Reads lines of a kind (1, 2 or 3 bytes, p for two bytes in a row, or t for a text), what is looked for, a blank and what is searched, and writes the first place, the last one for bytes, how many there are and a sum of where")]
+mod driver {
+    struct Sum { n: u64, h: u64 }
+
+    #[effects(pure)]
+    fn add(x: Sum, i: usize) -> (r: Sum) {
+        Sum { n: x.n.wrapping_add(1), h: x.h.wrapping_mul(31).wrapping_add(i as u64) % 1000003 }
+    }
+
+    #[effects(alloc)]
+    fn bytes(out: &mut Vec<u8>, p: &[u8], s: &[u8]) -> ()
+        requires p.len() == 1 || p.len() == 2 || p.len() == 3,
+    {
+        let mut x: Sum = Sum { n: 0, h: 0 };
+        let mut i: usize = 0;
+        if p.len() == 1 {
+            place(out, memchr::memchr(p[0], s));
+            place(out, memchr::memrchr(p[0], s));
+        } else if p.len() == 2 {
+            place(out, memchr::memchr2(p[0], p[1], s));
+            place(out, memchr::memrchr2(p[0], p[1], s));
+        } else {
+            place(out, memchr::memchr3(p[0], p[1], p[2], s));
+            place(out, memchr::memrchr3(p[0], p[1], p[2], s));
+        }
+        while i < s.len()
+            invariant p.len() == 1 || p.len() == 2 || p.len() == 3,
+            decreases s.len() - i,
+        {
+            i = if p.len() == 1 {
+                memchr::next(p[0], s, i)
+            } else if p.len() == 2 {
+                memchr::next2(p[0], p[1], s, i)
+            } else {
+                memchr::next3(p[0], p[1], p[2], s, i)
+            };
+            if i < s.len() {
+                x = add(x, i);
+                i = i + 1;
+            }
+        }
+        ends(out, x);
+    }
+
+    #[effects(alloc)]
+    fn ends(out: &mut Vec<u8>, x: Sum) -> () {
+        std::bytes::push_u64(out, x.n);
+        out.push(b' ');
+        std::bytes::push_u64(out, x.h);
+        out.push(10);
+    }
+
+    #[effects(alloc)]
+    fn line(out: &mut Vec<u8>, t: &[u8]) -> () {
+        let b: usize = memchr::next(b' ', t, 0);
+        if b == t.len() || b == 0 {
+            return;
+        }
+        if t[0] == b't' {
+            text(out, &t[1..b], &t[b + 1..t.len()]);
+        } else if t[0] == b'p' {
+            if b == 3 {
+                pair(out, t[1], t[2], &t[b + 1..t.len()]);
+            }
+        } else if b >= 2 && b <= 4 {
+            bytes(out, &t[1..b], &t[b + 1..t.len()]);
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(g) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        while i < s.len()
+            decreases s.len() - i,
+        {
+            let z: usize = memchr::next(10, s.as_slice(), i);
+            line(&mut out, &s[i..z]);
+            if z == s.len() {
+                break;
+            }
+            i = z + 1;
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[effects(alloc)]
+    fn pair(out: &mut Vec<u8>, c: u8, d: u8, s: &[u8]) -> () {
+        let mut x: Sum = Sum { n: 0, h: 0 };
+        let mut i: usize = 0;
+        while i < s.len()
+            decreases s.len() - i,
+        {
+            i = memchr::next_pair(c, d, s, i);
+            if i < s.len() {
+                x = add(x, i);
+                i = i + 1;
+            }
+        }
+        ends(out, x);
+    }
+
+    #[effects(alloc)]
+    fn place(out: &mut Vec<u8>, r: Option<usize>) -> () {
+        match r {
+            None => out.push(b'-'),
+            Some(i) => std::bytes::push_u64(out, i as u64),
+        }
+        out.push(b' ');
+    }
+
+    #[effects(alloc)]
+    fn text(out: &mut Vec<u8>, p: &[u8], s: &[u8]) -> () {
+        if p.len() > 1073741824 {
+            return;
+        }
+        place(out, memchr_text::find(s, p));
+        let f: memchr_text::Finder = memchr_text::finder(p);
+        let step: usize = if p.len() == 0 {
+            1
+        } else {
+            p.len()
+        };
+        let mut x: Sum = Sum { n: 0, h: 0 };
+        let mut i: usize = 0;
+        while i <= s.len()
+            invariant 0 < step, step <= 1073741824, memchr_text::ready(&f), f.text.len() <= 1073741824,
+            decreases s.len() + 1 - i,
+        {
+            match memchr_text::next(&f, s, i) {
+                None => { i = s.len() + 1; },
+                Some(a) => { x = add(x, a); i = a + step; },
+            }
+        }
+        ends(out, x);
+    }
+}

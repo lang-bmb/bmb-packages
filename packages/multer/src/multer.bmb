@@ -1,8 +1,5 @@
 #[summary("multer: forms with files, `multipart/form-data` (RFC 7578; RFC 2046, section 5.1), ported from the Rust crate multer 3.1.0")]
 mod multer {
-    #[summary("How many bytes are looked at together")]
-    const BLOCK: usize = 64;
-
     #[summary("How far the data of a part reaches: up to `to`. After `next` stands what follows the boundary there; without it more bytes must come first, and those before `to` are data whatever they are")]
     struct Data { to: usize, next: Option<usize> }
 
@@ -475,23 +472,6 @@ mod multer {
         out.push(b'\n');
     }
 
-    #[summary("Where `c` stands for the first time from `i` on, or the end")]
-    #[effects(pure)]
-    #[uses(without)]
-    fn first(s: &[u8], c: u8, i: usize) -> (r: usize)
-        requires i <= s.len(),
-        ensures i <= r, r <= s.len(), without(s, c, i, r), r < s.len() ==> s[r] == c,
-    {
-        let mut j: usize = i;
-        while j < s.len() && s[j] != c
-            invariant i <= j, j <= s.len(), without(s, c, i, j),
-            decreases s.len() - j,
-        {
-            j = j + 1;
-        }
-        j
-    }
-
     #[summary("Nothing stands in quotes before the first value")]
     #[uses(blank, first_words, led, quoted)]
     proof fn first_quoted(v: &[u8])
@@ -911,23 +891,6 @@ mod multer {
     #[summary("The headers of a part that was written: the disposition, and the media type if there is one")]
     spec fn known(p: &Part, more: bool) -> bool {
         p.headers.len() == (if more { 2 } else { 1 }) && p.headers[0] == httparse::Header { name: httparse::Span { from: 0, to: 19 }, value: httparse::Span { from: 21, to: value_end(p) - p.head } } && (more ==> p.headers[1] == httparse::Header { name: httparse::Span { from: value_end(p) + 2 - p.head, to: value_end(p) + 14 - p.head }, value: httparse::Span { from: value_end(p) + 16 - p.head, to: p.data - 4 - p.head } })
-    }
-
-    #[summary("None of the 64 bytes from `i` on is `c`. It looks at each of them, so that the compiler can look at all at once")]
-    #[effects(pure)]
-    fn lacks(s: &[u8], c: u8, i: usize) -> (r: bool)
-        requires i + 64 <= s.len(),
-        ensures r ==> without(s, c, i, i + 64),
-    {
-        let mut ok: bool = true;
-        for k in 0..BLOCK
-            invariant ok ==> without(s, c, i, i + k),
-        {
-            if s[i + k] == c {
-                ok = false;
-            }
-        }
-        ok
     }
 
     #[summary("From `h` up to `z` the value of a header `content-disposition` stands with a name")]
@@ -1399,16 +1362,16 @@ mod multer {
         }
     }
 
-    #[summary("Where the first letter does not stand, none of what is looked for does")]
-    #[uses(fits)]
-    proof fn missing(s: &[u8], b: &[u8], n: usize, c: u8, i: usize, j: usize)
-        requires n <= 2, j <= s.len(), c == letter(b, n), without(s, c, i, j),
+    #[summary("Where the first two letters do not stand, none of what is looked for does")]
+    #[uses(fits, memchr::joined, memchr::without_pair)]
+    proof fn missing(s: &[u8], b: &[u8], n: usize, c: u8, d: u8, i: usize, j: usize)
+        requires n <= 2, j <= s.len(), c == letter(b, n), d == letter(b, n + 1), memchr::without_pair(s, c, d, i, j),
         ensures barred(s, b, n, i, j),
         decreases j - i,
     {
         if i < j {
-            missing(s, b, n, c, i, j - 1);
-            assert(s[j - 1 + (n - n)] != letter(b, n));
+            missing(s, b, n, c, d, i, j - 1);
+            assert(!memchr::joined(s, c, d, j - 1));
             assert(!fits(s, b, n, j - 1));
         }
     }
@@ -2010,27 +1973,25 @@ mod multer {
         } else {
             b'-'
         };
+        let d: u8 = if n == 0 {
+            b'\n'
+        } else {
+            b'-'
+        };
         let mut j: usize = i;
         while j < s.len()
-            invariant i <= j, j <= s.len(), n == 0 || n == 2, b.len() <= 1048576, c == letter(b, n), barred(s, b, n, i, j),
+            invariant i <= j, j <= s.len(), n == 0 || n == 2, b.len() <= 1048576, c == letter(b, n), d == letter(b, n + 1), barred(s, b, n, i, j),
             decreases s.len() - j,
         {
-            if s.len() - j >= BLOCK && lacks(s, c, j) {
-                proof {
-                    missing(s, b, n, c, j, j + 64);
-                }
-                j = j + BLOCK;
-            } else {
-                let k: usize = first(s, c, j);
-                proof {
-                    missing(s, b, n, c, j, k);
-                }
-                j = k;
-                if k >= s.len() || is_fit(s, b, n, k) {
-                    break;
-                }
-                j = k + 1;
+            let k: usize = memchr::next_pair(c, d, s, j);
+            proof {
+                missing(s, b, n, c, d, j, k);
             }
+            j = k;
+            if k >= s.len() || is_fit(s, b, n, k) {
+                break;
+            }
+            j = k + 1;
         }
         proof {
             passed(s, b, n, i, j);
@@ -2360,11 +2321,6 @@ mod multer {
         if n < m {
             width_less(x, n, m - 1);
         }
-    }
-
-    #[summary("No byte from `i` up to `j` is `c`")]
-    spec fn without(s: &[u8], c: u8, i: usize, j: usize) -> bool {
-        forall|k: usize| i <= k && k < j ==> #[trigger] s[k] != c
     }
 
     #[summary("Every byte from `a` up to `j` stands in quotes")]

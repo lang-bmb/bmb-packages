@@ -1,10 +1,10 @@
 {
   "name": "multer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Forms with files, multipart/form-data (RFC 7578): the parts of a body read in place as it comes in, and a body written so that it is proved to be read back",
   "licence": "MIT",
   "units": ["multer"],
-  "deps": { "std": ["bytes"], "packages": { "httparse": { "path": "../httparse", "version": "0.2.0" }, "mime": { "path": "../mime", "version": "0.1.0" } } },
+  "deps": { "std": ["bytes"], "packages": { "httparse": { "path": "../httparse", "version": "0.2.0" }, "memchr": { "path": "../memchr", "version": "0.1.0" }, "mime": { "path": "../mime", "version": "0.1.0" } } },
   "origin": {
     "crate": "multer",
     "version": "3.1.0",
