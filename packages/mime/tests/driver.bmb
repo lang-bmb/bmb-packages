@@ -1,0 +1,116 @@
+#[summary("Reads lines of media types and writes what each says, the list that it is, whether it says the same as the last one, and the media type built anew from its parts")]
+mod driver {
+    #[summary("m built from its parts, or nothing when a part cannot be written")]
+    #[effects(alloc)]
+    fn anew(m: &mime::Mime) -> (r: Option<mime::Mime>)
+        requires mime::sound(m),
+        ensures match r { None => true, Some(n) => mime::sound(&n), },
+    {
+        let mut kind: Vec<u8> = Vec::new();
+        cut(&mut kind, m.text.as_slice(), mime::kind(m));
+        let mut sub: Vec<u8> = Vec::new();
+        cut(&mut sub, m.text.as_slice(), if m.slash < m.end { mime::Span { from: m.slash + 1, to: m.end } } else { mime::Span { from: 0, to: 0 } });
+        match mime::new(kind.as_slice(), sub.as_slice()) {
+            None => None,
+            Some(w) => { let mut n: mime::Mime = w; for k in 0..m.fields.len() invariant mime::sound(&n), { let mut name: Vec<u8> = Vec::new(); cut(&mut name, m.text.as_slice(), m.fields[k].name); let mut value: Vec<u8> = Vec::new(); cut(&mut value, m.text.as_slice(), m.fields[k].value); if !mime::add(&mut n, name.as_slice(), value.as_slice()) { return None; } } Some(n) },
+        }
+    }
+
+    #[effects(alloc)]
+    fn cut(out: &mut Vec<u8>, t: &[u8], s: mime::Span) -> () {
+        if s.from <= s.to && s.to <= t.len() {
+            out.extend_from_slice(&t[s.from..s.to]);
+        }
+    }
+
+    #[effects(alloc)]
+    fn fault(out: &mut Vec<u8>, f: mime::Fault) -> () {
+        match f {
+            mime::Fault::MissingSlash => out.extend_from_slice(b"no slash"),
+            mime::Fault::MissingEqual => out.extend_from_slice(b"no equal"),
+            mime::Fault::MissingQuote => out.extend_from_slice(b"no quote"),
+            mime::Fault::Invalid(p) => { out.extend_from_slice(b"at "); std::bytes::push_u64(out, p as u64); },
+        }
+    }
+
+    #[effects(alloc)]
+    fn line(out: &mut Vec<u8>, t: &[u8], u: &[u8]) -> () {
+        match mime::parse(t) {
+            Ok(m) => { told(out, &m); match mime::parse(u) { Ok(n) => if mime::eq(&m, &n) { out.extend_from_slice(b" ="); }, Err(f) => {}, } },
+            Err(f) => fault(out, f),
+        }
+        list(out, t);
+        out.push(10);
+    }
+
+    #[summary("The entries of a list, each with ` / ` before it")]
+    #[effects(alloc)]
+    fn list(out: &mut Vec<u8>, t: &[u8]) -> () {
+        let mut i: usize = 0;
+        while i < t.len()
+            decreases t.len() - i,
+        {
+            match mime::next(t, i) {
+                None => { return; },
+                Some(it) => { out.extend_from_slice(b" / "); match it.mime { Ok(m) => out.extend_from_slice(m.text.as_slice()), Err(f) => { out.push(33); cut(out, t, it.at); }, } if it.next <= i { return; } i = it.next; },
+            }
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(got) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut last: usize = 0;
+        let mut from: usize = 0;
+        for i in 0..s.len()
+            invariant last <= from, from <= i, last < from ==> 0 < from,
+        {
+            if s[i] == 10 {
+                line(&mut out, &s[from..i], &s[last..if last < from { from - 1 } else { from }]);
+                last = from;
+                from = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[summary("A line that is a media type")]
+    #[effects(alloc)]
+    fn told(out: &mut Vec<u8>, m: &mime::Mime) -> ()
+        requires mime::sound(m),
+    {
+        out.push(91);
+        cut(out, m.text.as_slice(), mime::kind(m));
+        out.extend_from_slice(b"] [");
+        cut(out, m.text.as_slice(), mime::subtype(m));
+        out.push(93);
+        match mime::suffix(m) {
+            None => {},
+            Some(s) => { out.extend_from_slice(b" +["); cut(out, m.text.as_slice(), s); out.push(93); },
+        }
+        for k in 0..m.fields.len() {
+            out.extend_from_slice(b" [");
+            cut(out, m.text.as_slice(), m.fields[k].name);
+            out.push(126);
+            cut(out, m.text.as_slice(), m.fields[k].value);
+            out.push(93);
+        }
+        match mime::param(m, b"Charset") {
+            None => {},
+            Some(s) => { out.extend_from_slice(b" charset "); cut(out, m.text.as_slice(), s); },
+        }
+        if mime::is(m, b"Text/plain") {
+            out.extend_from_slice(b" plain");
+        }
+        out.push(32);
+        match anew(m) {
+            None => out.push(45),
+            Some(n) => { out.extend_from_slice(n.text.as_slice()); if !mime::eq(m, &n) { out.extend_from_slice(b" not the same"); } },
+        }
+    }
+}

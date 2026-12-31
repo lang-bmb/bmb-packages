@@ -1,0 +1,1964 @@
+#[summary("mime: media types such as `text/html; charset=utf-8` (RFC 9110, section 8.3), ported from the Rust crate mime 0.3.17")]
+mod mime {
+    #[summary("What a byte may be part of, as a sum: 1 a token (RFC 9110, section 5.6.2), 2 the inside of a quoted value")]
+    const CLASSES: [u8; 256] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 0, 3, 3, 3, 3, 3, 2, 2, 3, 3, 2, 3, 3, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 3, 2, 3, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
+
+    #[summary("Why a text is no media type: it ends before the `/`, or before the `=` of a parameter, or before the quote that closes a value, or a byte stands where it may not")]
+    enum Fault { MissingSlash, MissingEqual, MissingQuote, Invalid(usize) }
+
+    #[summary("Where the name and the value of a parameter stand, the value without its quotes")]
+    struct Field { name: Span, value: Span }
+
+    #[summary("One entry of a list: where it stands, the media type it says or the reason that it says none, and where the next one is looked for")]
+    struct Item { at: Span, mime: Result<Mime, Fault>, next: usize }
+
+    #[summary("A media type: its text, where the `/`, the last `+` of the subtype and the end of the subtype stand in it, and its parameters")]
+    struct Mime { text: Vec<u8>, slash: usize, plus: Option<usize>, end: usize, fields: Vec<Field> }
+
+    #[summary("A parameter, and where the next one is looked for")]
+    struct Seen { field: Field, next: usize }
+
+    #[summary("The bytes from `from` up to `to`")]
+    struct Span { from: usize, to: usize }
+
+    #[summary("Adds a parameter behind the others, its value in quotes when it needs them. Gives false, and leaves m as it is, when the name is no token, when no quotes can hold the value, or when m has no room. What m says then is read back from its text, as for every media type of this unit (`sound`)")]
+    #[effects(alloc)]
+    #[uses(adds, agree, gains, is_param, longer)]
+    fn add(m: &mut Mime, name: &[u8], value: &[u8]) -> (r: bool)
+        requires sound(m),
+        ensures sound(m), r == (is_name(name) && is_value(value) && roomy(old(m))), r ==> gains(old(m), m, name, value), !r ==> *m == *old(m),
+    {
+        if !can_name(name) || !can_value(value) || !is_roomy(m) {
+            return false;
+        }
+        let c: usize = find_end(m);
+        m.text.truncate(c);
+        let f: Field = write_param(&mut m.text, name, value);
+        m.fields.push(f);
+        proof {
+            slash_in(old(m));
+            field_in(m.text.as_slice(), c + 1);
+            grown_sound(old(m), m, &old(m).text[0..c], f, name, value);
+            if old(m).fields.len() > 0 {
+                ends_there(old(m));
+                below_cut(old(m).text.as_slice(), old(m).end + 1, old(m).fields.as_slice(), old(m).fields.len(), c);
+            }
+            fields_kept(old(m), m, f, old(m).fields.len(), c);
+        }
+        true
+    }
+
+    #[summary("u is t and behind it `; name=value`, which is the parameter f")]
+    spec fn adds(t: &[u8], u: &[u8], f: Field, name: &[u8], value: &[u8]) -> bool {
+        agree(t, u, t.len()) && t.len() + 2 < u.len() && u[t.len()] == 59 && is_param(u, t.len() + 1, f) && holds(u, f.name.from, f.name.to, name, true) && holds(u, f.value.from, f.value.to, value, folds(u, f.name))
+    }
+
+    #[summary("t and u begin with the same c bytes")]
+    spec fn agree(t: &[u8], u: &[u8], c: usize) -> bool {
+        c <= t.len() && c <= u.len() && (forall|k: usize| k < c ==> #[trigger] u[k] == t[k])
+    }
+
+    #[uses(agree)]
+    proof fn agree_less(t: &[u8], u: &[u8], c: usize, d: usize)
+        requires agree(t, u, c), d <= c,
+        ensures agree(t, u, d),
+    {}
+
+    #[summary("a and b say the same: type, subtype and the parameters in their order, however they were written")]
+    spec fn alike(a: &Mime, b: &Mime) -> bool {
+        same_part(a.text.as_slice(), Span { from: 0, to: a.end }, b.text.as_slice(), Span { from: 0, to: b.end }) && a.fields.len() == b.fields.len() && same_fields(a, b, a.fields.len())
+    }
+
+    #[uses(keeps_all)]
+    proof fn all_own(t: &[u8], u: &[u8], fs: &[Field], n: usize)
+        requires twins(t, u), keeps_all(t, u, fs, fs.len()), n <= fs.len(),
+        ensures keeps_all(u, u, fs, n),
+        decreases n,
+    {
+        if n > 0 {
+            all_own(t, u, fs, n - 1);
+            assert(keeps(t, u, fs[n - 1]));
+            keeps_own(t, u, fs[n - 1]);
+        }
+    }
+
+    #[summary("u and v are the same but for [a..b]")]
+    spec fn apart(v: &[u8], u: &[u8], a: usize, b: usize) -> bool {
+        u.len() == v.len() && (forall|k: usize| k < u.len() && (k < a || b <= k) ==> #[trigger] u[k] == v[k])
+    }
+
+    #[uses(ended)]
+    proof fn at_end(u: &[u8], n: usize)
+        requires n == u.len(),
+        ensures ended(u, n), trouble(u, n) == None,
+    {
+        gap_in(u, n);
+    }
+
+    #[summary("A parameter whose value is a token")]
+    #[uses(ended, field_at, field_fault, holds, is_name, is_param, low, name_to, next_at, past, quoted, token, value_fault, value_to)]
+    proof fn bare_stands(u: &[u8], s: usize, e: usize, name: &[u8], value: &[u8], fold: bool)
+        requires s < u.len(), u[s] == 32, holds(u, s + 1, e, name, true), is_name(name), e < u.len(), u[e] == 61, holds(u, e + 1, u.len(), value, fold), is_name(value),
+        ensures is_param(u, s, Field { name: Span { from: s + 1, to: e }, value: Span { from: e + 1, to: u.len() } }),
+    {
+        name_stands(u, s, e, name);
+        run_holds(u, e + 1, u.len(), value, fold, 0);
+        assert(token(value[0]));
+        byte_low(value[0]);
+        assert(u[e + 1] != 34);
+    }
+
+    #[summary("The first parameters from i on are fs")]
+    spec fn begins(t: &[u8], i: usize, fs: &[Field]) -> bool {
+        forall|k: usize| k < fs.len() ==> #[trigger] fs[k] == field_at(t, seat(t, i, k)) && !ended(t, seat(t, i, k))
+    }
+
+    #[uses(begins)]
+    proof fn begins_kin(t: &[u8], u: &[u8], i: usize, fs: &[Field], k: usize)
+        requires twins(t, u), i <= t.len(), trouble(t, i) == None, begins(t, i, fs), k < fs.len(),
+        ensures fs[k] == field_at(u, seat(u, i, k)), !ended(u, seat(u, i, k)),
+    {
+        seat_kin(t, u, i, fs, k);
+        assert(fs[k] == field_at(t, seat(t, i, k)));
+        field_kin(t, u, seat(t, i, k));
+    }
+
+    #[summary("The first n of fs are the first parameters from i on")]
+    spec fn begun(t: &[u8], i: usize, fs: &[Field], n: usize) -> bool {
+        n <= fs.len() && (forall|k: usize| k < n ==> #[trigger] fs[k] == field_at(t, seat(t, i, k)) && !ended(t, seat(t, i, k)))
+    }
+
+    #[uses(begun)]
+    proof fn begun_kin(t: &[u8], u: &[u8], i: usize, fs: &[Field], n: usize)
+        requires twins(t, u), i <= t.len(), trouble(t, i) == None, begins(t, i, fs), n <= fs.len(),
+        ensures begun(u, i, fs, n),
+        decreases n,
+    {
+        if n > 0 {
+            begun_kin(t, u, i, fs, n - 1);
+            begins_kin(t, u, i, fs, n - 1);
+        }
+    }
+
+    #[uses(begun, longer)]
+    proof fn begun_more(u: &[u8], i: usize, fs: &[Field], gs: &[Field], f: Field)
+        requires begun(u, i, fs, fs.len()), longer(fs, gs, f), f == field_at(u, seat(u, i, fs.len())), !ended(u, seat(u, i, fs.len())),
+        ensures begun(u, i, gs, gs.len()),
+    {}
+
+    #[summary("The first n parameters end before p")]
+    spec fn below(fs: &[Field], n: usize, p: usize) -> bool {
+        n <= fs.len() && (forall|k: usize| k < n ==> (#[trigger] fs[k]).value.to <= p && fs[k].name.to <= p)
+    }
+
+    #[summary("The first k parameters end before c")]
+    #[uses(below, close_at, field_at)]
+    proof fn below_cut(t: &[u8], i: usize, fs: &[Field], k: usize, c: usize)
+        requires i <= t.len(), trouble(t, i) == None, begins(t, i, fs), k <= fs.len(), closes(t, i, fs, c),
+        ensures below(fs, k, c),
+        decreases k,
+    {
+        if k > 0 {
+            below_cut(t, i, fs, k - 1, c);
+            seat_in(t, i, fs, k - 1);
+            within_cut(t, i, fs, k - 1, c);
+            close_in(t, seat(t, i, k - 1));
+        }
+    }
+
+    #[summary("The case of a letter changes nothing of what a byte may be part of")]
+    #[uses(inside, kin, low, token)]
+    proof fn byte_kin(t: &[u8], u: &[u8], i: usize)
+        requires kin(t, u), i < u.len(),
+        ensures token(u[i]) == token(t[i]), inside(u[i]) == inside(t[i]), (u[i] == 32) == (t[i] == 32), (u[i] == 34) == (t[i] == 34), (u[i] == 43) == (t[i] == 43), (u[i] == 47) == (t[i] == 47), (u[i] == 59) == (t[i] == 59), (u[i] == 61) == (t[i] == 61),
+    {}
+
+    #[uses(low, token)]
+    proof fn byte_low(b: u8)
+        requires token(b),
+        ensures token(low(b)), low(b) != 32, low(b) != 34,
+    {}
+
+    #[effects(pure)]
+    #[uses(is_name)]
+    fn can_name(v: &[u8]) -> (r: bool)
+        ensures r == is_name(v),
+    {
+        if v.len() == 0 || v.len() > 288230376151711744 {
+            return false;
+        }
+        for j in 0..v.len()
+            invariant forall|k: usize| k < j ==> token(#[trigger] v[k]),
+        {
+            if !is_token(v[j]) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(is_value)]
+    fn can_value(v: &[u8]) -> (r: bool)
+        ensures r == is_value(v),
+    {
+        if v.len() == 0 || v.len() > 288230376151711744 {
+            return false;
+        }
+        for j in 0..v.len()
+            invariant forall|k: usize| k < j ==> inside(#[trigger] v[k]) && v[k] != 92,
+        {
+            if !is_inside(v[j]) || v[j] == 92 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("Nothing is wrong when the first k parameters are whole and nothing is wrong behind them")]
+    proof fn clear(t: &[u8], i: usize, k: usize)
+        requires i <= t.len(), whole(t, i, k), 0 <= seat(t, i, k), seat(t, i, k) <= t.len(), trouble(t, seat(t, i, k)) == None,
+        ensures trouble(t, i) == None,
+        decreases k,
+    {
+        if k > 0 {
+            field_in(t, seat(t, i, k - 1));
+            clear(t, i, k - 1);
+        }
+    }
+
+    #[summary("Where the parameter from i on ends, with the quote that closes it")]
+    spec fn close_at(t: &[u8], i: usize) -> usize {
+        if quoted(t, name_to(t, i) + 1) {
+            value_to(t, name_to(t, i) + 1) + 1
+        } else {
+            value_to(t, name_to(t, i) + 1)
+        }
+    }
+
+    #[summary("What a parameter is made of stands in order before the `;` behind it")]
+    #[uses(close_at, ended, field_at, field_fault, inside, name_to, quoted, semi_at, value_fault, value_to)]
+    proof fn close_in(t: &[u8], i: usize)
+        requires i <= t.len(), !ended(t, i), field_fault(t, i) == None,
+        ensures i <= gap(t, i), gap(t, i) < name_to(t, i), name_to(t, i) < close_at(t, i), close_at(t, i) <= semi_at(t, i), semi_at(t, i) <= t.len(), semi_at(t, i) < t.len() ==> t[semi_at(t, i)] == 59, quoted(t, name_to(t, i) + 1) ==> name_to(t, i) + 3 <= shut(t, name_to(t, i) + 3) && value_to(t, name_to(t, i) + 1) == shut(t, name_to(t, i) + 3) && close_at(t, i) == shut(t, name_to(t, i) + 3) + 1 && shut(t, name_to(t, i) + 3) < t.len() && t[shut(t, name_to(t, i) + 3)] == 34,
+    {
+        gap_in(t, i);
+        run_in(t, gap(t, i));
+        if quoted(t, name_to(t, i) + 1) {
+            if name_to(t, i) + 3 <= t.len() {
+                shut_in(t, name_to(t, i) + 3);
+            }
+            gap_in(t, value_to(t, name_to(t, i) + 1) + 1);
+        } else {
+            run_in(t, name_to(t, i) + 1);
+        }
+    }
+
+    #[summary("c is where the last parameter ends, and its value is not empty")]
+    spec fn closes(t: &[u8], i: usize, fs: &[Field], c: usize) -> bool {
+        0 < fs.len() && c == close_at(t, seat(t, i, fs.len() - 1)) && fs[fs.len() - 1].value.from < c
+    }
+
+    #[uses(close_at, closes, field_at, quoted)]
+    proof fn closes_there(t: &[u8], i: usize, fs: &[Field], n: usize)
+        requires i <= t.len(), trouble(t, i) == None, begins(t, i, fs), fs.len() == n + 1, fs[n].value.from < fs[n].value.to,
+        ensures 0 < fs[n].value.from, fs[n].value.from <= t.len(), closes(t, i, fs, if t[fs[n].value.from - 1] == 34 { fs[n].value.to + 1 } else { fs[n].value.to }), (if t[fs[n].value.from - 1] == 34 { fs[n].value.to + 1 } else { fs[n].value.to }) <= t.len(), i < fs[n].value.to,
+    {
+        seat_in(t, i, fs, n);
+        seats_up(t, i, fs, 0, n);
+        close_in(t, seat(t, i, n));
+    }
+
+    #[summary("The text of a media type: t, up to its end or that of the subtype, with small letters where case has no meaning")]
+    #[effects(alloc)]
+    #[uses(begins, below, ended, fresh, keeps_all, kin, lists, lowered, part)]
+    fn copy(t: &[u8], e: usize, fs: &[Field]) -> (r: Vec<u8>)
+        requires e < t.len(), trouble(t, e + 1) == None, lists(t, e + 1, fs),
+        ensures r.len() == t.len(), kin(t, r.as_slice()), part(t, r.as_slice(), 0, e, true), keeps_all(t, r.as_slice(), fs, fs.len()),
+    {
+        let mut u: Vec<u8> = Vec::new();
+        u.extend_from_slice(t);
+        lower(&mut u, 0, e);
+        for j in 0..fs.len()
+            invariant e < seat(t, e + 1, j), seat(t, e + 1, j) <= t.len(), trouble(t, seat(t, e + 1, j)) == None, lists(t, e + 1, fs), fresh(t, u.as_slice(), seat(t, e + 1, j)), kin(t, u.as_slice()), part(t, u.as_slice(), 0, e, true), below(fs, j, seat(t, e + 1, j)), keeps_all(t, u.as_slice(), fs, j),
+        {
+            proof {
+                field_in(t, seat(t, e + 1, j));
+            }
+            settle_next(t, &mut u, fs, j, e);
+        }
+        u
+    }
+
+    #[summary("Where the last parameter ends, with its quote, or else the subtype")]
+    spec fn end_of(m: &Mime) -> usize {
+        if m.fields.len() == 0 {
+            m.end
+        } else if m.text[m.fields[m.fields.len() - 1].value.from - 1] == 34 {
+            m.fields[m.fields.len() - 1].value.to + 1
+        } else {
+            m.fields[m.fields.len() - 1].value.to
+        }
+    }
+
+    #[summary("No parameter stands from i on, only spaces")]
+    spec fn ended(t: &[u8], i: usize) -> bool {
+        gap(t, i) >= t.len()
+    }
+
+    #[summary("Where the last parameter ends is where the reader sees it end")]
+    #[uses(end_of, lists, roomy, says, sound, tail_wrong, wrong)]
+    proof fn ends_there(m: &Mime)
+        requires sound(m), roomy(m), 0 < m.fields.len(),
+        ensures closes(m.text.as_slice(), m.end + 1, m.fields.as_slice(), end_of(m)), end_of(m) <= m.text.len(), m.end < end_of(m), 0 < m.fields[m.fields.len() - 1].value.from, trouble(m.text.as_slice(), m.end + 1) == None, begins(m.text.as_slice(), m.end + 1, m.fields.as_slice()),
+    {
+        slash_in(m);
+        closes_there(m.text.as_slice(), m.end + 1, m.fields.as_slice(), m.fields.len() - 1);
+    }
+
+    #[summary("Where the entry that is looked for from i on begins: at the first byte that a type can begin with; past the end of t when no entry follows")]
+    spec fn entry(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i >= t.len() {
+            t.len() + 1
+        } else {
+            match wrong(&t[i..t.len()]) {
+                None => i,
+                Some(f) => match f { Fault::MissingSlash => t.len() + 1, Fault::MissingEqual => t.len() + 1, Fault::MissingQuote => t.len() + 1, Fault::Invalid(p) => if p == 0 { entry(t, i + 1) } else { i }, },
+            }
+        }
+    }
+
+    #[summary("Where the entry ends that begins at i")]
+    spec fn entry_end(t: &[u8], i: usize) -> usize {
+        match wrong(&t[i..t.len()]) {
+            None => t.len(),
+            Some(f) => match f { Fault::MissingSlash => t.len(), Fault::MissingEqual => t.len(), Fault::MissingQuote => t.len(), Fault::Invalid(p) => i + p, },
+        }
+    }
+
+    #[summary("Whether a and b say the same")]
+    #[effects(pure)]
+    #[uses(alike)]
+    fn eq(a: &Mime, b: &Mime) -> (r: bool)
+        requires sound(a), sound(b),
+        ensures r == alike(a, b),
+    {
+        proof {
+            slash_in(a);
+            slash_in(b);
+        }
+        if a.fields.len() != b.fields.len() || !is_same_part(a.text.as_slice(), Span { from: 0, to: a.end }, b.text.as_slice(), Span { from: 0, to: b.end }) {
+            return false;
+        }
+        for k in 0..a.fields.len()
+            invariant sound(a), sound(b), a.fields.len() == b.fields.len(), same_fields(a, b, k),
+        {
+            proof {
+                field_fits(a, k);
+                field_fits(b, k);
+            }
+            if !is_same_part(a.text.as_slice(), a.fields[k].name, b.text.as_slice(), b.fields[k].name) || !is_same_part(a.text.as_slice(), a.fields[k].value, b.text.as_slice(), b.fields[k].value) {
+                proof {
+                    if same_fields(a, b, a.fields.len()) {
+                        same_fewer(a, b, a.fields.len(), k + 1);
+                    }
+                }
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The type and the subtype stay")]
+    #[uses(agree, says, sound, tail_wrong, wrong)]
+    proof fn essence_cut(o: &Mime, m: &Mime, c: usize)
+        requires sound(o), o.end <= c, agree(o.text.as_slice(), m.text.as_slice(), c), c < m.text.len(), m.text[c] == 59, c == o.end || m.text[o.end] == 59,
+        ensures run(m.text.as_slice(), 0) == o.slash, run(m.text.as_slice(), o.slash + 1) == o.end, m.text[o.slash] == 47, 0 < o.slash, plus_at(m.text.as_slice(), o.slash + 1, o.end) == o.plus, part(m.text.as_slice(), m.text.as_slice(), 0, o.end, true),
+    {
+        slash_in(o);
+        run_cut(o.text.as_slice(), m.text.as_slice(), 0, c);
+        run_cut(o.text.as_slice(), m.text.as_slice(), o.slash + 1, c);
+        agree_less(o.text.as_slice(), m.text.as_slice(), c, o.end);
+        plus_cut(o.text.as_slice(), m.text.as_slice(), o.slash + 1, o.end);
+        part_cut(o.text.as_slice(), m.text.as_slice(), 0, o.end, true, c);
+        assert(m.text[o.slash] == o.text[o.slash]);
+    }
+
+    #[summary("The parameter that is looked for from i on")]
+    spec fn field_at(t: &[u8], i: usize) -> Field {
+        Field { name: Span { from: gap(t, i), to: name_to(t, i) }, value: Span { from: if quoted(t, name_to(t, i) + 1) { name_to(t, i) + 2 } else { name_to(t, i) + 1 }, to: value_to(t, name_to(t, i) + 1) } }
+    }
+
+    #[summary("A `;` behind it changes nothing of a parameter")]
+    #[uses(agree, close_at, ended, field_at, field_fault, inside, name_to, next_at, past, quoted, semi_at, token, value_fault, value_to, within)]
+    proof fn field_cut(t: &[u8], u: &[u8], i: usize, c: usize)
+        requires agree(t, u, c), c < u.len(), u[c] == 59, i <= c, !ended(t, i), field_fault(t, i) == None, within(t, i, c),
+        ensures !ended(u, i), field_fault(u, i) == None, field_at(u, i) == field_at(t, i), next_at(u, i) == (if semi_at(t, i) < c { semi_at(t, i) + 1 } else { c + 1 }),
+    {
+        close_in(t, i);
+        gap_cut(t, u, i, c);
+        run_cut(t, u, gap(t, i), c);
+        assert(u[name_to(t, i)] == t[name_to(t, i)]);
+        if quoted(t, name_to(t, i) + 1) {
+            assert(u[name_to(t, i) + 1] == t[name_to(t, i) + 1]);
+            assert(u[name_to(t, i) + 2] == t[name_to(t, i) + 2]);
+            shut_cut(t, u, name_to(t, i) + 3, c);
+            assert(u[value_to(t, name_to(t, i) + 1)] == 34);
+            if semi_at(t, i) < c {
+                gap_cut(t, u, close_at(t, i), c);
+            }
+        } else {
+            run_cut(t, u, name_to(t, i) + 1, c);
+        }
+    }
+
+    #[summary("What is wrong with the parameter that is looked for from i on")]
+    spec fn field_fault(t: &[u8], i: usize) -> Option<Fault> {
+        if name_to(t, i) >= t.len() {
+            Some(Fault::MissingEqual)
+        } else if t[name_to(t, i)] != 61 || name_to(t, i) == gap(t, i) {
+            Some(Fault::Invalid(name_to(t, i)))
+        } else {
+            value_fault(t, name_to(t, i) + 1)
+        }
+    }
+
+    #[summary("Where the parameter k of m stands")]
+    #[uses(lists, says, sound, tail_wrong, wrong)]
+    proof fn field_fits(m: &Mime, k: usize)
+        requires sound(m), k < m.fields.len(),
+        ensures m.fields[k].name.from <= m.fields[k].name.to, m.fields[k].name.to <= m.text.len(), m.fields[k].value.from <= m.fields[k].value.to, m.fields[k].value.to <= m.text.len(),
+    {
+        run_in(m.text.as_slice(), 0);
+        run_in(m.text.as_slice(), m.slash + 1);
+        fit_upto(m.text.as_slice(), m.end + 1, m.fields.as_slice(), k);
+    }
+
+    #[summary("A parameter ends behind where it begins, and its parts stand in order")]
+    #[uses(ended, field_at, field_fault, inside, name_to, next_at, past, quoted, value_fault, value_to)]
+    proof fn field_in(t: &[u8], i: usize)
+        requires i <= t.len(), !ended(t, i), field_fault(t, i) == None,
+        ensures i <= field_at(t, i).name.from, field_at(t, i).name.from < field_at(t, i).name.to, field_at(t, i).name.to < field_at(t, i).value.from, field_at(t, i).value.from <= field_at(t, i).value.to, field_at(t, i).value.to <= next_at(t, i), next_at(t, i) <= t.len(), i < next_at(t, i),
+    {
+        gap_in(t, i);
+        run_in(t, gap(t, i));
+        let v: usize = name_to(t, i) + 1;
+        if quoted(t, v) {
+            if v + 2 <= t.len() {
+                shut_in(t, v + 2);
+            }
+            gap_in(t, value_to(t, v) + 1);
+        } else {
+            run_in(t, v);
+        }
+    }
+
+    #[summary("The parameter looked for from i on is the same in both")]
+    #[uses(ended, field_at, field_fault, name_to, next_at, past, twins)]
+    proof fn field_kin(t: &[u8], u: &[u8], i: usize)
+        requires twins(t, u), i <= t.len(),
+        ensures ended(u, i) == ended(t, i), !ended(t, i) ==> field_fault(u, i) == field_fault(t, i), !ended(t, i) && field_fault(t, i) == None ==> field_at(u, i) == field_at(t, i) && next_at(u, i) == next_at(t, i),
+    {
+        gap_kin(t, u, i);
+        gap_in(t, i);
+        run_in(t, gap(t, i));
+        run_kin(t, u, gap(t, i));
+        if name_to(t, i) < t.len() {
+            byte_kin(t, u, name_to(t, i));
+            value_kin(t, u, name_to(t, i) + 1);
+            value_fault_kin(t, u, name_to(t, i) + 1);
+            gap_kin(t, u, value_to(t, name_to(t, i) + 1) + 1);
+        }
+    }
+
+    #[uses(below, longer, same_fields)]
+    proof fn fields_kept(o: &Mime, m: &Mime, f: Field, k: usize, c: usize)
+        requires sound(o), k <= o.fields.len(), longer(o.fields.as_slice(), m.fields.as_slice(), f), below(o.fields.as_slice(), o.fields.len(), c), agree(o.text.as_slice(), m.text.as_slice(), c),
+        ensures same_fields(o, m, k),
+        decreases k,
+    {
+        if k > 0 {
+            fields_kept(o, m, f, k - 1, c);
+            field_fits(o, k - 1);
+            assert(o.fields[k - 1] == m.fields[k - 1]);
+            part_kept(o.text.as_slice(), m.text.as_slice(), o.fields[k - 1].name, c);
+            part_kept(o.text.as_slice(), m.text.as_slice(), o.fields[k - 1].value, c);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(end_of)]
+    fn find_end(m: &Mime) -> (r: usize)
+        requires sound(m), roomy(m),
+        ensures r == end_of(m), r <= m.text.len(), m.end <= r,
+    {
+        let n: usize = m.fields.len();
+        proof {
+            slash_in(m);
+            if n > 0 {
+                ends_there(m);
+            }
+        }
+        if n == 0 {
+            return m.end;
+        }
+        let v: Span = m.fields[n - 1].value;
+        if m.text[v.from - 1] == 34 {
+            v.to + 1
+        } else {
+            v.to
+        }
+    }
+
+    #[effects(pure)]
+    fn find_plus(t: &[u8], s: usize, e: usize) -> (r: Option<usize>)
+        requires s <= e, e <= t.len(),
+        ensures r == plus_at(t, s, e),
+    {
+        let mut j: usize = e;
+        while j > s + 1
+            invariant s <= e, j <= e, e <= t.len(), plus_at(t, s, e) == plus_at(t, s, j),
+            decreases j,
+        {
+            if t[j - 1] == 43 {
+                return Some(j - 1);
+            }
+            j = j - 1;
+        }
+        None
+    }
+
+    proof fn fit_upto(t: &[u8], i: usize, fs: &[Field], k: usize)
+        requires i <= t.len(), trouble(t, i) == None, begins(t, i, fs), k < fs.len(),
+        ensures fs[k].name.from <= fs[k].name.to, fs[k].name.to <= t.len(), fs[k].value.from <= fs[k].value.to, fs[k].value.to <= t.len(),
+    {
+        same(t);
+        seat_kin(t, t, i, fs, k);
+        begins_kin(t, t, i, fs, k);
+        field_in(t, seat(t, i, k));
+    }
+
+    #[summary("Whether the parameter of this name has a value without case: `charset`")]
+    spec fn folds(t: &[u8], s: Span) -> bool {
+        s.to == s.from + 7 && s.to <= t.len() && low(t[s.from]) == 99 && low(t[s.from + 1]) == 104 && low(t[s.from + 2]) == 97 && low(t[s.from + 3]) == 114 && low(t[s.from + 4]) == 115 && low(t[s.from + 5]) == 101 && low(t[s.from + 6]) == 116
+    }
+
+    #[uses(agree, folds)]
+    proof fn folds_cut(t: &[u8], u: &[u8], s: Span, c: usize)
+        requires agree(t, u, c), s.to <= c,
+        ensures folds(u, s) == folds(t, s),
+    {}
+
+    #[uses(folds, kin, low, twins)]
+    proof fn folds_kin(t: &[u8], u: &[u8], s: Span)
+        requires twins(t, u),
+        ensures folds(u, s) == folds(t, s),
+    {}
+
+    #[summary("Whether a parameter is named charset is seen in its name")]
+    #[uses(agree, folds)]
+    proof fn folds_more(t: &[u8], u: &[u8], s: Span)
+        requires agree(t, u, t.len()), s.to <= t.len(),
+        ensures folds(u, s) == folds(t, s),
+    {}
+
+    #[summary("u is t from p on")]
+    spec fn fresh(t: &[u8], u: &[u8], p: usize) -> bool {
+        u.len() == t.len() && (forall|k: usize| p <= k && k < u.len() ==> #[trigger] u[k] == t[k])
+    }
+
+    #[summary("m is o with one more parameter")]
+    spec fn gains(o: &Mime, m: &Mime, name: &[u8], value: &[u8]) -> bool {
+        m.slash == o.slash && m.plus == o.plus && m.end == o.end && agree(o.text.as_slice(), m.text.as_slice(), o.end) && m.fields.len() == o.fields.len() + 1 && same_fields(o, m, o.fields.len()) && holds(m.text.as_slice(), m.fields[o.fields.len()].name.from, m.fields[o.fields.len()].name.to, name, true) && holds(m.text.as_slice(), m.fields[o.fields.len()].value.from, m.fields[o.fields.len()].value.to, value, folds(m.text.as_slice(), m.fields[o.fields.len()].name))
+    }
+
+    #[summary("Where the spaces from i on end")]
+    spec fn gap(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i < t.len() && t[i] == 32 {
+            gap(t, i + 1)
+        } else {
+            i
+        }
+    }
+
+    #[uses(agree)]
+    proof fn gap_cut(t: &[u8], u: &[u8], i: usize, c: usize)
+        requires agree(t, u, c), c < u.len(), u[c] != 32, i <= c, gap(t, i) <= c,
+        ensures gap(u, i) == gap(t, i),
+        decreases c - i,
+    {
+        if i < c {
+            assert(u[i] == t[i]);
+            if t[i] == 32 {
+                gap_cut(t, u, i + 1, c);
+            }
+        } else {
+            gap_in(t, i);
+        }
+    }
+
+    proof fn gap_in(t: &[u8], i: usize)
+        requires i <= t.len(),
+        ensures i <= gap(t, i), gap(t, i) <= t.len(), gap(t, i) < t.len() ==> t[gap(t, i)] != 32,
+        decreases t.len() - i,
+    {
+        if i < t.len() && t[i] == 32 {
+            gap_in(t, i + 1);
+        }
+    }
+
+    #[uses(twins)]
+    proof fn gap_kin(t: &[u8], u: &[u8], i: usize)
+        requires twins(t, u),
+        ensures gap(u, i) == gap(t, i),
+        decreases t.len() - i,
+    {
+        if i < t.len() {
+            byte_kin(t, u, i);
+        }
+        if i < t.len() && t[i] == 32 {
+            gap_kin(t, u, i + 1);
+        }
+    }
+
+    #[summary("m, which has one parameter more than o, is what its text says")]
+    #[uses(adds, holds, is_param, longer, says, sound, tail_wrong, wrong)]
+    proof fn grown_sound(o: &Mime, m: &Mime, v: &[u8], f: Field, name: &[u8], value: &[u8])
+        requires sound(o), roomy(o), v.len() == end_of(o), end_of(o) <= o.text.len(), agree(o.text.as_slice(), v, end_of(o)), adds(v, m.text.as_slice(), f, name, value), agree(o.text.as_slice(), m.text.as_slice(), end_of(o)), longer(o.fields.as_slice(), m.fields.as_slice(), f), m.slash == o.slash, m.plus == o.plus, m.end == o.end, o.end <= end_of(o), f.value.to <= m.text.len(), f.name.to <= m.text.len(),
+        ensures sound(m),
+    {
+        slash_in(o);
+        run_in(o.text.as_slice(), 0);
+        run_in(o.text.as_slice(), o.slash + 1);
+        if o.fields.len() > 0 {
+            ends_there(o);
+            below_cut(o.text.as_slice(), o.end + 1, o.fields.as_slice(), o.fields.len(), end_of(o));
+        }
+        essence_cut(o, m, end_of(o));
+        lists_more(o.text.as_slice(), m.text.as_slice(), o.end + 1, o.fields.as_slice(), m.fields.as_slice(), f, end_of(o));
+        keeps_cut(o.text.as_slice(), m.text.as_slice(), o.fields.as_slice(), m.fields.as_slice(), f, o.fields.len(), end_of(o));
+        part_holds(m.text.as_slice(), f.name.from, f.name.to, name, true, name.len());
+        part_holds(m.text.as_slice(), f.value.from, f.value.to, value, folds(m.text.as_slice(), f.name), value.len());
+        keeps_last(m.text.as_slice(), o.fields.as_slice(), m.fields.as_slice(), f);
+        sound_by(m);
+    }
+
+    #[summary("t[a..b] is v, in small letters if `fold`")]
+    spec fn holds(t: &[u8], a: usize, b: usize, v: &[u8], fold: bool) -> bool {
+        a <= b && b <= t.len() && b - a == v.len() && (forall|k: usize| k < v.len() ==> t[a + k] == (if fold { low(#[trigger] v[k]) } else { v[k] }))
+    }
+
+    #[uses(agree, holds)]
+    proof fn holds_more(t: &[u8], u: &[u8], a: usize, b: usize, v: &[u8], fold: bool)
+        requires holds(t, a, b, v, fold), agree(t, u, b),
+        ensures holds(u, a, b, v, fold),
+    {}
+
+    spec fn inside(b: u8) -> bool {
+        32 <= b && b != 34 && b != 127
+    }
+
+    #[summary("Whether the type and the subtype of m are `v`, such as `text/html`, whatever the case of v and whatever parameters m has")]
+    #[effects(pure)]
+    fn is(m: &Mime, v: &[u8]) -> (r: bool)
+        requires sound(m),
+        ensures r == names(m.text.as_slice(), Span { from: 0, to: m.end }, v),
+    {
+        proof {
+            slash_in(m);
+        }
+        is_named(m.text.as_slice(), Span { from: 0, to: m.end }, v)
+    }
+
+    #[effects(pure)]
+    #[uses(folds, low)]
+    fn is_charset(t: &[u8], s: Span) -> (r: bool)
+        requires s.from <= s.to, s.to <= t.len(),
+        ensures r == folds(t, s),
+    {
+        s.to - s.from == 7 && small(t[s.from]) == 99 && small(t[s.from + 1]) == 104 && small(t[s.from + 2]) == 97 && small(t[s.from + 3]) == 114 && small(t[s.from + 4]) == 115 && small(t[s.from + 5]) == 101 && small(t[s.from + 6]) == 116
+    }
+
+    #[effects(pure)]
+    #[uses(inside)]
+    fn is_inside(b: u8) -> (r: bool)
+        ensures r == inside(b),
+    {
+        32 <= b && b != 34 && b != 127
+    }
+
+    #[summary("it is the entry of t from a to b")]
+    spec fn is_item(it: &Item, t: &[u8], a: usize, b: usize) -> bool {
+        it.at == Span { from: a, to: b } && a < b && b <= t.len() && (match &it.mime { Ok(m) => wrong(&t[a..b]) == None && says(&t[a..b], m) && sound(m) && it.next == past(t, b), Err(f) => wrong(&t[a..b]) == Some(*f) && it.next == b, })
+    }
+
+    #[summary("v is a token")]
+    spec fn is_name(v: &[u8]) -> bool {
+        0 < v.len() && v.len() <= 288230376151711744 && (forall|k: usize| k < v.len() ==> token(#[trigger] v[k]))
+    }
+
+    #[summary("Whether t[s.from..s.to] is v, but for the case of the letters of v")]
+    #[effects(pure)]
+    #[uses(names)]
+    fn is_named(t: &[u8], s: Span, v: &[u8]) -> (r: bool)
+        requires s.from <= s.to, s.to <= t.len(),
+        ensures r == names(t, s, v),
+    {
+        if s.to - s.from != v.len() {
+            return false;
+        }
+        for k in 0..v.len()
+            invariant s.from <= s.to, s.to <= t.len(), s.to - s.from == v.len(), forall|x: usize| x < k ==> t[s.from + x] == low(#[trigger] v[x]),
+        {
+            if t[s.from + k] != small(v[k]) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("u[s..] is one whole parameter, f")]
+    spec fn is_param(u: &[u8], s: usize, f: Field) -> bool {
+        s <= u.len() && !ended(u, s) && field_fault(u, s) == None && field_at(u, s) == f && next_at(u, s) == u.len()
+    }
+
+    #[summary("Whether m has room for one more parameter")]
+    #[effects(pure)]
+    #[uses(roomy)]
+    fn is_roomy(m: &Mime) -> (r: bool)
+        requires sound(m),
+        ensures r == roomy(m),
+    {
+        proof {
+            slash_in(m);
+        }
+        if m.text.len() > 1152921504606846976 || m.end - m.slash == 1 {
+            return false;
+        }
+        let n: usize = m.fields.len();
+        n == 0 || m.fields[n - 1].value.from < m.fields[n - 1].value.to
+    }
+
+    #[effects(pure)]
+    #[uses(same_part)]
+    fn is_same_part(t: &[u8], a: Span, u: &[u8], b: Span) -> (r: bool)
+        requires a.from <= a.to, a.to <= t.len(), b.from <= b.to, b.to <= u.len(),
+        ensures r == same_part(t, a, u, b),
+    {
+        if a.to - a.from != b.to - b.from {
+            return false;
+        }
+        for k in 0..a.to - a.from
+            invariant a.from <= a.to, a.to <= t.len(), b.from <= b.to, b.to <= u.len(), a.to - a.from == b.to - b.from, forall|x: usize| x < k ==> #[trigger] t[a.from + x] == u[b.from + x],
+        {
+            if t[a.from + k] != u[b.from + k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(token)]
+    fn is_token(b: u8) -> (r: bool)
+        ensures r == token(b),
+    {
+        CLASSES[b as usize] & 1 == 1
+    }
+
+    #[summary("v can stand in quotes and is read there as it is: not empty, no control character, no quote and no backslash")]
+    spec fn is_value(v: &[u8]) -> bool {
+        0 < v.len() && v.len() <= 288230376151711744 && (forall|k: usize| k < v.len() ==> inside(#[trigger] v[k]) && v[k] != 92)
+    }
+
+    #[summary("The entry t[a..b]")]
+    #[effects(alloc)]
+    #[uses(is_item, past)]
+    fn item(t: &[u8], a: usize, b: usize) -> (r: Item)
+        requires a < b, b < t.len(),
+        ensures is_item(&r, t, a, b),
+    {
+        match parse(&t[a..b]) {
+            Ok(m) => Item { at: Span { from: a, to: b }, mime: Ok(m), next: b + 1 },
+            Err(f) => Item { at: Span { from: a, to: b }, mime: Err(f), next: b },
+        }
+    }
+
+    #[uses(keeps)]
+    proof fn keep_cut(t: &[u8], u: &[u8], f: Field, c: usize)
+        requires keeps(t, t, f), agree(t, u, c), f.name.to <= c, f.value.to <= c,
+        ensures keeps(u, u, f),
+    {
+        folds_cut(t, u, f.name, c);
+        part_cut(t, u, f.name.from, f.name.to, true, c);
+        part_cut(t, u, f.value.from, f.value.to, folds(t, f.name), c);
+    }
+
+    #[summary("u has the parameter f of t: the name in small letters, the value as it is, or in small letters too when the name is `charset`")]
+    spec fn keeps(t: &[u8], u: &[u8], f: Field) -> bool {
+        part(t, u, f.name.from, f.name.to, true) && part(t, u, f.value.from, f.value.to, folds(t, f.name))
+    }
+
+    #[summary("u has the first n of the parameters fs of t")]
+    spec fn keeps_all(t: &[u8], u: &[u8], fs: &[Field], n: usize) -> bool {
+        n <= fs.len() && (forall|k: usize| k < n ==> keeps(t, u, #[trigger] fs[k]))
+    }
+
+    #[summary("What is said of the first k parameters of t holds for u")]
+    #[uses(below, keeps_all, longer)]
+    proof fn keeps_cut(t: &[u8], u: &[u8], fs: &[Field], gs: &[Field], f: Field, k: usize, c: usize)
+        requires keeps_all(t, t, fs, fs.len()), agree(t, u, c), k <= fs.len(), below(fs, k, c), longer(fs, gs, f),
+        ensures keeps_all(u, u, gs, k),
+        decreases k,
+    {
+        if k > 0 {
+            keeps_cut(t, u, fs, gs, f, k - 1, c);
+            assert(keeps(t, t, fs[k - 1]));
+            assert(gs[k - 1] == fs[k - 1]);
+            keep_cut(t, u, fs[k - 1], c);
+        }
+    }
+
+    #[uses(keeps, keeps_all, longer)]
+    proof fn keeps_last(u: &[u8], fs: &[Field], gs: &[Field], f: Field)
+        requires keeps_all(u, u, gs, fs.len()), longer(fs, gs, f), part(u, u, f.name.from, f.name.to, true), part(u, u, f.value.from, f.value.to, folds(u, f.name)),
+        ensures keeps_all(u, u, gs, gs.len()),
+    {
+        assert(gs[fs.len()] == f);
+    }
+
+    #[uses(keeps)]
+    proof fn keeps_own(t: &[u8], u: &[u8], f: Field)
+        requires twins(t, u), keeps(t, u, f),
+        ensures keeps(u, u, f),
+    {
+        folds_kin(t, u, f.name);
+        part_own(t, u, f.name.from, f.name.to, true);
+        part_own(t, u, f.value.from, f.value.to, folds(t, f.name));
+    }
+
+    #[uses(keeps)]
+    proof fn keeps_stays(t: &[u8], v: &[u8], u: &[u8], f: Field, a: usize, b: usize)
+        requires keeps(t, v, f), f.name.to <= a, f.value.to <= a, apart(v, u, a, b),
+        ensures keeps(t, u, f),
+    {
+        part_stays(t, v, u, f.name.from, f.name.to, true, a, b);
+        part_stays(t, v, u, f.value.from, f.value.to, folds(t, f.name), a, b);
+    }
+
+    #[summary("u is the beginning of t, but for the case of letters")]
+    spec fn kin(t: &[u8], u: &[u8]) -> bool {
+        u.len() <= t.len() && (forall|k: usize| k < u.len() ==> #[trigger] u[k] == t[k] || u[k] == low(t[k]))
+    }
+
+    #[summary("Where the type stands (Rust: `type_`)")]
+    #[effects(pure)]
+    fn kind(m: &Mime) -> (r: Span)
+        ensures r == Span { from: 0, to: m.slash },
+    {
+        Span { from: 0, to: m.slash }
+    }
+
+    #[uses(is_param)]
+    proof fn last_clear(u: &[u8], s: usize, f: Field)
+        requires is_param(u, s, f),
+        ensures trouble(u, s) == None, !ended(u, s), f == field_at(u, s), next_at(u, s) == u.len(),
+    {
+        field_in(u, s);
+        at_end(u, u.len());
+    }
+
+    #[summary("The parameters from i on are fs, and no more")]
+    spec fn lists(t: &[u8], i: usize, fs: &[Field]) -> bool {
+        begins(t, i, fs) && ended(t, seat(t, i, fs.len()))
+    }
+
+    #[summary("The parameters are the same in both")]
+    #[uses(begins, begun, lists)]
+    proof fn lists_kin(t: &[u8], u: &[u8], i: usize, fs: &[Field])
+        requires twins(t, u), i <= t.len(), trouble(t, i) == None, lists(t, i, fs),
+        ensures lists(u, i, fs),
+    {
+        begun_kin(t, u, i, fs, fs.len());
+        seat_kin(t, u, i, fs, fs.len());
+        field_kin(t, u, seat(t, i, fs.len()));
+    }
+
+    #[summary("The parameters of the longer text")]
+    #[uses(begins, begun, lists, longer)]
+    proof fn lists_more(t: &[u8], u: &[u8], i: usize, fs: &[Field], gs: &[Field], f: Field, c: usize)
+        requires agree(t, u, c), c + 1 < u.len(), u[c] == 59, longer(fs, gs, f), is_param(u, c + 1, f), fs.len() == 0 ==> i == c + 1, 0 < fs.len() ==> i <= t.len() && trouble(t, i) == None && begins(t, i, fs) && closes(t, i, fs, c), i <= u.len(),
+        ensures lists(u, i, gs), trouble(u, i) == None,
+    {
+        if fs.len() > 0 {
+            seats_cut(t, u, i, fs, fs.len(), c);
+        }
+        last_clear(u, c + 1, f);
+        begun_more(u, i, fs, gs, f);
+        at_end(u, u.len());
+        clear(u, i, fs.len());
+    }
+
+    #[summary("b has the fields of a, and f behind them")]
+    spec fn longer(a: &[Field], b: &[Field], f: Field) -> bool {
+        b.len() == a.len() + 1 && b[a.len()] == f && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
+    }
+
+    spec fn low(b: u8) -> u8 {
+        if 65 <= b && b <= 90 {
+            b + 32
+        } else {
+            b
+        }
+    }
+
+    #[summary("Puts u[a..b] in small letters")]
+    #[effects(pure)]
+    #[uses(low, lowered)]
+    fn lower(u: &mut Vec<u8>, a: usize, b: usize) -> ()
+        requires a <= b, b <= u.len(),
+        ensures lowered(old(u).as_slice(), u.as_slice(), a, b),
+    {
+        let mut j: usize = a;
+        while j < b
+            invariant a <= j, j <= b, b <= u.len(), lowered(old(u).as_slice(), u.as_slice(), a, j),
+            decreases b - j,
+        {
+            if 65 <= u[j] && u[j] <= 90 {
+                u[j] = u[j] + 32;
+            }
+            j = j + 1;
+        }
+    }
+
+    #[summary("u is v, with u[a..b] in small letters")]
+    spec fn lowered(v: &[u8], u: &[u8], a: usize, b: usize) -> bool {
+        u.len() == v.len() && (forall|k: usize| k < u.len() ==> #[trigger] u[k] == (if a <= k && k < b { low(v[k]) } else { v[k] }))
+    }
+
+    #[summary("The name ends where it was written")]
+    #[uses(holds, is_name, name_to, token)]
+    proof fn name_stands(u: &[u8], s: usize, e: usize, name: &[u8])
+        requires s < u.len(), u[s] == 32, holds(u, s + 1, e, name, true), is_name(name), e < u.len(), u[e] == 61,
+        ensures gap(u, s) == s + 1, name_to(u, s) == e, s + 1 < e,
+    {
+        run_holds(u, s + 1, e, name, true, 0);
+        assert(token(name[0]));
+        assert(u[s + 1] == low(name[0]));
+        byte_low(name[0]);
+        assert(gap(u, s + 1) == s + 1);
+    }
+
+    #[summary("Where the name of the parameter ends that is looked for from i on")]
+    spec fn name_to(t: &[u8], i: usize) -> usize {
+        run(t, gap(t, i))
+    }
+
+    #[summary("t[s.from..s.to] is v in small letters")]
+    spec fn names(t: &[u8], s: Span, v: &[u8]) -> bool {
+        s.from <= s.to && s.to <= t.len() && s.to - s.from == v.len() && (forall|k: usize| k < v.len() ==> t[s.from + k] == low(#[trigger] v[k]))
+    }
+
+    #[summary("The media type `kind/sub`, where `sub` is written with its suffix; nothing when one of them is no token")]
+    #[effects(alloc)]
+    #[uses(agree, holds, is_name, plain)]
+    fn new(kind: &[u8], sub: &[u8]) -> (r: Option<Mime>)
+        ensures match r { None => !is_name(kind) || !is_name(sub), Some(w) => is_name(kind) && is_name(sub) && plain(&w, kind, sub) && sound(&w), },
+    {
+        if !can_name(kind) || !can_name(sub) {
+            return None;
+        }
+        let mut u: Vec<u8> = Vec::new();
+        put(&mut u, kind, true);
+        let s: usize = u.len();
+        u.push(47);
+        put(&mut u, sub, true);
+        proof {
+            run_holds(u.as_slice(), 0, s, kind, true, 0);
+            run_holds(u.as_slice(), s + 1, u.len(), sub, true, 0);
+            part_holds(u.as_slice(), 0, s, kind, true, kind.len());
+            part_holds(u.as_slice(), s + 1, u.len(), sub, true, sub.len());
+        }
+        let plus: Option<usize> = find_plus(u.as_slice(), s + 1, u.len());
+        let e: usize = u.len();
+        let m: Mime = Mime { text: u, slash: s, plus: plus, end: e, fields: Vec::new() };
+        proof {
+            sound_plain(&m, kind, sub);
+        }
+        Some(m)
+    }
+
+    #[summary("The next entry of a list of media types such as `text/html, image/png;q=0.5`, looked for from i on; nothing when none follows, or when the text stops in the middle of one (Rust: `MimeIter`)")]
+    #[effects(alloc)]
+    #[uses(entry_end, is_item, past, told)]
+    fn next(t: &[u8], i: usize) -> (r: Option<Item>)
+        ensures match r { None => entry(t, i) > t.len(), Some(it) => is_item(&it, t, entry(t, i), entry_end(t, entry(t, i))), },
+    {
+        let mut j: usize = i;
+        while j < t.len()
+            invariant entry(t, i) == entry(t, j),
+            decreases t.len() - j,
+        {
+            proof {
+                wrong_told(&t[j..t.len()]);
+            }
+            match parse(&t[j..t.len()]) {
+                Ok(m) => { return Some(Item { at: Span { from: j, to: t.len() }, mime: Ok(m), next: t.len() }); },
+                Err(f) => match f { Fault::MissingSlash => { return None; }, Fault::MissingEqual => { return None; }, Fault::MissingQuote => { return None; }, Fault::Invalid(p) => { if p == 0 { j = j + 1; } else { return Some(item(t, j, j + p)); } }, },
+            }
+        }
+        None
+    }
+
+    #[summary("Where the parameter after the one from i on is looked for")]
+    spec fn next_at(t: &[u8], i: usize) -> usize {
+        if quoted(t, name_to(t, i) + 1) {
+            past(t, gap(t, value_to(t, name_to(t, i) + 1) + 1))
+        } else {
+            past(t, value_to(t, name_to(t, i) + 1))
+        }
+    }
+
+    #[summary("Where the value of the first parameter of this name stands in the text of m, whatever the case of the name (Rust: `get_param`)")]
+    #[effects(pure)]
+    fn param(m: &Mime, name: &[u8]) -> (r: Option<Span>)
+        requires sound(m),
+        ensures r == value_of(m.text.as_slice(), m.fields.as_slice(), 0, name),
+    {
+        for k in 0..m.fields.len()
+            invariant sound(m), value_of(m.text.as_slice(), m.fields.as_slice(), 0, name) == value_of(m.text.as_slice(), m.fields.as_slice(), k, name),
+        {
+            proof {
+                field_fits(m, k);
+            }
+            if is_named(m.text.as_slice(), m.fields[k].name, name) {
+                return Some(m.fields[k].value);
+            }
+        }
+        None
+    }
+
+    #[summary("The media type that t says, or the first thing that is wrong with it (Rust: `parse::<Mime>()`)")]
+    #[effects(alloc)]
+    #[uses(says, tail_wrong, wrong)]
+    fn parse(t: &[u8]) -> (r: Result<Mime, Fault>)
+        ensures match r { Ok(m) => wrong(t) == None && says(t, &m) && sound(&m), Err(f) => wrong(t) == Some(f), },
+    {
+        let s: usize = skip_token(t, 0);
+        if s == t.len() {
+            return Err(Fault::MissingSlash);
+        }
+        if s == 0 || t[s] != 47 {
+            return Err(Fault::Invalid(s));
+        }
+        let e: usize = skip_token(t, s + 1);
+        let plus: Option<usize> = find_plus(t, s + 1, e);
+        if e == t.len() {
+            return Ok(short(t, s, plus, e, Vec::new()));
+        }
+        if e == s + 1 || t[e] != 59 {
+            return Err(Fault::Invalid(e));
+        }
+        match read_fields(t, e + 1) {
+            Ok(fs) => { if fs.len() == 0 { return Ok(short(t, s, plus, e, fs)); } let m: Mime = Mime { text: copy(t, e, fs.as_slice()), slash: s, plus: plus, end: e, fields: fs }; proof { settled(t, &m); } Ok(m) },
+            Err(f) => Err(f),
+        }
+    }
+
+    #[summary("u[a..b] is t[a..b], in small letters if `fold`")]
+    spec fn part(t: &[u8], u: &[u8], a: usize, b: usize, fold: bool) -> bool {
+        b <= t.len() && b <= u.len() && (forall|k: usize| a <= k && k < b ==> #[trigger] u[k] == (if fold { low(t[k]) } else { t[k] }))
+    }
+
+    #[uses(agree, part)]
+    proof fn part_cut(t: &[u8], u: &[u8], a: usize, b: usize, fold: bool, c: usize)
+        requires part(t, t, a, b, fold), agree(t, u, c), b <= c,
+        ensures part(u, u, a, b, fold),
+    {}
+
+    #[uses(holds, low, part)]
+    proof fn part_holds(u: &[u8], a: usize, b: usize, v: &[u8], fold: bool, j: usize)
+        requires holds(u, a, b, v, fold), j <= v.len(),
+        ensures part(u, u, a, a + j, fold),
+        decreases j,
+    {
+        if j > 0 {
+            part_holds(u, a, b, v, fold, j - 1);
+            assert(u[a + (j - 1)] == (if fold { low(v[j - 1]) } else { v[j - 1] }));
+        }
+    }
+
+    #[uses(low, part)]
+    proof fn part_joined(u: &[u8], s: usize, e: usize)
+        requires part(u, u, 0, s, true), part(u, u, s + 1, e, true), s < e, u[s] == 47,
+        ensures part(u, u, 0, e, true),
+    {}
+
+    #[uses(agree, same_part)]
+    proof fn part_kept(t: &[u8], u: &[u8], s: Span, c: usize)
+        requires agree(t, u, c), s.from <= s.to, s.to <= c,
+        ensures same_part(t, s, u, s),
+    {}
+
+    #[summary("What is in small letters stays as it is when it is put in small letters")]
+    #[uses(low, part)]
+    proof fn part_own(t: &[u8], u: &[u8], a: usize, b: usize, fold: bool)
+        requires part(t, u, a, b, fold),
+        ensures part(u, u, a, b, fold),
+    {}
+
+    #[uses(apart, part)]
+    proof fn part_stays(t: &[u8], v: &[u8], u: &[u8], x: usize, y: usize, fold: bool, a: usize, b: usize)
+        requires part(t, v, x, y, fold), y <= a, apart(v, u, a, b),
+        ensures part(t, u, x, y, fold),
+    {}
+
+    #[summary("Past the `;` at or behind p, or the end of t")]
+    spec fn past(t: &[u8], p: usize) -> usize {
+        if p < t.len() {
+            p + 1
+        } else {
+            t.len()
+        }
+    }
+
+    #[summary("m has this type and subtype and no parameter")]
+    spec fn plain(m: &Mime, kind: &[u8], sub: &[u8]) -> bool {
+        m.slash == kind.len() && m.end == m.text.len() && m.fields.len() == 0 && holds(m.text.as_slice(), 0, m.slash, kind, true) && holds(m.text.as_slice(), m.slash + 1, m.end, sub, true)
+    }
+
+    #[summary("The last `+` of t[s..e] that is not its first byte")]
+    spec fn plus_at(t: &[u8], s: usize, e: usize) -> Option<usize>
+        decreases e - s,
+    {
+        if e <= s + 1 {
+            None
+        } else if t[e - 1] == 43 {
+            Some(e - 1)
+        } else {
+            plus_at(t, s, e - 1)
+        }
+    }
+
+    #[uses(agree)]
+    proof fn plus_cut(t: &[u8], u: &[u8], s: usize, e: usize)
+        requires agree(t, u, e),
+        ensures plus_at(u, s, e) == plus_at(t, s, e),
+        decreases e - s,
+    {
+        if e > s + 1 {
+            assert(u[e - 1] == t[e - 1]);
+            agree_less(t, u, e, e - 1);
+            plus_cut(t, u, s, e - 1);
+        }
+    }
+
+    proof fn plus_in(t: &[u8], s: usize, e: usize)
+        requires e <= t.len(),
+        ensures match plus_at(t, s, e) { None => true, Some(p) => s < p && p < e && t[p] == 43, },
+        decreases e - s,
+    {
+        if e > s + 1 {
+            plus_in(t, s, e - 1);
+        }
+    }
+
+    #[uses(kin, low)]
+    proof fn plus_kin(t: &[u8], u: &[u8], s: usize, e: usize)
+        requires kin(t, u), e <= u.len(),
+        ensures plus_at(u, s, e) == plus_at(t, s, e),
+        decreases e - s,
+    {
+        if e > s + 1 {
+            plus_kin(t, u, s, e - 1);
+        }
+    }
+
+    #[summary("Appends v, in small letters if `fold`")]
+    #[effects(alloc)]
+    #[uses(agree, holds)]
+    fn put(u: &mut Vec<u8>, v: &[u8], fold: bool) -> ()
+        requires u.len() <= 4611686018427387904, v.len() <= 288230376151711744,
+        ensures u.len() == old(u).len() + v.len(), agree(old(u).as_slice(), u.as_slice(), old(u).len()), holds(u.as_slice(), old(u).len(), u.len(), v, fold),
+    {
+        if !fold {
+            u.extend_from_slice(v);
+            return;
+        }
+        let a: usize = u.len();
+        for j in 0..v.len()
+            invariant a == old(u).len(), a <= 4611686018427387904, v.len() <= 288230376151711744, u.len() == a + j, agree(old(u).as_slice(), u.as_slice(), a), forall|k: usize| k < j ==> u[a + k] == low(#[trigger] v[k]),
+        {
+            u.push(small(v[j]));
+        }
+    }
+
+    #[summary("Whether the value that begins at v stands in quotes")]
+    spec fn quoted(t: &[u8], v: usize) -> bool {
+        v < t.len() && t[v] == 34
+    }
+
+    #[summary("A parameter whose value stands in quotes")]
+    #[uses(ended, field_at, field_fault, holds, is_param, is_value, name_to, next_at, past, quoted, value_fault, value_to)]
+    proof fn quoted_stands(u: &[u8], s: usize, e: usize, b: usize, name: &[u8], value: &[u8], fold: bool)
+        requires s < u.len(), u[s] == 32, holds(u, s + 1, e, name, true), is_name(name), e < u.len(), u[e] == 61, e + 1 < u.len(), u[e + 1] == 34, holds(u, e + 2, b, value, fold), is_value(value), b + 1 == u.len(), u[b] == 34,
+        ensures is_param(u, s, Field { name: Span { from: s + 1, to: e }, value: Span { from: e + 2, to: b } }),
+    {
+        name_stands(u, s, e, name);
+        shut_holds(u, e + 2, b, value, fold, 0);
+        shut_holds(u, e + 2, b, value, fold, 1);
+        assert(gap(u, b + 1) == b + 1);
+    }
+
+    #[summary("Reads the parameter that is looked for from i on")]
+    #[effects(pure)]
+    #[uses(ended, field_at, field_fault, inside, name_to, next_at, past, quoted, value_fault, value_to)]
+    fn read_field(t: &[u8], i: usize) -> (r: Result<Seen, Fault>)
+        requires i <= t.len(), !ended(t, i),
+        ensures match r { Ok(s) => field_fault(t, i) == None && s.field == field_at(t, i) && s.next == next_at(t, i), Err(f) => field_fault(t, i) == Some(f), },
+    {
+        let a: usize = skip_spaces(t, i);
+        let e: usize = skip_token(t, a);
+        if e == t.len() {
+            return Err(Fault::MissingEqual);
+        }
+        if e == a || t[e] != 61 {
+            return Err(Fault::Invalid(e));
+        }
+        let v: usize = e + 1;
+        if v < t.len() && t[v] == 34 {
+            let c: usize = if v + 1 < t.len() && (t[v + 1] == 34 || is_inside(t[v + 1])) {
+                skip_inside(t, v + 2)
+            } else {
+                v + 1
+            };
+            if c == t.len() {
+                return Err(Fault::MissingQuote);
+            }
+            if t[c] != 34 {
+                return Err(Fault::Invalid(c));
+            }
+            let g: usize = skip_spaces(t, c + 1);
+            if g < t.len() && t[g] != 59 {
+                return Err(Fault::Invalid(g));
+            }
+            return Ok(Seen { field: Field { name: Span { from: a, to: e }, value: Span { from: v + 1, to: c } }, next: if g < t.len() { g + 1 } else { g } });
+        }
+        let c: usize = skip_token(t, v);
+        if c < t.len() && (c == v || t[c] != 59) {
+            return Err(Fault::Invalid(c));
+        }
+        Ok(Seen { field: Field { name: Span { from: a, to: e }, value: Span { from: v, to: c } }, next: if c < t.len() { c + 1 } else { c } })
+    }
+
+    #[summary("Reads the parameters from i on")]
+    #[effects(alloc)]
+    #[uses(begins, ended, lists)]
+    fn read_fields(t: &[u8], i: usize) -> (r: Result<Vec<Field>, Fault>)
+        requires i <= t.len(),
+        ensures match r { Ok(v) => trouble(t, i) == None && lists(t, i, v.as_slice()), Err(f) => trouble(t, i) == Some(f), },
+    {
+        let mut v: Vec<Field> = Vec::new();
+        let mut p: usize = i;
+        while skip_spaces(t, p) < t.len()
+            invariant p <= t.len(), p == seat(t, i, v.len()), begins(t, i, v.as_slice()), trouble(t, i) == trouble(t, p),
+            decreases t.len() - p,
+        {
+            match read_field(t, p) {
+                Ok(s) => { proof { field_in(t, p); } v.push(s.field); p = s.next; },
+                Err(f) => { return Err(f); },
+            }
+        }
+        Ok(v)
+    }
+
+    #[summary("m has room for one more parameter: its subtype and its last value are not empty (`a/` and `a/b;c=` are read, but `a/;d=e` and `a/b;c=;d=e` are not), and the text is no longer than 2 to the 60th")]
+    spec fn roomy(m: &Mime) -> bool {
+        m.text.len() <= 1152921504606846976 && m.slash + 1 < m.end && (m.fields.len() == 0 || m.fields[m.fields.len() - 1].value.from < m.fields[m.fields.len() - 1].value.to)
+    }
+
+    #[summary("Where the token that begins at i ends")]
+    spec fn run(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i < t.len() && token(t[i]) {
+            run(t, i + 1)
+        } else {
+            i
+        }
+    }
+
+    #[uses(agree)]
+    proof fn run_cut(t: &[u8], u: &[u8], i: usize, c: usize)
+        requires agree(t, u, c), c < u.len(), !token(u[c]), i <= c, run(t, i) <= c,
+        ensures run(u, i) == run(t, i),
+        decreases c - i,
+    {
+        if i < c {
+            assert(u[i] == t[i]);
+            if token(t[i]) {
+                run_cut(t, u, i + 1, c);
+            }
+        } else {
+            run_in(t, i);
+        }
+    }
+
+    #[uses(holds, is_name, low, token)]
+    proof fn run_holds(u: &[u8], a: usize, b: usize, v: &[u8], fold: bool, j: usize)
+        requires holds(u, a, b, v, fold), is_name(v), j <= v.len(), b == u.len() || !token(u[b]),
+        ensures run(u, a + j) == b,
+        decreases v.len() - j,
+    {
+        if j < v.len() {
+            assert(token(v[j]));
+            assert(token(u[a + j]));
+            run_holds(u, a, b, v, fold, j + 1);
+        }
+    }
+
+    proof fn run_in(t: &[u8], i: usize)
+        requires i <= t.len(),
+        ensures i <= run(t, i), run(t, i) <= t.len(), run(t, i) < t.len() ==> !token(t[run(t, i)]),
+        decreases t.len() - i,
+    {
+        if i < t.len() && token(t[i]) {
+            run_in(t, i + 1);
+        }
+    }
+
+    #[summary("A token ends at the same place in the beginning of a text, whatever the case of its letters")]
+    #[uses(kin)]
+    proof fn run_kin(t: &[u8], u: &[u8], i: usize)
+        requires kin(t, u), i <= u.len(), run(t, i) <= u.len(),
+        ensures run(u, i) == run(t, i),
+        decreases u.len() - i,
+    {
+        if i < u.len() {
+            byte_kin(t, u, i);
+        }
+        if i < t.len() && token(t[i]) {
+            run_in(t, i + 1);
+        }
+        if i < u.len() && token(t[i]) {
+            run_kin(t, u, i + 1);
+        }
+    }
+
+    #[uses(kin, twins)]
+    proof fn same(t: &[u8])
+        ensures twins(t, t),
+    {}
+
+    #[uses(same_fields)]
+    proof fn same_fewer(a: &Mime, b: &Mime, n: usize, k: usize)
+        requires k <= n, same_fields(a, b, n),
+        ensures same_fields(a, b, k),
+        decreases n - k,
+    {
+        if k < n {
+            same_fewer(a, b, n - 1, k);
+        }
+    }
+
+    #[summary("The first n parameters of a and b have the same names and values")]
+    spec fn same_fields(a: &Mime, b: &Mime, n: usize) -> bool
+        decreases n,
+    {
+        n == 0 || same_fields(a, b, n - 1) && same_part(a.text.as_slice(), a.fields[n - 1].name, b.text.as_slice(), b.fields[n - 1].name) && same_part(a.text.as_slice(), a.fields[n - 1].value, b.text.as_slice(), b.fields[n - 1].value)
+    }
+
+    #[summary("t[a.from..a.to] and u[b.from..b.to] are the same bytes")]
+    spec fn same_part(t: &[u8], a: Span, u: &[u8], b: Span) -> bool {
+        a.from <= a.to && b.from <= b.to && a.to - a.from == b.to - b.from && (forall|k: usize| k < a.to - a.from ==> #[trigger] t[a.from + k] == u[b.from + k])
+    }
+
+    #[summary("m is what t says")]
+    spec fn says(t: &[u8], m: &Mime) -> bool {
+        m.slash == run(t, 0) && m.end == run(t, m.slash + 1) && m.end <= t.len() && m.plus == plus_at(t, m.slash + 1, m.end) && (if m.end == t.len() { m.fields.len() == 0 } else { lists(t, m.end + 1, m.fields.as_slice()) }) && m.text.len() == (if m.fields.len() == 0 { m.end } else { t.len() }) && kin(t, m.text.as_slice()) && part(t, m.text.as_slice(), 0, m.end, true) && keeps_all(t, m.text.as_slice(), m.fields.as_slice(), m.fields.len())
+    }
+
+    #[summary("Where the parameter k, counted from i on, is looked for")]
+    spec fn seat(t: &[u8], i: usize, k: usize) -> usize
+        decreases k,
+    {
+        if k == 0 {
+            i
+        } else {
+            next_at(t, seat(t, i, k - 1))
+        }
+    }
+
+    #[summary("What is known of the parameter k")]
+    #[uses(begins, close_at, ended, next_at, past, semi_at)]
+    proof fn seat_in(t: &[u8], i: usize, fs: &[Field], k: usize)
+        requires i <= t.len(), trouble(t, i) == None, begins(t, i, fs), k < fs.len(),
+        ensures 0 <= seat(t, i, k), seat(t, i, k) <= t.len(), seat(t, i, k) < close_at(t, seat(t, i, k)), !ended(t, seat(t, i, k)), field_fault(t, seat(t, i, k)) == None, fs[k] == field_at(t, seat(t, i, k)), seat(t, i, k) < seat(t, i, k + 1), seat(t, i, k + 1) == past(t, semi_at(t, seat(t, i, k))),
+    {
+        same(t);
+        seat_kin(t, t, i, fs, k);
+        assert(fs[k] == field_at(t, seat(t, i, k)));
+        field_in(t, seat(t, i, k));
+        close_in(t, seat(t, i, k));
+    }
+
+    #[summary("The seats are the same in both, as far as parameters go")]
+    #[uses(begins)]
+    proof fn seat_kin(t: &[u8], u: &[u8], i: usize, fs: &[Field], k: usize)
+        requires twins(t, u), i <= t.len(), trouble(t, i) == None, begins(t, i, fs), k <= fs.len(),
+        ensures seat(u, i, k) == seat(t, i, k), 0 <= seat(t, i, k), seat(t, i, k) <= t.len(), trouble(t, seat(t, i, k)) == None,
+        decreases k,
+    {
+        if k > 0 {
+            seat_kin(t, u, i, fs, k - 1);
+            assert(fs[k - 1] == field_at(t, seat(t, i, k - 1)));
+            field_in(t, seat(t, i, k - 1));
+            field_kin(t, u, seat(t, i, k - 1));
+        }
+    }
+
+    #[summary("The parameters stay when a `;` is written right behind the last one")]
+    #[uses(begun)]
+    proof fn seats_cut(t: &[u8], u: &[u8], i: usize, fs: &[Field], k: usize, c: usize)
+        requires agree(t, u, c), c < u.len(), u[c] == 59, i <= t.len(), trouble(t, i) == None, begins(t, i, fs), k <= fs.len(), closes(t, i, fs, c),
+        ensures whole(u, i, k), begun(u, i, fs, k), seat(u, i, k) == (if k < fs.len() { seat(t, i, k) } else { c + 1 }),
+        decreases k,
+    {
+        if k > 0 {
+            seats_cut(t, u, i, fs, k - 1, c);
+            seat_in(t, i, fs, k - 1);
+            within_cut(t, i, fs, k - 1, c);
+            field_cut(t, u, seat(t, i, k - 1), c);
+        }
+    }
+
+    #[summary("A later parameter stands later")]
+    proof fn seats_up(t: &[u8], i: usize, fs: &[Field], k: usize, l: usize)
+        requires i <= t.len(), trouble(t, i) == None, begins(t, i, fs), k <= l, l < fs.len(),
+        ensures 0 <= seat(t, i, k), seat(t, i, k) <= seat(t, i, l),
+        decreases l - k,
+    {
+        seat_in(t, i, fs, k);
+        if k < l {
+            seat_in(t, i, fs, l - 1);
+            seats_up(t, i, fs, k, l - 1);
+        }
+    }
+
+    #[summary("Where the `;` behind the parameter from i on stands, or the end of t")]
+    spec fn semi_at(t: &[u8], i: usize) -> usize {
+        if quoted(t, name_to(t, i) + 1) {
+            gap(t, close_at(t, i))
+        } else {
+            close_at(t, i)
+        }
+    }
+
+    #[summary("Puts the name of the parameter f in small letters, and its value too when it has no case")]
+    #[effects(pure)]
+    #[uses(apart, fresh, keeps, kin, lowered, part)]
+    fn settle(t: &[u8], u: &mut Vec<u8>, f: Field) -> ()
+        requires f.name.from <= f.name.to, f.name.to <= f.value.from, f.value.from <= f.value.to, f.value.to <= t.len(), fresh(t, u.as_slice(), f.name.from), kin(t, u.as_slice()),
+        ensures apart(old(u).as_slice(), u.as_slice(), f.name.from, f.value.to), keeps(t, u.as_slice(), f), kin(t, u.as_slice()),
+    {
+        lower(u, f.name.from, f.name.to);
+        if is_charset(t, f.name) {
+            lower(u, f.value.from, f.value.to);
+        }
+    }
+
+    #[summary("The parameter j is settled as well")]
+    #[effects(pure)]
+    #[uses(apart, below, fresh, keeps_all)]
+    fn settle_next(t: &[u8], u: &mut Vec<u8>, fs: &[Field], j: usize, e: usize) -> ()
+        requires j < fs.len(), e <= fs[j].name.from, fs[j].name.from <= fs[j].name.to, fs[j].name.to <= fs[j].value.from, fs[j].value.from <= fs[j].value.to, fs[j].value.to <= t.len(), below(fs, j, fs[j].name.from), fresh(t, u.as_slice(), fs[j].name.from), kin(t, u.as_slice()), part(t, u.as_slice(), 0, e, true), keeps_all(t, u.as_slice(), fs, j),
+        ensures below(fs, j + 1, fs[j].value.to), fresh(t, u.as_slice(), fs[j].value.to), kin(t, u.as_slice()), part(t, u.as_slice(), 0, e, true), keeps_all(t, u.as_slice(), fs, j + 1),
+    {
+        settle(t, u, fs[j]);
+        proof {
+            part_stays(t, old(u).as_slice(), u.as_slice(), 0, e, true, fs[j].name.from, fs[j].value.to);
+            stays(t, old(u).as_slice(), u.as_slice(), fs, j, j, fs[j].name.from, fs[j].value.to);
+        }
+    }
+
+    #[summary("The text of what t says says the same")]
+    #[uses(keeps_all, kin, says, sound, tail_wrong, twins, wrong)]
+    proof fn settled(t: &[u8], m: &Mime)
+        requires wrong(t) == None, says(t, m),
+        ensures sound(m),
+    {
+        run_in(t, 0);
+        run_in(t, m.slash + 1);
+        run_kin(t, m.text.as_slice(), 0);
+        run_kin(t, m.text.as_slice(), m.slash + 1);
+        byte_kin(t, m.text.as_slice(), m.slash);
+        plus_kin(t, m.text.as_slice(), m.slash + 1, m.end);
+        part_own(t, m.text.as_slice(), 0, m.end, true);
+        if m.fields.len() > 0 {
+            byte_kin(t, m.text.as_slice(), m.end);
+            trouble_kin(t, m.text.as_slice(), m.end + 1);
+            lists_kin(t, m.text.as_slice(), m.end + 1, m.fields.as_slice());
+            all_own(t, m.text.as_slice(), m.fields.as_slice(), m.fields.len());
+        }
+    }
+
+    #[summary("The media type without parameters that t[..e] says")]
+    #[effects(alloc)]
+    #[uses(keeps_all, kin, lowered, part, says)]
+    fn short(t: &[u8], s: usize, plus: Option<usize>, e: usize, fs: Vec<Field>) -> (r: Mime)
+        requires wrong(t) == None, fs.len() == 0, e <= t.len(), s < e, s == run(t, 0), e == run(t, s + 1), plus == plus_at(t, s + 1, e), e < t.len() ==> lists(t, e + 1, fs.as_slice()),
+        ensures says(t, &r), sound(&r),
+    {
+        let mut u: Vec<u8> = Vec::new();
+        u.extend_from_slice(&t[0..e]);
+        lower(&mut u, 0, e);
+        let m: Mime = Mime { text: u, slash: s, plus: plus, end: e, fields: fs };
+        proof {
+            settled(t, &m);
+        }
+        m
+    }
+
+    #[summary("The first byte from i on that cannot stand inside quotes")]
+    spec fn shut(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i < t.len() && inside(t[i]) {
+            shut(t, i + 1)
+        } else {
+            i
+        }
+    }
+
+    #[uses(agree)]
+    proof fn shut_cut(t: &[u8], u: &[u8], i: usize, c: usize)
+        requires agree(t, u, c), i <= c, shut(t, i) < c,
+        ensures shut(u, i) == shut(t, i),
+        decreases c - i,
+    {
+        if i < c {
+            assert(u[i] == t[i]);
+            if inside(t[i]) {
+                shut_cut(t, u, i + 1, c);
+            }
+        } else {
+            shut_in(t, i);
+        }
+    }
+
+    #[uses(holds, inside, is_value, low)]
+    proof fn shut_holds(u: &[u8], a: usize, b: usize, v: &[u8], fold: bool, j: usize)
+        requires holds(u, a, b, v, fold), is_value(v), j <= v.len(), b < u.len(), u[b] == 34,
+        ensures shut(u, a + j) == b, j < v.len() ==> inside(u[a + j]),
+        decreases v.len() - j,
+    {
+        if j < v.len() {
+            assert(inside(v[j]));
+            assert(inside(u[a + j]));
+            shut_holds(u, a, b, v, fold, j + 1);
+        }
+    }
+
+    proof fn shut_in(t: &[u8], i: usize)
+        requires i <= t.len(),
+        ensures i <= shut(t, i), shut(t, i) <= t.len(), shut(t, i) < t.len() ==> !inside(t[shut(t, i)]),
+        decreases t.len() - i,
+    {
+        if i < t.len() && inside(t[i]) {
+            shut_in(t, i + 1);
+        }
+    }
+
+    #[uses(twins)]
+    proof fn shut_kin(t: &[u8], u: &[u8], i: usize)
+        requires twins(t, u),
+        ensures shut(u, i) == shut(t, i),
+        decreases t.len() - i,
+    {
+        if i < t.len() {
+            byte_kin(t, u, i);
+        }
+        if i < t.len() && inside(t[i]) {
+            shut_kin(t, u, i + 1);
+        }
+    }
+
+    #[effects(pure)]
+    fn skip_inside(t: &[u8], i: usize) -> (r: usize)
+        requires i <= t.len(),
+        ensures r == shut(t, i), i <= r, r <= t.len(),
+    {
+        let mut j: usize = i;
+        while j < t.len() && is_inside(t[j])
+            invariant i <= j, j <= t.len(), shut(t, i) == shut(t, j),
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    fn skip_spaces(t: &[u8], i: usize) -> (r: usize)
+        requires i <= t.len(),
+        ensures r == gap(t, i), i <= r, r <= t.len(),
+    {
+        let mut j: usize = i;
+        while j < t.len() && t[j] == 32
+            invariant i <= j, j <= t.len(), gap(t, i) == gap(t, j),
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    fn skip_token(t: &[u8], i: usize) -> (r: usize)
+        requires i <= t.len(),
+        ensures r == run(t, i), i <= r, r <= t.len(),
+    {
+        let mut j: usize = i;
+        while j < t.len() && is_token(t[j])
+            invariant i <= j, j <= t.len(), run(t, i) == run(t, j),
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[uses(says, sound, wrong)]
+    proof fn slash_in(m: &Mime)
+        requires sound(m),
+        ensures m.slash < m.end, m.end <= m.text.len(),
+    {
+        run_in(m.text.as_slice(), 0);
+        run_in(m.text.as_slice(), m.slash + 1);
+    }
+
+    #[effects(pure)]
+    #[uses(low)]
+    fn small(b: u8) -> (r: u8)
+        ensures r == low(b),
+    {
+        if 65 <= b && b <= 90 {
+            b + 32
+        } else {
+            b
+        }
+    }
+
+    #[summary("The text of m is a media type, and it says m")]
+    spec fn sound(m: &Mime) -> bool {
+        wrong(m.text.as_slice()) == None && says(m.text.as_slice(), m)
+    }
+
+    #[summary("What makes a media type with parameters sound")]
+    #[uses(says, sound, tail_wrong, twins, wrong)]
+    proof fn sound_by(m: &Mime)
+        requires 0 < m.slash, run(m.text.as_slice(), 0) == m.slash, run(m.text.as_slice(), m.slash + 1) == m.end, m.end < m.text.len(), m.slash < m.end, m.text[m.slash] == 47, m.text[m.end] == 59, m.end != m.slash + 1, plus_at(m.text.as_slice(), m.slash + 1, m.end) == m.plus, 0 < m.fields.len(), lists(m.text.as_slice(), m.end + 1, m.fields.as_slice()), trouble(m.text.as_slice(), m.end + 1) == None, part(m.text.as_slice(), m.text.as_slice(), 0, m.end, true), keeps_all(m.text.as_slice(), m.text.as_slice(), m.fields.as_slice(), m.fields.len()),
+        ensures sound(m),
+    {
+        same(m.text.as_slice());
+    }
+
+    #[summary("What makes a media type without parameters sound")]
+    #[uses(keeps_all, kin, plain, says, sound, tail_wrong, twins, wrong)]
+    proof fn sound_plain(m: &Mime, kind: &[u8], sub: &[u8])
+        requires plain(m, kind, sub), 0 < m.slash, m.slash < m.text.len(), m.text[m.slash] == 47, run(m.text.as_slice(), 0) == m.slash, run(m.text.as_slice(), m.slash + 1) == m.end, m.plus == plus_at(m.text.as_slice(), m.slash + 1, m.end), part(m.text.as_slice(), m.text.as_slice(), 0, m.slash, true), part(m.text.as_slice(), m.text.as_slice(), m.slash + 1, m.end, true),
+        ensures sound(m),
+    {
+        same(m.text.as_slice());
+        part_joined(m.text.as_slice(), m.slash, m.end);
+    }
+
+    #[summary("What the first parameters have in the text stays")]
+    #[uses(below, keeps_all)]
+    proof fn stays(t: &[u8], v: &[u8], u: &[u8], fs: &[Field], n: usize, m: usize, a: usize, b: usize)
+        requires keeps_all(t, v, fs, n), below(fs, n, a), apart(v, u, a, b), m <= n,
+        ensures keeps_all(t, u, fs, m),
+        decreases m,
+    {
+        if m > 0 {
+            stays(t, v, u, fs, n, m - 1, a, b);
+            assert(keeps(t, v, fs[m - 1]));
+            keeps_stays(t, v, u, fs[m - 1], a, b);
+        }
+    }
+
+    #[summary("Where the subtype stands without its suffix")]
+    spec fn sub_span(m: &Mime) -> Span {
+        Span { from: m.slash + 1, to: match m.plus { None => m.end, Some(p) => p, } }
+    }
+
+    #[summary("Where the subtype stands, without its suffix: `svg` in `image/svg+xml`")]
+    #[effects(pure)]
+    #[uses(sub_span)]
+    fn subtype(m: &Mime) -> (r: Span)
+        requires sound(m),
+        ensures r == sub_span(m),
+    {
+        proof {
+            slash_in(m);
+        }
+        match m.plus {
+            None => Span { from: m.slash + 1, to: m.end },
+            Some(p) => Span { from: m.slash + 1, to: p },
+        }
+    }
+
+    #[summary("Where the suffix of the subtype stands, behind its last `+`: `xml` in `image/svg+xml`")]
+    #[effects(pure)]
+    #[uses(says, sound)]
+    fn suffix(m: &Mime) -> (r: Option<Span>)
+        requires sound(m),
+        ensures match m.plus { None => r == None, Some(p) => r == Some(Span { from: p + 1, to: m.end }), },
+    {
+        proof {
+            slash_in(m);
+            plus_in(m.text.as_slice(), m.slash + 1, m.end);
+        }
+        match m.plus {
+            None => None,
+            Some(p) => Some(Span { from: p + 1, to: m.end }),
+        }
+    }
+
+    #[summary("What is wrong from the subtype on, which begins at s")]
+    spec fn tail_wrong(t: &[u8], s: usize) -> Option<Fault> {
+        if run(t, s) >= t.len() {
+            None
+        } else if run(t, s) == s || t[run(t, s)] != 59 {
+            Some(Fault::Invalid(run(t, s)))
+        } else {
+            trouble(t, run(t, s) + 1)
+        }
+    }
+
+    spec fn token(b: u8) -> bool {
+        b == 33 || 35 <= b && b <= 39 || b == 42 || b == 43 || b == 45 || b == 46 || 48 <= b && b <= 57 || 65 <= b && b <= 90 || 94 <= b && b <= 122 || b == 124 || b == 126
+    }
+
+    #[summary("The byte that is wrong is one of the n bytes")]
+    spec fn told(o: Option<Fault>, n: usize) -> bool {
+        match o {
+            None => true,
+            Some(f) => match f { Fault::MissingSlash => true, Fault::MissingEqual => true, Fault::MissingQuote => true, Fault::Invalid(p) => p < n, },
+        }
+    }
+
+    #[summary("What is wrong with the parameters from i on, the first thing")]
+    spec fn trouble(t: &[u8], i: usize) -> Option<Fault>
+        decreases t.len() - i,
+    {
+        if ended(t, i) {
+            None
+        } else {
+            match field_fault(t, i) {
+                None => if i < next_at(t, i) && next_at(t, i) <= t.len() { trouble(t, next_at(t, i)) } else { None },
+                Some(f) => Some(f),
+            }
+        }
+    }
+
+    proof fn trouble_kin(t: &[u8], u: &[u8], i: usize)
+        requires twins(t, u), i <= t.len(), trouble(t, i) == None,
+        ensures trouble(u, i) == None,
+        decreases t.len() - i,
+    {
+        field_kin(t, u, i);
+        if !ended(t, i) {
+            field_in(t, i);
+            trouble_kin(t, u, next_at(t, i));
+        }
+    }
+
+    #[uses(ended, field_fault, name_to, quoted, told, value_fault, value_to)]
+    proof fn trouble_told(t: &[u8], i: usize)
+        requires i <= t.len(),
+        ensures told(trouble(t, i), t.len()),
+        decreases t.len() - i,
+    {
+        if !ended(t, i) {
+            if field_fault(t, i) == None {
+                field_in(t, i);
+                trouble_told(t, next_at(t, i));
+            } else {
+                gap_in(t, i);
+                run_in(t, gap(t, i));
+            }
+        }
+    }
+
+    #[summary("Two texts that differ only in the case of letters")]
+    spec fn twins(t: &[u8], u: &[u8]) -> bool {
+        u.len() == t.len() && kin(t, u)
+    }
+
+    #[summary("What is wrong with the value that begins at v")]
+    spec fn value_fault(t: &[u8], v: usize) -> Option<Fault> {
+        if quoted(t, v) {
+            if value_to(t, v) >= t.len() {
+                Some(Fault::MissingQuote)
+            } else if t[value_to(t, v)] != 34 {
+                Some(Fault::Invalid(value_to(t, v)))
+            } else if gap(t, value_to(t, v) + 1) < t.len() && t[gap(t, value_to(t, v) + 1)] != 59 {
+                Some(Fault::Invalid(gap(t, value_to(t, v) + 1)))
+            } else {
+                None
+            }
+        } else if value_to(t, v) < t.len() && (t[value_to(t, v)] != 59 || value_to(t, v) == v) {
+            Some(Fault::Invalid(value_to(t, v)))
+        } else {
+            None
+        }
+    }
+
+    #[uses(twins, value_fault)]
+    proof fn value_fault_kin(t: &[u8], u: &[u8], v: usize)
+        requires twins(t, u), v <= t.len(),
+        ensures value_fault(u, v) == value_fault(t, v),
+    {
+        value_kin(t, u, v);
+        if value_to(t, v) < t.len() {
+            byte_kin(t, u, value_to(t, v));
+            gap_kin(t, u, value_to(t, v) + 1);
+            gap_in(t, value_to(t, v) + 1);
+            if gap(t, value_to(t, v) + 1) < t.len() {
+                byte_kin(t, u, gap(t, value_to(t, v) + 1));
+            }
+        }
+    }
+
+    #[uses(quoted, twins, value_to)]
+    proof fn value_kin(t: &[u8], u: &[u8], v: usize)
+        requires twins(t, u), v <= t.len(),
+        ensures quoted(u, v) == quoted(t, v), value_to(u, v) == value_to(t, v), v <= value_to(t, v), value_to(t, v) <= t.len(),
+    {
+        if v < t.len() {
+            byte_kin(t, u, v);
+        }
+        if v + 1 < t.len() {
+            byte_kin(t, u, v + 1);
+        }
+        run_in(t, v);
+        run_kin(t, u, v);
+        shut_kin(t, u, v + 2);
+        if v + 2 <= t.len() {
+            shut_in(t, v + 2);
+        }
+    }
+
+    #[summary("The value of the first parameter of this name among fs[k..]")]
+    spec fn value_of(t: &[u8], fs: &[Field], k: usize, name: &[u8]) -> Option<Span>
+        decreases fs.len() - k,
+    {
+        if k >= fs.len() {
+            None
+        } else if names(t, fs[k].name, name) {
+            Some(fs[k].value)
+        } else {
+            value_of(t, fs, k + 1, name)
+        }
+    }
+
+    #[summary("Where the value ends that begins at v; right after the opening quote another one counts as part of the value")]
+    spec fn value_to(t: &[u8], v: usize) -> usize {
+        if !quoted(t, v) {
+            run(t, v)
+        } else if v + 1 < t.len() && (t[v + 1] == 34 || inside(t[v + 1])) {
+            shut(t, v + 2)
+        } else {
+            v + 1
+        }
+    }
+
+    #[summary("The first k parameters from i on are whole")]
+    spec fn whole(t: &[u8], i: usize, k: usize) -> bool
+        decreases k,
+    {
+        k == 0 || whole(t, i, k - 1) && 0 <= seat(t, i, k - 1) && seat(t, i, k - 1) <= t.len() && !ended(t, seat(t, i, k - 1)) && field_fault(t, seat(t, i, k - 1)) == None
+    }
+
+    #[summary("The parameter from i on is whole within the first c bytes: another one follows there, or it ends at c and its value is not empty")]
+    spec fn within(t: &[u8], i: usize, c: usize) -> bool {
+        semi_at(t, i) < c || close_at(t, i) == c && field_at(t, i).value.from < c
+    }
+
+    #[uses(closes, ended, past, within)]
+    proof fn within_cut(t: &[u8], i: usize, fs: &[Field], k: usize, c: usize)
+        requires i <= t.len(), trouble(t, i) == None, begins(t, i, fs), k < fs.len(), closes(t, i, fs, c),
+        ensures within(t, seat(t, i, k), c), seat(t, i, k) < c, k + 1 < fs.len() ==> semi_at(t, seat(t, i, k)) < c && seat(t, i, k + 1) == semi_at(t, seat(t, i, k)) + 1, k + 1 == fs.len() ==> c <= semi_at(t, seat(t, i, k)),
+    {
+        seat_in(t, i, fs, k);
+        seat_in(t, i, fs, fs.len() - 1);
+        seats_up(t, i, fs, k, fs.len() - 1);
+        close_in(t, seat(t, i, k));
+        if k + 1 < fs.len() {
+            seat_in(t, i, fs, k + 1);
+            seats_up(t, i, fs, k + 1, fs.len() - 1);
+            gap_in(t, seat(t, i, k + 1));
+        }
+    }
+
+    #[summary("Writes `; name=value` behind u, the value in quotes when it needs them")]
+    #[effects(alloc)]
+    #[uses(adds, agree, is_name, is_value)]
+    fn write_param(u: &mut Vec<u8>, name: &[u8], value: &[u8]) -> (r: Field)
+        requires u.len() <= 1152921504606846976, is_name(name), is_value(value),
+        ensures adds(old(u).as_slice(), u.as_slice(), r, name, value),
+    {
+        let c: usize = u.len();
+        u.push(59);
+        u.push(32);
+        put(u, name, true);
+        let e: usize = u.len();
+        let n: Span = Span { from: c + 2, to: e };
+        let fold: bool = is_charset(u.as_slice(), n);
+        u.push(61);
+        if can_name(value) {
+            put(u, value, fold);
+            proof {
+                bare_stands(u.as_slice(), c + 1, e, name, value, fold);
+            }
+            return Field { name: n, value: Span { from: e + 1, to: u.len() } };
+        }
+        u.push(34);
+        put(u, value, fold);
+        let b: usize = u.len();
+        u.push(34);
+        proof {
+            quoted_stands(u.as_slice(), c + 1, e, b, name, value, fold);
+        }
+        Field { name: n, value: Span { from: e + 2, to: b } }
+    }
+
+    #[summary("What is wrong with t as a media type, the first thing; nothing when it is one")]
+    spec fn wrong(t: &[u8]) -> Option<Fault> {
+        if run(t, 0) >= t.len() {
+            Some(Fault::MissingSlash)
+        } else if run(t, 0) == 0 || t[run(t, 0)] != 47 {
+            Some(Fault::Invalid(run(t, 0)))
+        } else {
+            tail_wrong(t, run(t, 0) + 1)
+        }
+    }
+
+    #[uses(tail_wrong, told, wrong)]
+    proof fn wrong_told(t: &[u8])
+        ensures told(wrong(t), t.len()),
+    {
+        run_in(t, 0);
+        if run(t, 0) < t.len() {
+            run_in(t, run(t, 0) + 1);
+            if run(t, run(t, 0) + 1) < t.len() {
+                trouble_told(t, run(t, run(t, 0) + 1) + 1);
+            }
+        }
+    }
+}
