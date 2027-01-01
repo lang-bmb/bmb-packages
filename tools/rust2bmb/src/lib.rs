@@ -14,6 +14,7 @@
 mod effects;
 pub mod extract;
 mod infer;
+pub mod reference;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

@@ -294,3 +294,17 @@ cargo build
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+## Asking the origin and the port the same questions (`--reference`)
+
+Most of the cases of a package are what the origin answers, and most of the time of a comparison goes to writing the two programs that are asked. For what the signatures settle, the tool writes both:
+
+```
+target/release/rust2bmb --reference PACKAGE CRATE=VERSION UNIT FILE.rs..
+```
+
+`FILE.rs..` are the origin's sources and its `tests/`. Into the package go `tests/reference/` with a Rust program that asks the origin and `functions.json` (the functions, the kinds of their arguments, and every string literal of the files as a seed of questions), and `tests/driver.bmb`, which asks `UNIT::NAME` of the port. A file that is there already is kept.
+
+It serves functions whose arguments are text, bytes, a character, a `bool` or an integer of at most 64 bits (also by reference, or by a type bounded by `AsRef<str>` or `AsRef<[u8]>`), and whose result is made of those, `Option`, `Result`, `Vec`, `Cow` and the crate's own names for such types. Any other function, and every method on a value, is listed on standard error and as a comment in the Rust program, to be written by hand. What the port names or types otherwise is corrected in the driver: it is a file to edit, and the compiler says where. Of the 14 public functions of strsim 0.11.1 it serves 4, and for the 3 that the package has, the two programs needed three lines by hand; of the 4 of idna's `punycode` it serves 3.
+
+[`tools/reference`](../reference) draws the questions and compares.

@@ -7,14 +7,21 @@
 //!
 //! `rust2bmb --extract [--cases] FILE.rs..`: the public functions and the
 //! tests of the files as JSON, or the skeleton of a case file.
+//!
+//! `rust2bmb --reference DIR CRATE=VERSION UNIT FILE.rs..`: the program that
+//! asks the origin and the driver that asks the port, written from the
+//! signatures into the package at DIR.
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: rust2bmb [--checkable] [-o DIR] FILE.rs[=UNIT]..\n       rust2bmb --extract [--cases] FILE.rs..";
+const USAGE: &str = "usage: rust2bmb [--checkable] [-o DIR] FILE.rs[=UNIT]..\n       rust2bmb --extract [--cases] FILE.rs..\n       rust2bmb --reference DIR CRATE=VERSION UNIT FILE.rs..";
 
 fn main() -> ExitCode {
     if std::env::args().nth(1).as_deref() == Some("--extract") {
         return extract(std::env::args().skip(2).collect());
+    }
+    if std::env::args().nth(1).as_deref() == Some("--reference") {
+        return reference(std::env::args().skip(2).collect());
     }
     let mut args = std::env::args().skip(1);
     let mut out_dir: Option<String> = None;
@@ -32,7 +39,13 @@ fn main() -> ExitCode {
             let (path, unit) = match a.split_once('=') {
                 Some((p, u)) => (p.to_string(), u.to_string()),
                 None => {
-                    let stem = std::path::Path::new(&a)
+                    // `a/mod.rs` is the module `a`.
+                    let path = std::path::Path::new(&a);
+                    let named = match path.parent() {
+                        Some(dir) if path.ends_with("mod.rs") => dir,
+                        _ => path,
+                    };
+                    let stem = named
                         .file_stem()
                         .map(|s| s.to_string_lossy().into_owned())
                         .unwrap_or_default();
@@ -137,28 +150,9 @@ fn extract(args: Vec<String>) -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
-    let mut sources = Vec::new();
-    for path in &paths {
-        match std::fs::read_to_string(path) {
-            Ok(s) => sources.push(s),
-            Err(e) => {
-                eprintln!("rust2bmb: {path}: {e}");
-                return ExitCode::from(2);
-            }
-        }
-    }
-    let pairs: Vec<(&str, &str)> = paths
-        .iter()
-        .zip(&sources)
-        .map(|(p, s)| (p.as_str(), s.as_str()))
-        .collect();
-    let found = match rust2bmb::extract::extract(&pairs) {
+    let found = match read(&paths) {
         Ok(f) => f,
-        Err((k, e)) => {
-            let s = e.span().start();
-            eprintln!("{}:{}:{}: parse error: {e}", paths[k], s.line, s.column + 1);
-            return ExitCode::from(1);
-        }
+        Err(code) => return code,
     };
     if cases {
         print!("{}", found.cases_skeleton());
@@ -178,6 +172,81 @@ fn extract(args: Vec<String>) -> ExitCode {
         found.tests.len(),
         assertions,
         literals
+    );
+    ExitCode::SUCCESS
+}
+
+/// Reads the files and lists their public functions and tests.
+fn read(paths: &[&String]) -> Result<rust2bmb::extract::Extract, ExitCode> {
+    let mut sources = Vec::new();
+    for path in paths {
+        match std::fs::read_to_string(path) {
+            Ok(s) => sources.push(s),
+            Err(e) => {
+                eprintln!("rust2bmb: {path}: {e}");
+                return Err(ExitCode::from(2));
+            }
+        }
+    }
+    let pairs: Vec<(&str, &str)> = paths
+        .iter()
+        .zip(&sources)
+        .map(|(p, s)| (p.as_str(), s.as_str()))
+        .collect();
+    match rust2bmb::extract::extract(&pairs) {
+        Ok(f) => Ok(f),
+        Err((k, e)) => {
+            let s = e.span().start();
+            eprintln!("{}:{}:{}: parse error: {e}", paths[k], s.line, s.column + 1);
+            Err(ExitCode::from(1))
+        }
+    }
+}
+
+/// `rust2bmb --reference DIR CRATE=VERSION UNIT FILE.rs..`. A file that is
+/// there already is kept: after the first time both programs are edited.
+fn reference(args: Vec<String>) -> ExitCode {
+    let paths: Vec<&String> = args.iter().skip(3).collect();
+    let krate = args.get(1).and_then(|c| c.split_once('='));
+    let (Some((name, version)), false) = (krate, paths.is_empty()) else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    let found = match read(&paths) {
+        Ok(f) => f,
+        Err(code) => return code,
+    };
+    let sources: Vec<String> = paths
+        .iter()
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .collect();
+    let texts: Vec<&str> = sources.iter().map(String::as_str).collect();
+    let r = rust2bmb::reference::reference(&found, &texts, name, version, &args[2]);
+    let dir = std::path::Path::new(&args[0]).join("tests");
+    for (file, text) in [
+        ("reference/Cargo.toml", &r.cargo_toml),
+        ("reference/src/main.rs", &r.main_rs),
+        ("reference/functions.json", &r.functions_json),
+        ("driver.bmb", &r.driver_bmb),
+    ] {
+        let file = dir.join(file);
+        if file.exists() {
+            eprintln!("reference: {} is there already and is kept", file.display());
+            continue;
+        }
+        let made = std::fs::create_dir_all(file.parent().unwrap_or(&dir));
+        if let Err(e) = made.and_then(|()| std::fs::write(&file, text)) {
+            eprintln!("rust2bmb: {}: {e}", file.display());
+            return ExitCode::from(2);
+        }
+    }
+    for l in &r.left {
+        eprintln!("by hand: {l}");
+    }
+    eprintln!(
+        "reference: {} functions served, {} left to be written by hand",
+        r.served,
+        r.left.len()
     );
     ExitCode::SUCCESS
 }

@@ -503,3 +503,37 @@ fn extract_lists_the_rows_of_a_table_test() {
     let rows = skeleton.lines().filter(|l| l.starts_with("#     case("));
     assert_eq!(rows.count(), 2);
 }
+
+#[test]
+fn reference_serves_what_it_can_read_and_write() {
+    let src = "type Out = Result<usize, E>;\n\
+               pub fn count(a: &str, n: u8) -> Out { Ok(0) }\n\
+               pub fn decode(s: impl AsRef<[u8]>) -> Option<Vec<char>> { None }\n\
+               pub fn own<T: AsRef<str>>(s: T) -> String { String::new() }\n\
+               pub fn many(a: &[char]) -> bool { true }\n\
+               impl S { pub fn new(x: i32) -> S { S } pub fn get(&self) -> u8 { 0 } pub fn free(c: char) -> bool { true } }\n";
+    let test = "#[test] fn t() { assert_eq!(count(\"ab\", 1), want![b\"cd\", \"ab\"]); }";
+    let files = [("c/src/a.rs", src), ("c/tests/t.rs", test)];
+    let found = rust2bmb::extract::extract(&files).unwrap();
+    let r = rust2bmb::reference::reference(&found, &[src, test], "some-crate", "1.2.3", "port");
+    assert_eq!(r.served, 4);
+    let left = [
+        "a::many: fn many(a: &[char]) -> bool",
+        "a::S::new: fn new(x: i32) -> S",
+        "a::S::get: fn get(&self) -> u8",
+    ];
+    assert_eq!(r.left, left);
+    assert!(r.cargo_toml.contains("some-crate = \"=1.2.3\""));
+    assert!(r
+        .main_rs
+        .contains("some_crate::a::count(text(a[1]), text(a[2]).parse().unwrap())"));
+    assert!(r.main_rs.contains("// by hand: a::many"));
+    assert!(r.driver_bmb.contains("match port::count(a1.as_str(), a2)"));
+    assert!(r.driver_bmb.contains("port::decode(a1.as_slice())"));
+    assert!(r
+        .functions_json
+        .contains("[\"a::count\", [\"text\", \"u8\"]]"));
+    assert!(r
+        .functions_json
+        .contains("\"seeds\": [\n    \"ab\",\n    \"cd\"\n  ]"));
+}
