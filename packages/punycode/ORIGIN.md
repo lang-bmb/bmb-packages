@@ -50,6 +50,6 @@ Writing includes the reading back.
 
 ## Tests
 
-`tests/driver.bmb` and `tests/reference/` were written by `rust2bmb --reference` from the origin's signatures and the port's; by hand came the three lines that hold the bound `decode` requires, and the texts of `punycode_tests.json` as seeds. `tests/reference.txt` holds 600 questions and the origin's answers (`tools/reference/compare.py --store`), all the origin's samples in both directions among them.
+`tests/driver.bmb` and `tests/reference/` were written by `rust2bmb --reference` from the origin's signatures and the port's, and not changed by hand; the texts of `punycode_tests.json` were added as seeds. `tests/reference.txt` holds 600 questions and the origin's answers (`tools/reference/compare.py --store`), all the origin's samples in both directions among them.
 
 Beyond the stored cases, 300,000 questions drawn at random were given to both programs, 147,274 of them answered with a value; no answer differed. Nor did it for 348 texts of up to 5,000 characters, made to come near the limit of 2^32, and for what was written of them.

@@ -334,27 +334,35 @@ mod driver {
         o.extend_from_slice(n.as_bytes());
     }
 
-    #[summary("The k-th part of a question")]
+    #[summary("The k-th part of a question, up to 2^20 bytes of it, so that what a port requires of a length holds")]
     #[effects(alloc)]
-    fn part(q: &[u8], k: usize) -> Vec<u8> {
-        let mut r: Vec<u8> = Vec::new();
+    fn part(q: &[u8], k: usize) -> (r: Vec<u8>)
+        ensures r.len() <= 1048576,
+    {
+        let mut p: Vec<u8> = Vec::new();
         let mut n: usize = 0;
         for i in 0..q.len()
-            invariant n <= i,
+            invariant n <= i, p.len() <= 1048576,
         {
             if q[i] == 31 {
                 n = n + 1;
-            } else if n == k {
-                r.push(q[i]);
+            } else if n == k && p.len() < 1048576 {
+                p.push(q[i]);
             }
         }
-        r
+        p
     }
 
     #[effects(alloc)]
-    fn text(q: &[u8], k: usize) -> String {
+    fn text(q: &[u8], k: usize) -> (r: String)
+        ensures r.len() <= 1048576,
+    {
         let p: Vec<u8> = part(q, k);
-        std::utf8::from_utf8_lossy(p.as_slice())
+        let t: String = std::utf8::from_utf8_lossy(p.as_slice());
+        if t.len() > 1048576 {
+            return String::new();
+        }
+        t
     }
 
     #[effects(alloc)]
@@ -364,6 +372,18 @@ mod driver {
             None => 0,
             Some(x) => x,
         }
+    }
+
+    #[effects(alloc)]
+    fn given_in(q: &[u8], k: usize, lo: i64, hi: i64) -> (r: i64)
+        requires lo <= 0, 0 <= hi,
+        ensures lo <= r, r <= hi,
+    {
+        let x: i64 = given(q, k);
+        if lo <= x && x <= hi {
+            return x;
+        }
+        0
     }
 
     #[effects(alloc)]
@@ -456,7 +476,30 @@ fn port_fn<'a>(port: &'a str, name: &str) -> Option<(Vec<&'a str>, &'a str)> {
         .split(", ")
         .filter_map(|p| Some(p.split_once(": ")?.1))
         .collect();
-    Some((types, ret.strip_prefix("(r: ").unwrap_or(ret)))
+    let named = ret
+        .strip_prefix("(r: ")
+        .and_then(|t| t.trim_end().strip_suffix(')'));
+    Some((types, named.unwrap_or(ret.trim_end_matches(" {"))))
+}
+
+/// The kind `k` where the port declares `t`: it may give bytes for text.
+fn declared(k: &Kind, t: &str) -> Kind {
+    let inner = t
+        .split_once('<')
+        .map_or("", |(_, x)| &x[..x.len().saturating_sub(1)]);
+    match k {
+        Kind::Text if t == "Vec<u8>" => Kind::Bytes,
+        Kind::Option(x) => Kind::Option(Box::new(declared(
+            x,
+            inner.split(", ").next().unwrap_or(""),
+        ))),
+        Kind::Result(x) => Kind::Result(Box::new(declared(
+            x,
+            inner.split(", ").next().unwrap_or(""),
+        ))),
+        Kind::List(x) => Kind::List(Box::new(declared(x, inner))),
+        k => k.clone(),
+    }
 }
 
 /// Writes the files for the crate `name` in version `version`; the port's
@@ -499,12 +542,12 @@ pub fn reference(
             r.left.push(format!("{path}: {}", f.signature));
             continue;
         };
-        let declared = port_fn(port, &f.name);
-        if declared.is_none() && !port.is_empty() {
+        let in_port = port_fn(port, &f.name);
+        if in_port.is_none() && !port.is_empty() {
             r.left.push(format!("{path}: not in the port"));
             continue;
         }
-        let (types, gives) = declared.unwrap_or_default();
+        let (types, gives) = in_port.unwrap_or_default();
         let (mut given, mut lets, mut passed) = (Vec::new(), String::new(), Vec::new());
         for (i, p) in ps.iter().enumerate() {
             let k = i + 1;
@@ -561,7 +604,14 @@ pub fn reference(
                         (true, "u64") => format!("given_natural(q, {k})"),
                         (true, _) => format!("given_natural(q, {k}) as usize"),
                         (false, "i64") => format!("given(q, {k})"),
-                        _ => format!("given(q, {k}) as {t}"),
+                        _ => {
+                            let bits: u32 = t[1..].parse().unwrap_or(8);
+                            let (lo, hi) = match t.starts_with('u') {
+                                true => (0, (1i64 << bits) - 1),
+                                false => (-(1i64 << (bits - 1)), (1i64 << (bits - 1)) - 1),
+                            };
+                            format!("given_in(q, {k}, {lo}, {hi}) as {t}")
+                        }
                     };
                     (t, read, format!("a{k}"))
                 }
@@ -575,6 +625,7 @@ pub fn reference(
             "        \"{path}\" => {{\n            {}\n        }}",
             rust_value(&ret, &call, &mut 0)
         );
+        let gives_kind = declared(&ret, gives);
         let asked = format!("{unit}::{}({})", f.name, passed.join(", "));
         let own_name = format!("ask_{}", path.replace("::", "_").to_lowercase());
         let _ = writeln!(
@@ -584,13 +635,17 @@ pub fn reference(
         let _ = writeln!(
             fns,
             "    #[effects(alloc)]\n    fn {own_name}(q: &[u8], o: &mut Vec<u8>) -> () {{\n        {lets}{}\n    }}\n",
-            match &ret {
+            match &gives_kind {
                 // The port says why there is no value; the question is whether.
                 Kind::Option(k) if gives.starts_with("Result<") => format!(
                     "match {asked} {{ Ok(v) => {{ o.push(b'S'); {} }}, Err(e) => {{ o.push(b'N'); }}, }}",
                     bmb_value(k, "v", false, &mut 0)
                 ),
-                _ => bmb_value(&ret, &asked, true, &mut 0),
+                Kind::Result(k) if gives.starts_with("Option<") => format!(
+                    "match {asked} {{ None => {{ o.push(b'E'); }}, Some(v) => {{ o.push(b'O'); {} }}, }}",
+                    bmb_value(k, "v", false, &mut 0)
+                ),
+                _ => bmb_value(&gives_kind, &asked, true, &mut 0),
             }
         );
         let kinds: Vec<String> = ps

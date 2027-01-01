@@ -542,17 +542,26 @@ fn reference_serves_what_it_can_read_and_write() {
 fn reference_calls_the_port_as_it_is_declared() {
     let src = "pub fn decode(s: &str) -> Option<Vec<char>> { None }\n\
                pub fn text(s: &str) -> Option<String> { None }\n\
+               pub fn far(a: &str, n: u16) -> Result<usize, E> { Ok(0) }\n\
+               pub fn words(s: &str) -> Option<Vec<String>> { None }\n\
                pub fn gone(s: &str) -> bool { true }\n";
-    let port = "mod p {\n    fn decode(s: &[u8]) -> (r: Result<Vec<char>, usize>)\n        ensures true,\n    {\n    }\n\n    fn text(s: &str) -> Option<String> {\n    }\n}\n";
+    let port = "mod p {\n    fn decode(s: &[u8]) -> (r: Result<Vec<char>, usize>)\n        ensures true,\n    {\n    }\n\n    fn text(s: &str) -> Option<String> {\n    }\n\n    fn far(a: &str, n: u16) -> Option<usize> {\n    }\n\n    fn words(s: &[u8]) -> (r: Option<Vec<Vec<u8>>>)\n        ensures true,\n    {\n    }\n}\n";
     let found = rust2bmb::extract::extract(&[("c/src/a.rs", src)]).unwrap();
     let r = rust2bmb::reference::reference(&found, &[src], "c", "1.0.0", "p", port);
     assert_eq!(
         (r.served, r.left),
-        (2, vec!["a::gone: not in the port".into()])
+        (4, vec!["a::gone: not in the port".into()])
     );
     let decode = "match p::decode(a1.as_bytes()) { Ok(v) => { o.push(b'S'); o.push(b'[');";
     assert!(r.driver_bmb.contains(decode), "{}", r.driver_bmb);
     assert!(r.driver_bmb.contains("Err(e) => { o.push(b'N'); }"));
     let text = "match p::text(a1.as_str()) { None => { o.push(b'N'); }, Some(";
     assert!(r.driver_bmb.contains(text));
+    let far = "let a2: u16 = given_in(q, 2, 0, 65535) as u16; match p::far(a1.as_str(), a2) { None => { o.push(b'E'); }";
+    assert!(r.driver_bmb.contains(far), "{}", r.driver_bmb);
+    assert!(
+        r.driver_bmb.contains("[iv2].as_slice()"),
+        "{}",
+        r.driver_bmb
+    );
 }

@@ -32,9 +32,6 @@ mod driver {
     #[effects(alloc)]
     fn ask_punycode_decode(q: &[u8], o: &mut Vec<u8>) -> () {
         let a1: String = text(q, 1);
-        if a1.len() >= 2147483648 {
-            return;
-        }
         match punycode::decode(a1.as_bytes()) {
             Ok(v) => { o.push(b'S'); o.push(b'['); natural(o, v.len() as u64); for iv1 in 0..v.len() { number(o, u32::from(v[iv1]) as i64); } },
             Err(e) => { o.push(b'N'); },
@@ -81,6 +78,18 @@ mod driver {
     }
 
     #[effects(alloc)]
+    fn given_in(q: &[u8], k: usize, lo: i64, hi: i64) -> (r: i64)
+        requires lo <= 0, 0 <= hi,
+        ensures lo <= r, r <= hi,
+    {
+        let x: i64 = given(q, k);
+        if lo <= x && x <= hi {
+            return x;
+        }
+        0
+    }
+
+    #[effects(alloc)]
     fn given_natural(q: &[u8], k: usize) -> u64 {
         let p: Vec<u8> = part(q, k);
         match std::num::parse_u64_bytes(p.as_slice()) {
@@ -123,21 +132,23 @@ mod driver {
         o.extend_from_slice(n.as_bytes());
     }
 
-    #[summary("The k-th part of a question")]
+    #[summary("The k-th part of a question, up to 2^20 bytes of it, so that what a port requires of a length holds")]
     #[effects(alloc)]
-    fn part(q: &[u8], k: usize) -> Vec<u8> {
-        let mut r: Vec<u8> = Vec::new();
+    fn part(q: &[u8], k: usize) -> (r: Vec<u8>)
+        ensures r.len() <= 1048576,
+    {
+        let mut p: Vec<u8> = Vec::new();
         let mut n: usize = 0;
         for i in 0..q.len()
-            invariant n <= i,
+            invariant n <= i, p.len() <= 1048576,
         {
             if q[i] == 31 {
                 n = n + 1;
-            } else if n == k {
-                r.push(q[i]);
+            } else if n == k && p.len() < 1048576 {
+                p.push(q[i]);
             }
         }
-        r
+        p
     }
 
     #[effects(alloc)]
@@ -150,8 +161,14 @@ mod driver {
     }
 
     #[effects(alloc)]
-    fn text(q: &[u8], k: usize) -> String {
+    fn text(q: &[u8], k: usize) -> (r: String)
+        ensures r.len() <= 1048576,
+    {
         let p: Vec<u8> = part(q, k);
-        std::utf8::from_utf8_lossy(p.as_slice())
+        let t: String = std::utf8::from_utf8_lossy(p.as_slice());
+        if t.len() > 1048576 {
+            return String::new();
+        }
+        t
     }
 }
