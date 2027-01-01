@@ -2,15 +2,16 @@
 mod toml {
     #[summary("A text that is read: its nodes in the order of the text, and the entries with their marks (`toml_names`)")]
     #[invariant(sound)]
-    struct Doc { nodes: Vec<toml_tape::Node>, entries: Vec<toml_names::Entry>, marks: Vec<toml_names::Mark> }
+    struct Doc { nodes: Vec<toml_tape::Node>, entries: Vec<toml_names::Entry>, marks: Vec<toml_names::Mark>, index: toml_index::Index }
 
     impl Doc {
         #[summary("The entry with the name `s` in entry `up`; the whole text is entry 0 (Rust: `toml::Value::get`)")]
         #[effects(pure)]
+        #[uses(sound, toml_names::fine)]
         fn get(self: &Doc, up: usize, s: &[u8]) -> (r: Option<usize>)
             ensures toml_names::found(self.entries.as_slice(), up, s, &r),
         {
-            toml_names::find(self.entries.as_slice(), up, s)
+            toml_names::seek(self.entries.as_slice(), &self.index, up, s)
         }
     }
 
@@ -24,7 +25,7 @@ mod toml {
 
     #[summary("`d` is what was read from `t`, as far as `toml_view::value` needs it: every node and every entry is one of its values, tables and arrays")]
     spec fn of(t: &[u8], d: &Doc) -> bool {
-        toml_tape::sure(d.nodes.as_slice(), 0, d.nodes.len(), t) && toml_names::hows(d.marks.as_slice()) && toml_names::placed(d.marks.as_slice(), d.nodes.as_slice())
+        toml_tape::sure(d.nodes.as_slice(), 0, d.nodes.len(), t) && toml_names::hows(d.marks.as_slice()) && toml_names::placed(d.marks.as_slice(), d.nodes.as_slice()) && toml_names::fine(d.entries.as_slice(), d.marks.as_slice())
     }
 
     #[summary("Reads the text `t` (Rust: `t.parse::<toml::Table>()`)")]
@@ -35,7 +36,7 @@ mod toml {
     {
         match toml_tape::read(t) {
             None => Err(Fault::Grammar),
-            Some(z) => { let mut x: toml_index::Index = toml_index::new(t); let last: usize = x.heads.len() - 1; toml_index::push(&mut x, last); let mut v: Vec<toml_names::Entry> = Vec::new(); let mut m: Vec<toml_names::Mark> = Vec::new(); v.push(toml_names::Entry { name: Vec::new(), named: false, up: 0 }); m.push(toml_names::Mark { how: 2, sect: z.len(), last: 0, node: z.len() }); if !toml_names::fill(t, z.as_slice(), &mut v, &mut m, &mut x) { return Err(Fault::Name); } Ok(Doc { nodes: z, entries: v, marks: m }) },
+            Some(z) => { let mut x: toml_index::Index = toml_index::new(t); let last: usize = x.heads.len() - 1; toml_index::push(&mut x, last); let mut v: Vec<toml_names::Entry> = Vec::new(); let mut m: Vec<toml_names::Mark> = Vec::new(); v.push(toml_names::Entry { name: Vec::new(), named: false, up: 0 }); m.push(toml_names::Mark { how: 2, sect: z.len(), last: 0, node: z.len() }); if !toml_names::fill(t, z.as_slice(), &mut v, &mut m, &mut x) { return Err(Fault::Name); } Ok(Doc { nodes: z, entries: v, marks: m, index: x }) },
         }
     }
 
@@ -48,6 +49,6 @@ mod toml {
     }
 
     spec fn sound(d: &Doc) -> bool {
-        toml_names::fine(d.entries.as_slice(), d.marks.as_slice())
+        toml_names::fine(d.entries.as_slice(), d.marks.as_slice()) && toml_names::indexed(d.entries.as_slice(), &d.index)
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "indexmap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "A hash map that keeps its entries in the order they were put in; its contracts speak of the entries alone, and the hash table is behind the invariant",
   "licence": "MIT",
   "units": ["indexmap"],

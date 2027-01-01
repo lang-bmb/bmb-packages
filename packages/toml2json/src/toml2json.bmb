@@ -141,7 +141,7 @@ mod toml2json {
 
     #[summary("Writes the value of entry `i`, or what begins a table or an array, and then gives true")]
     #[effects(alloc)]
-    #[uses(late_open, of_value, toml::sound, toml_names::fine, toml_view::ends, toml_view::stands, toml_view::starts, toml_view::told)]
+    #[uses(late_open, of_value, toml::of, toml_names::fine, toml_view::ends, toml_view::stands, toml_view::starts, toml_view::told)]
     fn open(w: &mut json_writer::Writer, t: &[u8], d: &toml::Doc, i: usize, form: &Form) -> (r: Result<bool, Fault>)
         requires toml::of(t, d), i < d.entries.len(), d.marks.len() == d.entries.len(),
         ensures late_open(&r),
@@ -186,7 +186,7 @@ mod toml2json {
 
     #[summary("Writes what was read from `t`, every entry once")]
     #[effects(alloc)]
-    #[uses(late, late_open, of_value, toml::sound, toml_names::fine, toml_names::once, toml_view::linked, toml_view::nearest)]
+    #[uses(late, late_open, of_value, toml::of, toml_names::fine, toml_names::once, toml_view::linked, toml_view::nearest)]
     fn write(t: &[u8], d: &toml::Doc, form: &Form) -> (r: Result<String, Fault>)
         requires toml::of(t, d),
         ensures late(&r),

@@ -26,20 +26,22 @@ That a search ends at a key that is there needs that equal keys have one hash. T
 
 **Without a contract, on purpose:** `indexmap::mixed` and `indexmap::text` compute hashes. No answer of the map depends on which hash it is, only its speed, so there is nothing to promise.
 
-**Proof cost** (the compiler of 2026-12-29, Z3 4.15.4): 24 definitions, 196 obligations, total rlimit 4,884,039, the largest single query 501,099. The largest is `unlink` (the slots of the entry taken out and of the last one) with 3,250,265; every other definition is below 360,000.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 24 definitions, 199 obligations, total rlimit 5,259,668, the largest single query 501,099. The largest is `unlink` (the slots of the entry taken out and of the last one) with 3,250,265; every other definition is below 360,000.
 
 **Wrong versions.** Of the 114 one-place changes `bmb mutate` makes to the version for numbers, 79 give a wrong answer or end the program on the tests below, and the proof refuses every one. 20 are proved and give the same answers: they change the hash or when the table grows, that is only the speed.
 
 ## What was changed, and why
 
-- **The hash is fixed.** The origin's default is SipHash with a random key, which an attacker who chooses the keys cannot aim at. Here a number is spread by one multiplication. Do not use it for keys an adversary chooses.
-- **A removed entry leaves a mark** in the table, which counts as used until the table is built anew.
+- **The hash is fixed.** The origin's default is SipHash with a random key, which an attacker who chooses the keys cannot aim at. Here a number is spread by the last step of SplitMix64. Do not use it for keys an adversary chooses.
+- **A removed entry leaves a mark** in the table, which counts as used until the table is built anew or a key is put in its place. (Edition 0.1.0 did not put a key there. One key that came and went among many others then left one more mark each time, and 320,000 steps took 4.2 s; they take 0.03 s now. The contracts had nothing to say about it: they speak of the entries, not of the time.)
 
 ## What was left out
 
 The entry API, `shift_remove`, `shift_insert`, sorting, `retain`, `drain`, slices, `IndexSet`, and the optional features.
 
 ## Speed
+
+Measured with edition 0.1.0.
 
 One round puts `n` keys in and finds each of them, in microseconds, least of nine runs. The origin with its own hash (SipHash) and with this package's; "sorted" is `std::collections::BTreeMap` of BMB, which moves everything after the new key.
 

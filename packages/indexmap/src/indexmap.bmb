@@ -208,17 +208,17 @@ mod indexmap {
         forall|i: usize, j: usize| i < j && j < keys.len() ==> #[trigger] keys[i] != #[trigger] keys[j]
     }
 
-    #[summary("Puts entry `n` in the table: at the first free slot from its home on")]
+    #[summary("Puts entry `n` in the table: at the first slot from its home on that is free or was left by a removed entry; gives the count of used slots after it. That a left slot is taken again matters: else a key that comes and goes leaves one more each time, and every search for it walks over them all")]
     #[effects(alloc)]
     #[uses(linked, slot)]
-    fn enter<K: Eq + Key>(keys: &[K], dist: &mut Vec<usize>, t: &mut Vec<usize>, n: usize, u: usize) -> ()
+    fn enter<K: Eq + Key>(keys: &[K], dist: &mut Vec<usize>, t: &mut Vec<usize>, n: usize, u: usize) -> (r: usize)
         requires n < keys.len(), indexed::<K>(keys, dist.as_slice(), t.as_slice(), n, u), u < t.len(),
-        ensures indexed::<K>(keys, dist.as_slice(), t.as_slice(), n + 1, u + 1), t.len() == old(t).len(),
+        ensures indexed::<K>(keys, dist.as_slice(), t.as_slice(), n + 1, r), r <= u + 1, t.len() == old(t).len(),
     {
         let cap: usize = t.len();
         let h: usize = home(keys[n].hash(), cap);
         let mut d: usize = 0;
-        while d < cap && t[slot_of(h, d, cap)] != 0
+        while d < cap && t[slot_of(h, d, cap)] != 0 && t[slot_of(h, d, cap)] != 1152921504606846976
             invariant d <= cap, forall|e: usize| e < d ==> t[#[trigger] slot(h, e, cap)] != 0,
             decreases cap - d,
         {
@@ -230,10 +230,20 @@ mod indexmap {
             }
         }
         let s: usize = slot_of(h, d, cap);
+        let free: bool = t[s] == 0;
         t[s] = n + 1;
         dist.push(d);
         proof {
-            count_set(t.as_slice(), old(t).as_slice(), s, cap);
+            if free {
+                count_set(t.as_slice(), old(t).as_slice(), s, cap);
+            } else {
+                count_same(t.as_slice(), old(t).as_slice(), cap);
+            }
+        }
+        if free {
+            u + 1
+        } else {
+            u
         }
     }
 
@@ -285,8 +295,7 @@ mod indexmap {
     {
         let len: usize = t.len();
         if u < len / 4 * 3 {
-            enter::<K>(keys, dist, t, n, u);
-            return u + 1;
+            return enter::<K>(keys, dist, t, n, u);
         }
         *dist = Vec::new();
         let cap: usize = if len == 0 {
@@ -296,9 +305,8 @@ mod indexmap {
         } else {
             len * 2
         };
-        *t = rebuilt::<K>(keys, dist, n, cap);
-        enter::<K>(keys, dist, t, n, n);
-        n + 1
+        let m: usize = rebuilt::<K>(keys, dist, t, n, cap);
+        enter::<K>(keys, dist, t, n, m)
     }
 
     #[summary("The first `n` entries are in the table: each `dist` slots after its home, with no free slot before it")]
@@ -311,11 +319,12 @@ mod indexmap {
         e == 0 || e == 1152921504606846976 || e <= n && slot(home(keys[e - 1].code(), t.len()), dist[e - 1], t.len()) == s
     }
 
-    #[summary("Spreads the bits of a number")]
+    #[summary("Spreads the bits of a number, so that keys with an equal step between them do not stand in one row of slots (the end of SplitMix64)")]
     #[effects(pure)]
     fn mixed(x: u64) -> u64 {
-        let y: u64 = x.wrapping_mul(11400714819323198485);
-        y ^ y >> 32
+        let y: u64 = (x ^ x >> 30).wrapping_mul(13787848793156543929);
+        let z: u64 = (y ^ y >> 27).wrapping_mul(10723151780598845931);
+        z ^ z >> 31
     }
 
     #[summary("`r` is where `k` is among the keys, or it is not there")]
@@ -333,29 +342,30 @@ mod indexmap {
         }
     }
 
-    #[summary("A table of `cap0` slots, or more if they do not suffice, with the first `n` entries in it")]
+    #[summary("Builds the table anew with `cap0` slots, or more if they do not suffice, and the first `n` entries in it; gives the count of used slots")]
     #[effects(alloc)]
     #[uses(linked)]
-    fn rebuilt<K: Eq + Key>(keys: &[K], dist: &mut Vec<usize>, n: usize, cap0: usize) -> (r: Vec<usize>)
+    fn rebuilt<K: Eq + Key>(keys: &[K], dist: &mut Vec<usize>, t: &mut Vec<usize>, n: usize, cap0: usize) -> (r: usize)
         requires n < keys.len(), dist.len() == 0, cap0 < 1152921504606846976,
-        ensures indexed::<K>(keys, dist.as_slice(), r.as_slice(), n, n), n < r.len(),
+        ensures indexed::<K>(keys, dist.as_slice(), t.as_slice(), n, r), r < t.len(),
     {
         let cap: usize = if cap0 > n {
             cap0
         } else {
             n + 1
         };
-        let mut t: Vec<usize> = Vec::new();
+        *t = Vec::new();
         t.resize(cap, 0);
         proof {
             count_none(t.as_slice(), cap);
         }
+        let mut u: usize = 0;
         for i in 0..n
-            invariant n < keys.len(), n < cap, t.len() == cap, indexed::<K>(keys, dist.as_slice(), t.as_slice(), i, i),
+            invariant n < keys.len(), n < cap, t.len() == cap, u <= i, indexed::<K>(keys, dist.as_slice(), t.as_slice(), i, u),
         {
-            enter::<K>(keys, dist, &mut t, i, i);
+            u = enter::<K>(keys, dist, t, i, u);
         }
-        t
+        u
     }
 
     #[summary("`vals` are the values of `o`, but `x` for `y` at the key `k`")]

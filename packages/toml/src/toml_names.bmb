@@ -154,25 +154,6 @@ mod toml_names {
         true
     }
 
-    #[summary("The entry with the name `s` in entry `up`")]
-    #[effects(pure)]
-    #[uses(absent, called, found, is_alike, is_place, place)]
-    fn find(v: &[Entry], up: usize, s: &[u8]) -> (r: Option<usize>)
-        ensures found(v, up, s, &r), is_place(v, up, s, &r),
-    {
-        let mut i: usize = 0;
-        while i < v.len()
-            invariant i <= v.len(), absent(v, i, up, s), place(v, 0, up, s) == place(v, i, up, s),
-            decreases v.len() - i,
-        {
-            if v[i].named && v[i].up == up && is_same(v[i].name.as_slice(), s) {
-                return Some(i);
-            }
-            i = i + 1;
-        }
-        None
-    }
-
     #[summary("Every entry has its mark, and the last table of an array of tables is an entry")]
     spec fn fine(v: &[Entry], m: &[Mark]) -> bool {
         once(v) && m.len() == v.len() && (forall|i: usize| i < m.len() ==> #[trigger] m[i].last < m.len())
@@ -396,7 +377,7 @@ mod toml_names {
         forall|i: usize| i < m.len() && #[trigger] m[i].how == 5 ==> m[i].node < z.len() && z[m[i].node].kind < 7
     }
 
-    #[summary("What `find` gives, from the entries of one slot")]
+    #[summary("The entry with the name `s` in entry `up`, looked for among the entries of its slot alone")]
     #[effects(pure)]
     #[uses(absent, called, clear, found, indexed, is_alike, is_place, toml_index::before, toml_index::none_in, toml_index::sound)]
     fn seek(v: &[Entry], x: &toml_index::Index, up: usize, s: &[u8]) -> (r: Option<usize>)
