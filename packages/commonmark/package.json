@@ -1,0 +1,17 @@
+{
+  "name": "commonmark",
+  "version": "0.1.0",
+  "summary": "Markdown as CommonMark 0.31.2 has it, to HTML; the HTML of a text that nobody trusts is proved to hold no tag, attribute or address but those that are allowed",
+  "licence": "MIT",
+  "units": ["commonmark", "commonmark_blocks", "commonmark_fold", "commonmark_inlines", "commonmark_lines", "commonmark_links", "commonmark_safe", "commonmark_tags"],
+  "deps": {
+    "std": ["bytes", "collections", "utf8"],
+    "packages": {
+      "html_escape": { "path": "../html_escape", "version": "0.1.0" },
+      "unicode_category": { "path": "../unicode_category", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ]
+}

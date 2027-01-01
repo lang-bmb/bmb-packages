@@ -1,0 +1,591 @@
+#[summary("The text inside a block of CommonMark: emphasis, links, code, HTML and the ends of lines, as one row of pieces")]
+mod commonmark_inlines {
+    #[summary("A `[` that may begin a link: its piece, how many runs were before it, where its text begins. Live: not inside a link. Full: another `[` is behind it")]
+    struct Bracket { piece: usize, runs: usize, from: usize, image: bool, live: bool, full: bool }
+
+    #[summary("Where twelve kinds of closing runs need not look for an opening one any more")]
+    struct Floor { at: [usize; 12] }
+
+    struct Lost { at: [bool; 5] }
+
+    #[summary("A piece and its text. Of a run: the emphasis that ends at it, how many of its signs are left as they are, and the emphasis that begins behind those, last first; 1 is emphasis, 2 is strong. To and title are those of a link")]
+    struct Piece { sort: Sort, text: String, shut: Vec<u8>, left: usize, mark: u8, open: Vec<u8>, title: String }
+
+    #[summary("A run that may begin or end emphasis: its piece, its sign, how many there were and how many are left")]
+    struct Run { piece: usize, mark: u8, count: usize, left: usize, opens: bool, shuts: bool }
+
+    #[summary("Run: `*` or `_` side by side, some of which may begin or end emphasis. End: of the last Link or Image that has none yet. Soft and Hard: the end of a line")]
+    enum Sort { Text, Code, Html, Soft, Hard, Link, Image, End, Run }
+
+    #[summary("The pieces so far, the runs and brackets that are open. Lost: the HTML whose end was looked for and is not there, by its number")]
+    struct State { v: Vec<Piece>, runs: Vec<Run>, brackets: Vec<Bracket>, lost: Lost }
+
+    #[summary("What `<` begins at i: an address, HTML, or a sign as it is; where it ends")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn angle(s: &mut State, t: &[u8], i: usize) -> (r: usize)
+        requires is_sound(s), i < t.len(),
+        ensures is_sound(s), i < r, r <= t.len(),
+    {
+        let m: usize = commonmark_tags::mail(t, i, t.len());
+        let e: usize = if m > i {
+            m
+        } else {
+            commonmark_tags::address(t, i, t.len())
+        };
+        if e > i + 1 {
+            let mut to: String = String::new();
+            if m > i {
+                to.push_str("mailto:");
+            }
+            to.push_str(std::utf8::from_utf8_lossy(&t[i + 1..e - 1]).as_str());
+            put(s, piece(Sort::Link, commonmark_links::address(to.as_bytes())));
+            put(s, piece(Sort::Text, std::utf8::from_utf8_lossy(&t[i + 1..e - 1])));
+            put(s, piece(Sort::End, String::new()));
+            return e;
+        }
+        let w: usize = commonmark_tags::opens(t, i, t.len());
+        let h: usize = if s.lost.at[w] {
+            i
+        } else {
+            commonmark_tags::tag(t, i, t.len())
+        };
+        if h > i {
+            put(s, piece(Sort::Html, std::utf8::from_utf8_lossy(&t[i..h])));
+            return h;
+        }
+        if w > 0 {
+            s.lost.at[w] = true;
+        }
+        say(s, t, i, i + 1);
+        i + 1
+    }
+
+    spec fn are_brackets(b: &[Bracket], n: usize) -> bool {
+        forall|i: usize| i < b.len() ==> #[trigger] b[i].piece < n
+    }
+
+    spec fn are_runs(r: &[Run], n: usize) -> bool {
+        forall|i: usize| i < r.len() ==> #[trigger] r[i].piece < n && r[i].left <= r[i].count
+    }
+
+    #[summary("The character that ends before i, a space when none does")]
+    #[effects(pure)]
+    fn before(t: &[u8], i: usize) -> u32
+        requires i <= t.len(),
+    {
+        if i == 0 {
+            return 32;
+        }
+        let mut k: usize = i - 1;
+        while k > 0 && i - k < 4 && t[k] >= 128 && t[k] < 192
+            invariant k < i, i <= t.len(),
+            decreases k,
+        {
+            k = k - 1;
+        }
+        let l: commonmark_links::Letter = commonmark_links::letter(t, k, i);
+        l.code
+    }
+
+    #[summary("A `[` at from - 1, or `![`")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn bracket(s: &mut State, from: usize, image: bool) -> ()
+        requires is_sound(s),
+        ensures is_sound(s),
+    {
+        let n: usize = s.brackets.len();
+        if n > 0 {
+            s.brackets[n - 1].full = true;
+        }
+        s.brackets.push(Bracket { piece: s.v.len(), runs: s.runs.len(), from: from, image: image, live: true, full: false });
+        s.v.push(piece(Sort::Text, if image { String::from("![") } else { String::from("[") }));
+        s.v.push(piece(Sort::Text, String::new()));
+    }
+
+    #[effects(pure)]
+    fn category(c: u32) -> u8 {
+        match unicode_category::get(c) {
+            None => 0,
+            Some(r) => r.kind,
+        }
+    }
+
+    #[summary("Code between two rows of as many backticks, or the row at i as text; where it ends")]
+    #[effects(alloc)]
+    fn code(s: &mut State, t: &[u8], i: usize) -> (r: usize)
+        requires is_sound(s), i < t.len(), t[i] == 96,
+        ensures is_sound(s), i < r, r <= t.len(),
+    {
+        let e: usize = commonmark_lines::run(t, i, t.len(), 96);
+        let mut k: usize = e;
+        while k < t.len()
+            invariant is_sound(s), i < e, e <= k, k <= t.len(),
+            decreases t.len() - k,
+        {
+            if t[k] == 96 {
+                let z: usize = commonmark_lines::run(t, k, t.len(), 96);
+                if z - k == e - i {
+                    put(s, piece(Sort::Code, spaced(t, e, k)));
+                    return z;
+                }
+                k = if z > k {
+                    z
+                } else {
+                    k + 1
+                };
+            } else {
+                k = k + 1;
+            }
+        }
+        say(s, t, i, e);
+        e
+    }
+
+    #[summary("Takes u signs from the run j and drops those above it, and the run itself when none is left")]
+    #[effects(alloc)]
+    #[uses(are_runs)]
+    fn cut(k: &mut Vec<Run>, f: &mut Floor, j: usize, u: usize, n: usize) -> ()
+        requires j < k.len(), are_runs(k.as_slice(), n),
+        ensures are_runs(k.as_slice(), n),
+    {
+        let l: usize = k[j].left;
+        let m: usize = if l > u {
+            j + 1
+        } else {
+            j
+        };
+        k.truncate(j + 1);
+        k[j].left = if l > u {
+            l - u
+        } else {
+            0
+        };
+        k.truncate(m);
+        let zero: usize = 0;
+        for i in zero..12 {
+            if f.at[i] > m {
+                f.at[i] = m;
+            }
+        }
+    }
+
+    #[summary("The `]` at i: the end of a link or an image, or as it is; where it ends")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_short, is_sound)]
+    fn end(s: &mut State, d: &commonmark_blocks::Document, t: &[u8], i: usize) -> (r: usize)
+        requires is_sound(s), i < t.len(),
+        ensures is_sound(s), i < r, r <= t.len(),
+    {
+        let n: usize = s.brackets.len();
+        if n == 0 {
+            say(s, t, i, i + 1);
+            return i + 1;
+        }
+        let b: Bracket = Bracket { piece: s.brackets[n - 1].piece, runs: s.brackets[n - 1].runs, from: s.brackets[n - 1].from, image: s.brackets[n - 1].image, live: s.brackets[n - 1].live, full: s.brackets[n - 1].full };
+        s.brackets.truncate(n - 1);
+        let x: Option<commonmark_links::Target> = if b.live {
+            target(d, t, b.from, i + 1, b.full)
+        } else {
+            None
+        };
+        match x {
+            None => { say(s, t, i, i + 1); i + 1 },
+            Some(y) => { s.v[b.piece].sort = if b.image { Sort::Image } else { Sort::Link }; s.v[b.piece].text = y.link.to; s.v[b.piece].title = y.link.title; pair(s, b.runs); put(s, piece(Sort::End, String::new())); if !b.image { still(s); } y.end },
+        }
+    }
+
+    #[summary("A reference at i, or the `&` as it is; where it ends")]
+    #[effects(alloc)]
+    fn entity(s: &mut State, t: &[u8], i: usize) -> (r: usize)
+        requires is_sound(s), i < t.len(),
+        ensures is_sound(s), i < r, r <= t.len(),
+    {
+        let f: html_escape::Found = commonmark_links::entity(t, i, t.len());
+        if f.end > i {
+            let mut o: Vec<u8> = Vec::new();
+            html_escape::push_char(&mut o, f.one);
+            if f.two > 0 {
+                html_escape::push_char(&mut o, f.two);
+            }
+            say(s, o.as_slice(), 0, o.len());
+            return f.end;
+        }
+        say(s, t, i, i + 1);
+        i + 1
+    }
+
+    spec fn is_found(o: &Option<usize>, n: usize) -> bool {
+        match o {
+            None => true,
+            Some(i) => *i < n,
+        }
+    }
+
+    spec fn is_short(r: &Option<commonmark_links::Target>, i: usize) -> bool {
+        match r {
+            None => true,
+            Some(x) => x.end == i,
+        }
+    }
+
+    #[effects(pure)]
+    fn is_sign(c: u32) -> bool {
+        if c < 128 {
+            return commonmark_links::is_sign(c as u8);
+        }
+        let k: u8 = category(c);
+        k >= 16 && k <= 26
+    }
+
+    spec fn is_sound(s: &State) -> bool {
+        are_runs(s.runs.as_slice(), s.v.len()) && are_brackets(s.brackets.as_slice(), s.v.len())
+    }
+
+    #[effects(pure)]
+    fn is_space(c: u32) -> bool {
+        c == 32 || c >= 9 && c <= 13 || c >= 128 && category(c) == 29
+    }
+
+    #[summary("Whether c may begin something else than text")]
+    #[effects(pure)]
+    fn is_special(c: u8) -> bool {
+        c == 10 || c == 33 || c == 38 || c == 42 || c == 60 || c >= 91 && c <= 93 || c == 95 || c == 96
+    }
+
+    #[effects(pure)]
+    fn is_text(s: &Sort) -> bool {
+        match s {
+            Sort::Text => true,
+            Sort::Code => false,
+            Sort::Html => false,
+            Sort::Soft => false,
+            Sort::Hard => false,
+            Sort::Link => false,
+            Sort::Image => false,
+            Sort::End => false,
+            Sort::Run => false,
+        }
+    }
+
+    #[summary("Which of the twelve kinds of closing runs r is")]
+    #[effects(pure)]
+    fn kind(r: &Run) -> (k: usize)
+        ensures k < 12,
+    {
+        r.count % 3 + (if r.opens { 3 } else { 0 }) + (if r.mark == 42 { 6 } else { 0 })
+    }
+
+    #[summary("The end of the line at i: hard after two spaces, which are taken away; where the next line begins")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn line(s: &mut State, t: &[u8], i: usize) -> (r: usize)
+        requires is_sound(s), i < t.len(),
+        ensures is_sound(s), i < r, r <= t.len(),
+    {
+        let mut k: usize = i;
+        while k > 0 && t[k - 1] == 32
+            invariant k <= i, i < t.len(),
+            decreases k,
+        {
+            k = k - 1;
+        }
+        let n: usize = s.v.len();
+        if k < i && n > 0 && is_text(&s.v[n - 1].sort) && s.v[n - 1].text.len() >= i - k {
+            let l: usize = s.v[n - 1].text.len() - (i - k);
+            let w: String = words(s.v[n - 1].text.as_bytes(), 0, l);
+            s.v[n - 1].text = w;
+        }
+        if i - k > 1 {
+            put(s, piece(Sort::Hard, String::new()));
+        } else {
+            put(s, piece(Sort::Soft, String::new()));
+        }
+        commonmark_lines::run(t, i + 1, t.len(), 32)
+    }
+
+    #[summary("The link that the label t[a..b] names")]
+    #[effects(alloc)]
+    fn named(d: &commonmark_blocks::Document, t: &[u8], a: usize, b: usize, end: usize) -> (r: Option<commonmark_links::Target>)
+        requires a <= b, b <= t.len(),
+        ensures is_short(&r, end),
+    {
+        let k: String = commonmark_links::folded(t, a, b);
+        match d.names.get(&k) {
+            None => None,
+            Some(n) => if n < d.links.len() { Some(commonmark_links::Target { link: commonmark_links::Link { to: d.links[n].to.clone(), title: d.links[n].title.clone() }, end: end }) } else { None },
+        }
+    }
+
+    #[summary("Reads what begins at i; where it ends")]
+    #[effects(alloc)]
+    fn next(s: &mut State, d: &commonmark_blocks::Document, t: &[u8], i: usize) -> (r: usize)
+        requires is_sound(s), i < t.len(),
+        ensures is_sound(s), i < r, r <= t.len(),
+    {
+        let n: usize = t.len();
+        let c: u8 = t[i];
+        if c == 10 {
+            return line(s, t, i);
+        }
+        if c == 92 {
+            if i + 1 < n && t[i + 1] == 10 {
+                put(s, piece(Sort::Hard, String::new()));
+                return commonmark_lines::run(t, i + 2, n, 32);
+            }
+            if i + 1 < n && commonmark_links::is_sign(t[i + 1]) {
+                say(s, t, i + 1, i + 2);
+                return i + 2;
+            }
+        }
+        if c == 96 {
+            return code(s, t, i);
+        }
+        if c == 42 || c == 95 {
+            let e: usize = commonmark_lines::run(t, i + 1, n, c);
+            run(s, t, i, e);
+            return e;
+        }
+        if c == 60 {
+            return angle(s, t, i);
+        }
+        if c == 38 {
+            return entity(s, t, i);
+        }
+        if c == 91 || c == 33 && i + 1 < n && t[i + 1] == 91 {
+            let from: usize = if c == 91 {
+                i + 1
+            } else {
+                i + 2
+            };
+            bracket(s, from, c == 33);
+            return from;
+        }
+        if c == 93 {
+            return end(s, d, t, i);
+        }
+        let mut e: usize = i + 1;
+        while e < n && !is_special(t[e])
+            invariant i < e, e <= n, n == t.len(),
+            decreases n - e,
+        {
+            e = e + 1;
+        }
+        say(s, t, i, e);
+        e
+    }
+
+    #[summary("The last run of k above floor that begins what r ends")]
+    #[effects(pure)]
+    fn opener(k: &[Run], floor: usize, r: &Run) -> (o: Option<usize>)
+        ensures is_found(&o, k.len()),
+    {
+        let mut i: usize = k.len();
+        while i > floor
+            invariant i <= k.len(),
+            decreases i,
+        {
+            i = i - 1;
+            if k[i].mark == r.mark && k[i].opens && !((r.opens || k[i].shuts) && r.count % 3 != 0 && (k[i].count % 3 + r.count % 3) % 3 == 0) {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    #[summary("Pairs the runs from the first one on, those before it are left as they are; none of them is open afterwards")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_found, is_sound)]
+    fn pair(s: &mut State, first: usize) -> ()
+        requires is_sound(s),
+        ensures is_sound(s), s.v.len() == old(s).v.len(), s.brackets.len() == old(s).brackets.len(),
+    {
+        let mut k: Vec<Run> = Vec::new();
+        let mut f: Floor = Floor { at: [0; 12] };
+        let n: usize = s.runs.len();
+        for i in first..n
+            invariant is_sound(s), n == s.runs.len(), s.v.len() == old(s).v.len(), s.brackets.len() == old(s).brackets.len(), are_runs(k.as_slice(), s.v.len()),
+        {
+            let mut r: Run = Run { piece: s.runs[i].piece, mark: s.runs[i].mark, count: s.runs[i].count, left: s.runs[i].left, opens: s.runs[i].opens, shuts: s.runs[i].shuts };
+            let c: usize = kind(&r);
+            let mut go: usize = if r.shuts {
+                r.left
+            } else {
+                0
+            };
+            while go > 0
+                invariant is_sound(s), n == s.runs.len(), s.v.len() == old(s).v.len(), s.brackets.len() == old(s).brackets.len(), are_runs(k.as_slice(), s.v.len()), go == 0 || go == r.left, r.left <= r.count, r.piece < s.v.len(), c < 12,
+                decreases go,
+            {
+                match opener(k.as_slice(), f.at[c], &r) {
+                    None => { f.at[c] = k.len(); go = 0; },
+                    Some(j) => { let u: usize = if r.left > 1 && k[j].left > 1 { 2 } else { 1 }; let q: usize = k[j].piece; tie(s, q, r.piece, u); r.left = r.left - u; go = r.left; let w: usize = s.v.len(); cut(&mut k, &mut f, j, u, w); },
+                }
+            }
+            s.v[r.piece].left = r.left;
+            if r.left > 0 && r.opens {
+                k.push(r);
+            }
+        }
+        s.runs.truncate(first);
+    }
+
+    #[summary("The pieces of the text t, whose links the definitions of d name")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn parse(d: &commonmark_blocks::Document, t: &[u8]) -> Vec<Piece> {
+        let mut s: State = State { v: Vec::new(), runs: Vec::new(), brackets: Vec::new(), lost: Lost { at: [false; 5] } };
+        let n: usize = t.len();
+        let mut i: usize = 0;
+        while i < n
+            invariant is_sound(&s), n == t.len(), i <= n,
+            decreases n - i,
+        {
+            i = next(&mut s, d, t, i);
+        }
+        pair(&mut s, 0);
+        s.v
+    }
+
+    #[effects(alloc)]
+    fn piece(sort: Sort, text: String) -> Piece {
+        Piece { sort: sort, text: text, shut: Vec::new(), left: 0, mark: 0, open: Vec::new(), title: String::new() }
+    }
+
+    #[summary("Adds a piece")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn put(s: &mut State, p: Piece) -> ()
+        requires is_sound(s),
+        ensures is_sound(s), s.v.len() == old(s).v.len() + 1, s.runs.len() == old(s).runs.len(), s.brackets.len() == old(s).brackets.len(),
+    {
+        s.v.push(p);
+    }
+
+    #[summary("The run of `*` or `_` from i to e, whose sides say what it may do")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn run(s: &mut State, t: &[u8], i: usize, e: usize) -> ()
+        requires is_sound(s), i < e, e <= t.len(),
+        ensures is_sound(s), s.v.len() > 0,
+    {
+        let x: u32 = before(t, i);
+        let mut y: u32 = 32;
+        if e < t.len() {
+            let l: commonmark_links::Letter = commonmark_links::letter(t, e, t.len());
+            y = l.code;
+        }
+        let x_sign: bool = is_sign(x);
+        let y_sign: bool = is_sign(y);
+        let left: bool = !is_space(y) && (!y_sign || is_space(x) || x_sign);
+        let right: bool = !is_space(x) && (!x_sign || is_space(y) || y_sign);
+        let star: bool = t[i] == 42;
+        let opens: bool = left && (star || !right || x_sign);
+        let shuts: bool = right && (star || !left || y_sign);
+        if !opens && !shuts {
+            say(s, t, i, e);
+            return;
+        }
+        let mut p: Piece = piece(Sort::Run, String::new());
+        p.left = e - i;
+        p.mark = t[i];
+        s.runs.push(Run { piece: s.v.len(), mark: t[i], count: e - i, left: e - i, opens: opens, shuts: shuts });
+        s.v.push(p);
+    }
+
+    #[summary("Adds t[a..b] as it is, to the last piece when that is text")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn say(s: &mut State, t: &[u8], a: usize, b: usize) -> ()
+        requires is_sound(s), a <= b, b <= t.len(),
+        ensures is_sound(s), s.v.len() > 0, s.v.len() >= old(s).v.len(), s.runs.len() == old(s).runs.len(), s.brackets.len() == old(s).brackets.len(),
+    {
+        let w: String = std::utf8::from_utf8_lossy(&t[a..b]);
+        let n: usize = s.v.len();
+        if n > 0 && is_text(&s.v[n - 1].sort) {
+            s.v[n - 1].text.push_str(w.as_str());
+        } else {
+            s.v.push(piece(Sort::Text, w));
+        }
+    }
+
+    #[summary("t[a..b] with a space for each end of a line, and without one space at both ends when it has those and more")]
+    #[effects(alloc)]
+    fn spaced(t: &[u8], a: usize, b: usize) -> String
+        requires a <= b, b <= t.len(),
+    {
+        let mut o: Vec<u8> = Vec::with_capacity(b - a);
+        let mut blank: bool = true;
+        for i in a..b {
+            if t[i] != 32 && t[i] != 10 {
+                blank = false;
+            }
+            o.push(if t[i] == 10 { 32 } else { t[i] });
+        }
+        if !blank && o.len() > 1 && o[0] == 32 && o[o.len() - 1] == 32 {
+            return words(o.as_slice(), 1, o.len() - 1);
+        }
+        std::utf8::from_utf8_lossy(o.as_slice())
+    }
+
+    #[summary("No `[` that is open begins a link any more: links hold no links")]
+    #[effects(pure)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn still(s: &mut State) -> ()
+        requires is_sound(s),
+        ensures is_sound(s),
+    {
+        let n: usize = s.brackets.len();
+        for i in 0..n
+            invariant is_sound(s), n == s.brackets.len(),
+        {
+            if !s.brackets[i].image {
+                s.brackets[i].live = false;
+            }
+        }
+    }
+
+    #[summary("Where the link leads that the `]` before i ends, and where it ends; the text in its brackets is t[from..i - 1]")]
+    #[effects(alloc)]
+    fn target(d: &commonmark_blocks::Document, t: &[u8], from: usize, i: usize, full: bool) -> (r: Option<commonmark_links::Target>)
+        requires i <= t.len(),
+        ensures commonmark_links::is_target(&r, i, t.len()) || is_short(&r, i),
+    {
+        match commonmark_links::target(t, i, t.len()) {
+            None => {},
+            Some(x) => { return Some(x); },
+        }
+        let l: commonmark_links::Part = commonmark_links::label(t, i, t.len());
+        if l.from < l.to {
+            return named(d, t, l.from, l.to, l.end);
+        }
+        if full || from >= i {
+            return None;
+        }
+        named(d, t, from, i - 1, l.end)
+    }
+
+    #[summary("Emphasis of u signs from the run q to the run e")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn tie(s: &mut State, q: usize, e: usize, u: usize) -> ()
+        requires is_sound(s), q < s.v.len(), e < s.v.len(), u < 3,
+        ensures is_sound(s), s.v.len() == old(s).v.len(), s.runs.len() == old(s).runs.len(), s.brackets.len() == old(s).brackets.len(),
+    {
+        s.v[q].open.push(u as u8);
+        s.v[q].left = if s.v[q].left > u {
+            s.v[q].left - u
+        } else {
+            0
+        };
+        s.v[e].shut.push(u as u8);
+    }
+
+    #[effects(alloc)]
+    fn words(t: &[u8], a: usize, b: usize) -> String
+        requires a <= b, b <= t.len(),
+    {
+        std::utf8::from_utf8_lossy(&t[a..b])
+    }
+}

@@ -1,0 +1,57 @@
+#[summary("Reads texts, each with a letter before it and the byte 255 behind: `h` its HTML, `s` its HTML when it is not trusted. Writes each answer and a newline, a newline in it as `\\x5cn` and a `\\x5c` twice")]
+mod driver {
+    #[effects(alloc)]
+    fn answer(s: &[u8], t: &str) -> String
+        requires s.len() > 0,
+    {
+        if s[0] == 115 {
+            commonmark::safe_html(t)
+        } else {
+            commonmark::html(t)
+        }
+    }
+
+    #[effects(alloc)]
+    fn line(o: &mut String, t: &[u8]) -> () {
+        let mut a: usize = 0;
+        for i in 0..t.len()
+            invariant a <= i,
+        {
+            if t[i] == 10 || t[i] == 92 {
+                o.push_str(std::utf8::from_utf8_lossy(&t[a..i]).as_str());
+                o.push('\\');
+                if t[i] == 10 {
+                    o.push('n');
+                } else {
+                    o.push('\\');
+                }
+                a = i + 1;
+            }
+        }
+        o.push_str(std::utf8::from_utf8_lossy(&t[a..t.len()]).as_str());
+        o.push('\n');
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut o: String = String::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 255 {
+                if a < i {
+                    let t: String = std::utf8::from_utf8_lossy(&s[a + 1..i]);
+                    line(&mut o, answer(&s[a..i], t.as_str()).as_bytes());
+                }
+                a = i + 1;
+            }
+        }
+        print_str(o.as_str());
+    }
+}

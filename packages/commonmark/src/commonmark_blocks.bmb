@@ -1,0 +1,581 @@
+#[summary("The blocks of a text in CommonMark: quotes, lists, headings, code, HTML and paragraphs, line by line")]
+mod commonmark_blocks {
+    #[summary("A block inside the block up, its first and last line. Last is the last block in it, 0 for none. Level: of a heading, how many signs fence the code (0: it is indented), the kind of HTML. Indent: how far the text of an item or a fence is. Mark and start: of a list and its items, mark also of a fence. Loose: a list with a line between its items. Text: what it holds, each line with its end")]
+    struct Block { kind: Kind, up: usize, last: usize, from: usize, to: usize, level: usize, indent: usize, mark: u8, start: u32, loose: bool, text: Vec<u8> }
+
+    #[summary("The blocks of a text, each before those in it, the first one the whole, and the links by the names that definitions give them")]
+    struct Document { blocks: Vec<Block>, names: std::collections::BTreeMap<String, usize>, links: Vec<commonmark_links::Link> }
+
+    #[summary("Where the last line of a text that is not blank ends, and how many lines are before that one")]
+    struct Filled { end: usize, lines: usize }
+
+    #[summary("Nothing is a paragraph that held definitions of links alone")]
+    enum Kind { Document, Quote, List, Item, Heading, Break, Code, Html, Paragraph, Nothing }
+
+    #[summary("What begins at a place of a line: nothing, a block that holds blocks, or one that holds text")]
+    enum Start { None, Holder, Leaf }
+
+    #[summary("What is read so far: the blocks that are open, each in the one before, and the number of the line")]
+    struct State { doc: Document, open: Vec<usize>, line: usize }
+
+    #[summary("What a line does to an open block: goes on inside it, leaves it, or closes it")]
+    enum Step { Go(commonmark_lines::Spot), Leave, Close }
+
+    #[summary("Adds what is left of the line to the text of the block k")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound)]
+    fn add(s: &mut State, k: usize, t: &[u8], b: usize, p: &commonmark_lines::Spot) -> ()
+        requires is_sound(s), k < s.doc.blocks.len(), p.at <= b, p.col < 4, b <= t.len(),
+        ensures is_sound(s), s.open.len() == old(s).open.len(), s.doc.blocks.len() == old(s).doc.blocks.len(),
+    {
+        let mut v: Vec<u8> = std::mem::replace(&mut s.doc.blocks[k].text, Vec::new());
+        let mut i: usize = p.at;
+        if p.cut && i < b {
+            for j in p.col..4 {
+                v.push(32);
+            }
+            i = i + 1;
+        }
+        v.extend_from_slice(&t[i..b]);
+        v.push(10);
+        s.doc.blocks[k].text = v;
+    }
+
+    spec fn are_inside(v: &[Block]) -> bool {
+        forall|i: usize| i < v.len() ==> #[trigger] v[i].up < v.len() && v[i].last < v.len() && v[i].indent <= 20
+    }
+
+    spec fn are_open(s: &State) -> bool {
+        forall|i: usize| i < s.open.len() ==> #[trigger] s.open[i] < s.doc.blocks.len()
+    }
+
+    #[summary("The number of the line before the one that is read")]
+    #[effects(pure)]
+    fn before(s: &State) -> usize {
+        if s.line > 0 {
+            s.line - 1
+        } else {
+            0
+        }
+    }
+
+    #[summary("Opens the block that begins at p inside the first m open ones, and takes what marks it")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound)]
+    fn begin(s: &mut State, m: usize, t: &[u8], b: usize, p: &mut commonmark_lines::Spot) -> (r: Start)
+        requires is_sound(s), 0 < m, m <= s.open.len(), p.at <= b, p.col < 4, b <= t.len(),
+        ensures is_sound(s), is_begun(&r, old(p).at, p.at, m, s.open.len()), p.at <= b, p.col < 4,
+    {
+        let h: commonmark_lines::Ahead = commonmark_lines::ahead(t, b, p);
+        if h.at == b {
+            return Start::None;
+        }
+        if h.indent >= 4 {
+            if tip(s) == 80 {
+                return Start::None;
+            }
+            let x: commonmark_lines::Spot = commonmark_lines::advance(t, b, p, 4, true);
+            *p = x;
+            close_to(s, m);
+            let k: usize = open(s, Kind::Code);
+            return Start::Leaf;
+        }
+        let c: u8 = t[h.at];
+        if c == 62 {
+            *p = quoted(t, b, &h);
+            close_to(s, m);
+            let k: usize = open(s, Kind::Quote);
+            return Start::Holder;
+        }
+        let n: usize = if c == 35 {
+            commonmark_lines::heading(t, h.at, b)
+        } else {
+            0
+        };
+        if n > 0 {
+            close_to(s, m);
+            let k: usize = open(s, Kind::Heading);
+            s.doc.blocks[k].level = n;
+            let i: usize = commonmark_lines::blanks(t, h.at + n, b);
+            s.doc.blocks[k].text = piece(t, i, commonmark_lines::heading_end(t, i, b));
+            *p = commonmark_lines::Spot { at: b, col: 0, cut: false };
+            return Start::Leaf;
+        }
+        let f: usize = commonmark_lines::fence(t, h.at, b);
+        if f > 0 {
+            close_to(s, m);
+            let k: usize = open(s, Kind::Code);
+            s.doc.blocks[k].level = f;
+            s.doc.blocks[k].mark = c;
+            s.doc.blocks[k].indent = h.indent;
+            *p = commonmark_lines::Spot { at: h.at + f, col: 0, cut: false };
+            return Start::Leaf;
+        }
+        let q: usize = s.open[m - 1];
+        let within: bool = is_kind(&s.doc.blocks[q].kind, 80);
+        if c == 60 {
+            let z: usize = commonmark_tags::block(t, h.at, b);
+            if z > 0 && (z < 7 || !within && (s.open.len() == m || tip(s) != 80)) {
+                close_to(s, m);
+                let k: usize = open(s, Kind::Html);
+                s.doc.blocks[k].level = z;
+                return Start::Leaf;
+            }
+        }
+        let u: usize = commonmark_lines::underline(t, h.at, b);
+        if within && u > 0 {
+            close_to(s, m);
+            define(s, q);
+            if s.doc.blocks[q].text.len() > 0 {
+                s.doc.blocks[q].kind = Kind::Heading;
+                s.doc.blocks[q].level = u;
+                *p = commonmark_lines::Spot { at: b, col: 0, cut: false };
+                return Start::Leaf;
+            }
+        }
+        if commonmark_lines::is_break(t, h.at, b) {
+            close_to(s, m);
+            let k: usize = open(s, Kind::Break);
+            *p = commonmark_lines::Spot { at: b, col: 0, cut: false };
+            return Start::Leaf;
+        }
+        match commonmark_lines::mark(t, b, &h, within) {
+            None => Start::None,
+            Some(a) => { item(s, m, &a); *p = a.spot; Start::Holder },
+        }
+    }
+
+    #[effects(alloc)]
+    fn block(kind: Kind, up: usize, line: usize) -> (r: Block)
+        ensures r.up == up, r.last == 0, r.indent == 0,
+    {
+        Block { kind: kind, up: up, last: 0, from: line, to: line, level: 0, indent: 0, mark: 0, start: 0, loose: false, text: Vec::new() }
+    }
+
+    #[summary("Closes the last block that is open, whose last line is line")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound)]
+    fn close(s: &mut State, line: usize) -> ()
+        requires is_sound(s), s.open.len() > 1,
+        ensures is_sound(s), s.open.len() == old(s).open.len() - 1, s.doc.blocks.len() == old(s).doc.blocks.len(),
+    {
+        let k: usize = s.open[s.open.len() - 1];
+        let c: u8 = code(&s.doc.blocks[k].kind);
+        s.doc.blocks[k].to = line;
+        if c == 76 || c == 73 {
+            let l: usize = s.doc.blocks[k].last;
+            s.doc.blocks[k].to = if l > 0 {
+                s.doc.blocks[l].to
+            } else {
+                s.doc.blocks[k].from
+            };
+        } else if c == 80 {
+            define(s, k);
+            if commonmark_tags::spaces(s.doc.blocks[k].text.as_slice(), 0, s.doc.blocks[k].text.len()) == s.doc.blocks[k].text.len() {
+                s.doc.blocks[k].kind = Kind::Nothing;
+            }
+        } else if c == 67 && s.doc.blocks[k].level == 0 {
+            let e: Filled = filled(s.doc.blocks[k].text.as_slice());
+            s.doc.blocks[k].text.truncate(e.end);
+            s.doc.blocks[k].to = sum(s.doc.blocks[k].from, e.lines);
+        }
+        s.open.pop();
+    }
+
+    #[summary("Closes the blocks that are open but for the first m, before the line that is read")]
+    #[effects(alloc)]
+    fn close_to(s: &mut State, m: usize) -> ()
+        requires is_sound(s), 0 < m, m <= s.open.len(),
+        ensures is_sound(s), s.open.len() == m, s.doc.blocks.len() == old(s).doc.blocks.len(),
+    {
+        while s.open.len() > m
+            invariant is_sound(s), 0 < m, m <= s.open.len(), s.doc.blocks.len() == old(s).doc.blocks.len(),
+            decreases s.open.len(),
+        {
+            let line: usize = before(s);
+            close(s, line);
+        }
+    }
+
+    #[summary("The letter of a kind: D Q L I H B C X P N")]
+    #[effects(pure)]
+    fn code(k: &Kind) -> u8 {
+        match k {
+            Kind::Document => 68,
+            Kind::Quote => 81,
+            Kind::List => 76,
+            Kind::Item => 73,
+            Kind::Heading => 72,
+            Kind::Break => 66,
+            Kind::Code => 67,
+            Kind::Html => 88,
+            Kind::Paragraph => 80,
+            Kind::Nothing => 78,
+        }
+    }
+
+    #[summary("Takes the definitions of links away that the text of the block k begins with")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound, same_blocks)]
+    fn define(s: &mut State, k: usize) -> ()
+        requires is_sound(s), k < s.doc.blocks.len(),
+        ensures is_sound(s), s.open.len() == old(s).open.len(), s.doc.blocks.len() == old(s).doc.blocks.len(),
+    {
+        let t: Vec<u8> = std::mem::replace(&mut s.doc.blocks[k].text, Vec::new());
+        let i: usize = learn_all(&mut s.doc, t.as_slice());
+        if i == 0 {
+            s.doc.blocks[k].text = t;
+        } else {
+            s.doc.blocks[k].text = rest(t.as_slice(), i);
+        }
+    }
+
+    #[summary("How many of the open blocks the line t[..b] goes on in; 0 when it closes the last of them")]
+    #[effects(pure)]
+    #[uses(are_open, is_sound, is_step)]
+    fn entered(s: &State, t: &[u8], b: usize, p: &mut commonmark_lines::Spot) -> (r: usize)
+        requires is_sound(s), p.at <= b, p.col < 4, b <= t.len(),
+        ensures r <= s.open.len(), p.at <= b, p.col < 4,
+    {
+        let mut m: usize = 1;
+        while m < s.open.len()
+            invariant is_sound(s), 0 < m, m <= s.open.len(), p.at <= b, p.col < 4, b <= t.len(),
+            decreases s.open.len() - m,
+        {
+            match step(s, s.open[m], t, b, p) {
+                Step::Go(x) => { *p = x; },
+                Step::Leave => { return m; },
+                Step::Close => { return 0; },
+            }
+            m = m + 1;
+        }
+        m
+    }
+
+    #[effects(pure)]
+    fn filled(t: &[u8]) -> (f: Filled)
+        ensures f.end <= t.len(),
+    {
+        let mut r: Filled = Filled { end: 0, lines: 0 };
+        let mut n: usize = 0;
+        let mut blank: bool = true;
+        for i in 0..t.len()
+            invariant r.end <= i, n <= i,
+        {
+            if t[i] == 10 {
+                if !blank {
+                    r = Filled { end: i + 1, lines: n };
+                }
+                blank = true;
+                n = n + 1;
+            } else if t[i] != 32 && t[i] != 9 {
+                blank = false;
+            }
+        }
+        r
+    }
+
+    spec fn is_begun(r: &Start, was: usize, at: usize, m: usize, n: usize) -> bool {
+        match r {
+            Start::None => m <= n && at == was,
+            Start::Holder => 0 < n && was < at,
+            Start::Leaf => 0 < n && was <= at,
+        }
+    }
+
+    #[effects(pure)]
+    fn is_kind(k: &Kind, c: u8) -> bool {
+        code(k) == c
+    }
+
+    spec fn is_sound(s: &State) -> bool {
+        s.open.len() > 0 && s.doc.blocks.len() > 0 && are_open(s) && are_inside(s.doc.blocks.as_slice())
+    }
+
+    spec fn is_step(r: &Step, b: usize) -> bool {
+        match r {
+            Step::Go(p) => p.at <= b && p.col < 4,
+            Step::Leave => true,
+            Step::Close => true,
+        }
+    }
+
+    #[summary("Opens an item, and before it a list when the last block that is open is none of its kind")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound)]
+    fn item(s: &mut State, m: usize, a: &commonmark_lines::Mark) -> ()
+        requires is_sound(s), 0 < m, m <= s.open.len(), a.width <= 20,
+        ensures is_sound(s), s.open.len() > 0,
+    {
+        close_to(s, m);
+        let q: usize = s.open[m - 1];
+        if tip(s) != 76 || s.doc.blocks[q].mark != a.mark {
+            let l: usize = open(s, Kind::List);
+            s.doc.blocks[l].mark = a.mark;
+            s.doc.blocks[l].start = a.start;
+        }
+        let k: usize = open(s, Kind::Item);
+        s.doc.blocks[k].mark = a.mark;
+        s.doc.blocks[k].indent = a.width;
+    }
+
+    #[summary("Keeps the definition at i, unless its name has one; where it ends, i when there is none")]
+    #[effects(alloc)]
+    #[uses(commonmark_links::is_definition)]
+    fn learn(d: &mut Document, t: &[u8], i: usize) -> (r: usize)
+        requires i <= t.len(),
+        ensures i <= r, r <= t.len(), same_blocks(d.blocks.as_slice(), old(d).blocks.as_slice()),
+    {
+        match commonmark_links::definition(t, i, t.len()) {
+            None => i,
+            Some(x) => { let at: usize = d.links.len(); d.links.push(x.link); if d.names.contains_key(&x.name) { let gone: String = x.name; } else { d.names.insert(x.name, at); } x.end },
+        }
+    }
+
+    #[summary("Keeps the definitions that t begins with; where they end")]
+    #[effects(alloc)]
+    #[uses(same_blocks)]
+    fn learn_all(d: &mut Document, t: &[u8]) -> (r: usize)
+        ensures r <= t.len(), same_blocks(d.blocks.as_slice(), old(d).blocks.as_slice()),
+    {
+        let mut i: usize = 0;
+        let mut go: bool = true;
+        while go && i < t.len()
+            invariant i <= t.len(), same_blocks(d.blocks.as_slice(), old(d).blocks.as_slice()),
+            decreases if go { t.len() - i + 1 } else { 0 },
+        {
+            let e: usize = learn(d, t, i);
+            go = e > i;
+            i = e;
+        }
+        i
+    }
+
+    #[summary("Opens a block in the last open one that can hold it: items stand in lists, and nothing but items")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound)]
+    fn open(s: &mut State, kind: Kind) -> (r: usize)
+        requires is_sound(s),
+        ensures is_sound(s), r < s.doc.blocks.len(), s.open.len() > 1, s.open[s.open.len() - 1] == r,
+    {
+        let item: bool = is_kind(&kind, 73);
+        let mut c: u8 = tip(s);
+        while s.open.len() > 1 && (if item { c != 76 } else { c != 68 && c != 81 && c != 73 })
+            invariant is_sound(s),
+            decreases s.open.len(),
+        {
+            let line: usize = before(s);
+            close(s, line);
+            c = tip(s);
+        }
+        let p: usize = s.open[s.open.len() - 1];
+        let l: usize = s.doc.blocks[p].last;
+        if l > 0 && s.line > s.doc.blocks[l].to && s.line - s.doc.blocks[l].to > 1 {
+            if item {
+                s.doc.blocks[p].loose = true;
+            } else if c == 73 {
+                let q: usize = s.doc.blocks[p].up;
+                s.doc.blocks[q].loose = true;
+            }
+        }
+        let k: usize = s.doc.blocks.len();
+        s.doc.blocks.push(block(kind, p, s.line));
+        s.doc.blocks[p].last = k;
+        s.open.push(k);
+        k
+    }
+
+    #[summary("The blocks of the text t, whose lines end with `
+`")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound)]
+    fn parse(t: &[u8]) -> (r: Document)
+        ensures r.blocks.len() > 0, are_inside(r.blocks.as_slice()),
+    {
+        let mut v: Vec<Block> = Vec::new();
+        v.push(block(Kind::Document, 0, 1));
+        let mut o: Vec<usize> = Vec::new();
+        o.push(0);
+        let mut s: State = State { doc: Document { blocks: v, names: std::collections::BTreeMap::<String, usize>::new(), links: Vec::new() }, open: o, line: 0 };
+        let mut a: usize = 0;
+        for i in 0..t.len()
+            invariant a <= i, is_sound(&s),
+        {
+            if t[i] == 10 {
+                read(&mut s, t, a, i);
+                a = i + 1;
+            }
+        }
+        if a < t.len() {
+            read(&mut s, t, a, t.len());
+        }
+        while s.open.len() > 1
+            invariant is_sound(&s),
+            decreases s.open.len(),
+        {
+            let line: usize = s.line;
+            close(&mut s, line);
+        }
+        s.doc
+    }
+
+    #[effects(alloc)]
+    fn piece(t: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires a <= b, b <= t.len(),
+    {
+        let mut o: Vec<u8> = Vec::with_capacity(b - a);
+        o.extend_from_slice(&t[a..b]);
+        o
+    }
+
+    #[summary("Behind the `>` at h and the column after it, when that is a space")]
+    #[effects(pure)]
+    fn quoted(t: &[u8], b: usize, h: &commonmark_lines::Ahead) -> (r: commonmark_lines::Spot)
+        requires h.at < b, b <= t.len(), h.col < 4,
+        ensures h.at < r.at, r.at <= b, r.col < 4,
+    {
+        let p: commonmark_lines::Spot = commonmark_lines::Spot { at: h.at + 1, col: (h.col + 1) % 4, cut: false };
+        if commonmark_lines::is_gap(t, p.at, b) {
+            commonmark_lines::advance(t, b, &p, 1, true)
+        } else {
+            p
+        }
+    }
+
+    #[summary("Reads the line t[a..b]")]
+    #[effects(alloc)]
+    #[uses(are_open, is_begun, is_sound)]
+    fn read(s: &mut State, t: &[u8], a: usize, b: usize) -> ()
+        requires is_sound(s), a <= b, b <= t.len(),
+        ensures is_sound(s),
+    {
+        s.line = sum(s.line, 1);
+        let mut p: commonmark_lines::Spot = commonmark_lines::Spot { at: a, col: 0, cut: false };
+        let mut m: usize = entered(s, t, b, &mut p);
+        if m == 0 {
+            if s.open.len() > 1 {
+                let line: usize = s.line;
+                close(s, line);
+            }
+            return;
+        }
+        let q: usize = s.open[m - 1];
+        let mut more: bool = !is_kind(&s.doc.blocks[q].kind, 67) && !is_kind(&s.doc.blocks[q].kind, 88);
+        let mut left: usize = if more {
+            b - p.at + 1
+        } else {
+            0
+        };
+        while left > 0
+            invariant is_sound(s), 0 < m, m <= s.open.len(), p.at <= b, p.col < 4, b <= t.len(), left == 0 || left == b - p.at + 1,
+            decreases left,
+        {
+            match begin(s, m, t, b, &mut p) {
+                Start::None => { left = 0; },
+                Start::Holder => { m = s.open.len(); left = b - p.at + 1; },
+                Start::Leaf => { m = s.open.len(); left = 0; },
+            }
+        }
+        let h: commonmark_lines::Ahead = commonmark_lines::ahead(t, b, &p);
+        let x: commonmark_lines::Spot = commonmark_lines::Spot { at: h.at, col: h.col, cut: false };
+        let k: usize = s.open[s.open.len() - 1];
+        if h.at < b && tip(s) == 80 {
+            add(s, k, t, b, &x);
+            return;
+        }
+        close_to(s, m);
+        let l: usize = s.open[s.open.len() - 1];
+        let c: u8 = tip(s);
+        if c == 67 || c == 88 {
+            add(s, l, t, b, &p);
+            if c == 88 && commonmark_tags::ends(t, p.at, b, s.doc.blocks[l].level) && s.open.len() > 1 {
+                let line: usize = s.line;
+                close(s, line);
+            }
+        } else if h.at < b {
+            let n: usize = open(s, Kind::Paragraph);
+            add(s, n, t, b, &x);
+        }
+    }
+
+    #[summary("t[i..] on its own")]
+    #[effects(alloc)]
+    fn rest(t: &[u8], i: usize) -> Vec<u8>
+        requires i <= t.len(),
+    {
+        let mut o: Vec<u8> = Vec::with_capacity(t.len() - i);
+        o.extend_from_slice(&t[i..t.len()]);
+        o
+    }
+
+    spec fn same_blocks(a: &[Block], b: &[Block]) -> bool {
+        a.len() == b.len() && (forall|i: usize| i < b.len() ==> #[trigger] a[i].up == b[i].up && a[i].last == b[i].last && a[i].indent == b[i].indent)
+    }
+
+    #[summary("What the line t[..b] from p on does to the block k")]
+    #[effects(pure)]
+    #[uses(are_inside, is_sound)]
+    fn step(s: &State, k: usize, t: &[u8], b: usize, p: &commonmark_lines::Spot) -> (r: Step)
+        requires is_sound(s), k < s.doc.blocks.len(), p.at <= b, p.col < 4, b <= t.len(),
+        ensures is_step(&r, b),
+    {
+        let h: commonmark_lines::Ahead = commonmark_lines::ahead(t, b, p);
+        let blank: bool = h.at == b;
+        let x: commonmark_lines::Spot = commonmark_lines::Spot { at: h.at, col: h.col, cut: false };
+        let c: u8 = code(&s.doc.blocks[k].kind);
+        if c == 76 {
+            return Step::Go(commonmark_lines::Spot { at: p.at, col: p.col, cut: p.cut });
+        }
+        if c == 81 {
+            return if h.indent < 4 && h.at < b && t[h.at] == 62 { Step::Go(quoted(t, b, &h)) } else { Step::Leave };
+        }
+        if c == 73 {
+            if blank {
+                return if s.doc.blocks[k].last == 0 { Step::Leave } else { Step::Go(x) };
+            }
+            let n: usize = s.doc.blocks[k].indent;
+            return if h.indent >= n { Step::Go(commonmark_lines::advance(t, b, p, n, true)) } else { Step::Leave };
+        }
+        if c == 67 {
+            let n: usize = s.doc.blocks[k].level;
+            if n == 0 {
+                return if h.indent >= 4 { Step::Go(commonmark_lines::advance(t, b, p, 4, true)) } else if blank { Step::Go(x) } else { Step::Leave };
+            }
+            if h.indent < 4 && commonmark_lines::closes(t, h.at, b, s.doc.blocks[k].mark, n) {
+                return Step::Close;
+            }
+            let w: usize = if h.indent < s.doc.blocks[k].indent {
+                h.indent
+            } else {
+                s.doc.blocks[k].indent
+            };
+            return Step::Go(commonmark_lines::advance(t, b, p, w, true));
+        }
+        if c == 88 {
+            return if blank && s.doc.blocks[k].level >= 6 { Step::Leave } else { Step::Go(commonmark_lines::Spot { at: p.at, col: p.col, cut: p.cut }) };
+        }
+        if c == 80 && !blank {
+            Step::Go(commonmark_lines::Spot { at: p.at, col: p.col, cut: p.cut })
+        } else {
+            Step::Leave
+        }
+    }
+
+    #[effects(pure)]
+    fn sum(a: usize, b: usize) -> usize {
+        if b <= 18446744073709551615 - a {
+            a + b
+        } else {
+            a
+        }
+    }
+
+    #[summary("The letter of the last block that is open")]
+    #[effects(pure)]
+    #[uses(are_open, is_sound)]
+    fn tip(s: &State) -> u8
+        requires is_sound(s),
+    {
+        code(&s.doc.blocks[s.open[s.open.len() - 1]].kind)
+    }
+}

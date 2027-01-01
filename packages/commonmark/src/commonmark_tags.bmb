@@ -1,0 +1,482 @@
+#[summary("HTML inside CommonMark, and addresses between `<` and `>`: each function gives where what begins at i ends, or i when it does not begin there")]
+mod commonmark_tags {
+    #[summary("`<scheme:..>`")]
+    #[effects(pure)]
+    fn address(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i < b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        if i + 1 == b || t[i] != 60 || !is_letter(t[i + 1]) {
+            return i;
+        }
+        let mut k: usize = i + 1;
+        while k < b && (is_alnum(t[k]) || t[k] == 46 || t[k] == 43 || t[k] == 45)
+            invariant i < k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            k = k + 1;
+        }
+        if k == b || t[k] != 58 || k - i < 3 || k - i > 33 {
+            return i;
+        }
+        while k < b && t[k] > 32 && t[k] != 60 && t[k] != 62
+            invariant i < k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            k = k + 1;
+        }
+        if k < b && t[k] == 62 {
+            k + 1
+        } else {
+            i
+        }
+    }
+
+    #[summary("The first place from i on with the bytes p, or the length of the text t[..b] plus one")]
+    #[effects(pure)]
+    fn after(t: &[u8], i: usize, b: usize, p: &[u8]) -> (r: Option<usize>)
+        requires i <= b, b <= t.len(), p.len() > 0,
+        ensures is_end(&r, i, b),
+    {
+        let mut k: usize = i;
+        while k < b && p.len() <= b - k
+            invariant i <= k, k <= b, b <= t.len(), p.len() > 0,
+            decreases b - k,
+        {
+            if t[k] == p[0] && std::bytes::starts_at(t, p, k) {
+                return Some(k + p.len());
+            }
+            k = k + 1;
+        }
+        None
+    }
+
+    #[effects(pure)]
+    fn attribute_name(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        if i == b || !is_letter(t[i]) && t[i] != 95 && t[i] != 58 {
+            return i;
+        }
+        let mut k: usize = i;
+        while k < b && (is_alnum(t[k]) || t[k] == 95 || t[k] == 58 || t[k] == 46 || t[k] == 45)
+            invariant i <= k, k <= b,
+            decreases b - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("Which of the seven kinds of HTML block the line from i on begins, 0 when none")]
+    #[effects(pure)]
+    fn block(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i < b, b <= t.len(),
+        ensures r <= 7,
+    {
+        if t[i] != 60 || i + 1 == b {
+            return 0;
+        }
+        let c: u8 = t[i + 1];
+        let n: usize = b - i;
+        if c == 63 {
+            return 3;
+        }
+        if c == 33 {
+            if n > 3 && t[i + 2] == 45 && t[i + 3] == 45 {
+                return 2;
+            }
+            if n > 2 && is_letter(t[i + 2]) {
+                return 4;
+            }
+            if n > 8 && std::bytes::starts_at(t, b"<![CDATA[", i) {
+                return 5;
+            }
+            return 0;
+        }
+        let a: usize = if c == 47 {
+            i + 2
+        } else {
+            i + 1
+        };
+        let e: usize = name(t, a, b);
+        if e == a {
+            return 0;
+        }
+        let stops: bool = e == b || is_space(t[e]) || t[e] == 62;
+        if stops && c != 47 && is_one_of(t, a, e, b" script pre textarea style ") {
+            return 1;
+        }
+        if (stops || b - e > 1 && t[e] == 47 && t[e + 1] == 62) && is_one_of(t, a, e, b" address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead title tr track ul ") {
+            return 6;
+        }
+        let z: usize = if c == 47 {
+            close_tag(t, i, b)
+        } else {
+            open_tag(t, i, b)
+        };
+        if z > i && spaces(t, z, b) == b {
+            7
+        } else {
+            0
+        }
+    }
+
+    #[summary("`</name>`")]
+    #[effects(pure)]
+    fn close_tag(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        if b - i < 4 || t[i] != 60 || t[i + 1] != 47 {
+            return i;
+        }
+        let e: usize = name(t, i + 2, b);
+        let s: usize = spaces(t, e, b);
+        if e > i + 2 && s < b && t[s] == 62 {
+            s + 1
+        } else {
+            i
+        }
+    }
+
+    #[summary("Whether the line from i on ends the HTML block of a kind")]
+    #[effects(pure)]
+    fn ends(t: &[u8], i: usize, b: usize, kind: usize) -> bool
+        requires i <= b, b <= t.len(),
+    {
+        if kind == 1 {
+            let mut k: usize = i;
+            while k < b
+                invariant i <= k, k <= b, b <= t.len(),
+                decreases b - k,
+            {
+                if t[k] == 60 && b - k > 2 && t[k + 1] == 47 {
+                    let e: usize = name(t, k + 2, b);
+                    if e < b && t[e] == 62 && is_one_of(t, k + 2, e, b" script pre textarea style ") {
+                        return true;
+                    }
+                }
+                k = k + 1;
+            }
+            return false;
+        }
+        let r: Option<usize> = if kind == 2 {
+            after(t, i, b, b"-->")
+        } else if kind == 3 {
+            after(t, i, b, b"?>")
+        } else if kind == 4 {
+            after(t, i, b, b">")
+        } else if kind == 5 {
+            after(t, i, b, b"]]>")
+        } else {
+            None
+        };
+        match r {
+            None => false,
+            Some(e) => true,
+        }
+    }
+
+    #[effects(pure)]
+    fn is_alnum(c: u8) -> bool {
+        c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 48 && c <= 57
+    }
+
+    spec fn is_end(r: &Option<usize>, i: usize, b: usize) -> bool {
+        match r {
+            None => true,
+            Some(e) => i < *e && *e <= b,
+        }
+    }
+
+    #[effects(pure)]
+    fn is_letter(c: u8) -> bool {
+        c >= 97 && c <= 122 || c >= 65 && c <= 90
+    }
+
+    #[summary("What may stand before the `@`: letters, digits and .!#$%&'*+/=?^_`{|}~-")]
+    #[effects(pure)]
+    fn is_mail(c: u8) -> bool {
+        is_alnum(c) || c == 33 || c >= 35 && c <= 39 || c == 42 || c == 43 || c >= 45 && c <= 47 || c == 61 || c == 63 || c >= 94 && c <= 96 || c >= 123 && c <= 126
+    }
+
+    #[summary("Whether t[i..e] is one of the names, which are written small and with a space before and after each")]
+    #[effects(pure)]
+    fn is_one_of(t: &[u8], i: usize, e: usize, names: &[u8]) -> bool
+        requires i <= e, e <= t.len(),
+    {
+        let n: usize = e - i;
+        let mut k: usize = 0;
+        while k < names.len()
+            invariant n == e - i, i <= e, e <= t.len(),
+            decreases names.len() - k,
+        {
+            if names[k] == 32 && names.len() - k > n + 1 && names[k + 1 + n] == 32 && is_same(t, i, n, names, k + 1) {
+                return true;
+            }
+            k = k + 1;
+        }
+        false
+    }
+
+    #[effects(pure)]
+    fn is_same(t: &[u8], i: usize, n: usize, names: &[u8], a: usize) -> bool
+        requires n <= t.len(), i <= t.len() - n, n <= names.len(), a <= names.len() - n,
+    {
+        for k in 0..n {
+            if small(t[i + k]) != names[a + k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    fn is_space(c: u8) -> bool {
+        c == 32 || c >= 9 && c <= 13
+    }
+
+    #[summary("`<name@host>`")]
+    #[effects(pure)]
+    fn mail(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i < b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        let mut k: usize = i + 1;
+        while k < b && is_mail(t[k])
+            invariant i < k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            k = k + 1;
+        }
+        if t[i] != 60 || k == i + 1 || k == b || t[k] != 64 {
+            return i;
+        }
+        loop
+            invariant i < k, k < b, b <= t.len(),
+            decreases b - k,
+        {
+            let a: usize = k + 1;
+            k = a;
+            while k < b && (is_alnum(t[k]) || t[k] == 45)
+                invariant i < a, a <= k, k <= b, b <= t.len(),
+                decreases b - k,
+            {
+                k = k + 1;
+            }
+            if k == a || k == b || k - a > 63 || t[a] == 45 || t[k - 1] == 45 {
+                return i;
+            }
+            if t[k] == 62 {
+                return k + 1;
+            }
+            if t[k] != 46 {
+                return i;
+            }
+        }
+    }
+
+    #[summary("Where a name of a tag ends")]
+    #[effects(pure)]
+    fn name(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        if i == b || !is_letter(t[i]) {
+            return i;
+        }
+        let mut k: usize = i;
+        while k < b && (is_alnum(t[k]) || t[k] == 45)
+            invariant i <= k, k <= b,
+            decreases b - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("`<name attribute='value'>`, also with `/` before its end")]
+    #[effects(pure)]
+    fn open_tag(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i < b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        let e: usize = name(t, i + 1, b);
+        if t[i] != 60 || e == i + 1 {
+            return i;
+        }
+        let mut k: usize = e;
+        loop
+            invariant i < k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            let s: usize = spaces(t, k, b);
+            let n: usize = attribute_name(t, s, b);
+            if s == k || n == s {
+                let z: usize = if s < b && t[s] == 47 {
+                    s + 1
+                } else {
+                    s
+                };
+                if z < b && t[z] == 62 {
+                    return z + 1;
+                }
+                return i;
+            }
+            k = n;
+            let q: usize = spaces(t, n, b);
+            if q < b && t[q] == 61 {
+                let v: usize = spaces(t, q + 1, b);
+                let w: usize = value(t, v, b);
+                if w == v {
+                    return i;
+                }
+                k = w;
+            }
+        }
+    }
+
+    #[summary("Which HTML begins at i that ends only where a sign for it stands: 1 `<?`, 2 `<!--`, 3 `<!A`, 4 `<![CDATA[`, 0 for none")]
+    #[effects(pure)]
+    fn opens(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i < b, b <= t.len(),
+        ensures r < 5,
+    {
+        if b - i < 3 {
+            0
+        } else if t[i + 1] == 63 {
+            1
+        } else if t[i + 1] != 33 {
+            0
+        } else if t[i + 2] == 45 && b - i > 3 && t[i + 3] == 45 {
+            2
+        } else if is_letter(t[i + 2]) {
+            3
+        } else if t[i + 2] == 91 && b - i > 8 && std::bytes::starts_at(t, b"<![CDATA[", i) {
+            4
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    fn or_start(r: &Option<usize>, i: usize, b: usize) -> (e: usize)
+        requires is_end(r, i, b), i <= b,
+        ensures i <= e, e <= b,
+    {
+        match r {
+            None => i,
+            Some(k) => *k,
+        }
+    }
+
+    #[summary("A comment, an instruction `<?..?>`, a declaration `<!NAME ..>` or `<![CDATA[..]]>`")]
+    #[effects(pure)]
+    #[uses(is_end)]
+    fn other(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        if b - i < 3 || t[i] != 60 {
+            return i;
+        }
+        if t[i + 1] == 63 {
+            return or_start(&after(t, i + 2, b, b"?>"), i, b);
+        }
+        if t[i + 1] != 33 {
+            return i;
+        }
+        if is_letter(t[i + 2]) {
+            return or_start(&after(t, i + 2, b, b">"), i, b);
+        }
+        if b - i > 4 && t[i + 2] == 45 && t[i + 3] == 45 {
+            if t[i + 4] == 62 {
+                return i + 5;
+            }
+            if b - i > 5 && t[i + 4] == 45 && t[i + 5] == 62 {
+                return i + 6;
+            }
+            return or_start(&after(t, i + 4, b, b"-->"), i, b);
+        }
+        if b - i > 9 && std::bytes::starts_at(t, b"<![CDATA[", i) {
+            return or_start(&after(t, i + 9, b, b"]]>"), i, b);
+        }
+        i
+    }
+
+    #[summary("The letter in its small form")]
+    #[effects(pure)]
+    fn small(c: u8) -> u8 {
+        if c >= 65 && c <= 90 {
+            c + 32
+        } else {
+            c
+        }
+    }
+
+    #[effects(pure)]
+    fn spaces(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        let mut k: usize = i;
+        while k < b && is_space(t[k])
+            invariant i <= k, k <= b,
+            decreases b - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("HTML inside a text")]
+    #[effects(pure)]
+    fn tag(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i < b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        let e: usize = open_tag(t, i, b);
+        if e > i {
+            return e;
+        }
+        let c: usize = close_tag(t, i, b);
+        if c > i {
+            return c;
+        }
+        other(t, i, b)
+    }
+
+    #[effects(pure)]
+    fn value(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        if i == b {
+            return i;
+        }
+        let q: u8 = t[i];
+        let mut k: usize = i;
+        if q == 34 || q == 39 {
+            k = k + 1;
+            while k < b
+                invariant i < k, k <= b, b <= t.len(),
+                decreases b - k,
+            {
+                if t[k] == q {
+                    return k + 1;
+                }
+                k = k + 1;
+            }
+            return i;
+        }
+        while k < b && t[k] > 32 && t[k] != 34 && t[k] != 39 && t[k] != 61 && t[k] != 60 && t[k] != 62 && t[k] != 96
+            invariant i <= k, k <= b,
+            decreases b - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+}

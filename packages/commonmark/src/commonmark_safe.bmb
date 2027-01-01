@@ -1,0 +1,228 @@
+#[summary("What a page may hold that a text nobody trusts has made: each `<` in it begins one of the tags that this package writes, with no attribute but those it writes, and no address that runs a program")]
+mod commonmark_safe {
+    spec fn are_like(o: &[u8], i: usize, p: &[u8], n: usize) -> bool {
+        forall|j: usize| j < n ==> lower(o[i + j]) == #[trigger] p[j]
+    }
+
+    #[effects(pure)]
+    #[uses(is_at)]
+    fn at(o: &[u8], i: usize, p: &[u8]) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_at(o, i, p), r ==> i + p.len() <= o.len(),
+    {
+        p.len() <= o.len() - i && std::bytes::starts_at(o, p, i)
+    }
+
+    #[effects(pure)]
+    #[uses(is_block)]
+    fn block(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_block(o, i),
+    {
+        at(o, i, b"p>") || at(o, i, b"/p>") || at(o, i, b"li>") || at(o, i, b"/li>") || at(o, i, b"ul>") || at(o, i, b"/ul>") || at(o, i, b"ol>") || at(o, i, b"/ol>") || at(o, i, b"pre>") || at(o, i, b"/pre>") || at(o, i, b"blockquote>") || at(o, i, b"/blockquote>") || at(o, i, b"hr />")
+    }
+
+    #[summary("Whether the page o is clean")]
+    #[effects(pure)]
+    #[uses(is_clean, is_clean_to)]
+    fn clean(o: &[u8]) -> (r: bool)
+        ensures r ==> is_clean(o),
+    {
+        for k in 0..o.len()
+            invariant is_clean_to(o, k),
+        {
+            if o[k] == 60 && !tag(o, k + 1) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(is_heading)]
+    fn heading(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_heading(o, i),
+    {
+        let n: usize = o.len() - i;
+        n > 2 && o[i] == 104 && o[i + 1] >= 49 && o[i + 1] <= 54 && o[i + 2] == 62 || n > 3 && o[i] == 47 && o[i + 1] == 104 && o[i + 2] >= 49 && o[i + 2] <= 54 && o[i + 3] == 62
+    }
+
+    #[effects(pure)]
+    #[uses(is_image)]
+    fn image(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_image(o, i),
+    {
+        if !at(o, i, b"img src=\"") || program(o, i + 9) {
+            return false;
+        }
+        let e: usize = skip(o, i + 9);
+        at(o, e, b"\" alt=\"") && rest(o, skip(o, e + 7), b"\" />")
+    }
+
+    #[summary("p stands at i")]
+    spec fn is_at(o: &[u8], i: usize, p: &[u8]) -> bool {
+        i + p.len() <= o.len() && std::bytes::at(o, p, i, p.len())
+    }
+
+    spec fn is_block(o: &[u8], i: usize) -> bool {
+        is_at(o, i, b"p>") || is_at(o, i, b"/p>") || is_at(o, i, b"li>") || is_at(o, i, b"/li>") || is_at(o, i, b"ul>") || is_at(o, i, b"/ul>") || is_at(o, i, b"ol>") || is_at(o, i, b"/ol>") || is_at(o, i, b"pre>") || is_at(o, i, b"/pre>") || is_at(o, i, b"blockquote>") || is_at(o, i, b"/blockquote>") || is_at(o, i, b"hr />")
+    }
+
+    #[summary("Whether each `<` begins a tag of this package")]
+    spec fn is_clean(o: &[u8]) -> bool {
+        forall|k: usize| k < o.len() && #[trigger] o[k] == 60 ==> is_tag(o, k + 1)
+    }
+
+    spec fn is_clean_to(o: &[u8], n: usize) -> bool {
+        forall|k: usize| k < n && #[trigger] o[k] == 60 ==> is_tag(o, k + 1)
+    }
+
+    spec fn is_heading(o: &[u8], i: usize) -> bool {
+        i + 2 < o.len() && o[i] == 104 && o[i + 1] >= 49 && o[i + 1] <= 54 && o[i + 2] == 62 || i + 3 < o.len() && o[i] == 47 && o[i + 1] == 104 && o[i + 2] >= 49 && o[i + 2] <= 54 && o[i + 3] == 62
+    }
+
+    #[summary("`img src=\"..\" alt=\"..\" />`, also with a title")]
+    spec fn is_image(o: &[u8], i: usize) -> bool {
+        is_at(o, i, b"img src=\"") && !is_program(o, i + 9) && is_at(o, past(o, i + 9), b"\" alt=\"") && is_rest(o, past(o, past(o, i + 9) + 7), b"\" />")
+    }
+
+    #[summary("p, which is small, stands at i, in letters of either case")]
+    spec fn is_like(o: &[u8], i: usize, p: &[u8]) -> bool {
+        i + p.len() <= o.len() && are_like(o, i, p, p.len())
+    }
+
+    #[summary("`a href=\"..\">`, also with a title")]
+    spec fn is_link(o: &[u8], i: usize) -> bool {
+        is_at(o, i, b"a href=\"") && !is_program(o, i + 8) && is_rest(o, past(o, i + 8), b"\">")
+    }
+
+    spec fn is_picture(o: &[u8], i: usize) -> bool {
+        is_like(o, i, b"data:image/png") || is_like(o, i, b"data:image/gif") || is_like(o, i, b"data:image/jpeg") || is_like(o, i, b"data:image/webp")
+    }
+
+    #[summary("An address that runs a program or reads a file, in letters of either case: `javascript:`, `vbscript:`, `file:`, and `data:` but for pictures")]
+    spec fn is_program(o: &[u8], i: usize) -> bool {
+        is_like(o, i, b"javascript:") || is_like(o, i, b"vbscript:") || is_like(o, i, b"file:") || is_like(o, i, b"data:") && !is_picture(o, i)
+    }
+
+    #[summary("The end p at i, or a title and then p")]
+    spec fn is_rest(o: &[u8], i: usize, p: &[u8]) -> bool {
+        is_at(o, i, p) || is_at(o, i, b"\" title=\"") && is_at(o, past(o, i + 9), p)
+    }
+
+    #[summary("Behind a `<`: a tag without attributes, a link, a picture, a list that begins at a number, or code in a language")]
+    spec fn is_tag(o: &[u8], i: usize) -> bool {
+        is_word(o, i) || is_block(o, i) || is_heading(o, i) || is_link(o, i) || is_image(o, i) || is_at(o, i, b"ol start=\"") && is_at(o, past(o, i + 10), b"\">") || is_at(o, i, b"code class=\"") && is_at(o, past(o, i + 12), b"\">")
+    }
+
+    spec fn is_word(o: &[u8], i: usize) -> bool {
+        is_at(o, i, b"em>") || is_at(o, i, b"/em>") || is_at(o, i, b"strong>") || is_at(o, i, b"/strong>") || is_at(o, i, b"code>") || is_at(o, i, b"/code>") || is_at(o, i, b"/a>") || is_at(o, i, b"br />") || is_at(o, i, b"!-- raw HTML omitted -->")
+    }
+
+    #[effects(pure)]
+    #[uses(are_like, is_like, lower)]
+    fn like(o: &[u8], i: usize, p: &[u8]) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_like(o, i, p),
+    {
+        if p.len() > o.len() - i {
+            return false;
+        }
+        for j in 0..p.len()
+            invariant i + p.len() <= o.len(), are_like(o, i, p, j),
+        {
+            let c: u8 = o[i + j];
+            let d: u8 = if c >= 65 && c <= 90 {
+                c + 32
+            } else {
+                c
+            };
+            if d != p[j] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(is_link)]
+    fn link(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_link(o, i),
+    {
+        at(o, i, b"a href=\"") && !program(o, i + 8) && rest(o, skip(o, i + 8), b"\">")
+    }
+
+    spec fn lower(c: u8) -> u8 {
+        if c >= 65 && c <= 90 {
+            c + 32
+        } else {
+            c
+        }
+    }
+
+    #[summary("The first `\"` or `<` from i on, or the end")]
+    spec fn past(o: &[u8], i: usize) -> usize
+        decreases o.len() - i,
+    {
+        if i >= o.len() || o[i] == 34 || o[i] == 60 {
+            i
+        } else {
+            past(o, i + 1)
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_picture, is_program)]
+    fn program(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_program(o, i),
+    {
+        like(o, i, b"javascript:") || like(o, i, b"vbscript:") || like(o, i, b"file:") || like(o, i, b"data:") && !(like(o, i, b"data:image/png") || like(o, i, b"data:image/gif") || like(o, i, b"data:image/jpeg") || like(o, i, b"data:image/webp"))
+    }
+
+    #[effects(pure)]
+    #[uses(is_rest)]
+    fn rest(o: &[u8], i: usize, p: &[u8]) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_rest(o, i, p),
+    {
+        at(o, i, p) || at(o, i, b"\" title=\"") && at(o, skip(o, i + 9), p)
+    }
+
+    #[effects(pure)]
+    #[uses(past)]
+    fn skip(o: &[u8], i: usize) -> (r: usize)
+        requires i <= o.len(),
+        ensures r == past(o, i), i <= r, r <= o.len(),
+    {
+        let mut k: usize = i;
+        while k < o.len() && o[k] != 34 && o[k] != 60
+            invariant i <= k, k <= o.len(), past(o, k) == past(o, i),
+            decreases o.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[effects(pure)]
+    #[uses(is_tag)]
+    fn tag(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_tag(o, i),
+    {
+        word(o, i) || block(o, i) || heading(o, i) || link(o, i) || image(o, i) || at(o, i, b"ol start=\"") && at(o, skip(o, i + 10), b"\">") || at(o, i, b"code class=\"") && at(o, skip(o, i + 12), b"\">")
+    }
+
+    #[effects(pure)]
+    #[uses(is_word)]
+    fn word(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_word(o, i),
+    {
+        at(o, i, b"em>") || at(o, i, b"/em>") || at(o, i, b"strong>") || at(o, i, b"/strong>") || at(o, i, b"code>") || at(o, i, b"/code>") || at(o, i, b"/a>") || at(o, i, b"br />") || at(o, i, b"!-- raw HTML omitted -->")
+    }
+}

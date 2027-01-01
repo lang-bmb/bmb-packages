@@ -1,0 +1,395 @@
+#[summary("Markdown as CommonMark has it, to HTML")]
+mod commonmark {
+    #[summary("What is written so far, and how many images the place is inside of: in those only text is written")]
+    struct Out { o: Vec<u8>, images: usize }
+
+    #[summary("What a text may bring into the page. Any: also the HTML in it. Safe: no HTML of its own and no address that runs a program")]
+    enum Trust { Any, Safe }
+
+    spec fn are_below(v: &[usize], n: usize) -> bool {
+        forall|i: usize| i < v.len() ==> #[trigger] v[i] < n
+    }
+
+    #[summary("Writes the block k, or what begins it when it holds blocks; whether it does")]
+    #[effects(alloc)]
+    fn begin(o: &mut Out, d: &commonmark_blocks::Document, k: usize, safe: bool) -> bool
+        requires k < d.blocks.len(),
+    {
+        let c: u8 = code(d, k);
+        if c == 73 {
+            raw(o, "<li>");
+            return true;
+        }
+        if c == 78 {
+            return false;
+        }
+        if c == 80 && is_tight(d, k) {
+            inside(o, d, d.blocks[k].text.as_slice(), safe);
+            return false;
+        }
+        fresh(o);
+        if c == 81 {
+            raw(o, "<blockquote>\n");
+            return true;
+        }
+        if c == 76 {
+            if d.blocks[k].mark != 46 && d.blocks[k].mark != 41 {
+                raw(o, "<ul>\n");
+            } else if d.blocks[k].start == 1 {
+                raw(o, "<ol>\n");
+            } else {
+                raw(o, "<ol start=\"");
+                std::bytes::push_u64(&mut o.o, d.blocks[k].start as u64);
+                raw(o, "\">\n");
+            }
+            return true;
+        }
+        if c == 80 {
+            raw(o, "<p>");
+            inside(o, d, d.blocks[k].text.as_slice(), safe);
+            raw(o, "</p>\n");
+        } else if c == 72 {
+            let n: u8 = if d.blocks[k].level < 7 {
+                48 + d.blocks[k].level as u8
+            } else {
+                54
+            };
+            raw(o, "<h");
+            o.o.push(n);
+            raw(o, ">");
+            inside(o, d, d.blocks[k].text.as_slice(), safe);
+            raw(o, "</h");
+            o.o.push(n);
+            raw(o, ">\n");
+        } else if c == 66 {
+            raw(o, "<hr />\n");
+        } else if c == 67 {
+            program(o, d.blocks[k].text.as_slice(), d.blocks[k].level > 0);
+        } else if safe {
+            raw(o, "<!-- raw HTML omitted -->\n");
+        } else {
+            o.o.extend_from_slice(d.blocks[k].text.as_slice());
+            fresh(o);
+        }
+        false
+    }
+
+    #[effects(alloc)]
+    fn blocks(o: &mut Out, d: &commonmark_blocks::Document, safe: bool) -> () {
+        let mut open: Vec<usize> = Vec::new();
+        for k in 1..d.blocks.len()
+            invariant are_below(open.as_slice(), d.blocks.len()),
+        {
+            while open.len() > 0 && open[open.len() - 1] != d.blocks[k].up
+                invariant are_below(open.as_slice(), d.blocks.len()), k < d.blocks.len(),
+                decreases open.len(),
+            {
+                finish(o, d, open[open.len() - 1]);
+                open.pop();
+            }
+            if begin(o, d, k, safe) {
+                open.push(k);
+            }
+        }
+        while open.len() > 0
+            invariant are_below(open.as_slice(), d.blocks.len()),
+            decreases open.len(),
+        {
+            finish(o, d, open[open.len() - 1]);
+            open.pop();
+        }
+    }
+
+    #[effects(pure)]
+    fn code(d: &commonmark_blocks::Document, k: usize) -> u8
+        requires k < d.blocks.len(),
+    {
+        commonmark_blocks::code(&d.blocks[k].kind)
+    }
+
+    #[summary("Writes what ends a block that holds blocks")]
+    #[effects(alloc)]
+    fn finish(o: &mut Out, d: &commonmark_blocks::Document, k: usize) -> ()
+        requires k < d.blocks.len(),
+    {
+        let c: u8 = code(d, k);
+        if c == 73 {
+            raw(o, "</li>\n");
+            return;
+        }
+        fresh(o);
+        if c == 81 {
+            raw(o, "</blockquote>\n");
+        } else if d.blocks[k].mark == 46 || d.blocks[k].mark == 41 {
+            raw(o, "</ol>\n");
+        } else {
+            raw(o, "</ul>\n");
+        }
+    }
+
+    #[summary("A new line, when one has begun")]
+    #[effects(alloc)]
+    fn fresh(o: &mut Out) -> () {
+        let n: usize = o.o.len();
+        if n > 0 && o.o[n - 1] != 10 {
+            o.o.push(10);
+        }
+    }
+
+    #[summary("The HTML of the text, as CommonMark 0.31.2 has it")]
+    #[effects(alloc)]
+    fn html(t: &str) -> String {
+        write(t, &Trust::Any)
+    }
+
+    #[effects(alloc)]
+    fn image(o: &mut Out, p: &commonmark_inlines::Piece, safe: bool) -> () {
+        if o.images == 0 {
+            raw(o, "<img src=\"");
+            if !safe || !commonmark_safe::program(p.text.as_bytes(), 0) {
+                text(o, p.text.as_bytes());
+            }
+            raw(o, "\" alt=\"");
+        }
+        if o.images < 18446744073709551615 {
+            o.images = o.images + 1;
+        }
+    }
+
+    #[summary("Writes the text t of a block")]
+    #[effects(alloc)]
+    fn inside(o: &mut Out, d: &commonmark_blocks::Document, t: &[u8], safe: bool) -> () {
+        let a: usize = commonmark_tags::spaces(t, 0, t.len());
+        let mut b: usize = t.len();
+        while b > a && commonmark_tags::is_space(t[b - 1])
+            invariant a <= b, b <= t.len(),
+            decreases b,
+        {
+            b = b - 1;
+        }
+        let v: Vec<commonmark_inlines::Piece> = commonmark_inlines::parse(d, &t[a..b]);
+        let mut open: Vec<usize> = Vec::new();
+        o.images = 0;
+        for i in 0..v.len()
+            invariant are_below(open.as_slice(), v.len()),
+        {
+            match v[i].sort {
+                commonmark_inlines::Sort::Text => { text(o, v[i].text.as_bytes()); },
+                commonmark_inlines::Sort::Code => { mark(o, "<code>"); text(o, v[i].text.as_bytes()); mark(o, "</code>"); },
+                commonmark_inlines::Sort::Html => { if o.images > 0 { text(o, v[i].text.as_bytes()); } else if safe { raw(o, "<!-- raw HTML omitted -->"); } else { raw(o, v[i].text.as_str()); } },
+                commonmark_inlines::Sort::Soft => { if o.images > 0 { raw(o, " "); } else { raw(o, "\n"); } },
+                commonmark_inlines::Sort::Hard => { if o.images > 0 { raw(o, " "); } else { raw(o, "<br />\n"); } },
+                commonmark_inlines::Sort::Link => { link(o, &v[i], safe); open.push(i); },
+                commonmark_inlines::Sort::Image => { image(o, &v[i], safe); open.push(i); },
+                commonmark_inlines::Sort::End => { if open.len() > 0 { leave(o, &v[open[open.len() - 1]]); open.pop(); } },
+                commonmark_inlines::Sort::Run => { run(o, &v[i]); },
+            }
+        }
+    }
+
+    #[effects(pure)]
+    fn is_image(s: &commonmark_inlines::Sort) -> bool {
+        match s {
+            commonmark_inlines::Sort::Text => false,
+            commonmark_inlines::Sort::Code => false,
+            commonmark_inlines::Sort::Html => false,
+            commonmark_inlines::Sort::Soft => false,
+            commonmark_inlines::Sort::Hard => false,
+            commonmark_inlines::Sort::Link => false,
+            commonmark_inlines::Sort::Image => true,
+            commonmark_inlines::Sort::End => false,
+            commonmark_inlines::Sort::Run => false,
+        }
+    }
+
+    #[effects(pure)]
+    fn is_safe(t: &Trust) -> bool {
+        match t {
+            Trust::Any => false,
+            Trust::Safe => true,
+        }
+    }
+
+    #[summary("Whether the paragraph k is text of an item of a list that has no line between its items")]
+    #[effects(pure)]
+    fn is_tight(d: &commonmark_blocks::Document, k: usize) -> bool
+        requires k < d.blocks.len(),
+    {
+        let i: usize = d.blocks[k].up;
+        if i >= d.blocks.len() || code(d, i) != 73 {
+            return false;
+        }
+        let l: usize = d.blocks[i].up;
+        l < d.blocks.len() && !d.blocks[l].loose
+    }
+
+    #[summary("Ends the link or the image p")]
+    #[effects(alloc)]
+    fn leave(o: &mut Out, p: &commonmark_inlines::Piece) -> () {
+        if !is_image(&p.sort) {
+            mark(o, "</a>");
+            return;
+        }
+        if o.images > 0 {
+            o.images = o.images - 1;
+        }
+        if o.images == 0 {
+            titled(o, p);
+            raw(o, "\" />");
+        }
+    }
+
+    #[summary("The text with `
+` at the end of each line, and U+FFFD for each byte 0")]
+    #[effects(alloc)]
+    fn lines(t: &[u8]) -> Vec<u8> {
+        let mut o: Vec<u8> = Vec::with_capacity(t.len());
+        for i in 0..t.len() {
+            if t[i] == 0 {
+                o.push(239);
+                o.push(191);
+                o.push(189);
+            } else if t[i] == 13 {
+                o.push(10);
+            } else if t[i] != 10 || i == 0 || t[i - 1] != 13 {
+                o.push(t[i]);
+            }
+        }
+        o
+    }
+
+    #[effects(alloc)]
+    fn link(o: &mut Out, p: &commonmark_inlines::Piece, safe: bool) -> () {
+        if o.images > 0 {
+            return;
+        }
+        raw(o, "<a href=\"");
+        if !safe || !commonmark_safe::program(p.text.as_bytes(), 0) {
+            text(o, p.text.as_bytes());
+        }
+        titled(o, p);
+        raw(o, "\">");
+    }
+
+    #[summary("Writes w unless the place is inside of an image")]
+    #[effects(alloc)]
+    fn mark(o: &mut Out, w: &str) -> () {
+        if o.images == 0 {
+            raw(o, w);
+        }
+    }
+
+    #[effects(alloc)]
+    fn part(o: &mut Out, t: &[u8], a: usize, b: usize) -> ()
+        requires a <= b, b <= t.len(),
+    {
+        text(o, &t[a..b]);
+    }
+
+    #[summary("Writes a block of code; the first line of fenced code names the language")]
+    #[effects(alloc)]
+    fn program(o: &mut Out, t: &[u8], fenced: bool) -> () {
+        raw(o, "<pre><code");
+        let mut e: usize = 0;
+        if fenced {
+            while e < t.len() && t[e] != 10
+                invariant e <= t.len(),
+                decreases t.len() - e,
+            {
+                e = e + 1;
+            }
+            let v: Vec<u8> = commonmark_links::plain(t, commonmark_tags::spaces(t, 0, e), e);
+            let mut n: usize = 0;
+            while n < v.len() && !commonmark_tags::is_space(v[n])
+                invariant n <= v.len(),
+                decreases v.len() - n,
+            {
+                n = n + 1;
+            }
+            if n > 0 {
+                raw(o, " class=\"language-");
+                part(o, v.as_slice(), 0, n);
+                raw(o, "\"");
+            }
+            e = if e < t.len() {
+                e + 1
+            } else {
+                e
+            };
+        }
+        raw(o, ">");
+        part(o, t, e, t.len());
+        raw(o, "</code></pre>\n");
+    }
+
+    #[summary("Writes w as it is")]
+    #[effects(alloc)]
+    fn raw(o: &mut Out, w: &str) -> () {
+        o.o.extend_from_slice(w.as_bytes());
+    }
+
+    #[effects(alloc)]
+    fn run(o: &mut Out, p: &commonmark_inlines::Piece) -> () {
+        for i in 0..p.shut.len() {
+            if p.shut[i] == 1 {
+                mark(o, "</em>");
+            } else {
+                mark(o, "</strong>");
+            }
+        }
+        for i in 0..p.left {
+            o.o.push(p.mark);
+        }
+        let mut k: usize = p.open.len();
+        while k > 0
+            invariant k <= p.open.len(),
+            decreases k,
+        {
+            k = k - 1;
+            if p.open[k] == 1 {
+                mark(o, "<em>");
+            } else {
+                mark(o, "<strong>");
+            }
+        }
+    }
+
+    #[summary("The HTML of a text that is not trusted. What is written is read again, and an empty text given instead of a page that is not clean; no text is known that makes one")]
+    #[effects(alloc)]
+    #[uses(commonmark_safe::is_clean)]
+    fn safe_html(t: &str) -> (r: String)
+        ensures commonmark_safe::is_clean(r.as_bytes()),
+    {
+        let w: String = write(t, &Trust::Safe);
+        if commonmark_safe::clean(w.as_bytes()) {
+            return w;
+        }
+        String::new()
+    }
+
+    #[summary("Writes t as text")]
+    #[effects(alloc)]
+    fn text(o: &mut Out, t: &[u8]) -> () {
+        let p: html_escape::Place = html_escape::Place::Double;
+        for i in 0..t.len() {
+            html_escape::push(&mut o.o, &p, t[i]);
+        }
+    }
+
+    #[effects(alloc)]
+    fn titled(o: &mut Out, p: &commonmark_inlines::Piece) -> () {
+        if p.title.len() > 0 {
+            raw(o, "\" title=\"");
+            text(o, p.title.as_bytes());
+        }
+    }
+
+    #[effects(alloc)]
+    fn write(t: &str, trust: &Trust) -> String {
+        let s: Vec<u8> = lines(t.as_bytes());
+        let d: commonmark_blocks::Document = commonmark_blocks::parse(s.as_slice());
+        let mut w: Out = Out { o: Vec::with_capacity(s.len()), images: 0 };
+        blocks(&mut w, &d, is_safe(trust));
+        std::utf8::from_utf8_lossy(w.o.as_slice())
+    }
+}

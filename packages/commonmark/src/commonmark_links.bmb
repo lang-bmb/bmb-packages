@@ -1,0 +1,444 @@
+#[summary("The parts of links in CommonMark: labels, destinations, titles, definitions, and the references and `\\` in them")]
+mod commonmark_links {
+    #[summary("`[name]: to 'title'`: the name as names are compared")]
+    struct Definition { name: String, link: Link, end: usize }
+
+    struct Letter { code: u32, end: usize }
+
+    #[summary("Where a link leads, as it goes into HTML but for the signs that HTML has, and its title")]
+    struct Link { to: String, title: String }
+
+    #[summary("A part of the text that was asked for: what it holds is t[from..to], behind it is end. When it is not there, end is where it was asked for and from is above to")]
+    struct Part { from: usize, to: usize, end: usize }
+
+    struct Target { link: Link, end: usize }
+
+    #[summary("The address v with each byte that none can have as `%XX`")]
+    #[effects(alloc)]
+    fn address(v: &[u8]) -> String {
+        let mut o: Vec<u8> = Vec::with_capacity(v.len());
+        for k in 0..v.len() {
+            let c: u8 = v[k];
+            let keep: bool = if c == 37 {
+                v.len() - k > 2 && is_hex(v[k + 1]) && is_hex(v[k + 2])
+            } else {
+                c == 33 || c >= 35 && c <= 59 || c == 61 || c >= 63 && c <= 90 || c == 95 || c >= 97 && c <= 122 || c == 126
+            };
+            if keep {
+                o.push(c);
+            } else {
+                o.push(37);
+                o.push(html_escape::hex(c / 16));
+                o.push(html_escape::hex(c % 16));
+            }
+        }
+        std::utf8::from_utf8_lossy(o.as_slice())
+    }
+
+    #[summary("The definition of a link that begins at i")]
+    #[effects(alloc)]
+    #[uses(is_definition, is_part)]
+    fn definition(t: &[u8], i: usize, b: usize) -> (r: Option<Definition>)
+        requires i <= b, b <= t.len(),
+        ensures is_definition(&r, i, b),
+    {
+        let l: Part = label(t, i, b);
+        if l.from > l.to || l.end == b || t[l.end] != 58 {
+            return None;
+        }
+        let d: Part = destination(t, gap(t, l.end + 1, b), b);
+        if d.from > d.to {
+            return None;
+        }
+        let g: usize = gap(t, d.end, b);
+        let mut s: Part = if g > d.end {
+            title(t, g, b)
+        } else {
+            nothing(g)
+        };
+        let mut e: usize = if s.from <= s.to {
+            line_end(t, s.end, b)
+        } else {
+            0
+        };
+        if e == 0 {
+            s = nothing(g);
+            e = line_end(t, d.end, b);
+        }
+        let name: String = folded(t, l.from, l.to);
+        if e == 0 || name.len() == 0 {
+            return None;
+        }
+        Some(Definition { name: name, link: link(t, &d, &s), end: e })
+    }
+
+    #[summary("Where a link leads, from i on: between `<` and `>`, or up to a space or a `)` that no `(` in it opens")]
+    #[effects(pure)]
+    #[uses(is_part)]
+    fn destination(t: &[u8], i: usize, b: usize) -> (r: Part)
+        requires i <= b, b <= t.len(),
+        ensures is_part(&r, i, b),
+    {
+        let mut k: usize = i;
+        if i < b && t[i] == 60 {
+            k = i + 1;
+            while k < b && t[k] != 62
+                invariant i < k, k <= b, b <= t.len(),
+                decreases b - k,
+            {
+                if t[k] == 60 || t[k] == 10 {
+                    return nothing(i);
+                }
+                k = if t[k] == 92 && b - k > 1 && t[k + 1] != 10 {
+                    k + 2
+                } else {
+                    k + 1
+                };
+            }
+            if k == b {
+                return nothing(i);
+            }
+            return Part { from: i + 1, to: k, end: k + 1 };
+        }
+        let mut open: usize = 0;
+        while k < b && t[k] > 32 && t[k] != 127
+            invariant i <= k, k <= b, b <= t.len(), open <= k - i,
+            decreases b - k,
+        {
+            if t[k] == 92 && b - k > 1 && is_sign(t[k + 1]) {
+                k = k + 1;
+            } else if t[k] == 40 {
+                open = open + 1;
+                if open > 32 {
+                    return nothing(i);
+                }
+            } else if t[k] == 41 {
+                if open == 0 {
+                    return Part { from: i, to: k, end: k };
+                }
+                open = open - 1;
+            }
+            k = k + 1;
+        }
+        if open > 0 || k == i {
+            return nothing(i);
+        }
+        Part { from: i, to: k, end: k }
+    }
+
+    #[summary("The reference that begins at i, as `&amp;` or `&#38;`; end is i when none does")]
+    #[effects(pure)]
+    fn entity(t: &[u8], i: usize, b: usize) -> (r: html_escape::Found)
+        requires i < b, b <= t.len(),
+        ensures i <= r.end, r.end <= b,
+    {
+        let none: html_escape::Found = html_escape::Found { end: i, one: 0, two: 0 };
+        if t[i] != 38 || b - i < 3 {
+            return none;
+        }
+        if t[i + 1] != 35 {
+            let f: html_escape::Found = html_escape::named(&t[i..b], 0, &html_escape::Manner::Exact);
+            return html_escape::Found { end: i + f.end, one: f.one, two: f.two };
+        }
+        let hex: bool = t[i + 2] == 120 || t[i + 2] == 88;
+        let a: usize = if hex {
+            i + 3
+        } else {
+            i + 2
+        };
+        let most: usize = if hex {
+            6
+        } else {
+            7
+        };
+        let base: u32 = if hex {
+            16
+        } else {
+            10
+        };
+        let mut v: u32 = 0;
+        let mut k: usize = a;
+        while k < b && k - a < most && html_escape::any_value(t[k]) < base
+            invariant i < a, a <= k, k <= b, b <= t.len(), base <= 16,
+            decreases b - k,
+        {
+            v = v % 16777216 * base + html_escape::any_value(t[k]);
+            k = k + 1;
+        }
+        if k == a || k == b || t[k] != 59 {
+            return none;
+        }
+        let bad: bool = v == 0 || v > 1114111 || v >= 55296 && v <= 57343;
+        html_escape::Found { end: k + 1, one: if bad { 65533 } else { v }, two: 0 }
+    }
+
+    #[summary("The label t[a..b] as labels are compared: each run of spaces one space, none at its ends, and letters without their case; empty when it is nothing but spaces")]
+    #[effects(alloc)]
+    fn folded(t: &[u8], a: usize, b: usize) -> String
+        requires a <= b, b <= t.len(),
+    {
+        let mut o: Vec<u8> = Vec::with_capacity(b - a);
+        let mut gap: bool = false;
+        let mut k: usize = a;
+        while k < b
+            invariant a <= k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            let c: u8 = t[k];
+            if c == 32 || c >= 9 && c <= 13 {
+                gap = true;
+                k = k + 1;
+            } else {
+                if gap && o.len() > 0 {
+                    o.push(32);
+                }
+                gap = false;
+                if c < 128 {
+                    o.push(commonmark_tags::small(c));
+                    k = k + 1;
+                } else {
+                    let l: Letter = letter(t, k, b);
+                    match commonmark_fold::find(l.code) {
+                        None => { html_escape::push_char(&mut o, l.code); },
+                        Some(i) => { html_escape::push_char(&mut o, commonmark_fold::value_1(i)); if commonmark_fold::value_2(i) > 0 { html_escape::push_char(&mut o, commonmark_fold::value_2(i)); } if commonmark_fold::value_3(i) > 0 { html_escape::push_char(&mut o, commonmark_fold::value_3(i)); } },
+                    }
+                    k = l.end;
+                }
+            }
+        }
+        std::utf8::from_utf8_lossy(o.as_slice())
+    }
+
+    #[summary("Where the spaces, tabs and at most one end of a line that begin at i end")]
+    #[effects(pure)]
+    fn gap(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        let k: usize = commonmark_lines::blanks(t, i, b);
+        if k < b && t[k] == 10 {
+            commonmark_lines::blanks(t, k + 1, b)
+        } else {
+            k
+        }
+    }
+
+    spec fn is_definition(r: &Option<Definition>, i: usize, b: usize) -> bool {
+        match r {
+            None => true,
+            Some(x) => i < x.end && x.end <= b,
+        }
+    }
+
+    #[effects(pure)]
+    fn is_hex(c: u8) -> bool {
+        c >= 48 && c <= 57 || c >= 65 && c <= 70 || c >= 97 && c <= 102
+    }
+
+    spec fn is_part(r: &Part, i: usize, b: usize) -> bool {
+        i <= r.end && r.end <= b && (r.from <= r.to ==> r.to <= r.end)
+    }
+
+    #[summary("Whether a `\\` before c takes its meaning from it")]
+    #[effects(pure)]
+    fn is_sign(c: u8) -> bool {
+        c >= 33 && c <= 47 || c >= 58 && c <= 64 || c >= 91 && c <= 96 || c >= 123 && c <= 126
+    }
+
+    spec fn is_target(r: &Option<Target>, i: usize, b: usize) -> bool {
+        match r {
+            None => true,
+            Some(x) => i < x.end && x.end <= b,
+        }
+    }
+
+    #[summary("A label `[..]` at i, of at most 999 characters and with no bracket inside but behind a `\\`")]
+    #[effects(pure)]
+    #[uses(is_part)]
+    fn label(t: &[u8], i: usize, b: usize) -> (r: Part)
+        requires i <= b, b <= t.len(),
+        ensures is_part(&r, i, b), r.from <= r.to ==> r.end > i,
+    {
+        if i == b || t[i] != 91 {
+            return nothing(i);
+        }
+        let mut k: usize = i + 1;
+        let mut n: usize = 0;
+        while k < b && t[k] != 93
+            invariant i < k, k <= b, b <= t.len(), n <= 1000,
+            decreases b - k,
+        {
+            if t[k] == 91 || n > 999 {
+                return nothing(i);
+            }
+            if t[k] < 128 || t[k] > 191 {
+                n = n + 1;
+            }
+            if t[k] == 92 && b - k > 1 && (t[k + 1] == 91 || t[k + 1] == 92 || t[k + 1] == 93) {
+                k = k + 1;
+                n = if n < 1000 {
+                    n + 1
+                } else {
+                    n
+                };
+            }
+            k = k + 1;
+        }
+        if k == b || n > 999 {
+            return nothing(i);
+        }
+        Part { from: i + 1, to: k, end: k + 1 }
+    }
+
+    #[summary("The character at i; U+FFFD and one byte when the bytes there are none")]
+    #[effects(pure)]
+    fn letter(t: &[u8], i: usize, b: usize) -> (r: Letter)
+        requires i < b, b <= t.len(),
+        ensures i < r.end, r.end <= b, r.code < 2097152,
+    {
+        let c: u32 = t[i] as u32;
+        if c < 128 {
+            return Letter { code: c, end: i + 1 };
+        }
+        if c >= 194 && c < 224 && b - i > 1 {
+            return Letter { code: (c - 192) * 64 + t[i + 1] as u32 % 64, end: i + 2 };
+        }
+        if c >= 224 && c < 240 && b - i > 2 {
+            return Letter { code: (c - 224) * 4096 + t[i + 1] as u32 % 64 * 64 + t[i + 2] as u32 % 64, end: i + 3 };
+        }
+        if c >= 240 && c < 245 && b - i > 3 {
+            return Letter { code: (c - 240) * 262144 + t[i + 1] as u32 % 64 * 4096 + t[i + 2] as u32 % 64 * 64 + t[i + 3] as u32 % 64, end: i + 4 };
+        }
+        Letter { code: 65533, end: i + 1 }
+    }
+
+    #[summary("Where the line ends, behind its `\\n`, when only spaces are left of it at i; i - 1 is never given, 0 says that more is left")]
+    #[effects(pure)]
+    fn line_end(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures r == 0 || i <= r && r <= b,
+    {
+        let k: usize = commonmark_lines::blanks(t, i, b);
+        if k == b {
+            k
+        } else if t[k] == 10 {
+            k + 1
+        } else {
+            0
+        }
+    }
+
+    #[effects(alloc)]
+    fn link(t: &[u8], to: &Part, title: &Part) -> Link
+        requires to.from <= to.to, to.to <= t.len(), title.from <= title.to ==> title.to <= t.len(),
+    {
+        let v: Vec<u8> = plain(t, to.from, to.to);
+        let w: Vec<u8> = if title.from <= title.to {
+            plain(t, title.from, title.to)
+        } else {
+            Vec::new()
+        };
+        Link { to: address(v.as_slice()), title: std::utf8::from_utf8_lossy(w.as_slice()) }
+    }
+
+    #[effects(pure)]
+    fn nothing(i: usize) -> (r: Part)
+        ensures r.end == i, r.from > r.to,
+    {
+        Part { from: 1, to: 0, end: i }
+    }
+
+    #[summary("t[a..b] with its references read and each `\\` before a sign taken away")]
+    #[effects(alloc)]
+    fn plain(t: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires a <= b, b <= t.len(),
+    {
+        let mut o: Vec<u8> = Vec::with_capacity(b - a);
+        let mut k: usize = a;
+        while k < b
+            invariant a <= k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            if t[k] == 92 && b - k > 1 && is_sign(t[k + 1]) {
+                o.push(t[k + 1]);
+                k = k + 2;
+            } else {
+                let f: html_escape::Found = entity(t, k, b);
+                if f.end > k {
+                    html_escape::push_char(&mut o, f.one);
+                    if f.two > 0 {
+                        html_escape::push_char(&mut o, f.two);
+                    }
+                    k = f.end;
+                } else {
+                    o.push(t[k]);
+                    k = k + 1;
+                }
+            }
+        }
+        o
+    }
+
+    #[summary("The destination and the title of `(to 'title')` at i")]
+    #[effects(alloc)]
+    #[uses(is_part)]
+    fn target(t: &[u8], i: usize, b: usize) -> (r: Option<Target>)
+        requires i <= b, b <= t.len(),
+        ensures is_target(&r, i, b),
+    {
+        if i == b || t[i] != 40 {
+            return None;
+        }
+        let a: usize = gap(t, i + 1, b);
+        let d: Part = destination(t, a, b);
+        if d.from > d.to {
+            return if a < b && t[a] == 41 { Some(Target { link: Link { to: String::new(), title: String::new() }, end: a + 1 }) } else { None };
+        }
+        let g: usize = gap(t, d.end, b);
+        let s: Part = if g > d.end {
+            title(t, g, b)
+        } else {
+            nothing(g)
+        };
+        let e: usize = gap(t, s.end, b);
+        if e == b || t[e] != 41 {
+            return None;
+        }
+        Some(Target { link: link(t, &d, &s), end: e + 1 })
+    }
+
+    #[summary("A title at i: between two `\"`, two `'`, or `(` and `)`")]
+    #[effects(pure)]
+    #[uses(is_part)]
+    fn title(t: &[u8], i: usize, b: usize) -> (r: Part)
+        requires i <= b, b <= t.len(),
+        ensures is_part(&r, i, b), r.from <= r.to ==> r.end > i,
+    {
+        if i == b || t[i] != 34 && t[i] != 39 && t[i] != 40 {
+            return nothing(i);
+        }
+        let q: u8 = if t[i] == 40 {
+            41
+        } else {
+            t[i]
+        };
+        let mut k: usize = i + 1;
+        while k < b && t[k] != q
+            invariant i < k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            if t[k] == 40 && q == 41 {
+                return nothing(i);
+            }
+            k = if t[k] == 92 && b - k > 1 {
+                k + 2
+            } else {
+                k + 1
+            };
+        }
+        if k == b {
+            return nothing(i);
+        }
+        Part { from: i + 1, to: k, end: k + 1 }
+    }
+}
