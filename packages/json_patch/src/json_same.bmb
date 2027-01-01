@@ -1,0 +1,199 @@
+#[summary("Whether two JSON values are equal as RFC 6902 §4.6 has it: numbers by their value, texts by their characters, objects without regard to the order of their members")]
+mod json_same {
+    #[summary("A number: its digits without a 0 at either end, and the power of ten of the last; zero has none")]
+    struct Number { minus: bool, digits: Vec<u8>, power: i64 }
+
+    struct Pair { a: usize, b: usize }
+
+    #[summary("The number that JSON writes in t[a..b], none when its exponent has more than 17 digits")]
+    #[effects(alloc)]
+    fn number(t: &[u8], a: usize, b: usize) -> Option<Number>
+        requires a <= b, b <= t.len(), t.len() <= 1152921504606846975,
+    {
+        let mut n: Number = Number { minus: a < b && t[a] == b'-', digits: Vec::new(), power: 0 };
+        let mut i: usize = a;
+        let mut behind: bool = false;
+        let mut less: i64 = 0;
+        let mut zeros: i64 = 0;
+        while i < b && t[i] != b'e' && t[i] != b'E'
+            invariant i <= b, b <= t.len(), t.len() <= 1152921504606846975, 0 <= less, less <= i, 0 <= zeros, zeros <= i,
+            decreases b - i,
+        {
+            let c: u8 = t[i];
+            if c == b'.' {
+                behind = true;
+            }
+            if c >= b'0' && c <= b'9' {
+                if behind {
+                    less = less + 1;
+                }
+                if c == b'0' {
+                    zeros = if n.digits.len() > 0 { zeros + 1 } else { 0 };
+                } else {
+                    let mut k: i64 = zeros;
+                    while k > 0
+                        decreases k,
+                    {
+                        n.digits.push(b'0');
+                        k = k - 1;
+                    }
+                    zeros = 0;
+                    n.digits.push(c);
+                }
+            }
+            i = i + 1;
+        }
+        let mut e: i64 = 0;
+        let mut down: bool = false;
+        while i < b
+            invariant i <= b, b <= t.len(), 0 <= e, e <= 100000000000000000,
+            decreases b - i,
+        {
+            let c: u8 = t[i];
+            if c == b'-' {
+                down = true;
+            }
+            if c >= b'0' && c <= b'9' {
+                e = e * 10 + (c - b'0') as i64;
+                if e > 99999999999999999 {
+                    return None;
+                }
+            }
+            i = i + 1;
+        }
+        if n.digits.len() == 0 {
+            return Some(Number { minus: false, digits: Vec::new(), power: 0 });
+        }
+        n.power = (if down { 0 - e } else { e }) - less + zeros;
+        Some(n)
+    }
+
+    #[effects(alloc)]
+    fn same_number(t: &[u8], a: usize, b: usize, u: &[u8], c: usize, d: usize) -> bool
+        requires a <= b, b <= t.len(), t.len() <= 1152921504606846975, c <= d, d <= u.len(), u.len() <= 1152921504606846975,
+    {
+        if std::bytes::eq(&t[a..b], &u[c..d]) {
+            return true;
+        }
+        match number(t, a, b) {
+            None => false,
+            Some(x) => match number(u, c, d) {
+                None => false,
+                Some(y) => x.minus == y.minus && x.power == y.power && std::bytes::eq(x.digits.as_slice(), y.digits.as_slice()),
+            },
+        }
+    }
+
+    #[summary("The members of object x by name, of several of one name the last")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn members(d: &std::json::Doc, t: &[u8], x: usize) -> Option<indexmap::IndexMap<String, usize>>
+        requires x < d.nodes.len(), std::json::of_text(d, t),
+    {
+        let mut m: indexmap::IndexMap<String, usize> = indexmap::IndexMap::<String, usize>::new();
+        let e: usize = d.next(x);
+        let mut c: usize = x + 1;
+        while c < e && e - c > 1
+            invariant x < c, c <= d.nodes.len(), e <= d.nodes.len(),
+            decreases e - c,
+        {
+            match d.string_value(t, c) {
+                None => { return None; },
+                Some(k) => { let was: Option<usize> = m.insert(k, c + 1); },
+            }
+            c = d.next(c + 1);
+        }
+        Some(m)
+    }
+
+    #[summary("Whether the texts of two string nodes are the same")]
+    #[effects(alloc)]
+    fn same_text(d: &std::json::Doc, t: &[u8], x: usize, f: &std::json::Doc, u: &[u8], y: usize) -> bool
+        requires x < d.nodes.len(), std::json::of_text(d, t), y < f.nodes.len(), std::json::of_text(f, u),
+    {
+        match d.string_value(t, x) {
+            None => false,
+            Some(a) => match f.string_value(u, y) { None => false, Some(b) => std::bytes::eq(a.as_bytes(), b.as_bytes()), },
+        }
+    }
+
+    #[summary("Puts the pairs of what x and y hold on `wait`; false when they cannot be the same")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::span_end, std::json::span_start)]
+    fn open(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], p: Pair, wait: &mut Vec<Pair>) -> bool
+        requires p.a < d.nodes.len(), std::json::of_text(d, t), p.b < f.nodes.len(), std::json::of_text(f, u),
+    {
+        let k: u8 = d.kind(p.a);
+        if k != f.kind(p.b) {
+            return false;
+        }
+        if k < 3 {
+            return true;
+        }
+        if k == 3 {
+            return same_number(t, d.start(p.a), d.end(p.a), u, f.start(p.b), f.end(p.b));
+        }
+        if k == 4 {
+            return same_text(d, t, p.a, f, u, p.b);
+        }
+        if k == 6 {
+            match members(d, t, p.a) {
+                None => { return false; },
+                Some(m) => match members(f, u, p.b) { None => { return false; }, Some(n) => { return pairs(&m, &n, wait); }, },
+            }
+        }
+        let e: usize = d.next(p.a);
+        let g: usize = f.next(p.b);
+        let mut c: usize = p.a + 1;
+        let mut h: usize = p.b + 1;
+        while c < e && h < g
+            invariant c <= d.nodes.len(), e <= d.nodes.len(), g <= f.nodes.len(),
+            decreases e - c,
+        {
+            wait.push(Pair { a: c, b: h });
+            c = d.next(c);
+            h = f.next(h);
+        }
+        c >= e && h >= g
+    }
+
+    #[summary("Puts the values of the same name in m and n on `wait`; false when a name is in one alone")]
+    #[effects(alloc)]
+    fn pairs(m: &indexmap::IndexMap<String, usize>, n: &indexmap::IndexMap<String, usize>, wait: &mut Vec<Pair>) -> bool {
+        if m.len() != n.len() {
+            return false;
+        }
+        let mut i: usize = 0;
+        while i < m.keys.len()
+            decreases m.keys.len() - i,
+        {
+            let k: String = m.keys[i].clone();
+            match m.get(&k) {
+                None => { return false; },
+                Some(x) => match n.get(&k) { None => { return false; }, Some(y) => { wait.push(Pair { a: x, b: y }); }, },
+            }
+            i = i + 1;
+        }
+        true
+    }
+
+    #[summary("Whether value x of the text t and value y of the text u are the same")]
+    #[effects(alloc)]
+    fn same(d: &std::json::Doc, t: &[u8], x: usize, f: &std::json::Doc, u: &[u8], y: usize) -> bool
+        requires x < d.nodes.len(), std::json::of_text(d, t), y < f.nodes.len(), std::json::of_text(f, u),
+    {
+        let mut wait: Vec<Pair> = Vec::new();
+        wait.push(Pair { a: x, b: y });
+        let mut left: usize = d.nodes.len();
+        while left > 0
+            decreases left,
+        {
+            match wait.pop() {
+                None => { return true; },
+                Some(p) => { if p.a >= d.nodes.len() || p.b >= f.nodes.len() || !open(d, t, f, u, p, &mut wait) { return false; } },
+            }
+            left = left - 1;
+        }
+        wait.len() == 0
+    }
+}

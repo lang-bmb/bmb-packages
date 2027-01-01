@@ -1,0 +1,570 @@
+#[summary("JSON Patch (RFC 6902): changes a JSON document by a list of operations, each where its pointer says, and leaves every byte outside of these places as it was")]
+mod json_patch {
+    #[summary("Why an operation cannot be done. `Patch`: the patch is not an array of operations as RFC 6902 has them; `Path`: a pointer names no value, or no place for one; `From`: the same of `from`; `Inside`: a value would move into itself; `Test`: the value is another one; `Document`: the document is not JSON, or too long")]
+    enum Why { Patch, Path, From, Inside, Test, Document }
+
+    #[summary("An operation: `kind` is 0 `add`, 1 `remove`, 2 `replace`, 3 `move`, 4 `copy` or 5 `test`; `value` is the node of its value in the patch")]
+    struct Op { kind: u8, path: String, from: String, value: usize }
+
+    #[summary("The operation of this number, from 0, was not done for this reason, and so none was")]
+    struct Stop { at: usize, why: Why }
+
+    #[summary("Where the last token of pointer p begins: its `/`")]
+    spec fn last_slash(p: &[u8], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else if p[n - 1] == 47 {
+            n - 1
+        } else {
+            last_slash(p, n - 1)
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(last_slash)]
+    fn slash(p: &[u8]) -> (r: usize)
+        ensures r == last_slash(p, p.len()), p.len() == 0 || r < p.len(), r < p.len() ==> p[r] == 47 || r == 0,
+    {
+        let mut n: usize = p.len();
+        while n > 0 && p[n - 1] != b'/'
+            invariant n <= p.len(), last_slash(p, p.len()) == last_slash(p, n),
+            decreases n,
+        {
+            n = n - 1;
+        }
+        if n == 0 {
+            0
+        } else {
+            n - 1
+        }
+    }
+
+    #[summary("The value that pointer p names, `d.nodes.len()` when there is none")]
+    spec fn named(d: &std::json::Doc, t: &[u8], p: &[u8]) -> usize {
+        json_pointer::found(d, t, 0, p, 0, p.len())
+    }
+
+    #[summary("What holds the value that pointer p names or would name")]
+    spec fn holder(d: &std::json::Doc, t: &[u8], p: &[u8]) -> usize {
+        json_pointer::found(d, t, 0, p, 0, last_slash(p, p.len()))
+    }
+
+    #[summary("What the last token of p names in its holder, 0 when there is nothing")]
+    spec fn held(d: &std::json::Doc, t: &[u8], p: &[u8]) -> usize {
+        json_pointer::child(d, t, holder(d, t, p), p, last_slash(p, p.len()) + 1, p.len())
+    }
+
+    #[summary("The last token of p is `-`")]
+    spec fn is_end(p: &[u8]) -> bool {
+        last_slash(p, p.len()) + 2 == p.len() && p[p.len() - 1] == 45
+    }
+
+    #[summary("Array x has n elements")]
+    spec fn counts(d: &std::json::Doc, x: usize, n: usize) -> bool {
+        std::json::nth_of(d, x, n) == 0 && (n > 0 ==> std::json::nth_of(d, x, n - 1) != 0)
+    }
+
+    #[summary("e is what `add` at p does (RFC 6902 §4.1): the whole document, or a member of that name, gets the value instead; an object without it gets the member; in an array the value comes before the element of that number, or behind the last")]
+    spec fn adds(e: &json_edit::Edit, d: &std::json::Doc, t: &[u8], p: &[u8]) -> bool {
+        if p.len() == 0 {
+            json_edit::swaps(e, d, 0)
+        } else if d.nodes[holder(d, t, p)].kind == 6 {
+            if held(d, t, p) != 0 {
+                json_edit::swaps(e, d, held(d, t, p))
+            } else {
+                named_end(e, d, t, holder(d, t, p), p)
+            }
+        } else if d.nodes[holder(d, t, p)].kind == 5 && !is_end(p) && held(d, t, p) != 0 {
+            json_edit::leads(e, d, held(d, t, p))
+        } else {
+            d.nodes[holder(d, t, p)].kind == 5 && (is_end(p) || json_pointer::index_ok(p, last_slash(p, p.len()) + 1, p.len()) && counts(d, holder(d, t, p), json_pointer::number(p, last_slash(p, p.len()) + 1, p.len()))) && plain_end(e, d, t, holder(d, t, p))
+        }
+    }
+
+    #[summary("e puts a value last in array x")]
+    spec fn plain_end(e: &json_edit::Edit, d: &std::json::Doc, t: &[u8], x: usize) -> bool {
+        e.name.len() == 0 && json_edit::ends(e, d, t, x)
+    }
+
+    #[summary("e puts a value last in object x, its name the last token of p")]
+    spec fn named_end(e: &json_edit::Edit, d: &std::json::Doc, t: &[u8], x: usize, p: &[u8]) -> bool {
+        json_edit::ends(e, d, t, x) && (match e.key { None => false, Some(k) => json_pointer::is_token(k.as_bytes(), p, last_slash(p, p.len()) + 1, p.len()), })
+    }
+
+    spec fn added(r: &Result<json_edit::Edit, Why>, d: &std::json::Doc, t: &[u8], p: &[u8]) -> bool {
+        match r {
+            Ok(e) => json_edit::sound(e, t.len()) && adds(e, d, t, p),
+            Err(w) => true,
+        }
+    }
+
+    #[summary("The edit that `add` at p makes")]
+    #[effects(alloc)]
+    #[uses(added, adds, counts, held, holder, is_end, json_edit::same, json_pointer::child, json_pointer::index_read, json_pointer::is_pointer, json_pointer::is_token, json_pointer::names_one, json_pointer::token_read, named_end, plain_end, std::json::node_pos, std::json::of_text, std::json::some_node, std::json::stop)]
+    fn add(d: &std::json::Doc, t: &[u8], p: &[u8]) -> (r: Result<json_edit::Edit, Why>)
+        requires std::json::of_text(d, t), d.nodes.len() > 0,
+        ensures added(&r, d, t, p),
+    {
+        if p.len() == 0 {
+            return Ok(json_edit::swap(d, 0));
+        }
+        if !json_pointer::check(p) {
+            return Err(Why::Path);
+        }
+        let s: usize = slash(p);
+        let n: usize = p.len();
+        match json_pointer::find(d, t, p, s) {
+            None => Err(Why::Path),
+            Some(x) => {
+                let k: u8 = d.kind(x);
+                if k != 5 && k != 6 {
+                    return Err(Why::Path);
+                }
+                if k == 5 && n - s == 2 && p[n - 1] == b'-' {
+                    return Ok(json_edit::end(d, t, x, None));
+                }
+                let y: usize = json_pointer::step(d, t, x, p, s + 1, n);
+                if y != 0 {
+                    return Ok(if k == 6 { json_edit::swap(d, y) } else { json_edit::lead(d, y) });
+                }
+                if k == 6 {
+                    return name_end(d, t, x, p, s);
+                }
+                match json_pointer::index(p, s + 1, n) {
+                    None => Err(Why::Path),
+                    Some(i) => {
+                        if i > 0 {
+                            match d.element(x, i - 1) {
+                                None => { return Err(Why::Path); },
+                                Some(z) => { if z == 0 { return Err(Why::Path); } },
+                            }
+                        }
+                        Ok(json_edit::end(d, t, x, None))
+                    },
+                }
+            },
+        }
+    }
+
+    spec fn name_ended(r: &Result<json_edit::Edit, Why>, d: &std::json::Doc, t: &[u8], x: usize, p: &[u8]) -> bool {
+        match r {
+            Ok(e) => json_edit::sound(e, t.len()) && named_end(e, d, t, x, p),
+            Err(w) => true,
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(json_edit::same, json_pointer::is_token, json_pointer::token_read, name_ended, named_end)]
+    fn name_end(d: &std::json::Doc, t: &[u8], x: usize, p: &[u8], s: usize) -> (r: Result<json_edit::Edit, Why>)
+        requires x < d.nodes.len(), std::json::of_text(d, t), s < p.len(), s == last_slash(p, p.len()),
+        ensures name_ended(&r, d, t, x, p),
+    {
+        match json_pointer::token(p, s + 1, p.len()) {
+            None => Err(Why::Path),
+            Some(k) => match String::from_utf8(k) {
+                Ok(z) => Ok(json_edit::end(d, t, x, Some(z))),
+                Err(w) => Err(Why::Path),
+            },
+        }
+    }
+
+    spec fn replaced(r: &Result<json_edit::Edit, Why>, d: &std::json::Doc, t: &[u8], p: &[u8]) -> bool {
+        match r {
+            Ok(e) => json_edit::sound(e, t.len()) && named(d, t, p) < d.nodes.len() && json_edit::swaps(e, d, named(d, t, p)),
+            Err(w) => !json_pointer::is_pointer(p) || named(d, t, p) == d.nodes.len(),
+        }
+    }
+
+    #[summary("The edit that `replace` at p makes (RFC 6902 §4.3): the value that p names gets another in its place")]
+    #[effects(alloc)]
+    #[uses(json_pointer::names_one, named, replaced, std::json::of_text)]
+    fn replace(d: &std::json::Doc, t: &[u8], p: &[u8]) -> (r: Result<json_edit::Edit, Why>)
+        requires std::json::of_text(d, t),
+        ensures replaced(&r, d, t, p),
+    {
+        if !json_pointer::check(p) {
+            return Err(Why::Path);
+        }
+        match json_pointer::find(d, t, p, p.len()) {
+            None => Err(Why::Path),
+            Some(x) => Ok(json_edit::swap(d, x)),
+        }
+    }
+
+    spec fn removed(r: &Result<json_edit::Edit, Why>, d: &std::json::Doc, t: &[u8], p: &[u8]) -> bool {
+        match r {
+            Ok(e) => json_edit::sound(e, t.len()) && holder(d, t, p) < held(d, t, p) && held(d, t, p) < d.nodes.len() && json_edit::cuts(e, d, t, holder(d, t, p), held(d, t, p)),
+            Err(w) => true,
+        }
+    }
+
+    #[summary("The edit that `remove` at p makes (RFC 6902 §4.2): the value that p names goes, with its name and a comma")]
+    #[effects(alloc)]
+    #[uses(held, holder, json_edit::cut_out, json_pointer::names_one, removed, std::json::node_pos)]
+    fn remove(d: &std::json::Doc, t: &[u8], p: &[u8]) -> (r: Result<json_edit::Edit, Why>)
+        requires std::json::of_text(d, t),
+        ensures removed(&r, d, t, p),
+    {
+        if p.len() == 0 || !json_pointer::check(p) {
+            return Err(Why::Path);
+        }
+        let s: usize = slash(p);
+        if p[s] != b'/' {
+            return Err(Why::Path);
+        }
+        match json_pointer::find(d, t, p, s) {
+            None => Err(Why::Path),
+            Some(x) => {
+                let y: usize = json_pointer::step(d, t, x, p, s + 1, p.len());
+                if y <= x || d.kind(x) == 6 && y - x < 2 {
+                    return Err(Why::Path);
+                }
+                match json_edit::cut(d, t, x, y) { None => Err(Why::Path), Some(e) => Ok(e), }
+            },
+        }
+    }
+
+    spec fn done(r: &Result<Vec<u8>, Why>, t: &[u8], e: &Result<json_edit::Edit, Why>, v: &[u8]) -> bool {
+        match r {
+            Ok(o) => (match e { Ok(x) => json_edit::made(o.as_slice(), t, x, v), Err(w) => false, }),
+            Err(w) => true,
+        }
+    }
+
+    #[summary("The text t with edit e made and the value v put in")]
+    #[effects(alloc)]
+    #[uses(done, json_edit::sound)]
+    fn with(t: &[u8], e: &Result<json_edit::Edit, Why>, v: &[u8]) -> (r: Result<Vec<u8>, Why>)
+        requires t.len() <= 1152921504606846975, v.len() <= 1152921504606846975,
+        ensures done(&r, t, e, v),
+    {
+        match e {
+            Ok(x) => {
+                if x.from > x.to || x.to > t.len() || x.name.len() > 1152921504606846975 {
+                    return Err(Why::Path);
+                }
+                Ok(json_edit::make(t, x, v))
+            },
+            Err(w) => Err(*w),
+        }
+    }
+
+    #[summary("The text t without the value that p names. Of several members of its name all go, or one before it would stand in its place")]
+    #[effects(alloc)]
+    #[uses(json_pointer::names_one, std::json::doc_sound, std::json::node_pos, std::json::of_text, std::json::parsed, std::json::short)]
+    fn take(d: &std::json::Doc, t: &[u8], p: &[u8]) -> Result<Vec<u8>, Why>
+        requires std::json::of_text(d, t), std::json::short(t),
+    {
+        let mut r: Result<Vec<u8>, Why> = with(t, &remove(d, t, p), b"");
+        if p.len() == 0 || !json_pointer::check(p) {
+            return r;
+        }
+        let s: usize = slash(p);
+        if p[s] != b'/' {
+            return r;
+        }
+        let mut left: usize = match json_pointer::find(d, t, p, s) {
+            None => 0,
+            Some(x) => more(d, t, x, p, s + 1),
+        };
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            r = match &r {
+                Ok(u) => {
+                    if u.len() > 1000000000000000000 {
+                        return Err(Why::Document);
+                    }
+                    match std::json::parse(u.as_slice()) { None => { return Err(Why::Document); }, Some(f) => with(u.as_slice(), &remove(&f, u.as_slice(), p), b""), }
+                },
+                Err(w) => { return Err(*w); },
+            };
+        }
+        r
+    }
+
+    #[summary("How many members of x but one have the name that the token p[a..] is")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, json_pointer::token_read)]
+    fn more(d: &std::json::Doc, t: &[u8], x: usize, p: &[u8], a: usize) -> usize
+        requires x < d.nodes.len(), std::json::of_text(d, t), a <= p.len(),
+    {
+        if d.kind(x) != 6 {
+            return 0;
+        }
+        match json_pointer::token(p, a, p.len()) {
+            None => 0,
+            Some(k) => {
+                let e: usize = d.next(x);
+                let mut c: usize = x + 1;
+                let mut n: usize = 0;
+                while c < e && e - c > 1
+                    invariant x < c, c <= d.nodes.len(), e <= d.nodes.len(), n < c,
+                    decreases e - c,
+                {
+                    if json_pointer::is_named(d, t, c, k.as_slice(), p, a, p.len()) {
+                        n = n + 1;
+                    }
+                    c = d.next(c + 1);
+                }
+                if n > 1 {
+                    n - 1
+                } else {
+                    0
+                }
+            },
+        }
+    }
+
+    #[summary("Whether pointer p names something inside of what f names")]
+    #[effects(pure)]
+    fn is_inside(p: &[u8], f: &[u8]) -> bool {
+        f.len() < p.len() && p[f.len()] == b'/' && std::bytes::eq(&p[0..f.len()], f)
+    }
+
+    #[summary("The text t after a `move` or a `copy` (RFC 6902 §4.4, §4.5)")]
+    #[effects(alloc)]
+    #[uses(json_pointer::names_one, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::parsed, std::json::short, std::json::span_end, std::json::span_start)]
+    fn carry(d: &std::json::Doc, t: &[u8], o: &Op) -> Result<Vec<u8>, Why>
+        requires std::json::of_text(d, t), std::json::short(t),
+    {
+        if !json_pointer::check(o.from.as_bytes()) {
+            return Err(Why::From);
+        }
+        match json_pointer::find(d, t, o.from.as_bytes(), o.from.len()) {
+            None => Err(Why::From),
+            Some(x) => {
+                let mut v: Vec<u8> = Vec::new();
+                v.extend_from_slice(&t[d.start(x)..d.end(x)]);
+                if o.kind == 4 {
+                    return with(t, &add(d, t, o.path.as_bytes()), v.as_slice());
+                }
+                if std::bytes::eq(o.from.as_bytes(), o.path.as_bytes()) {
+                    let mut w: Vec<u8> = Vec::new();
+                    w.extend_from_slice(t);
+                    return Ok(w);
+                }
+                if is_inside(o.path.as_bytes(), o.from.as_bytes()) {
+                    return Err(Why::Inside);
+                }
+                match take(d, t, o.from.as_bytes()) {
+                    Ok(u) => {
+                        if u.len() > 1000000000000000000 {
+                            return Err(Why::Document);
+                        }
+                        match std::json::parse(u.as_slice()) {
+                            None => Err(Why::Document),
+                            Some(f) => with(u.as_slice(), &add(&f, u.as_slice(), o.path.as_bytes()), v.as_slice()),
+                        }
+                    },
+                    Err(no) => Err(Why::From),
+                }
+            },
+        }
+    }
+
+    #[summary("The text t after operation o of the patch q; nothing after a `test` that holds")]
+    #[effects(alloc)]
+    #[uses(json_pointer::names_one, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::short, std::json::span_end, std::json::span_start)]
+    fn change(d: &std::json::Doc, t: &[u8], o: &Op, g: &std::json::Doc, q: &[u8]) -> Result<Vec<u8>, Why>
+        requires std::json::of_text(d, t), std::json::short(t), std::json::of_text(g, q), std::json::short(q), o.value < g.nodes.len(),
+    {
+        let a: usize = g.start(o.value);
+        let b: usize = g.end(o.value);
+        if o.kind == 0 {
+            return with(t, &add(d, t, o.path.as_bytes()), &q[a..b]);
+        }
+        if o.kind == 1 {
+            return take(d, t, o.path.as_bytes());
+        }
+        if o.kind == 2 {
+            return with(t, &replace(d, t, o.path.as_bytes()), &q[a..b]);
+        }
+        if o.kind < 5 {
+            return carry(d, t, o);
+        }
+        if !json_pointer::check(o.path.as_bytes()) {
+            return Err(Why::Path);
+        }
+        match json_pointer::find(d, t, o.path.as_bytes(), o.path.len()) {
+            None => Err(Why::Path),
+            Some(x) => {
+                if json_same::same(d, t, x, g, q, o.value) { Ok(Vec::new()) } else { Err(Why::Test) }
+            },
+        }
+    }
+
+    #[summary("The operation that node i of the patch q is, none when RFC 6902 has no such one")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::of_text)]
+    fn operation(g: &std::json::Doc, q: &[u8], i: usize) -> (r: Option<Op>)
+        requires i < g.nodes.len(), std::json::of_text(g, q),
+        ensures match r { None => true, Some(o) => o.value < g.nodes.len(), },
+    {
+        if g.kind(i) != 6 {
+            return None;
+        }
+        let e: usize = g.next(i);
+        let mut kind: u8 = 9;
+        let mut path: Option<String> = None;
+        let mut from: Option<String> = None;
+        let mut value: usize = 0;
+        let mut c: usize = i + 1;
+        while c < e && e - c > 1
+            invariant i < c, c <= g.nodes.len(), e <= g.nodes.len(), value < g.nodes.len(),
+            decreases e - c,
+        {
+            if g.raw_is(q, c, "op") {
+                kind = kind_of(g, q, c + 1);
+            }
+            if g.raw_is(q, c, "path") {
+                path = pointer(g, q, c + 1);
+            }
+            if g.raw_is(q, c, "from") {
+                from = pointer(g, q, c + 1);
+            }
+            if g.raw_is(q, c, "value") {
+                value = c + 1;
+            }
+            c = g.next(c + 1);
+        }
+        if kind > 5 || value == 0 && (kind == 0 || kind == 2 || kind == 5) {
+            return None;
+        }
+        match path {
+            None => None,
+            Some(a) => match from {
+                None => {
+                    if kind == 3 || kind == 4 {
+                        return None;
+                    }
+                    Some(Op { kind: kind, path: a, from: String::new(), value: value })
+                },
+                Some(b) => Some(Op { kind: kind, path: a, from: b, value: value }),
+            },
+        }
+    }
+
+    #[summary("The kind of the operation that node i names, 9 when it names none")]
+    #[effects(pure)]
+    fn kind_of(g: &std::json::Doc, q: &[u8], i: usize) -> u8
+        requires i < g.nodes.len(), std::json::of_text(g, q),
+    {
+        if g.raw_is(q, i, "add") {
+            return 0;
+        }
+        if g.raw_is(q, i, "remove") {
+            return 1;
+        }
+        if g.raw_is(q, i, "replace") {
+            return 2;
+        }
+        if g.raw_is(q, i, "move") {
+            return 3;
+        }
+        if g.raw_is(q, i, "copy") {
+            return 4;
+        }
+        if g.raw_is(q, i, "test") {
+            return 5;
+        }
+        9
+    }
+
+    #[summary("The pointer that string node i holds, none when it is none")]
+    #[effects(alloc)]
+    fn pointer(g: &std::json::Doc, q: &[u8], i: usize) -> Option<String>
+        requires i < g.nodes.len(), std::json::of_text(g, q),
+    {
+        match g.string_value(q, i) {
+            None => None,
+            Some(x) => {
+                if !json_pointer::check(x.as_bytes()) {
+                    return None;
+                }
+                Some(x)
+            },
+        }
+    }
+
+    #[summary("The operations of the patch q; the number of the first that is none as error")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, within)]
+    fn operations(g: &std::json::Doc, q: &[u8]) -> (r: Result<Vec<Op>, usize>)
+        requires std::json::of_text(g, q), g.nodes.len() > 0,
+        ensures match r { Ok(v) => within(v.as_slice(), g.nodes.len()), Err(n) => true, },
+    {
+        let mut v: Vec<Op> = Vec::new();
+        if g.kind(0) != 5 {
+            return Err(0);
+        }
+        let e: usize = g.next(0);
+        let mut c: usize = 1;
+        while c < e
+            invariant 0 < c, e <= g.nodes.len(), within(v.as_slice(), g.nodes.len()),
+            decreases e - c,
+        {
+            match operation(g, q, c) {
+                None => { return Err(v.len()); },
+                Some(o) => { v.push(o); },
+            }
+            c = g.next(c);
+        }
+        Ok(v)
+    }
+
+    spec fn within(v: &[Op], n: usize) -> bool {
+        forall|i: usize| i < v.len() ==> #[trigger] v[i].value < n
+    }
+
+    spec fn applied(r: &Result<String, Stop>) -> bool {
+        match r {
+            Ok(o) => std::json::text_is(o.as_bytes()),
+            Err(w) => true,
+        }
+    }
+
+    #[summary("The JSON document t after the operations of the patch q, one after the other (RFC 6902 §5): all of them, or none and why. Every byte outside of the places that they name stays as it was")]
+    #[effects(alloc)]
+    #[uses(applied, std::json::doc_sound, std::json::of_text, std::json::parsed, std::json::short, within)]
+    fn apply(t: &str, q: &str) -> (r: Result<String, Stop>)
+        ensures applied(&r),
+    {
+        if t.len() > 1000000000000000000 || q.len() > 1000000000000000000 {
+            return Err(Stop { at: 0, why: Why::Document });
+        }
+        match std::json::parse(q.as_bytes()) {
+            None => Err(Stop { at: 0, why: Why::Patch }),
+            Some(g) => match operations(&g, q.as_bytes()) {
+                Ok(v) => all(t, &g, q, v.as_slice()),
+                Err(n) => Err(Stop { at: n, why: Why::Patch }),
+            },
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(applied, std::json::doc_sound, std::json::of_text, std::json::parsed, std::json::short, within)]
+    fn all(t: &str, g: &std::json::Doc, q: &str, v: &[Op]) -> (r: Result<String, Stop>)
+        requires t.len() <= 1000000000000000000, std::json::of_text(g, q.as_bytes()), std::json::short(q.as_bytes()), within(v, g.nodes.len()),
+        ensures applied(&r),
+    {
+        let mut now: Vec<u8> = Vec::new();
+        now.extend_from_slice(t.as_bytes());
+        let mut d: std::json::Doc = match std::json::parse(now.as_slice()) {
+            None => { return Err(Stop { at: 0, why: Why::Document }); },
+            Some(x) => x,
+        };
+        for i in 0..v.len()
+            invariant now.len() <= 1000000000000000000, std::json::of_text(&d, now.as_slice()), std::json::text_is(now.as_slice()),
+        {
+            match change(&d, now.as_slice(), &v[i], g, q.as_bytes()) {
+                Ok(n) => { if v[i].kind != 5 { now = n; if now.len() > 1000000000000000000 { return Err(Stop { at: i, why: Why::Document }); } d = match std::json::parse(now.as_slice()) { None => { return Err(Stop { at: i, why: Why::Document }); }, Some(y) => y, }; } },
+                Err(w) => { return Err(Stop { at: i, why: w }); },
+            }
+        }
+        match String::from_utf8(now) { Ok(o) => Ok(o), Err(b) => Err(Stop { at: v.len(), why: Why::Document }), }
+    }
+}

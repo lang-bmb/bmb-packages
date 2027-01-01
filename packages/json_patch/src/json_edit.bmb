@@ -1,0 +1,199 @@
+#[summary("The places of a JSON text that an operation of a patch changes, and the change itself: what is outside of them stays byte for byte")]
+mod json_edit {
+    #[summary("Bytes `from..to` of a text go; in their place stand a comma if `before`, a name and a colon if there is a `key`, of which `name` is the JSON string, a value, and a comma if `after`")]
+    struct Edit { from: usize, to: usize, before: bool, key: Option<String>, name: String, after: bool }
+
+    #[summary("s stands in r from i on")]
+    spec fn stands(r: &[u8], i: usize, s: &[u8]) -> bool {
+        i + s.len() <= r.len() && (forall|k: usize| k < s.len() ==> r[i + k] == #[trigger] s[k])
+    }
+
+    #[summary("r is t with edit e made and the value v put in")]
+    spec fn made(r: &[u8], t: &[u8], e: &Edit, v: &[u8]) -> bool {
+        r.len() == value_at(e) + v.len() + as_len(e.after) + t.len() - e.to && stands(r, 0, &t[0..e.from]) && (e.before ==> r[e.from] == 44) && (e.name.len() > 0 ==> stands(r, e.from + as_len(e.before), e.name.as_bytes()) && r[value_at(e) - 1] == 58) && stands(r, value_at(e), v) && (e.after ==> r[value_at(e) + v.len()] == 44) && stands(r, value_at(e) + v.len() + as_len(e.after), &t[e.to..t.len()])
+    }
+
+    #[summary("Where the value stands in the text with edit e made")]
+    spec fn value_at(e: &Edit) -> usize {
+        e.from + as_len(e.before) + (if e.name.len() > 0 { e.name.len() + 1 } else { 0 })
+    }
+
+    spec fn as_len(b: bool) -> usize {
+        if b {
+            1
+        } else {
+            0
+        }
+    }
+
+    spec fn sound(e: &Edit, n: usize) -> bool {
+        e.from <= e.to && e.to <= n
+    }
+
+    #[effects(alloc)]
+    #[uses(as_len, made, sound, stands, value_at)]
+    fn make(t: &[u8], e: &Edit, v: &[u8]) -> (o: Vec<u8>)
+        requires sound(e, t.len()), t.len() <= 1152921504606846975, v.len() <= 1152921504606846975, e.name.len() <= 1152921504606846975,
+        ensures made(o.as_slice(), t, e, v),
+    {
+        let mut r: Vec<u8> = Vec::new();
+        r.extend_from_slice(&t[0..e.from]);
+        if e.before {
+            r.push(b',');
+        }
+        if e.name.len() > 0 {
+            r.extend_from_slice(e.name.as_bytes());
+            r.push(b':');
+        }
+        r.extend_from_slice(v);
+        if e.after {
+            r.push(b',');
+        }
+        r.extend_from_slice(&t[e.to..t.len()]);
+        r
+    }
+
+    #[summary("Only blanks stand in t from a to b")]
+    spec fn blank(t: &[u8], a: usize, b: usize) -> bool {
+        0 <= a && a <= b && b <= t.len() && (forall|k: usize| a <= k && k < b ==> std::json::ws(#[trigger] t[k]))
+    }
+
+    #[summary("Where the blanks before b begin")]
+    #[effects(pure)]
+    #[uses(blank)]
+    fn back(t: &[u8], b: usize) -> (r: usize)
+        requires b <= t.len(),
+        ensures blank(t, r, b), r <= b, r == 0 || !std::json::ws(t[r - 1]),
+    {
+        let mut k: usize = b;
+        while k > 0 && (t[k - 1] == 32 || t[k - 1] == 9 || t[k - 1] == 10 || t[k - 1] == 13)
+            invariant k <= b, blank(t, k, b),
+            decreases k,
+        {
+            k = k - 1;
+        }
+        k
+    }
+
+    #[summary("The first node of what stands for value y in x: its name in an object, itself in an array")]
+    spec fn head(d: &std::json::Doc, x: usize, y: usize) -> usize {
+        if d.nodes[x].kind == 6 {
+            as_node(y - 1)
+        } else {
+            y
+        }
+    }
+
+    spec fn as_node(n: usize) -> usize {
+        n
+    }
+
+    #[summary("e takes value y, with its name, out of x. With it goes one comma if x holds more: the one after it, with what stands up to the next, or behind the last the one before it")]
+    spec fn cuts(e: &Edit, d: &std::json::Doc, t: &[u8], x: usize, y: usize) -> bool {
+        !e.before && e.name.len() == 0 && !e.after && (if d.nodes[y].next < d.nodes[x].next {
+            e.from == d.nodes[head(d, x, y)].start && e.to == d.nodes[d.nodes[y].next].start
+        } else if head(d, x, y) == x + 1 {
+            e.from == d.nodes[x + 1].start && e.to == d.nodes[y].end
+        } else {
+            e.to == d.nodes[y].end && t[e.from] == 44 && blank(t, e.from + 1, d.nodes[head(d, x, y)].start)
+        })
+    }
+
+    spec fn cut_out(r: &Option<Edit>, d: &std::json::Doc, t: &[u8], x: usize, y: usize) -> bool {
+        match r {
+            None => true,
+            Some(e) => sound(e, t.len()) && cuts(e, d, t, x, y),
+        }
+    }
+
+    #[summary("The edit that takes value y out of x")]
+    #[effects(alloc)]
+    #[uses(as_node, blank, cut_out, cuts, head, sound, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn cut(d: &std::json::Doc, t: &[u8], x: usize, y: usize) -> (r: Option<Edit>)
+        requires x < y, y < d.nodes.len(), d.nodes[x].kind == 6 ==> x + 1 < y, std::json::of_text(d, t),
+        ensures cut_out(&r, d, t, x, y),
+    {
+        let h: usize = if d.kind(x) == 6 { y - 1 } else { y };
+        let n: usize = d.next(y);
+        let s: usize = d.start(h);
+        if n < d.next(x) {
+            let z: usize = d.start(n);
+            if z < s {
+                return None;
+            }
+            return Some(Edit { from: s, to: z, before: false, key: None, name: String::new(), after: false });
+        }
+        let z: usize = d.end(y);
+        if z < s {
+            return None;
+        }
+        if h == x + 1 {
+            return Some(Edit { from: s, to: z, before: false, key: None, name: String::new(), after: false });
+        }
+        let c: usize = back(t, s);
+        if c == 0 || t[c - 1] != b',' {
+            return None;
+        }
+        Some(Edit { from: c - 1, to: z, before: false, key: None, name: String::new(), after: false })
+    }
+
+    #[summary("e puts the value v where y is")]
+    spec fn swaps(e: &Edit, d: &std::json::Doc, y: usize) -> bool {
+        e.from == d.nodes[y].start && e.to == d.nodes[y].end && !e.before && e.name.len() == 0 && !e.after
+    }
+
+    #[effects(alloc)]
+    #[uses(sound, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::span_end, std::json::span_start, swaps)]
+    fn swap(d: &std::json::Doc, y: usize) -> (e: Edit)
+        requires y < d.nodes.len(),
+        ensures sound(&e, d.len), swaps(&e, d, y),
+    {
+        Edit { from: d.start(y), to: d.end(y), before: false, key: None, name: String::new(), after: false }
+    }
+
+    #[summary("e puts a value and a comma before element y")]
+    spec fn leads(e: &Edit, d: &std::json::Doc, y: usize) -> bool {
+        e.from == d.nodes[y].start && e.to == e.from && !e.before && e.name.len() == 0 && e.after
+    }
+
+    #[effects(alloc)]
+    #[uses(leads, sound, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::span_start)]
+    fn lead(d: &std::json::Doc, y: usize) -> (e: Edit)
+        requires y < d.nodes.len(),
+        ensures sound(&e, d.len), leads(&e, d, y),
+    {
+        let s: usize = d.start(y);
+        Edit { from: s, to: s, before: false, key: None, name: String::new(), after: true }
+    }
+
+    #[summary("e puts a value last in x, behind a comma when x holds something, and behind its name when it has one: after the last thing in x, before the blanks at its end")]
+    spec fn ends(e: &Edit, d: &std::json::Doc, t: &[u8], x: usize) -> bool {
+        e.to == e.from && !e.after && e.before == (d.nodes[x].next > x + 1) && blank(t, e.from, d.nodes[x].end - 1) && (e.from > 0 ==> !std::json::ws(t[e.from - 1])) && (match e.key {
+            None => e.name.len() == 0,
+            Some(n) => std::json::string_at(e.name.as_bytes(), 0, n.as_bytes()),
+        })
+    }
+
+    spec fn same(a: &Option<String>, b: &Option<String>) -> bool {
+        match a {
+            None => (match b { None => true, Some(y) => false, }),
+            Some(x) => (match b { None => false, Some(y) => x.len() == y.len() && (forall|i: usize| i < x.len() ==> #[trigger] x.as_bytes()[i] == y.as_bytes()[i]), }),
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(blank, same, ends, sound, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::quoted, std::json::span_end, std::json::span_start)]
+    fn end(d: &std::json::Doc, t: &[u8], x: usize, k: Option<String>) -> (r: Edit)
+        requires x < d.nodes.len(), std::json::of_text(d, t),
+        ensures sound(&r, t.len()), ends(&r, d, t, x), same(&r.key, &k),
+    {
+        let z: usize = d.end(x) - d.start(x);
+        let b: usize = back(t, d.start(x) + z - 1);
+        let mut w: String = String::new();
+        match &k {
+            None => {},
+            Some(n) => { std::json::push_string(&mut w, n.as_str()); },
+        }
+        Edit { from: b, to: b, before: d.next(x) > x + 1, key: k, name: w, after: false }
+    }
+}
