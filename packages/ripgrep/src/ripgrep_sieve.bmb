@@ -51,6 +51,12 @@ mod ripgrep_sieve {
         w.on ==> rs.len() == 1 && w.rare < w.finder.text.len() && w.finder.text.len() > 0 && w.finder.text.len() <= 1073741824 && memchr_text::ready(&w.finder) && regex_lite_need::needs(rs[0].prog.ranges.as_slice(), &rs[0].re, w.finder.text.as_slice(), w.fold)
     }
 
+    #[uses(memchr_text::at, memchr_text::here, regex_lite_need::alike, regex_lite_need::stands)]
+    proof fn just(s: &[u8], t: &[u8], p: usize)
+        requires memchr_text::at(s, t, p),
+        ensures regex_lite_need::stands(s, p, t, false, 0, t.len()),
+    {}
+
     #[summary("No line that begins in a..m has a match, for the letters stand nowhere from a on and before z, and each of those lines ends before z")]
     #[uses(bare)]
     proof fn lacking(rs: &[regex_lite::Regex], s: &[u8], w: &Sieve, a: usize, m: usize, z: usize)
@@ -79,7 +85,7 @@ mod ripgrep_sieve {
     #[uses(memchr_text::found, ripgrep_fold::seen)]
     fn look(w: &Sieve, s: &[u8], a: usize) -> (r: Option<usize>)
         requires a <= s.len(), s.len() < 4294967296, w.rare < w.finder.text.len(), w.finder.text.len() <= 1073741824, memchr_text::ready(&w.finder),
-        ensures match r { None => ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, s.len() + 1), Some(p) => a <= p && p < s.len() && ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, p), },
+        ensures match r { None => ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, s.len() + 1), Some(p) => a <= p && p < s.len() && ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, p) && regex_lite_need::stands(s, p, w.finder.text.as_slice(), w.fold, 0, w.finder.text.len()), },
     {
         if w.fold {
             return ripgrep_fold::next(s, w.finder.text.as_slice(), w.rare, a);
@@ -87,7 +93,7 @@ mod ripgrep_sieve {
         let q: Option<usize> = memchr_text::next(&w.finder, s, a);
         match q {
             None => { proof { plain(s, w.finder.text.as_slice(), a, s.len() + 1); } None },
-            Some(p) => { proof { plain(s, w.finder.text.as_slice(), a, p); } Some(p) },
+            Some(p) => { proof { plain(s, w.finder.text.as_slice(), a, p); just(s, w.finder.text.as_slice(), p); } Some(p) },
         }
     }
 
@@ -140,14 +146,14 @@ mod ripgrep_sieve {
     #[summary("The beginning of the first line from a on that may have a match, or the end of s")]
     #[effects(pure)]
     #[uses(fits)]
-    fn pass(rs: &[regex_lite::Regex], s: &[u8], a: usize, w: &Sieve) -> (m: usize)
+    fn pass(rs: &[regex_lite::Regex], s: &[u8], a: usize, w: &Sieve, at: &mut usize) -> (m: usize)
         requires ripgrep::ready(rs), s.len() < 4294967296, w.on, fits(rs, w), a < s.len(), ripgrep::start(s, a),
-        ensures a <= m, m <= s.len(), m < s.len() ==> ripgrep::start(s, m), bare(rs, s, a, m),
+        ensures a <= m, m <= s.len(), m < s.len() ==> ripgrep::start(s, m) && m <= *at && regex_lite_need::stands(s, *at, w.finder.text.as_slice(), w.fold, 0, w.finder.text.len()), bare(rs, s, a, m),
     {
         let r: Option<usize> = look(w, s, a);
         match r {
             None => { proof { lacking(rs, s, w, a, s.len(), s.len() + 1); } s.len() },
-            Some(p) => { let b: usize = begin(s, a, p); proof { lacking(rs, s, w, a, b, p); } b },
+            Some(p) => { *at = p; let b: usize = begin(s, a, p); proof { lacking(rs, s, w, a, b, p); } b },
         }
     }
 

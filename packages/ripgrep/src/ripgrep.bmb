@@ -241,8 +241,13 @@ mod ripgrep {
             invariant ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w), a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && n == row(s, a), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
             decreases s.len() + 1 - a,
         {
+            let mut told: bool = false;
             if (w.many || w.one.on) && !c.invert {
-                let m: usize = ripgrep_many::pass(rs, s, a, w);
+                let x: ripgrep_many::Spot = ripgrep_many::pass(rs, s, a, w);
+                let m: usize = x.line;
+                if m < s.len() {
+                    told = ripgrep_many::tells(rs, s, m, end(s, m), w, &x);
+                }
                 proof {
                     passed(rs, s, u.as_slice(), a, m);
                 }
@@ -251,7 +256,7 @@ mod ripgrep {
             }
             if a < s.len() {
                 let b: usize = end(s, a);
-                let y: bool = is_match(rs, &s[a..b]);
+                let y: bool = told || is_match(rs, &s[a..b]);
                 if y != c.invert {
                     put(rs, s, c.invert, &mut u, Line { from: a, to: b, number: n });
                 } else {

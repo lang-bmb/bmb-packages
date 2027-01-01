@@ -4,7 +4,15 @@ mod ripgrep_many {
     const MOST: usize = 10000;
 
     #[summary("What to pass over lines by: many texts looked for at once when many is set, else the one of the sieve")]
-    struct Guide { many: bool, all: aho_corasick::Finder, one: ripgrep_sieve::Sieve }
+    struct Guide { many: bool, all: aho_corasick::Finder, one: ripgrep_sieve::Sieve, just: bool, who: Vec<usize> }
+
+    #[summary("Where the line begins that may have a match, and there which text stands and where")]
+    struct Spot { line: usize, at: usize, text: usize }
+
+    #[summary("Each of the first h texts is a way of the pattern that who tells")]
+    spec fn all_given(rs: &[regex_lite::Regex], t: &[Vec<u8>], who: &[usize], h: usize) -> bool {
+        h <= who.len() && h <= t.len() && (forall|n: usize| n < h ==> who[n] < rs.len() && #[trigger] is_way(rs, who[n], t, n))
+    }
 
     spec fn all_want(rs: &[regex_lite::Regex], f: &aho_corasick::Finder) -> bool {
         f.kind == aho_corasick::Kind::First && aho_corasick::ready(f) && solid(f) && (forall|p: usize| p < rs.len() ==> #[trigger] wants(rs, f, p))
@@ -42,7 +50,9 @@ mod ripgrep_many {
         ensures fits(rs, &w),
     {
         if serves(rs, &f) {
-            Guide { many: true, all: f, one: t }
+            let who: Vec<usize> = givers(rs, f.texts.as_slice());
+            let just: bool = who.len() == f.texts.len();
+            Guide { many: true, all: f, one: t, just: just, who: who }
         } else {
             lone(rs, t)
         }
@@ -51,10 +61,46 @@ mod ripgrep_many {
     #[summary("The guide was made for these patterns")]
     spec fn fits(rs: &[regex_lite::Regex], w: &Guide) -> bool {
         if w.many {
-            all_want(rs, &w.all)
+            all_want(rs, &w.all) && (w.just ==> all_given(rs, w.all.texts.as_slice(), w.who.as_slice(), w.all.texts.len()))
         } else {
-            ripgrep_sieve::fits(rs, &w.one)
+            ripgrep_sieve::fits(rs, &w.one) && (w.just ==> !w.one.fold && rs.len() > 0 && regex_lite_just::given(rs[0].prog.ranges.as_slice(), &rs[0].re, w.one.finder.text.as_slice()))
         }
+    }
+
+    #[effects(pure)]
+    fn giver(rs: &[regex_lite::Regex], t: &[u8]) -> (p: usize)
+        ensures p < rs.len() ==> regex_lite_just::given(rs[p].prog.ranges.as_slice(), &rs[p].re, t),
+    {
+        if t.len() < 4294967296 {
+            for k in 0..rs.len() {
+                if regex_lite_just::gives(rs[k].prog.ranges.as_slice(), &rs[k].re, t) {
+                    return k;
+                }
+            }
+        }
+        rs.len()
+    }
+
+    #[summary("For each text the pattern of which it is a way, up to the first that is a way of none; nothing when there are many")]
+    #[effects(alloc)]
+    #[uses(all_given, is_way)]
+    fn givers(rs: &[regex_lite::Regex], t: &[Vec<u8>]) -> (v: Vec<usize>)
+        ensures v.len() <= t.len(), all_given(rs, t, v.as_slice(), v.len()),
+    {
+        let mut who: Vec<usize> = Vec::new();
+        if t.len() > 200 {
+            return who;
+        }
+        for n in 0..t.len()
+            invariant who.len() == n, all_given(rs, t, who.as_slice(), n),
+        {
+            let p: usize = giver(rs, t[n].as_slice());
+            if p >= rs.len() {
+                return who;
+            }
+            who.push(p);
+        }
+        who
     }
 
     #[uses(ripgrep_fold::gone)]
@@ -100,6 +146,12 @@ mod ripgrep_many {
         lone(rs, t)
     }
 
+    #[uses(regex_lite_need::alike, regex_lite_need::stands)]
+    proof fn in_part(s: &[u8], a: usize, b: usize, t: &[u8], p: usize)
+        requires a <= p, p + t.len() <= b, b <= s.len(), regex_lite_need::stands(s, p, t, false, 0, t.len()),
+        ensures regex_lite_need::stands(&s[a..b], p - a, t, false, 0, t.len()),
+    {}
+
     #[uses(clear_to)]
     proof fn is_clear(f: &aho_corasick::Finder, s: &[u8], a: usize, has: bool, m: &aho_corasick::Match, z: usize, h: usize)
         requires f.kind == aho_corasick::Kind::First, before(f, s, a, has, m, z), h <= f.texts.len(), s.len() < 4294967296, a <= z,
@@ -110,6 +162,10 @@ mod ripgrep_many {
             is_clear(f, s, a, has, m, z, h - 1);
             gone_from(f, s, a, has, m, z, h - 1, a);
         }
+    }
+
+    spec fn is_way(rs: &[regex_lite::Regex], p: usize, t: &[Vec<u8>], n: usize) -> bool {
+        regex_lite_just::given(rs[p].prog.ranges.as_slice(), &rs[p].re, t[n].as_slice())
     }
 
     #[summary("No line that begins in a..b has a match, for the texts stand nowhere from a on and before z, and each of those lines ends before z")]
@@ -137,7 +193,8 @@ mod ripgrep_many {
         requires ripgrep_sieve::fits(rs, &t),
         ensures fits(rs, &w),
     {
-        Guide { many: false, all: aho_corasick::Finder { texts: Vec::new(), col: Vec::new(), wide: 0, next: Vec::new(), nodes: Vec::new(), kind: aho_corasick::Kind::First, quick: Vec::new(), first: Vec::new() }, one: t }
+        let just: bool = t.on && !t.fold && rs.len() > 0 && t.finder.text.len() < 4294967296 && regex_lite_just::gives(rs[0].prog.ranges.as_slice(), &rs[0].re, t.finder.text.as_slice());
+        Guide { many: false, all: aho_corasick::Finder { texts: Vec::new(), col: Vec::new(), wide: 0, next: Vec::new(), nodes: Vec::new(), kind: aho_corasick::Kind::First, quick: Vec::new(), first: Vec::new() }, one: t, just: just, who: Vec::new() }
     }
 
     spec fn miss(rs: &[regex_lite::Regex], l: &[u8], h: usize) -> bool {
@@ -198,18 +255,20 @@ mod ripgrep_many {
 
     #[summary("The beginning of the first line from a on that may have a match, or the end of s")]
     #[effects(pure)]
-    #[uses(aho_corasick::found, aho_corasick::right, all_want, before, fits, ripgrep_sieve::bare)]
-    fn pass(rs: &[regex_lite::Regex], s: &[u8], a: usize, w: &Guide) -> (m: usize)
+    #[uses(aho_corasick::found, aho_corasick::right, all_want, before, fits, ripgrep_sieve::bare, stood)]
+    fn pass(rs: &[regex_lite::Regex], s: &[u8], a: usize, w: &Guide) -> (r: Spot)
         requires ripgrep::ready(rs), s.len() < 4294967296, fits(rs, w), w.many || w.one.on, a < s.len(), ripgrep::start(s, a),
-        ensures a <= m, m <= s.len(), m < s.len() ==> ripgrep::start(s, m), ripgrep_sieve::bare(rs, s, a, m),
+        ensures a <= r.line, r.line <= s.len(), r.line < s.len() ==> ripgrep::start(s, r.line) && r.line <= r.at && stood(w, s, r.at, r.text), ripgrep_sieve::bare(rs, s, a, r.line),
     {
         if !w.many {
-            return ripgrep_sieve::pass(rs, s, a, &w.one);
+            let mut at: usize = 0;
+            let m: usize = ripgrep_sieve::pass(rs, s, a, &w.one, &mut at);
+            return Spot { line: m, at: at, text: 0 };
         }
-        let r: Option<aho_corasick::Match> = aho_corasick::find_at(&w.all, s, a);
-        match r {
-            None => { let o: aho_corasick::Match = aho_corasick::Match { pat: 0, from: 0, to: 0 }; proof { is_clear(&w.all, s, a, false, &o, s.len() + 1, w.all.texts.len()); lacks(rs, s, &w.all, a, s.len(), s.len() + 1, s.len()); } s.len() },
-            Some(t) => { if t.from >= s.len() { return a; } let b: usize = ripgrep_sieve::begin(s, a, t.from); proof { is_clear(&w.all, s, a, true, &t, t.from, w.all.texts.len()); lacks(rs, s, &w.all, a, b, t.from, b); } b },
+        let q: Option<aho_corasick::Match> = aho_corasick::find_at(&w.all, s, a);
+        match q {
+            None => { let o: aho_corasick::Match = aho_corasick::Match { pat: 0, from: 0, to: 0 }; proof { is_clear(&w.all, s, a, false, &o, s.len() + 1, w.all.texts.len()); lacks(rs, s, &w.all, a, s.len(), s.len() + 1, s.len()); } Spot { line: s.len(), at: 0, text: 0 } },
+            Some(t) => { proof { stands_there(&w.all, s, a, &t); } let b: usize = ripgrep_sieve::begin(s, a, t.from); proof { is_clear(&w.all, s, a, true, &t, t.from, w.all.texts.len()); lacks(rs, s, &w.all, a, b, t.from, b); } Spot { line: b, at: t.from, text: t.pat } },
         }
     }
 
@@ -247,8 +306,70 @@ mod ripgrep_many {
         regex_lite_any::has_any(l, 0, l.len(), f.texts.as_slice(), h)
     }
 
+    #[uses(aho_corasick::found, aho_corasick::pre, aho_corasick::read, aho_corasick::right, aho_corasick::stands, regex_lite_need::alike, regex_lite_need::stands, solid)]
+    proof fn stands_there(f: &aho_corasick::Finder, s: &[u8], a: usize, m: &aho_corasick::Match)
+        requires aho_corasick::found(f, s, a, &Some(*m)), solid(f), s.len() < 4294967296,
+        ensures m.from < s.len(), m.pat < f.texts.len(), regex_lite_need::stands(s, m.from, f.texts[m.pat].as_slice(), false, 0, f.texts[m.pat].len()),
+    {}
+
+    #[summary("The text that was found stands in s at p")]
+    spec fn stood(w: &Guide, s: &[u8], p: usize, n: usize) -> bool {
+        if w.many {
+            n < w.all.texts.len() && regex_lite_need::stands(s, p, w.all.texts[n].as_slice(), false, 0, w.all.texts[n].len())
+        } else {
+            regex_lite_need::stands(s, p, w.one.finder.text.as_slice(), w.one.fold, 0, w.one.finder.text.len())
+        }
+    }
+
+    #[summary("Whether what was found is enough to know that the line a..b has a match")]
+    #[effects(pure)]
+    #[uses(all_given, fits, is_way, stood)]
+    fn tells(rs: &[regex_lite::Regex], s: &[u8], a: usize, b: usize, w: &Guide, x: &Spot) -> (y: bool)
+        requires s.len() < 4294967296, fits(rs, w), a <= b, b <= s.len(), a <= x.at, stood(w, s, x.at, x.text),
+        ensures y ==> ripgrep::any(rs, &s[a..b], true),
+    {
+        if !w.just || x.at > b {
+            return false;
+        }
+        if w.many {
+            if w.all.texts[x.text].len() > b - x.at {
+                return false;
+            }
+            proof {
+                way(rs, w.all.texts.as_slice(), w.who.as_slice(), x.text);
+                told(rs, w.who[x.text], s, a, b, w.all.texts[x.text].as_slice(), x.at);
+            }
+            return true;
+        }
+        if w.one.finder.text.len() > b - x.at {
+            return false;
+        }
+        proof {
+            told(rs, 0, s, a, b, w.one.finder.text.as_slice(), x.at);
+        }
+        true
+    }
+
+    #[summary("The line a..b has a match, since a text stands in it that is a way of a pattern")]
+    #[uses(ripgrep::any)]
+    proof fn told(rs: &[regex_lite::Regex], k: usize, s: &[u8], a: usize, b: usize, t: &[u8], p: usize)
+        requires s.len() < 4294967296, k < rs.len(), regex_lite_just::given(rs[k].prog.ranges.as_slice(), &rs[k].re, t), a <= p, p + t.len() <= b, b <= s.len(), regex_lite_need::stands(s, p, t, false, 0, t.len()),
+        ensures ripgrep::any(rs, &s[a..b], true),
+    {
+        in_part(s, a, b, t, p);
+        regex_lite_just::there(&rs[k], t, &s[a..b], p - a);
+    }
+
     #[summary("Every match of pattern p has one of the texts")]
     spec fn wants(rs: &[regex_lite::Regex], f: &aho_corasick::Finder, p: usize) -> bool {
         regex_lite_any::some(rs[p].prog.ranges.as_slice(), &rs[p].re, f.texts.as_slice())
+    }
+
+    #[uses(all_given, is_way)]
+    proof fn way(rs: &[regex_lite::Regex], t: &[Vec<u8>], who: &[usize], n: usize)
+        requires all_given(rs, t, who, t.len()), n < t.len(),
+        ensures n < who.len(), who[n] < rs.len(), regex_lite_just::given(rs[who[n]].prog.ranges.as_slice(), &rs[who[n]].re, t[n].as_slice()),
+    {
+        assert(is_way(rs, who[n], t, n));
     }
 }

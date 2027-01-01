@@ -1,0 +1,204 @@
+#[summary("When a pattern is a text and nothing more: where the text stands, the pattern matches")]
+mod regex_lite_just {
+    #[summary("e is letters one after the other, without a look at the place")]
+    spec fn bare(e: &regex_lite_re::Re) -> bool
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y) => true,
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => bare(&**u) && bare(&**v),
+            regex_lite_re::Re::Alt(u, v) => false,
+            regex_lite_re::Re::Plus(x2, r) => false,
+            regex_lite_re::Re::Star(x2, r) => false,
+        }
+    }
+
+    #[summary("The bytes of w from a on, where a character of it begins, make the same character in s")]
+    #[uses(regex_lite_char::code, regex_lite_char::hop, regex_lite_char::inside, regex_lite_char::wid, regex_lite_char::wide, regex_lite_need::alike, regex_lite_need::stands)]
+    proof fn copied(s: &[u8], i: usize, w: &[u8], a: usize)
+        requires a < w.len(), i + regex_lite_char::wid(regex_lite_char::code(w, a)) <= s.len(), regex_lite_char::code(w, a) != 65533, regex_lite_need::stands(s, i, w, false, a, regex_lite_char::wid(regex_lite_char::code(w, a))),
+        ensures regex_lite_char::code(s, i) == regex_lite_char::code(w, a), regex_lite_char::hop(s, i) == i + regex_lite_char::wid(regex_lite_char::code(w, a)),
+    {
+        regex_lite_char::wid_is(w, a);
+        assert(regex_lite_need::alike(s[i + a - a], w[a], false));
+        if regex_lite_char::wid(regex_lite_char::code(w, a)) > 1 {
+            assert(regex_lite_need::alike(s[i + (a + 1) - a], w[a + 1], false));
+        }
+        if regex_lite_char::wid(regex_lite_char::code(w, a)) > 2 {
+            assert(regex_lite_need::alike(s[i + (a + 2) - a], w[a + 2], false));
+        }
+        if regex_lite_char::wid(regex_lite_char::code(w, a)) > 3 {
+            assert(regex_lite_need::alike(s[i + (a + 3) - a], w[a + 3], false));
+        }
+    }
+
+    #[uses(regex_lite_need::stands)]
+    proof fn cut(s: &[u8], i: usize, w: &[u8], a: usize, n: usize, k: usize, m: usize)
+        requires s.len() < 4294967296, m <= k, n + k <= 18446744073709551615, regex_lite_need::stands(s, i, w, false, a, n + k),
+        ensures regex_lite_need::stands(s, i + n, w, false, a + n, m),
+        decreases m,
+    {
+        if m > 0 {
+            cut(s, i, w, a, n, k, m - 1);
+            assert(regex_lite_need::alike(s[i + (a + n + m - 1) - a], w[a + n + m - 1], false));
+        }
+    }
+
+    #[summary("One of the ways of e is the text w")]
+    spec fn given(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8]) -> bool
+        decreases e,
+    {
+        spells(g, e, w) || (match e { regex_lite_re::Re::Empty => false, regex_lite_re::Re::Set(x, y) => false, regex_lite_re::Re::Look(k) => false, regex_lite_re::Re::Cat(u, v) => false, regex_lite_re::Re::Alt(u, v) => given(g, &**u, w) || given(g, &**v, w), regex_lite_re::Re::Plus(x2, r) => false, regex_lite_re::Re::Star(x2, r) => false, })
+    }
+
+    #[summary("Where a way of e stands, e matches")]
+    #[uses(given, regex_lite_need::stands, regex_lite_re::deep, regex_lite_re::m, spells)]
+    proof fn given_there(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], s: &[u8], i: usize)
+        requires given(g, e, w), s.len() < 4294967296, regex_lite_need::stands(s, i, w, false, 0, w.len()),
+        ensures regex_lite_re::m(g, e, s, i, i + w.len()),
+        decreases e,
+    {
+        if spells(g, e, w) {
+            meets(g, e, w, 0, s, i);
+        } else {
+            match e {
+                regex_lite_re::Re::Empty => {},
+                regex_lite_re::Re::Set(x, y) => {},
+                regex_lite_re::Re::Look(k) => {},
+                regex_lite_re::Re::Cat(u, v) => {},
+                regex_lite_re::Re::Alt(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); if given(g, &**u, w) { given_there(g, &**u, w, s, i); } else { given_there(g, &**v, w, s, i); } },
+                regex_lite_re::Re::Plus(x2, r) => {},
+                regex_lite_re::Re::Star(x2, r) => {},
+            }
+        }
+    }
+
+    #[summary("Whether one of the ways of e is seen to be the text w")]
+    #[effects(pure)]
+    #[uses(given, spells)]
+    fn gives(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8]) -> (r: bool)
+        requires w.len() < 4294967296,
+        ensures r ==> given(g, e, w),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => is_text(g, e, w),
+            regex_lite_re::Re::Set(x, y) => is_text(g, e, w),
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u2, v2) => is_text(g, e, w),
+            regex_lite_re::Re::Alt(u, v) => gives(g, &**u, w) || gives(g, &**v, w),
+            regex_lite_re::Re::Plus(x2, r2) => false,
+            regex_lite_re::Re::Star(x2, r2) => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(bare)]
+    fn is_bare(e: &regex_lite_re::Re) -> (r: bool)
+        ensures r == bare(e),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y) => true,
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => is_bare(&**u) && is_bare(&**v),
+            regex_lite_re::Re::Alt(u, v) => false,
+            regex_lite_re::Re::Plus(x2, r2) => false,
+            regex_lite_re::Re::Star(x2, r2) => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(spells)]
+    fn is_text(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8]) -> (r: bool)
+        requires w.len() < 4294967296,
+        ensures r ==> spells(g, e, w),
+    {
+        match regex_lite_any::reading(g, e, w, 0) {
+            None => false,
+            Some(z) => z == w.len() && is_bare(e),
+        }
+    }
+
+    #[summary("A letter of w that stands in s is matched there")]
+    #[uses(regex_lite_char::wid, regex_lite_need::broad, regex_lite_need::is, regex_lite_need::one, regex_lite_vm::in_set)]
+    proof fn letter(g: &[regex_lite_vm::Range], x: usize, y: usize, w: &[u8], a: usize, s: &[u8], i: usize)
+        requires regex_lite_need::is(g, x, y, w, false, a), i < s.len(), regex_lite_need::stands(s, i, w, false, a, regex_lite_need::broad(g, x)),
+        ensures regex_lite_vm::in_set(g, x, y, regex_lite_char::code(s, i)), regex_lite_char::hop(s, i) == i + regex_lite_need::broad(g, x),
+    {
+        regex_lite_char::code_is(w, a);
+        regex_lite_char::wid_is(w, a);
+        copied(s, i, w, a);
+    }
+
+    #[summary("What e spells stands in s at i, so e matches it")]
+    #[uses(bare, regex_lite_need::long, regex_lite_need::reads, regex_lite_re::deep, regex_lite_re::m)]
+    proof fn meets(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], a: usize, s: &[u8], i: usize)
+        requires bare(e), a <= w.len(), i <= s.len(), s.len() < 4294967296, i + regex_lite_need::long(g, e) <= s.len(), regex_lite_need::reads(g, e, w, false, a), regex_lite_need::stands(s, i, w, false, a, regex_lite_need::long(g, e)),
+        ensures regex_lite_re::m(g, e, s, i, i + regex_lite_need::long(g, e)),
+        decreases 2 * regex_lite_re::deep(e),
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => { meets_one(g, *x, *y, w, a, s, i); },
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); meets_both(g, &**u, &**v, w, a, s, i); },
+            regex_lite_re::Re::Alt(u, v) => {},
+            regex_lite_re::Re::Plus(x2, r) => {},
+            regex_lite_re::Re::Star(x2, r) => {},
+        }
+    }
+
+    #[summary("The two parts are matched one after the other")]
+    proof fn meets_both(g: &[regex_lite_vm::Range], u: &regex_lite_re::Re, v: &regex_lite_re::Re, w: &[u8], a: usize, s: &[u8], i: usize)
+        requires bare(u), bare(v), a <= w.len(), i <= s.len(), s.len() < 4294967296, i + regex_lite_need::long(g, u) + regex_lite_need::long(g, v) <= s.len(), regex_lite_need::reads(g, u, w, false, a), regex_lite_need::reads(g, v, w, false, a + regex_lite_need::long(g, u)), regex_lite_need::stands(s, i, w, false, a, regex_lite_need::long(g, u) + regex_lite_need::long(g, v)),
+        ensures regex_lite_re::cats(g, u, v, s, i, i, i + regex_lite_need::long(g, u) + regex_lite_need::long(g, v)), regex_lite_re::deep(u) > 0, regex_lite_re::deep(v) > 0, 0 <= regex_lite_need::long(g, u), 0 <= regex_lite_need::long(g, v),
+        decreases 2 * (regex_lite_re::deep(u) + regex_lite_re::deep(v)) + 1,
+    {
+        regex_lite_re::deep_is(u);
+        regex_lite_re::deep_is(v);
+        regex_lite_need::long_is(g, u);
+        regex_lite_need::long_is(g, v);
+        parted(s, i, w, a, regex_lite_need::long(g, u), regex_lite_need::long(g, v));
+        meets(g, u, w, a, s, i);
+        meets(g, v, w, a + regex_lite_need::long(g, u), s, i + regex_lite_need::long(g, u));
+        regex_lite_re::cat_in(g, u, v, s, i, i, i + regex_lite_need::long(g, u), i + regex_lite_need::long(g, u) + regex_lite_need::long(g, v));
+    }
+
+    #[uses(regex_lite_need::is, regex_lite_need::stands)]
+    proof fn meets_one(g: &[regex_lite_vm::Range], x: usize, y: usize, w: &[u8], a: usize, s: &[u8], i: usize)
+        requires regex_lite_need::is(g, x, y, w, false, a), regex_lite_need::stands(s, i, w, false, a, regex_lite_need::broad(g, x)),
+        ensures i < s.len(), regex_lite_vm::in_set(g, x, y, regex_lite_char::code(s, i)), regex_lite_char::hop(s, i) == i + regex_lite_need::broad(g, x), i + regex_lite_need::broad(g, x) <= s.len(), 1 <= regex_lite_need::broad(g, x), x < g.len(),
+    {
+        regex_lite_need::held(g, x, y, w, false, a);
+        letter(g, x, y, w, a, s, i);
+    }
+
+    #[summary("What stands somewhere stands there in two parts")]
+    #[uses(regex_lite_need::stands)]
+    proof fn parted(s: &[u8], i: usize, w: &[u8], a: usize, n: usize, k: usize)
+        requires s.len() < 4294967296, n + k <= 18446744073709551615, regex_lite_need::stands(s, i, w, false, a, n + k),
+        ensures regex_lite_need::stands(s, i, w, false, a, n), regex_lite_need::stands(s, i + n, w, false, a + n, k), i + n + k <= s.len(), a + n + k <= w.len(),
+    {
+        cut(s, i, w, a, n, k, k);
+    }
+
+    #[summary("e is the text w")]
+    spec fn spells(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8]) -> bool {
+        bare(e) && regex_lite_need::reads(g, e, w, false, 0) && regex_lite_need::long(g, e) == w.len()
+    }
+
+    #[summary("A text in which a way of the pattern stands has a match")]
+    #[uses(regex_lite::hit, regex_lite::matches, regex_lite_need::stands)]
+    proof fn there(r: &regex_lite::Regex, w: &[u8], s: &[u8], i: usize)
+        requires given(r.prog.ranges.as_slice(), &r.re, w), s.len() < 4294967296, regex_lite_need::stands(s, i, w, false, 0, w.len()),
+        ensures regex_lite::hit(r, s, true),
+    {
+        given_there(r.prog.ranges.as_slice(), &r.re, w, s, i);
+        regex_lite::longer(r, s, i, i, i + w.len());
+        assert(regex_lite::begins(r, s, i, i));
+    }
+}
