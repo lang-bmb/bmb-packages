@@ -1,0 +1,227 @@
+#[summary("The address of sixteen bytes between brackets: `1:2::7`, `::ffff:1.2.3.4`. It is read as eight numbers, and written with the longest run of zeros left out (RFC 5952)")]
+mod url_v6 {
+    struct Address { part: [u16; 8] }
+
+    #[summary("A run of parts that are 0")]
+    struct Run { at: usize, size: usize }
+
+    #[summary("How many parts before the part e are 0, up to one that is not")]
+    spec fn back(w: &Address, e: usize) -> usize
+        decreases e,
+    {
+        if e <= 0 || e > 8 {
+            0
+        } else if w.part[e - 1] == 0 {
+            back(w, e - 1) + 1
+        } else {
+            0
+        }
+    }
+
+    #[summary("The end of the up to four hex digits at i")]
+    #[effects(pure)]
+    fn digits_end(s: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= s.len(),
+        ensures i <= r, r <= b, r <= i + 4,
+    {
+        let mut e: usize = i;
+        while e < b && e < i + 4 && url_v4::digit_of(s[e]) < 16
+            invariant i <= e, e <= b, e <= i + 4, b <= s.len(),
+            decreases b - e,
+        {
+            e = e + 1;
+        }
+        e
+    }
+
+    #[effects(pure)]
+    fn hex(s: &[u8], a: usize, b: usize) -> u16
+        requires a <= b, b <= s.len(),
+    {
+        let mut v: u64 = 0;
+        for i in a..b
+            invariant v < 65536,
+        {
+            v = (v * 16 + url_v4::digit_of(s[i]) % 16) % 65536;
+        }
+        v as u16
+    }
+
+    #[summary("r is a run of zeros, and none that ends up to n is longer, nor as long and before it")]
+    spec fn is_longest(r: Run, w: &Address, n: usize) -> bool {
+        is_zero(w, r.at, r.size) && (forall|e: usize| e <= n ==> #[trigger] back(w, e) <= r.size && (back(w, e) == r.size && r.size > 0 ==> r.at + r.size <= e))
+    }
+
+    #[summary("The n parts from a on are all 0")]
+    spec fn is_zero(w: &Address, a: usize, n: usize) -> bool {
+        a + n <= 8 && (forall|k: usize| a <= k && k < a + n ==> #[trigger] w.part[k] == 0)
+    }
+
+    #[effects(pure)]
+    #[uses(back, is_longest, is_zero)]
+    fn longest(w: &Address) -> (r: Run)
+        ensures is_longest(r, w, 8),
+    {
+        let mut best: Run = Run { at: 0, size: 0 };
+        let mut n: usize = 0;
+        let zero: usize = 0;
+        for i in zero..8
+            invariant n == back(w, i), n <= i, is_zero(w, i - n, n), is_longest(best, w, i), best.at + best.size <= i,
+        {
+            if w.part[i] == 0 {
+                n = n + 1;
+                if n > best.size {
+                    best = Run { at: i + 1 - n, size: n };
+                }
+            } else {
+                n = 0;
+            }
+        }
+        best
+    }
+
+    #[summary("The address in a..b. None when it is none")]
+    #[effects(pure)]
+    fn parse(s: &[u8], a: usize, b: usize) -> (r: Option<Address>)
+        requires a <= b, b <= s.len(), s.len() < 18446744073709551615,
+    {
+        let mut p: [u16; 8] = [0; 8];
+        let mut i: usize = a;
+        let mut n: usize = 0;
+        let mut gap: usize = 9;
+        if a < b && s[a] == 58 {
+            if a + 1 >= b || s[a + 1] != 58 {
+                return None;
+            }
+            i = a + 2;
+            n = 1;
+            gap = 1;
+        }
+        while i < b
+            invariant a <= i, i <= b, n <= 8, b <= s.len(), gap == 9 || gap <= n,
+            decreases b - i,
+        {
+            if n == 8 {
+                return None;
+            }
+            if s[i] == 58 {
+                if gap != 9 {
+                    return None;
+                }
+                i = i + 1;
+                n = n + 1;
+                gap = n;
+            } else {
+                let e: usize = digits_end(s, i, b);
+                if e == i {
+                    return None;
+                }
+                if e < b && s[e] == 46 {
+                    if n > 6 {
+                        return None;
+                    }
+                    match quad(s, i, b) {
+                        None => { return None; },
+                        Some(v) => { p[n] = (v / 65536) as u16; p[n + 1] = (v % 65536) as u16; },
+                    }
+                    n = n + 2;
+                    i = b;
+                } else {
+                    if e < b && (s[e] != 58 || e + 1 == b) {
+                        return None;
+                    }
+                    p[n] = hex(s, i, e);
+                    n = n + 1;
+                    i = if e < b {
+                        e + 1
+                    } else {
+                        e
+                    };
+                }
+            }
+        }
+        if gap == 9 {
+            if n == 8 {
+                return Some(Address { part: p });
+            }
+            return None;
+        }
+        let mut q: [u16; 8] = [0; 8];
+        for k in 0..gap
+            invariant gap <= 8,
+        {
+            q[k] = p[k];
+        }
+        for m in gap..n
+            invariant gap <= n, n <= 8,
+        {
+            q[8 - n + m] = p[m];
+        }
+        Some(Address { part: q })
+    }
+
+    #[summary("Four numbers up to 255 with dots between, and no zero before another digit, in all of a..b")]
+    #[effects(pure)]
+    fn quad(s: &[u8], a: usize, b: usize) -> (r: Option<u32>)
+        requires a <= b, b <= s.len(),
+    {
+        let mut whole: u64 = 0;
+        let mut v: u64 = 0;
+        let mut digits: u64 = 0;
+        let mut dots: u64 = 0;
+        for i in a..b
+            invariant v <= 255, whole < 4294967296, dots <= 3, digits <= 3,
+        {
+            if s[i] == 46 {
+                if digits == 0 || dots == 3 {
+                    return None;
+                }
+                whole = (whole * 256 + v) % 4294967296;
+                v = 0;
+                digits = 0;
+                dots = dots + 1;
+            } else {
+                if s[i] < 48 || s[i] > 57 || digits > 0 && v == 0 {
+                    return None;
+                }
+                v = v * 10 + (s[i] as u64 - 48);
+                digits = digits + 1;
+                if v > 255 || digits > 3 {
+                    return None;
+                }
+            }
+        }
+        if dots != 3 || digits == 0 {
+            return None;
+        }
+        Some(((whole * 256 + v) % 4294967296) as u32)
+    }
+
+    #[summary("Writes the address, without brackets")]
+    #[effects(alloc)]
+    #[uses(is_longest, is_zero, std::num::grew, std::num::same, std::num::wrote_hex, url_letters::is_kept)]
+    fn write(o: &mut String, w: &Address) -> ()
+        ensures url_letters::is_kept(old(o).as_bytes(), o.as_bytes()),
+    {
+        let r: Run = longest(w);
+        let zero: usize = 0;
+        let long: bool = r.size >= 2;
+        for i in zero..8
+            invariant url_letters::is_kept(old(o).as_bytes(), o.as_bytes()), is_longest(r, w, 8),
+        {
+            if long && i >= r.at && i < r.at + r.size {
+                if i == r.at {
+                    if i == 0 {
+                        o.push(':');
+                    }
+                    o.push(':');
+                }
+            } else {
+                std::num::push_u64_hex(o, w.part[i] as u64);
+                if i < 7 {
+                    o.push(':');
+                }
+            }
+        }
+    }
+}

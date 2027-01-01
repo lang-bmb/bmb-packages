@@ -1,0 +1,742 @@
+#[summary("An address of the web in its parts, as browsers read it (the URL standard of the WHATWG): `parse` one that stands alone, `join` one that is relative to another, and `write` it in its one form")]
+mod url {
+    #[summary("What stands before the path")]
+    struct Front { username: String, password: String, host: Option<String>, port: Option<u16> }
+
+    #[summary("The kinds of schemes: file; those of the web, whose addresses have a host; and the others")]
+    enum Kind { File, Special, Other }
+
+    #[summary("Where the path, the query and the fragment of a text begin or would begin; the text ends at end")]
+    struct Marks { path: usize, query: usize, hash: usize, end: usize }
+
+    #[summary("The parts as they stand in the text. A host comes in its one form, with brackets around sixteen bytes. The port is there when it is not the one that the scheme has. Without a host, a path that begins with no slash is one text, as in `mailto:a@b.c`")]
+    struct Url { scheme: String, username: String, password: String, host: Option<String>, port: Option<u16>, path: String, query: Option<String>, fragment: Option<String> }
+
+    spec fn are_fronts(r: &Result<Front, url_host::Reason>) -> bool {
+        match r {
+            Ok(f) => is_front(f),
+            Err(e) => true,
+        }
+    }
+
+    spec fn are_urls(r: &Result<Url, url_host::Reason>) -> bool {
+        match r {
+            Ok(u) => is_url(u),
+            Err(e) => true,
+        }
+    }
+
+    #[summary("The text from a on begins with a disk and ends there or has a slash behind it")]
+    #[effects(pure)]
+    fn at_disk(t: &[u8], a: usize, n: usize) -> bool
+        requires a <= n, n <= t.len(),
+    {
+        n - a >= 2 && url_path::is_drive(t, a, a + 2) && (n - a == 2 || t[a + 2] == 47 || t[a + 2] == 92)
+    }
+
+    #[summary("The name, the password, the host and the port that a..b says")]
+    #[effects(alloc)]
+    #[uses(are_fronts, has_host, is_front, url_host::are_hosts, url_host::is_host, url_host::is_open, url_letters::is_clean)]
+    fn authority(t: &[u8], a: usize, b: usize, scheme: &str, special: bool) -> (r: Result<Front, url_host::Reason>)
+        requires a <= b, b <= t.len(), t.len() < 9223372036854775807,
+        ensures are_fronts(&r),
+    {
+        let w: usize = last_at(t, a, b);
+        let h: usize = if w < b {
+            w + 1
+        } else {
+            a
+        };
+        let e: usize = host_end(t, h, b);
+        if h == e && (special || h > a || e < b) {
+            return Err(url_host::Reason::Empty);
+        }
+        let host: String = if h == e {
+            no_host()
+        } else {
+            url_host::parse(t, h, e, special)?
+        };
+        let p: Option<u16> = if e < b {
+            port(t, e + 1, b, scheme)?
+        } else {
+            None
+        };
+        if w == b {
+            return Ok(Front { username: String::new(), password: String::new(), host: Some(host), port: p });
+        }
+        let c: usize = find(t, a, w, 58);
+        let d: usize = if c < w {
+            c + 1
+        } else {
+            w
+        };
+        Ok(Front { username: url_letters::encoded(&url_letters::Part::User, t, a, c), password: url_letters::encoded(&url_letters::Part::User, t, d, w), host: Some(host), port: p })
+    }
+
+    #[summary("Behind the slashes at p")]
+    #[effects(pure)]
+    fn behind_slashes(t: &[u8], p: usize, n: usize) -> (r: usize)
+        requires p <= n, n <= t.len(),
+        ensures p <= r, r <= n,
+    {
+        let mut i: usize = p;
+        while is_slash(t, i, n, true)
+            invariant p <= i, i <= n, n <= t.len(),
+            decreases n - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    spec fn ends_scheme(r: Option<usize>, t: &[u8], n: usize) -> bool {
+        match r {
+            None => true,
+            Some(i) => 0 < i && i < n && is_written(t, i),
+        }
+    }
+
+    #[summary("An address of a file, against the base when that is one of a file")]
+    #[effects(alloc)]
+    #[uses(are_urls, is_marked, is_rooted, is_url, url_host::are_hosts)]
+    fn file(t: &[u8], m: Marks, base: &Url, based: bool) -> (r: Result<Url, url_host::Reason>)
+        requires is_marked(m, t), based ==> is_url(base),
+        ensures are_urls(&r),
+    {
+        if is_slash(t, m.path, m.query, true) {
+            if is_slash(t, m.path + 1, m.query, true) {
+                let a: usize = m.path + 2;
+                let e: usize = url_path::name_end(t, a, m.query, true);
+                if url_path::is_drive(t, a, e) {
+                    return Ok(whole(file_scheme(), only_host(no_host()), laid("/", t, a, m, true, true), query(t, m, true), fragment(t, m)));
+                }
+                let h: String = file_host(t, a, e)?;
+                let path: String = if e == m.query {
+                    laid("/", t, e, m, true, true)
+                } else {
+                    laid("", t, e, m, true, true)
+                };
+                return Ok(whole(file_scheme(), only_host(h), path, query(t, m, true), fragment(t, m)));
+            }
+            if !based {
+                return Ok(whole(file_scheme(), only_host(no_host()), laid("", t, m.path, m, true, true), query(t, m, true), fragment(t, m)));
+            }
+            let mut disk: String = String::new();
+            if has_disk(base.path.as_bytes()) && !at_disk(t, m.path + 1, m.query) {
+                url_letters::push_all(&mut disk, &url_letters::Part::Path, base.path.as_bytes(), 0, 3);
+            }
+            return Ok(under(t, m, disk.as_str(), m.path, base, true, true));
+        }
+        if !based {
+            return Ok(whole(file_scheme(), only_host(no_host()), laid("/", t, m.path, m, true, true), query(t, m, true), fragment(t, m)));
+        }
+        if m.path == m.query {
+            return Ok(same_path(t, m, base, true));
+        }
+        if at_disk(t, m.path, m.query) {
+            return Ok(under(t, m, "/", m.path, base, true, true));
+        }
+        let pre: String = stem(base.path.as_bytes(), true);
+        Ok(under(t, m, pre.as_str(), m.path, base, true, true))
+    }
+
+    #[summary("The host that a..b says for a file: none for no text and for `localhost`")]
+    #[effects(alloc)]
+    #[uses(url_host::are_hosts)]
+    fn file_host(t: &[u8], a: usize, b: usize) -> (r: Result<String, url_host::Reason>)
+        requires a <= b, b <= t.len(), t.len() < 9223372036854775807,
+        ensures url_host::are_hosts(&r),
+    {
+        if a == b {
+            return Ok(no_host());
+        }
+        let h: String = url_host::parse(t, a, b, true)?;
+        if h.as_str() == "localhost" {
+            return Ok(no_host());
+        }
+        Ok(h)
+    }
+
+    #[effects(alloc)]
+    #[uses(in_scheme, is_lower, is_scheme)]
+    fn file_scheme() -> (r: String)
+        ensures is_scheme(r.as_bytes()),
+    {
+        String::from("file")
+    }
+
+    #[summary("The first b in a..n, or n")]
+    #[effects(pure)]
+    #[uses(lacks)]
+    fn find(t: &[u8], a: usize, n: usize, b: u8) -> (r: usize)
+        requires a <= n, n <= t.len(),
+        ensures a <= r, r <= n, lacks(t, a, r, b),
+    {
+        for i in a..n
+            invariant lacks(t, a, i, b),
+        {
+            if t[i] == b {
+                return i;
+            }
+        }
+        n
+    }
+
+    #[effects(alloc)]
+    #[uses(holds, is_marked)]
+    fn fragment(t: &[u8], m: Marks) -> (r: Option<String>)
+        requires is_marked(m, t),
+        ensures holds(&r, &url_letters::Part::Fragment),
+    {
+        if m.hash == m.end {
+            return None;
+        }
+        Some(url_letters::encoded(&url_letters::Part::Fragment, t, m.hash + 1, m.end))
+    }
+
+    #[effects(alloc)]
+    #[uses(is_front, is_url)]
+    fn front_of(u: &Url) -> (r: Front)
+        requires is_url(u),
+        ensures is_front(&r), r.host == u.host,
+    {
+        Front { username: u.username.clone(), password: u.password.clone(), host: u.host.clone(), port: u.port }
+    }
+
+    #[summary("The path begins with a disk, as in `/C:/a`")]
+    #[effects(pure)]
+    fn has_disk(p: &[u8]) -> (r: bool)
+        ensures r ==> p.len() >= 3,
+    {
+        p.len() >= 3 && url_path::is_drive(p, 1, 3) && p[2] == 58 && (p.len() == 3 || p[3] == 47)
+    }
+
+    #[summary("The host is a host")]
+    spec fn has_host(h: &Option<String>) -> bool {
+        match h {
+            None => true,
+            Some(s) => url_host::is_host(s.as_bytes()),
+        }
+    }
+
+    spec fn has_none(h: &Option<String>) -> bool {
+        match h {
+            None => true,
+            Some(s) => false,
+        }
+    }
+
+    #[summary("What is there holds only what the part k holds")]
+    spec fn holds(s: &Option<String>, k: &url_letters::Part) -> bool {
+        match s {
+            None => true,
+            Some(t) => url_letters::is_clean(k, t.as_bytes(), 0),
+        }
+    }
+
+    #[summary("The colon before the port in a..b, one outside of brackets, or b")]
+    #[effects(pure)]
+    fn host_end(t: &[u8], a: usize, b: usize) -> (r: usize)
+        requires a <= b, b <= t.len(),
+        ensures a <= r, r <= b,
+    {
+        let mut inside: bool = false;
+        for i in a..b {
+            if t[i] == 91 {
+                inside = true;
+            } else if t[i] == 93 {
+                inside = false;
+            } else if t[i] == 58 && !inside {
+                return i;
+            }
+        }
+        b
+    }
+
+    #[summary("The address whose host and what stands around it begin at p")]
+    #[effects(alloc)]
+    #[uses(are_fronts, are_urls, is_marked, is_rooted)]
+    fn hosted(t: &[u8], m: Marks, p: usize, scheme: String, special: bool) -> (r: Result<Url, url_host::Reason>)
+        requires is_marked(m, t), p <= m.query, is_scheme(scheme.as_bytes()),
+        ensures are_urls(&r),
+    {
+        let e: usize = url_path::name_end(t, p, m.query, special);
+        let f: Front = authority(t, p, e, scheme.as_str(), special)?;
+        let path: String = if e == m.query && special {
+            laid("/", t, e, m, special, false)
+        } else {
+            laid("", t, e, m, special, false)
+        };
+        Ok(whole(scheme, f, path, query(t, m, special), fragment(t, m)))
+    }
+
+    spec fn in_scheme(b: u8) -> bool {
+        is_lower(b) || 48 <= b && b <= 57 || b == 43 || b == 45 || b == 46
+    }
+
+    #[effects(pure)]
+    fn is_file(k: &Kind) -> bool {
+        match k {
+            Kind::File => true,
+            Kind::Special => false,
+            Kind::Other => false,
+        }
+    }
+
+    spec fn is_front(f: &Front) -> bool {
+        url_letters::is_clean(&url_letters::Part::User, f.username.as_bytes(), 0) && url_letters::is_clean(&url_letters::Part::User, f.password.as_bytes(), 0) && has_host(&f.host)
+    }
+
+    spec fn is_lower(b: u8) -> bool {
+        97 <= b && b <= 122
+    }
+
+    #[summary("The marks are in order")]
+    spec fn is_marked(m: Marks, t: &[u8]) -> bool {
+        m.path <= m.query && m.query <= m.hash && m.hash <= m.end && m.end == t.len() && m.end < 9223372036854775807 && lacks(t, 0, m.hash, 35) && lacks(t, 0, m.query, 63)
+    }
+
+    #[summary("The path of u is one text, and nothing can be added to it")]
+    #[effects(pure)]
+    fn is_one_text(u: &Url) -> bool {
+        match &u.host {
+            None => u.path.len() == 0 || u.path.as_bytes()[0] != 47,
+            Some(h) => false,
+        }
+    }
+
+    #[summary("No byte that ends a path, no control and nothing beyond ASCII")]
+    spec fn is_path(s: &[u8]) -> bool {
+        forall|j: usize| j < s.len() ==> 32 <= #[trigger] s[j] && s[j] <= 126 && s[j] != 35 && s[j] != 63
+    }
+
+    #[summary("With a host, or a slash first, no name of the path is `.` or `..`")]
+    spec fn is_rooted(h: &Option<String>, p: &[u8]) -> bool {
+        match h {
+            None => p.len() > 0 && p[0] == 47 ==> url_path::is_settled(p),
+            Some(s) => url_path::is_settled(p),
+        }
+    }
+
+    #[summary("A letter, then letters, digits, `+`, `-`, `.`, and no capital")]
+    spec fn is_scheme(s: &[u8]) -> bool {
+        s.len() > 0 && is_lower(s[0]) && (forall|j: usize| j < s.len() ==> in_scheme(#[trigger] s[j]))
+    }
+
+    #[effects(pure)]
+    fn is_slash(t: &[u8], i: usize, n: usize, special: bool) -> (r: bool)
+        requires n <= t.len(),
+        ensures r == (i < n && (t[i] == 47 || special && t[i] == 92)),
+    {
+        i < n && (t[i] == 47 || special && t[i] == 92)
+    }
+
+    #[effects(pure)]
+    fn is_special(k: &Kind) -> bool {
+        match k {
+            Kind::File => true,
+            Kind::Special => true,
+            Kind::Other => false,
+        }
+    }
+
+    #[summary("Each part holds only bytes that cannot be taken for the end of it, so that the parts are found again in the text; and no name of the path leads out of it")]
+    spec fn is_url(u: &Url) -> bool {
+        is_scheme(u.scheme.as_bytes()) && url_letters::is_clean(&url_letters::Part::User, u.username.as_bytes(), 0) && url_letters::is_clean(&url_letters::Part::User, u.password.as_bytes(), 0) && has_host(&u.host) && is_path(u.path.as_bytes()) && is_rooted(&u.host, u.path.as_bytes()) && holds(&u.query, &url_letters::Part::Query) && holds(&u.fragment, &url_letters::Part::Fragment)
+    }
+
+    #[summary("The first n bytes are a scheme once their capitals are small")]
+    spec fn is_written(t: &[u8], n: usize) -> bool {
+        (n > 0 ==> is_lower(lower(t[0]))) && (forall|j: usize| j < n ==> in_scheme(lower(#[trigger] t[j])))
+    }
+
+    #[summary("The address that s says in a page whose address is base")]
+    #[effects(alloc)]
+    fn join(base: &Url, s: &str) -> (r: Result<Url, url_host::Reason>)
+        requires is_url(base),
+        ensures are_urls(&r),
+    {
+        let t: Vec<u8> = trimmed(s.as_bytes());
+        read(t.as_slice(), base, true)
+    }
+
+    #[effects(pure)]
+    fn kind(s: &str) -> Kind {
+        if s == "http" || s == "https" || s == "ws" || s == "wss" || s == "ftp" {
+            return Kind::Special;
+        }
+        if s == "file" {
+            return Kind::File;
+        }
+        Kind::Other
+    }
+
+    #[summary("No byte of a..n is b")]
+    spec fn lacks(t: &[u8], a: usize, n: usize, b: u8) -> bool {
+        forall|j: usize| a <= j && j < n ==> #[trigger] t[j] != b
+    }
+
+    #[summary("The path that pre and the text from a to the query say together")]
+    #[effects(alloc)]
+    #[uses(is_marked, is_path, is_rooted, url_letters::has, url_letters::in_path, url_letters::in_query, url_letters::is_clean, url_letters::is_kept, url_path::is_sound)]
+    fn laid(pre: &str, t: &[u8], a: usize, m: Marks, special: bool, file: bool) -> (r: String)
+        requires is_marked(m, t), a <= m.query,
+        ensures is_path(r.as_bytes()), url_path::is_settled(r.as_bytes()),
+    {
+        let mut o: String = String::new();
+        url_letters::push_all(&mut o, &url_letters::Part::Path, pre.as_bytes(), 0, pre.len());
+        url_letters::push_all(&mut o, &url_letters::Part::Path, t, a, m.query);
+        url_path::settled(o.as_bytes(), special, file)
+    }
+
+    #[summary("The last `@` in a..b, or b")]
+    #[effects(pure)]
+    fn last_at(t: &[u8], a: usize, b: usize) -> (r: usize)
+        requires a <= b, b <= t.len(),
+        ensures a <= r, r <= b,
+    {
+        let mut i: usize = b;
+        while i > a
+            invariant a <= i, i <= b, b <= t.len(),
+            decreases i,
+        {
+            i = i - 1;
+            if t[i] == 64 {
+                return i;
+            }
+        }
+        b
+    }
+
+    spec fn lower(b: u8) -> u8 {
+        if 65 <= b && b <= 90 {
+            b + 32
+        } else {
+            b
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(has_host, has_none, is_front, url_letters::is_clean)]
+    fn no_front() -> (r: Front)
+        ensures is_front(&r), has_none(&r.host),
+    {
+        Front { username: String::new(), password: String::new(), host: None, port: None }
+    }
+
+    #[effects(alloc)]
+    #[uses(url_host::is_host, url_host::is_open)]
+    fn no_host() -> (r: String)
+        ensures url_host::is_host(r.as_bytes()),
+    {
+        String::new()
+    }
+
+    #[summary("The path as one text, in an address of an unknown kind. A space at its end is `%20`, so that it is not lost before a query or a fragment")]
+    #[effects(alloc)]
+    #[uses(is_marked, is_path, lacks, url_letters::has, url_letters::is_clean, url_letters::is_digit, url_letters::is_escape, url_letters::is_kept)]
+    fn one_text(t: &[u8], m: Marks) -> (r: String)
+        requires is_marked(m, t), m.path < m.query ==> t[m.path] != 47,
+        ensures is_path(r.as_bytes()), r.len() > 0 ==> r.as_bytes()[0] != 47,
+    {
+        let mut o: String = String::new();
+        for i in m.path..m.query
+            invariant is_marked(m, t), is_path(o.as_bytes()), (i == m.path) == (o.len() == 0), o.len() > 0 ==> o.as_bytes()[0] != 47,
+        {
+            if t[i] == 32 && i + 1 == m.query && m.query < m.end {
+                o.push_str("%20");
+            } else {
+                url_letters::push(&mut o, &url_letters::Part::Control, t[i]);
+            }
+        }
+        o
+    }
+
+    #[effects(alloc)]
+    #[uses(has_host, is_front, url_letters::is_clean)]
+    fn only_host(h: String) -> (r: Front)
+        requires url_host::is_host(h.as_bytes()),
+        ensures is_front(&r),
+    {
+        Front { username: String::new(), password: String::new(), host: Some(h), port: None }
+    }
+
+    #[summary("An address of an unknown kind")]
+    #[effects(alloc)]
+    #[uses(are_urls, has_none, is_marked, is_rooted)]
+    fn other(t: &[u8], m: Marks, scheme: String) -> (r: Result<Url, url_host::Reason>)
+        requires is_marked(m, t), is_scheme(scheme.as_bytes()),
+        ensures are_urls(&r),
+    {
+        if is_slash(t, m.path, m.query, false) {
+            if is_slash(t, m.path + 1, m.query, false) {
+                return hosted(t, m, m.path + 2, scheme, false);
+            }
+            return Ok(whole(scheme, no_front(), laid("", t, m.path, m, false, false), query(t, m, false), fragment(t, m)));
+        }
+        Ok(whole(scheme, no_front(), one_text(t, m), query(t, m, false), fragment(t, m)))
+    }
+
+    #[summary("The address that s says alone. An error when it says none or is only a part of one")]
+    #[effects(alloc)]
+    fn parse(s: &str) -> (r: Result<Url, url_host::Reason>)
+        ensures are_urls(&r),
+    {
+        let t: Vec<u8> = trimmed(s.as_bytes());
+        let none: Url = Url { scheme: String::new(), username: String::new(), password: String::new(), host: None, port: None, path: String::new(), query: None, fragment: None };
+        read(t.as_slice(), &none, false)
+    }
+
+    #[summary("The port in a..b; None in Ok for no digit or the usual port of the scheme")]
+    #[effects(pure)]
+    fn port(t: &[u8], a: usize, b: usize, scheme: &str) -> Result<Option<u16>, url_host::Reason>
+        requires a <= b, b <= t.len(),
+    {
+        let mut v: u32 = 0;
+        for i in a..b
+            invariant v < 65536,
+        {
+            if t[i] < 48 || t[i] > 57 {
+                return Err(url_host::Reason::Port);
+            }
+            v = v * 10 + (t[i] as u32 - 48);
+            if v >= 65536 {
+                return Err(url_host::Reason::Port);
+            }
+        }
+        if a == b {
+            return Ok(None);
+        }
+        match usual_port(scheme) {
+            None => {},
+            Some(w) => { if w as u32 == v { return Ok(None); } },
+        }
+        Ok(Some(v as u16))
+    }
+
+    #[summary("The query and the fragment, as they stand in an address")]
+    #[effects(alloc)]
+    #[uses(holds, is_marked, url_letters::has, url_letters::in_query, url_letters::is_clean)]
+    fn query(t: &[u8], m: Marks, special: bool) -> (r: Option<String>)
+        requires is_marked(m, t),
+        ensures holds(&r, &url_letters::Part::Query),
+    {
+        if m.query == m.hash {
+            return None;
+        }
+        if special {
+            Some(url_letters::encoded(&url_letters::Part::SpecialQuery, t, m.query + 1, m.hash))
+        } else {
+            Some(url_letters::encoded(&url_letters::Part::Query, t, m.query + 1, m.hash))
+        }
+    }
+
+    #[summary("The address that t says, against the base when based")]
+    #[effects(alloc)]
+    #[uses(are_urls, ends_scheme, is_marked, lacks)]
+    fn read(t: &[u8], base: &Url, based: bool) -> (r: Result<Url, url_host::Reason>)
+        requires based ==> is_url(base),
+        ensures are_urls(&r),
+    {
+        if t.len() >= 9223372036854775807 {
+            return Err(url_host::Reason::Long);
+        }
+        let h: usize = find(t, 0, t.len(), 35);
+        let q: usize = find(t, 0, h, 63);
+        match scheme_end(t, q) {
+            None => { let m: Marks = Marks { path: 0, query: q, hash: h, end: t.len() }; if !based || is_one_text(base) && !(h == 0 && h < t.len()) { return Err(url_host::Reason::Base); } match kind(base.scheme.as_str()) { Kind::File => file(t, m, base, true), Kind::Special => relative(t, m, base, true), Kind::Other => relative(t, m, base, false), } },
+            Some(i) => { let n: String = scheme(t, i); let m: Marks = Marks { path: i + 1, query: q, hash: h, end: t.len() }; let same: bool = based && n.as_str() == base.scheme.as_str(); match kind(n.as_str()) { Kind::File => file(t, m, base, same), Kind::Special => { if same && !(is_slash(t, m.path, q, false) && is_slash(t, m.path + 1, q, false)) { return relative(t, m, base, true); } hosted(t, m, behind_slashes(t, m.path, q), n, true) }, Kind::Other => other(t, m, n), } },
+        }
+    }
+
+    #[summary("The text against a base that is no file")]
+    #[effects(alloc)]
+    #[uses(are_urls, is_marked, is_rooted, is_url)]
+    fn relative(t: &[u8], m: Marks, base: &Url, special: bool) -> (r: Result<Url, url_host::Reason>)
+        requires is_marked(m, t), is_url(base),
+        ensures are_urls(&r),
+    {
+        if is_slash(t, m.path, m.query, special) {
+            if is_slash(t, m.path + 1, m.query, special) {
+                let p: usize = if special {
+                    behind_slashes(t, m.path, m.query)
+                } else {
+                    m.path + 2
+                };
+                return hosted(t, m, p, base.scheme.clone(), special);
+            }
+            return Ok(under(t, m, "", m.path, base, special, false));
+        }
+        if m.path == m.query {
+            return Ok(same_path(t, m, base, special));
+        }
+        let pre: String = stem(base.path.as_bytes(), false);
+        Ok(under(t, m, pre.as_str(), m.path, base, special, false))
+    }
+
+    #[summary("The base with the query and the fragment of the text, when the text has nothing before them")]
+    #[effects(alloc)]
+    #[uses(are_urls, is_marked, is_url)]
+    fn same_path(t: &[u8], m: Marks, base: &Url, special: bool) -> (r: Url)
+        requires is_marked(m, t), is_url(base),
+        ensures is_url(&r),
+    {
+        let q: Option<String> = if m.query < m.hash {
+            query(t, m, special)
+        } else {
+            base.query.clone()
+        };
+        whole(base.scheme.clone(), front_of(base), base.path.clone(), q, fragment(t, m))
+    }
+
+    #[effects(alloc)]
+    #[uses(in_scheme, is_lower, is_scheme, is_written, lower)]
+    fn scheme(t: &[u8], n: usize) -> (r: String)
+        requires 0 < n, n <= t.len(), is_written(t, n),
+        ensures is_scheme(r.as_bytes()),
+    {
+        let mut o: String = String::new();
+        for i in 0..n
+            invariant o.len() == i, i > 0 ==> is_scheme(o.as_bytes()),
+        {
+            let b: u8 = if t[i] >= 65 && t[i] <= 90 {
+                t[i] + 32
+            } else {
+                t[i]
+            };
+            match char::from_u32(b as u32) {
+                None => { assert(false); },
+                Some(c) => o.push(c),
+            }
+        }
+        o
+    }
+
+    #[summary("The colon behind a scheme at the start of the text. None when there is none")]
+    #[effects(pure)]
+    #[uses(in_scheme, is_lower, is_written, lower)]
+    fn scheme_end(t: &[u8], n: usize) -> (r: Option<usize>)
+        requires n <= t.len(),
+        ensures ends_scheme(r, t, n),
+    {
+        for i in 0..n
+            invariant is_written(t, i),
+        {
+            let b: u8 = t[i];
+            if b == 58 && i > 0 {
+                return Some(i);
+            }
+            let letter: bool = b >= 97 && b <= 122 || b >= 65 && b <= 90;
+            if !(letter || i > 0 && (b >= 48 && b <= 57 || b == 43 || b == 45 || b == 46)) {
+                return None;
+            }
+        }
+        None
+    }
+
+    #[summary("The path without its last name, and a slash. A disk alone stays")]
+    #[effects(alloc)]
+    fn stem(p: &[u8], file: bool) -> String {
+        let mut o: String = String::new();
+        let mut n: usize = p.len();
+        if !(file && n == 3 && has_disk(p)) {
+            while n > 0 && p[n - 1] != 47
+                invariant n <= p.len(),
+                decreases n,
+            {
+                n = n - 1;
+            }
+            if n > 0 {
+                n = n - 1;
+            }
+        }
+        url_letters::push_all(&mut o, &url_letters::Part::Path, p, 0, n);
+        o.push('/');
+        o
+    }
+
+    #[summary("The text without the spaces and controls around it, and without the tabs and line ends in it")]
+    #[effects(alloc)]
+    fn trimmed(s: &[u8]) -> (r: Vec<u8>)
+        ensures r.len() <= s.len(),
+    {
+        let mut a: usize = 0;
+        while a < s.len() && s[a] <= 32
+            invariant a <= s.len(),
+            decreases s.len() - a,
+        {
+            a = a + 1;
+        }
+        let mut b: usize = s.len();
+        while b > a && s[b - 1] <= 32
+            invariant a <= b, b <= s.len(),
+            decreases b,
+        {
+            b = b - 1;
+        }
+        let mut v: Vec<u8> = Vec::new();
+        for i in a..b
+            invariant v.len() <= i - a,
+        {
+            if s[i] != 9 && s[i] != 10 && s[i] != 13 {
+                v.push(s[i]);
+            }
+        }
+        v
+    }
+
+    #[summary("The address with what stands before the path in base, and the path that pre and the text from a on say")]
+    #[effects(alloc)]
+    #[uses(is_rooted, is_url)]
+    fn under(t: &[u8], m: Marks, pre: &str, a: usize, base: &Url, special: bool, file: bool) -> (r: Url)
+        requires is_marked(m, t), a <= m.query, is_url(base),
+        ensures is_url(&r),
+    {
+        whole(base.scheme.clone(), front_of(base), laid(pre, t, a, m, special, file), query(t, m, special), fragment(t, m))
+    }
+
+    #[summary("The port that the scheme has when none is written")]
+    #[effects(pure)]
+    fn usual_port(s: &str) -> Option<u16> {
+        if s == "http" || s == "ws" {
+            return Some(80);
+        }
+        if s == "https" || s == "wss" {
+            return Some(443);
+        }
+        if s == "ftp" {
+            return Some(21);
+        }
+        None
+    }
+
+    #[effects(alloc)]
+    #[uses(are_urls, is_front, is_url)]
+    fn whole(scheme: String, f: Front, path: String, query: Option<String>, fragment: Option<String>) -> (r: Url)
+        requires is_scheme(scheme.as_bytes()), is_front(&f), is_path(path.as_bytes()), is_rooted(&f.host, path.as_bytes()), holds(&query, &url_letters::Part::Query), holds(&fragment, &url_letters::Part::Fragment),
+        ensures is_url(&r),
+    {
+        Url { scheme: scheme, username: f.username, password: f.password, host: f.host, port: f.port, path: path, query: query, fragment: fragment }
+    }
+
+    #[summary("The text of the address. Without a host, a path that begins with two slashes gets `/.` before it, so that it is not taken for a host")]
+    #[effects(alloc)]
+    fn write(u: &Url) -> String {
+        let mut o: String = u.scheme.clone();
+        o.push(':');
+        match &u.host {
+            None => { if u.path.len() >= 2 && u.path.as_bytes()[0] == 47 && u.path.as_bytes()[1] == 47 { o.push_str("/."); } },
+            Some(h) => { o.push_str("//"); if u.username.len() > 0 || u.password.len() > 0 { o.push_str(u.username.as_str()); if u.password.len() > 0 { o.push(':'); o.push_str(u.password.as_str()); } o.push('@'); } o.push_str(h.as_str()); match u.port { None => {}, Some(p) => { o.push(':'); std::num::push_u64(&mut o, p as u64); }, } },
+        }
+        o.push_str(u.path.as_str());
+        match &u.query {
+            None => {},
+            Some(q) => { o.push('?'); o.push_str(q.as_str()); },
+        }
+        match &u.fragment {
+            None => {},
+            Some(f) => { o.push('#'); o.push_str(f.as_str()); },
+        }
+        o
+    }
+}

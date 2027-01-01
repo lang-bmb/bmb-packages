@@ -1,0 +1,76 @@
+#[summary("Reads pairs of a base and a text, each pair ended by the byte 255 with the byte 254 between, and writes the address that they say with each of its parts: after the whole, a tab and the scheme, the name, the password, the host, the port, the path, the query, the fragment, then a newline. U+FFFD and a letter for the reason stand for an error")]
+mod driver {
+    #[effects(alloc)]
+    fn answer(o: &mut String, r: &Result<url::Url, url_host::Reason>) -> () {
+        match r {
+            Ok(u) => { o.push_str(url::write(u).as_str()); o.push('\t'); o.push_str(u.scheme.as_str()); o.push('\t'); o.push_str(u.username.as_str()); o.push('\t'); o.push_str(u.password.as_str()); maybe(o, &u.host, '='); o.push('\t'); match u.port { None => {}, Some(p) => std::num::push_u64(o, p as u64), } o.push('\t'); o.push_str(u.path.as_str()); maybe(o, &u.query, '?'); maybe(o, &u.fragment, '#'); },
+            Err(e) => refuse(o, e),
+        }
+        o.push('\n');
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut o: String = String::new();
+        let mut a: usize = 0;
+        let mut m: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i, m <= i,
+        {
+            if s[i] == 254 {
+                m = i;
+            }
+            if s[i] == 255 {
+                if a <= m && m < i {
+                    let b: String = std::utf8::from_utf8_lossy(&s[a..m]);
+                    let t: String = std::utf8::from_utf8_lossy(&s[m + 1..i]);
+                    pair(&mut o, b.as_str(), t.as_str());
+                }
+                a = i + 1;
+            }
+        }
+        print_str(o.as_str());
+    }
+
+    #[effects(alloc)]
+    fn maybe(o: &mut String, s: &Option<String>, mark: char) -> () {
+        o.push('\t');
+        match s {
+            None => {},
+            Some(t) => { o.push(mark); o.push_str(t.as_str()); },
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(url::are_urls)]
+    fn pair(o: &mut String, base: &str, t: &str) -> () {
+        if base.len() == 0 {
+            answer(o, &url::parse(t));
+        } else {
+            match url::parse(base) {
+                Ok(b) => answer(o, &url::join(&b, t)),
+                Err(e) => { refuse(o, &e); o.push('\n'); },
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn refuse(o: &mut String, e: &url_host::Reason) -> () {
+        o.push('�');
+        match e {
+            url_host::Reason::Base => o.push('B'),
+            url_host::Reason::Empty => o.push('E'),
+            url_host::Reason::Letter => o.push('L'),
+            url_host::Reason::Name => o.push('N'),
+            url_host::Reason::Port => o.push('P'),
+            url_host::Reason::Four => o.push('4'),
+            url_host::Reason::Six => o.push('6'),
+            url_host::Reason::Long => o.push('X'),
+        }
+    }
+}

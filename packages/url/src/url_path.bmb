@@ -1,0 +1,204 @@
+#[summary("The path of an address: its names between slashes, with `.` and `..` worked out, also where they are written `%2e`")]
+mod url_path {
+    #[summary("The bytes a..b, a name between slashes")]
+    struct Cut { a: usize, b: usize }
+
+    #[summary("The names of v are in s, have no slash, and are not dots")]
+    spec fn are_names(s: &[u8], v: &[Cut]) -> bool {
+        forall|k: usize| k < v.len() ==> (#[trigger] v[k]).a <= v[k].b && v[k].b <= s.len() && is_name(s, v[k].a, v[k].b) && dots(s, v[k].a, v[k].b) == 0
+    }
+
+    #[summary("How long the dot at i is in the bytes before n: 1 for `.`, 3 for `%2e`, 0 for none")]
+    spec fn dot(s: &[u8], i: usize, n: usize) -> usize {
+        if i < n && s[i] == 46 {
+            1
+        } else if i + 2 < n && s[i] == 37 && s[i + 1] == 50 && (s[i + 2] == 101 || s[i + 2] == 69) {
+            3
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(dot)]
+    fn dot_at(s: &[u8], i: usize, n: usize) -> (r: usize)
+        requires i <= n, n <= s.len(),
+        ensures r == dot(s, i, n), i + r <= n,
+    {
+        if i < n && s[i] == 46 {
+            1
+        } else if n - i > 2 && s[i] == 37 && s[i + 1] == 50 && (s[i + 2] == 101 || s[i + 2] == 69) {
+            3
+        } else {
+            0
+        }
+    }
+
+    #[summary("How many dots the name at i is, when it is one or two and nothing more; else 0")]
+    spec fn dots(s: &[u8], i: usize, n: usize) -> usize {
+        if dot(s, i, n) == 0 {
+            0
+        } else if is_end(s, i + dot(s, i, n), n) {
+            1
+        } else if dot(s, i + dot(s, i, n), n) > 0 && is_end(s, i + dot(s, i, n) + dot(s, i + dot(s, i, n), n), n) {
+            2
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(dots, is_end)]
+    fn dots_at(s: &[u8], i: usize, n: usize) -> (r: usize)
+        requires i <= n, n <= s.len(),
+        ensures r == dots(s, i, n),
+    {
+        let w: usize = dot_at(s, i, n);
+        if w == 0 {
+            return 0;
+        }
+        if i + w == n || s[i + w] == 47 {
+            return 1;
+        }
+        let x: usize = dot_at(s, i + w, n);
+        if x > 0 && (i + w + x == n || s[i + w + x] == 47) {
+            return 2;
+        }
+        0
+    }
+
+    #[effects(alloc)]
+    #[uses(is_part)]
+    fn drop(v: &mut Vec<Cut>) -> ()
+        ensures is_part(v.as_slice(), old(v).as_slice()),
+    {
+        match v.pop() {
+            None => {},
+            Some(c) => {},
+        }
+    }
+
+    #[summary("o from i on is the bytes a..b of s, but for the second when it is the colon of a disk")]
+    spec fn is_copy(o: &[u8], i: usize, s: &[u8], a: usize, m: usize, disk: bool) -> bool {
+        o.len() == i + m && (forall|q: usize| i <= q && q < i + m ==> #[trigger] o[q] == (if disk && q == i + 1 { 58 } else { s[a + (q - i)] }))
+    }
+
+    #[summary("a letter with `:` or `|` behind it, in all of a..b: a disk")]
+    #[effects(pure)]
+    fn is_drive(s: &[u8], a: usize, b: usize) -> (r: bool)
+        requires b <= s.len(),
+        ensures r ==> b == a + 2 && s[a] >= 65,
+    {
+        a < b && b - a == 2 && (s[a] >= 65 && s[a] <= 90 || s[a] >= 97 && s[a] <= 122) && (s[a + 1] == 58 || s[a + 1] == 124)
+    }
+
+    #[summary("The name ends at i")]
+    spec fn is_end(s: &[u8], i: usize, n: usize) -> bool {
+        i >= n || s[i] == 47
+    }
+
+    #[summary("No slash in a..b")]
+    spec fn is_name(s: &[u8], a: usize, b: usize) -> bool {
+        forall|j: usize| a <= j && j < b ==> #[trigger] s[j] != 47
+    }
+
+    #[summary("v is the beginning of w")]
+    spec fn is_part(v: &[Cut], w: &[Cut]) -> bool {
+        v.len() <= w.len() && (forall|k: usize| k < v.len() ==> #[trigger] v[k] == w[k])
+    }
+
+    #[summary("No name of the path p is `.` or `..`, and it is empty or begins with a slash: it stays below its root")]
+    spec fn is_settled(p: &[u8]) -> bool {
+        (p.len() == 0 || p[0] == 47) && (forall|j: usize| j < p.len() && #[trigger] p[j] == 47 ==> dots(p, j + 1, p.len()) == 0)
+    }
+
+    #[summary("The names of p that begin before n have no dots to work out, and p holds only what a path holds")]
+    spec fn is_sound(p: &[u8]) -> bool {
+        is_settled(p) && url_letters::is_clean(&url_letters::Part::Path, p, 0)
+    }
+
+    #[summary("The end of the name at a: the first slash, or with special also the first `\\x5c`")]
+    #[effects(pure)]
+    #[uses(is_name)]
+    fn name_end(s: &[u8], a: usize, n: usize, special: bool) -> (r: usize)
+        requires a <= n, n <= s.len(),
+        ensures a <= r, r <= n, is_name(s, a, r), r < n ==> s[r] == 47 || s[r] == 92,
+    {
+        let mut i: usize = a;
+        while i < n && s[i] != 47 && !(special && s[i] == 92)
+            invariant a <= i, i <= n, n <= s.len(), is_name(s, a, i),
+            decreases n - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[summary("The names that stay. With file, a disk that is the first name stays too")]
+    #[effects(alloc)]
+    #[uses(are_names, dot, dots, is_name, is_part)]
+    fn names(s: &[u8], special: bool, file: bool) -> (r: Vec<Cut>)
+        requires s.len() < 18446744073709551615,
+        ensures are_names(s, r.as_slice()),
+    {
+        let mut v: Vec<Cut> = Vec::new();
+        let n: usize = s.len();
+        let mut a: usize = 1;
+        while a <= n
+            invariant n == s.len(), 1 <= a, a <= n + 1, n < 18446744073709551615, are_names(s, v.as_slice()),
+            decreases n + 1 - a,
+        {
+            let b: usize = name_end(s, a, n, special);
+            let d: usize = dots_at(s, a, b);
+            if d == 2 && !(file && v.len() == 1 && is_drive(s, v[0].a, v[0].b)) {
+                drop(&mut v);
+            }
+            if d == 0 {
+                v.push(Cut { a: a, b: b });
+            } else if b == n {
+                v.push(Cut { a: n, b: n });
+            }
+            a = b + 1;
+        }
+        v
+    }
+
+    #[summary("Appends a slash and the name c, with a colon as the second byte of a disk")]
+    #[effects(alloc)]
+    #[uses(dot, dots, is_copy, is_end, is_name, is_settled, is_sound, url_letters::has, url_letters::in_path, url_letters::in_query, url_letters::is_clean, url_letters::is_kept)]
+    fn push_name(o: &mut String, s: &[u8], c: Cut, disk: bool) -> ()
+        requires is_sound(o.as_bytes()), url_letters::is_clean(&url_letters::Part::Path, s, 0), c.a <= c.b, c.b <= s.len(), is_name(s, c.a, c.b), dots(s, c.a, c.b) == 0, disk ==> c.b == c.a + 2 && s[c.a] >= 65,
+        ensures is_sound(o.as_bytes()),
+    {
+        o.push('/');
+        for j in c.a..c.b
+            invariant url_letters::is_kept(old(o).as_bytes(), o.as_bytes()), o.as_bytes()[old(o).len()] == 47, is_copy(o.as_bytes(), old(o).len() + 1, s, c.a, j - c.a, disk),
+        {
+            if disk && j == c.a + 1 {
+                o.push(':');
+            } else {
+                url_letters::push(o, &url_letters::Part::Path, s[j]);
+            }
+        }
+    }
+
+    #[summary("The path that s says: a path as in an address, a slash first, each byte already as a path holds it. With special a `\\x5c` is a slash too; with file a disk stays")]
+    #[effects(alloc)]
+    #[uses(are_names, is_settled, is_sound, url_letters::is_clean)]
+    fn settled(s: &[u8], special: bool, file: bool) -> (r: String)
+        requires url_letters::is_clean(&url_letters::Part::Path, s, 0),
+        ensures is_sound(r.as_bytes()),
+    {
+        let mut o: String = String::new();
+        if s.len() == 0 || s.len() == 18446744073709551615 {
+            return o;
+        }
+        let v: Vec<Cut> = names(s, special, file);
+        for k in 0..v.len()
+            invariant is_sound(o.as_bytes()), are_names(s, v.as_slice()),
+        {
+            push_name(&mut o, s, v[k], file && k == 0 && is_drive(s, v[k].a, v[k].b));
+        }
+        o
+    }
+}

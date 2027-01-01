@@ -1,0 +1,24 @@
+{
+  "name": "url",
+  "version": "0.1.0",
+  "summary": "Addresses of the web (the URL standard of the WHATWG): read as browsers read them, alone or against a base, and written in one form",
+  "licence": "MIT",
+  "units": ["url", "url_host", "url_letters", "url_path", "url_v4", "url_v6"],
+  "deps": {
+    "std": ["num", "utf8"],
+    "packages": {
+      "hex": { "path": "../hex", "version": "0.1" },
+      "idna": { "path": "../idna", "version": "0.1" },
+      "percent_encoding": { "path": "../percent_encoding", "version": "0.2" }
+    }
+  },
+  "origin": {
+    "crate": "url",
+    "version": "2.5.9",
+    "repository": "https://github.com/servo/rust-url/",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ]
+}

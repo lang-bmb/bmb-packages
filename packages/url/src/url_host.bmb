@@ -1,0 +1,191 @@
+#[summary("The host of an address: a name of the domain name system, four or sixteen bytes, or in an address of an unknown kind any text")]
+mod url_host {
+    #[summary("Why a text is not an address. Base: it is a part of one, and there is no base to add it to. Empty: the host is missing. Letter: the host has a letter that none can have. Name: the host is not a domain name. Port: not a number up to 65535. Four, Six: the host begins as an address of four or sixteen bytes and is not one. Long: 2^63 bytes or more")]
+    enum Reason { Base, Empty, Letter, Name, Port, Four, Six, Long }
+
+    #[summary("A host of an address of an unknown kind: each byte as it is, and those beyond ASCII as `%XX`")]
+    #[effects(alloc)]
+    #[uses(are_hosts, is_host)]
+    fn any(s: &[u8], a: usize, b: usize) -> (r: Result<String, Reason>)
+        requires a <= b, b <= s.len(),
+        ensures are_hosts(&r),
+    {
+        let o: String = url_letters::encoded(&url_letters::Part::Control, s, a, b);
+        for i in a..b {
+            if s[i] < 32 && (s[i] == 0 || s[i] == 9 || s[i] == 10 || s[i] == 13) {
+                return Err(Reason::Letter);
+            }
+        }
+        if !open(o.as_bytes()) {
+            return Err(Reason::Letter);
+        }
+        Ok(o)
+    }
+
+    spec fn are_hosts(r: &Result<String, Reason>) -> bool {
+        match r {
+            Ok(h) => is_host(h.as_bytes()),
+            Err(e) => true,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_barred)]
+    fn barred(b: u8) -> (r: bool)
+        ensures r == is_barred(b),
+    {
+        b <= 32 || b == 35 || b == 47 || b == 58 || b == 60 || b >= 62 && b <= 64 || b >= 91 && b <= 94 || b == 124 || b >= 127
+    }
+
+    #[effects(alloc)]
+    #[uses(are_hosts, is_host)]
+    fn four(s: &[u8]) -> (r: Result<String, Reason>)
+        requires s.len() > 0, s.len() < 18446744073709551615,
+        ensures are_hosts(&r),
+    {
+        match url_v4::parse(s) {
+            None => Err(Reason::Four),
+            Some(v) => { let mut o: String = String::new(); url_v4::write(&mut o, v); if !open(o.as_bytes()) { return Err(Reason::Four); } Ok(o) },
+        }
+    }
+
+    #[effects(pure)]
+    fn has_percent(s: &[u8]) -> bool {
+        for i in 0..s.len() {
+            if s[i] == 37 {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[effects(pure)]
+    fn is_ascii(s: &[u8]) -> bool {
+        for i in 0..s.len() {
+            if s[i] >= 128 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("No host has the byte b, but for the brackets and the colons of sixteen bytes")]
+    spec fn is_barred(b: u8) -> bool {
+        b <= 32 || b == 35 || b == 47 || b == 58 || b == 60 || 62 <= b && b <= 64 || 91 <= b && b <= 94 || b == 124 || b >= 127
+    }
+
+    #[summary("h is in brackets, or has none of the bytes that stand around a host")]
+    spec fn is_host(h: &[u8]) -> bool {
+        h.len() > 0 && h[0] == 91 || is_open(h, h.len())
+    }
+
+    #[summary("None of the bytes before n is barred")]
+    spec fn is_open(h: &[u8], n: usize) -> bool {
+        forall|j: usize| j < n ==> !is_barred(#[trigger] h[j])
+    }
+
+    #[summary("The name that s says, in the letters of the domain name system. One that is in them already is taken as it is, in small letters, also where its Punycode says nothing")]
+    #[effects(alloc)]
+    #[uses(are_hosts, is_host)]
+    fn name(s: &[u8]) -> (r: Result<String, Reason>)
+        requires s.len() < 18446744073709551615,
+        ensures are_hosts(&r),
+    {
+        let t: String = if has_percent(s) {
+            let d: Vec<u8> = percent_encoding::percent_decode(s);
+            std::utf8::from_utf8_lossy(d.as_slice())
+        } else {
+            std::utf8::from_utf8_lossy(s)
+        };
+        if is_ascii(t.as_bytes()) {
+            return settled(&small(t.as_bytes()));
+        }
+        match idna::to_ascii(t.as_str(), &idna::lax()) {
+            Ok(o) => settled(&o),
+            Err(e) => Err(Reason::Name),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_open)]
+    fn open(h: &[u8]) -> (r: bool)
+        ensures r == is_open(h, h.len()),
+    {
+        for j in 0..h.len()
+            invariant is_open(h, j),
+        {
+            if barred(h[j]) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The host that a..b says")]
+    #[effects(alloc)]
+    #[uses(are_hosts)]
+    fn parse(s: &[u8], a: usize, b: usize, special: bool) -> (r: Result<String, Reason>)
+        requires a < b, b <= s.len(), s.len() < 18446744073709551615,
+        ensures are_hosts(&r),
+    {
+        if s[a] == 91 {
+            if b - a < 2 || s[b - 1] != 93 {
+                return Err(Reason::Six);
+            }
+            return six(s, a + 1, b - 1);
+        }
+        if special {
+            name(&s[a..b])
+        } else {
+            any(s, a, b)
+        }
+    }
+
+    #[summary("The name o as a host: an address when its end is a number")]
+    #[effects(alloc)]
+    #[uses(are_hosts, is_host)]
+    fn settled(o: &String) -> (r: Result<String, Reason>)
+        ensures are_hosts(&r),
+    {
+        if o.len() == 0 {
+            return Err(Reason::Name);
+        }
+        if has_percent(o.as_bytes()) || !open(o.as_bytes()) {
+            return Err(Reason::Letter);
+        }
+        if o.len() < 18446744073709551615 && url_v4::ends_in_number(o.as_bytes()) {
+            return four(o.as_bytes());
+        }
+        Ok(o.clone())
+    }
+
+    #[effects(alloc)]
+    #[uses(are_hosts, is_host)]
+    fn six(s: &[u8], a: usize, b: usize) -> (r: Result<String, Reason>)
+        requires a <= b, b <= s.len(), s.len() < 18446744073709551615,
+        ensures are_hosts(&r),
+    {
+        match url_v6::parse(s, a, b) {
+            None => Err(Reason::Six),
+            Some(w) => { let mut o: String = String::new(); o.push('['); url_v6::write(&mut o, &w); o.push(']'); Ok(o) },
+        }
+    }
+
+    #[summary("The ASCII text s with small letters for its capitals")]
+    #[effects(alloc)]
+    fn small(s: &[u8]) -> String {
+        let mut o: String = String::new();
+        for i in 0..s.len() {
+            let b: u8 = if s[i] >= 65 && s[i] <= 90 {
+                s[i] + 32
+            } else {
+                s[i] % 128
+            };
+            match char::from_u32(b as u32) {
+                None => { assert(false); },
+                Some(c) => o.push(c),
+            }
+        }
+        o
+    }
+}

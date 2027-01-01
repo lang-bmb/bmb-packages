@@ -1,0 +1,103 @@
+#[summary("Which bytes each part of an address holds as they are, and the `%XX` for the others (the percent-encode sets of the URL standard)")]
+mod url_letters {
+    #[summary("A part of an address, by what it cannot hold. Control: a host that is no name, and a path that is one text")]
+    enum Part { Control, Fragment, Query, SpecialQuery, Path, User }
+
+    #[effects(alloc)]
+    #[uses(is_clean, is_kept)]
+    fn encoded(k: &Part, s: &[u8], a: usize, b: usize) -> (r: String)
+        requires a <= b, b <= s.len(),
+        ensures is_clean(k, r.as_bytes(), 0),
+    {
+        let mut o: String = String::new();
+        push_all(&mut o, k, s, a, b);
+        o
+    }
+
+    #[summary("The part k cannot hold the byte b")]
+    spec fn has(k: &Part, b: u8) -> bool {
+        b < 32 || b > 126 || (match k { Part::Control => false, Part::Fragment => b == 32 || b == 34 || b == 60 || b == 62 || b == 96, Part::Query => in_query(b), Part::SpecialQuery => in_query(b) || b == 39, Part::Path => in_path(b), Part::User => in_path(b) || b == 47 || b == 58 || b == 59 || b == 61 || b == 64 || 91 <= b && b <= 93 || b == 124, })
+    }
+
+    spec fn in_path(b: u8) -> bool {
+        in_query(b) || b == 63 || b == 94 || b == 96 || b == 123 || b == 125
+    }
+
+    spec fn in_query(b: u8) -> bool {
+        b == 32 || b == 34 || b == 35 || b == 60 || b == 62
+    }
+
+    #[summary("Every byte of s from a on is one that the part k holds as it is")]
+    spec fn is_clean(k: &Part, s: &[u8], a: usize) -> bool {
+        forall|j: usize| a <= j && j < s.len() ==> !has(k, #[trigger] s[j])
+    }
+
+    spec fn is_digit(c: u8) -> bool {
+        48 <= c && c <= 57 || 65 <= c && c <= 70
+    }
+
+    #[summary("s ends at a with `%` and two digits in base 16")]
+    spec fn is_escape(s: &[u8], a: usize) -> bool {
+        s.len() == a + 3 && s[a] == 37 && is_digit(s[a + 1]) && is_digit(s[a + 2])
+    }
+
+    #[effects(pure)]
+    #[uses(has, in_path, in_query)]
+    fn is_in(k: &Part, b: u8) -> (r: bool)
+        ensures r == has(k, b),
+    {
+        if b < 32 || b > 126 {
+            return true;
+        }
+        if b >= 97 && b <= 122 {
+            return false;
+        }
+        let q: bool = b == 32 || b == 34 || b == 35 || b == 60 || b == 62;
+        let p: bool = q || b == 63 || b == 94 || b == 96 || b == 123 || b == 125;
+        match k {
+            Part::Control => false,
+            Part::Fragment => b == 32 || b == 34 || b == 60 || b == 62 || b == 96,
+            Part::Query => q,
+            Part::SpecialQuery => q || b == 39,
+            Part::Path => p,
+            Part::User => p || b == 47 || b == 58 || b == 59 || b == 61 || b == 64 || b >= 91 && b <= 93 || b == 124,
+        }
+    }
+
+    #[summary("t begins with s")]
+    spec fn is_kept(s: &[u8], t: &[u8]) -> bool {
+        s.len() <= t.len() && (forall|j: usize| j < s.len() ==> #[trigger] t[j] == s[j])
+    }
+
+    #[summary("Appends b as the part k holds it")]
+    #[effects(alloc)]
+    #[uses(has, hex::digit, in_path, in_query, is_clean, is_digit, is_escape, is_kept)]
+    fn push(o: &mut String, k: &Part, b: u8) -> ()
+        ensures is_kept(old(o).as_bytes(), o.as_bytes()), is_clean(k, o.as_bytes(), old(o).len()), !has(k, b) ==> o.len() == old(o).len() + 1 && o.as_bytes()[old(o).len()] == b, has(k, b) ==> is_escape(o.as_bytes(), old(o).len()),
+    {
+        if is_in(k, b) {
+            o.push('%');
+            o.push(hex::hex_char(b / 16, true));
+            o.push(hex::hex_char(b % 16, true));
+        } else {
+            match char::from_u32(b as u32) {
+                None => { assert(false); },
+                Some(c) => o.push(c),
+            }
+        }
+    }
+
+    #[summary("Appends the bytes a..b of s as the part k holds them")]
+    #[effects(alloc)]
+    #[uses(is_clean, is_kept)]
+    fn push_all(o: &mut String, k: &Part, s: &[u8], a: usize, b: usize) -> ()
+        requires a <= b, b <= s.len(),
+        ensures is_kept(old(o).as_bytes(), o.as_bytes()), is_clean(k, o.as_bytes(), old(o).len()),
+    {
+        for i in a..b
+            invariant is_kept(old(o).as_bytes(), o.as_bytes()), is_clean(k, o.as_bytes(), old(o).len()),
+        {
+            push(o, k, s[i]);
+        }
+    }
+}

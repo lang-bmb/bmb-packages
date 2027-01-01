@@ -1,0 +1,296 @@
+#[summary("The host as an address of four bytes, in all the ways that programs have written one: `127.0.0.1`, `0x7f.1`, `017700000001` (the IPv4 parser of the URL standard)")]
+mod url_v4 {
+    #[summary("The parts so far: how many; the address that all but the last one make; the last one; and whether each was a number, those before the last of one byte, and not more than four")]
+    struct Sum { parts: usize, whole: u64, last: u64, good: bool }
+
+    #[summary("The sum w with the part a..b behind it")]
+    spec fn after(w: Sum, s: &[u8], a: usize, b: usize) -> Sum {
+        if w.good && w.parts < 4 && (w.parts == 0 || w.last < 256) && is_number(s, a, b) {
+            Sum { parts: w.parts + 1, whole: w.whole * 256 + w.last, last: number(s, a, b), good: true }
+        } else {
+            Sum { parts: 0, whole: 0, last: 0, good: false }
+        }
+    }
+
+    spec fn all_digits(s: &[u8], a: usize, b: usize, base: u64) -> bool {
+        forall|k: usize| a <= k && k < b ==> digit(#[trigger] s[k]) < base
+    }
+
+    #[summary("16 after `0x`, 8 after a `0` that is not all, else 10")]
+    spec fn base(s: &[u8], a: usize, b: usize) -> u64 {
+        if b - a >= 2 && s[a] == 48 {
+            if s[a + 1] == 120 || s[a + 1] == 88 {
+                16
+            } else {
+                8
+            }
+        } else {
+            10
+        }
+    }
+
+    #[summary("Where the part that holds or ends at i begins: behind the last dot before i")]
+    spec fn begin(s: &[u8], i: usize) -> usize
+        decreases i,
+    {
+        if i == 0 || s[i - 1] == 46 {
+            i
+        } else {
+            begin(s, i - 1)
+        }
+    }
+
+    #[summary("The value of a digit in base 16, 99 for another byte")]
+    spec fn digit(b: u8) -> u64 {
+        if 48 <= b && b <= 57 {
+            b - 48
+        } else if 97 <= b && b <= 102 {
+            b - 87
+        } else if 65 <= b && b <= 70 {
+            b - 55
+        } else {
+            99
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(digit)]
+    fn digit_of(b: u8) -> (r: u64)
+        ensures r == digit(b), r <= 99,
+    {
+        if b >= 48 && b <= 57 {
+            b as u64 - 48
+        } else if b >= 97 && b <= 102 {
+            b as u64 - 87
+        } else if b >= 65 && b <= 70 {
+            b as u64 - 55
+        } else {
+            99
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(all_digits, begin, digit, ends_so, extent, has_number)]
+    fn ends_in_number(s: &[u8]) -> (r: bool)
+        ensures r == ends_so(s),
+    {
+        let n: usize = if s.len() > 1 && s[s.len() - 1] == 46 {
+            s.len() - 1
+        } else {
+            s.len()
+        };
+        let mut a: usize = n;
+        let mut plain: bool = true;
+        while a > 0 && s[a - 1] != 46
+            invariant n == extent(s), a <= n, n <= s.len(), begin(s, a) == begin(s, n), plain == all_digits(s, a, n, 10),
+            decreases a,
+        {
+            a = a - 1;
+            plain = plain && s[a] >= 48 && s[a] <= 57;
+        }
+        if a < n && plain {
+            return true;
+        }
+        match read(s, a, n) {
+            None => false,
+            Some(v) => true,
+        }
+    }
+
+    #[summary("The last part is a number or all digits: the host is an address of four bytes or nothing")]
+    spec fn ends_so(s: &[u8]) -> bool {
+        is_number(s, begin(s, extent(s)), extent(s)) || begin(s, extent(s)) < extent(s) && all_digits(s, begin(s, extent(s)), extent(s), 10)
+    }
+
+    #[summary("Without one dot at the end, when more is there")]
+    spec fn extent(s: &[u8]) -> usize {
+        if s.len() > 1 && s[s.len() - 1] == 46 {
+            s.len() - 1
+        } else {
+            s.len()
+        }
+    }
+
+    #[summary("Where the digits begin")]
+    spec fn first(s: &[u8], a: usize, b: usize) -> usize {
+        if base(s, a, b) == 16 {
+            a + 2
+        } else if base(s, a, b) == 8 {
+            a + 1
+        } else {
+            a
+        }
+    }
+
+    spec fn has_number(r: Option<u64>, s: &[u8], a: usize, b: usize) -> bool {
+        match r {
+            None => !is_number(s, a, b),
+            Some(v) => is_number(s, a, b) && v == number(s, a, b) && v < 68719476736,
+        }
+    }
+
+    spec fn is_address(r: Option<u32>, w: Sum) -> bool {
+        match r {
+            None => !w.good || w.last >= room(w.parts),
+            Some(v) => w.good && w.last < room(w.parts) && v == w.whole * room(w.parts) + w.last,
+        }
+    }
+
+    #[summary("The part a..b is a number")]
+    spec fn is_number(s: &[u8], a: usize, b: usize) -> bool {
+        a < b && all_digits(s, first(s, a, b), b, base(s, a, b))
+    }
+
+    #[summary("The whole has a byte for each part before the last")]
+    spec fn is_small(w: &Sum) -> bool {
+        w.parts <= 4 && w.last < 68719476736 && (w.parts == 0 ==> w.last == 0) && (w.parts <= 1 ==> w.whole == 0) && (w.parts == 2 ==> w.whole < 256) && (w.parts == 3 ==> w.whole < 65536) && (w.parts == 4 ==> w.whole < 16777216)
+    }
+
+    #[effects(pure)]
+    #[uses(after, has_number, is_small)]
+    fn next(w: &Sum, s: &[u8], a: usize, b: usize) -> (r: Sum)
+        requires a <= b, b <= s.len(), is_small(w),
+        ensures r == after(*w, s, a, b), is_small(&r),
+    {
+        if w.good && w.parts < 4 && (w.parts == 0 || w.last < 256) {
+            match read(s, a, b) {
+                None => {},
+                Some(v) => { return Sum { parts: w.parts + 1, whole: w.whole * 256 + w.last, last: v, good: true }; },
+            }
+        }
+        Sum { parts: 0, whole: 0, last: 0, good: false }
+    }
+
+    spec fn number(s: &[u8], a: usize, b: usize) -> u64 {
+        value(s, first(s, a, b), b, base(s, a, b))
+    }
+
+    #[summary("The address that s says. None when it says none")]
+    #[effects(pure)]
+    #[uses(after, begin, extent, is_address, room, sum)]
+    fn parse(s: &[u8]) -> (r: Option<u32>)
+        requires s.len() > 0, s.len() < 18446744073709551615,
+        ensures is_address(r, sum(s, extent(s) + 1)),
+    {
+        let n: usize = if s.len() > 1 && s[s.len() - 1] == 46 {
+            s.len() - 1
+        } else {
+            s.len()
+        };
+        let mut a: usize = 0;
+        let mut w: Sum = Sum { parts: 0, whole: 0, last: 0, good: true };
+        for i in 0..n
+            invariant n == extent(s), n <= s.len(), a == begin(s, i), a <= i, w == sum(s, a), is_small(&w),
+        {
+            if s[i] == 46 {
+                w = next(&w, s, a, i);
+                a = i + 1;
+            }
+        }
+        w = next(&w, s, a, n);
+        let m: u64 = if w.parts <= 1 {
+            4294967296
+        } else if w.parts == 2 {
+            16777216
+        } else if w.parts == 3 {
+            65536
+        } else {
+            256
+        };
+        if !w.good || w.last >= m {
+            return None;
+        }
+        Some((w.whole * m + w.last) as u32)
+    }
+
+    #[effects(pure)]
+    #[uses(all_digits, base, first, has_number, is_number, number, value)]
+    fn read(s: &[u8], a: usize, b: usize) -> (r: Option<u64>)
+        requires a <= b, b <= s.len(),
+        ensures has_number(r, s, a, b),
+    {
+        if a == b {
+            return None;
+        }
+        let long: bool = b - a >= 2 && s[a] == 48;
+        let hex: bool = long && (s[a + 1] == 120 || s[a + 1] == 88);
+        let w: u64 = if hex {
+            16
+        } else if long {
+            8
+        } else {
+            10
+        };
+        let f: usize = if hex {
+            a + 2
+        } else if long {
+            a + 1
+        } else {
+            a
+        };
+        let mut v: u64 = 0;
+        for k in f..b
+            invariant w == base(s, a, b), f == first(s, a, b), w <= 16, v == value(s, f, k, w), v < 68719476736, all_digits(s, f, k, w),
+        {
+            let d: u64 = digit_of(s[k]);
+            if d >= w {
+                return None;
+            }
+            if v < 4294967296 {
+                v = v * w + d;
+            }
+        }
+        Some(v)
+    }
+
+    #[summary("How many addresses the last of n parts has to itself")]
+    spec fn room(n: usize) -> u64 {
+        if n <= 1 {
+            4294967296
+        } else if n == 2 {
+            16777216
+        } else if n == 3 {
+            65536
+        } else {
+            256
+        }
+    }
+
+    #[summary("The sum of the parts that end before i, where a part begins at i")]
+    spec fn sum(s: &[u8], i: usize) -> Sum
+        decreases i,
+    {
+        if i <= 0 {
+            Sum { parts: 0, whole: 0, last: 0, good: true }
+        } else if begin(s, i - 1) < i {
+            after(sum(s, begin(s, i - 1)), s, begin(s, i - 1), i - 1)
+        } else {
+            Sum { parts: 0, whole: 0, last: 0, good: false }
+        }
+    }
+
+    #[summary("The number that the digits a..k say. One of 2^32 or more stays as it is: it fits no address")]
+    spec fn value(s: &[u8], a: usize, k: usize, base: u64) -> u64
+        decreases k - a,
+    {
+        if k <= a {
+            0
+        } else if value(s, a, k - 1, base) >= 4294967296 {
+            value(s, a, k - 1, base)
+        } else {
+            value(s, a, k - 1, base) * base + digit(s[k - 1])
+        }
+    }
+
+    #[summary("Writes the address with its four bytes in base 10")]
+    #[effects(alloc)]
+    fn write(o: &mut String, v: u32) -> () {
+        std::num::push_u64(o, v as u64 / 16777216);
+        o.push('.');
+        std::num::push_u64(o, v as u64 / 65536 % 256);
+        o.push('.');
+        std::num::push_u64(o, v as u64 / 256 % 256);
+        o.push('.');
+        std::num::push_u64(o, v as u64 % 256);
+    }
+}
