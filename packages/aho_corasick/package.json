@@ -1,0 +1,23 @@
+{
+  "name": "aho_corasick",
+  "version": "0.1.0",
+  "summary": "Many texts looked for at once: one pass over what is searched finds the first of them by three rules, proved to be the first and to miss none",
+  "licence": "MIT",
+  "units": ["aho_corasick", "aho_corasick_build", "aho_corasick_walk"],
+  "deps": {
+    "std": [],
+    "packages": {
+      "memchr": { "path": "../memchr", "version": "0.1.0" }
+    }
+  },
+  "origin": {
+    "crate": "aho-corasick",
+    "version": "1.1.5",
+    "repository": "https://github.com/BurntSushi/aho-corasick",
+    "commit": "5178060ce73d91938f8582d0360e3be031380440",
+    "licence": "Unlicense OR MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

@@ -1,0 +1,86 @@
+#[summary("All places where the texts of a finder stand, one after the other, and replacing them")]
+mod aho_corasick_walk {
+    #[summary("Where a walk goes on, and whether a match has ended there")]
+    struct Walk { at: usize, behind: bool }
+
+    #[effects(alloc)]
+    fn copy(s: &[u8], a: usize, b: usize, out: &mut Vec<u8>) -> ()
+        requires b <= s.len(),
+    {
+        for k in a..b
+            invariant b <= s.len(),
+        {
+            out.push(s[k]);
+        }
+    }
+
+    #[summary("An empty text stands at i")]
+    spec fn empty_at(f: &aho_corasick::Finder, s: &[u8], a: &Option<aho_corasick::Match>, i: usize) -> bool {
+        aho_corasick::found(f, s, i, a) && (match a { None => false, Some(m) => m.from == i && m.to == i, })
+    }
+
+    #[summary("The first match from at on; but when that is an empty one where the last match ended, the first from one byte further on")]
+    spec fn follows(f: &aho_corasick::Finder, s: &[u8], at: usize, behind: bool, a: &Option<aho_corasick::Match>) -> bool {
+        aho_corasick::found(f, s, at, a) && !(behind && empty_at(f, s, a, at)) || behind && (if at < s.len() { aho_corasick::found(f, s, at + 1, a) } else { !is_some(a) })
+    }
+
+    spec fn is_some(a: &Option<aho_corasick::Match>) -> bool {
+        match a {
+            None => false,
+            Some(m) => true,
+        }
+    }
+
+    #[summary("The match lies in order behind at, the walk stands at its end, and is further on when a match had ended where it stood")]
+    spec fn moves(f: &aho_corasick::Finder, a: &Option<aho_corasick::Match>, n: usize, at: usize, behind: bool, w: &Walk) -> bool {
+        match a {
+            None => w.at == at && w.behind == behind,
+            Some(m) => m.pat < f.texts.len() && at <= m.from && m.from <= m.to && m.to <= n && w.at == m.to && w.behind && (behind ==> w.at > at),
+        }
+    }
+
+    #[summary("The next match. Matches do not overlap, and an empty one where the last one ended is passed over")]
+    #[effects(pure)]
+    #[uses(aho_corasick::found, aho_corasick::right, empty_at, follows, is_some, moves)]
+    fn next(f: &aho_corasick::Finder, s: &[u8], w: &mut Walk) -> (a: Option<aho_corasick::Match>)
+        requires aho_corasick::ready(f), w.at <= s.len(), s.len() < 4294967296,
+        ensures follows(f, s, old(w).at, old(w).behind, &a), moves(f, &a, s.len(), old(w).at, old(w).behind, w),
+    {
+        let first: Option<aho_corasick::Match> = aho_corasick::find_at(f, s, w.at);
+        match first {
+            None => None,
+            Some(m) => { if w.behind && m.to == w.at { if w.at == s.len() { return None; } let again: Option<aho_corasick::Match> = aho_corasick::find_at(f, s, w.at + 1); return match again { None => None, Some(g) => { w.at = g.to; Some(g) }, }; } w.at = m.to; w.behind = true; Some(m) },
+        }
+    }
+
+    #[summary("s with each match replaced by the entry of with that has the number of its text")]
+    #[effects(alloc)]
+    #[uses(moves)]
+    fn replace_all(f: &aho_corasick::Finder, s: &[u8], with: &[Vec<u8>]) -> Vec<u8>
+        requires aho_corasick::ready(f), s.len() < 4294967296, with.len() == f.texts.len(),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let mut w: Walk = walk();
+        let mut from: usize = 0;
+        loop
+            invariant aho_corasick::ready(f), s.len() < 4294967296, with.len() == f.texts.len(), w.at <= s.len(), from <= s.len(),
+            decreases 2 * (s.len() - w.at) + (if w.behind { 0 } else { 1 }),
+        {
+            let a: Option<aho_corasick::Match> = next(f, s, &mut w);
+            match a {
+                None => { break; },
+                Some(m) => { copy(s, from, m.from, &mut out); copy(with[m.pat].as_slice(), 0, with[m.pat].len(), &mut out); from = m.to; },
+            }
+        }
+        copy(s, from, s.len(), &mut out);
+        out
+    }
+
+    #[effects(pure)]
+    fn walk() -> (w: Walk)
+        requires true,
+        ensures w.at == 0, !w.behind,
+    {
+        Walk { at: 0, behind: false }
+    }
+}

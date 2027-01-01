@@ -1,0 +1,1714 @@
+#[summary("The table of the texts that are looked for, made node by node, the shorter first")]
+mod aho_corasick_build {
+    #[summary("The column of each letter, 0 for those in no text, and how many there are")]
+    struct Columns { col: Vec<usize>, wide: usize }
+
+    #[summary("The nodes with their table, and the node at which each text ends")]
+    struct Grown { nodes: Vec<Seed>, next: Vec<u32>, last: Vec<usize> }
+
+    #[summary("The first len letters of text pat. fail is the longest node that they end with but for themselves, and row is where its part of the table begins")]
+    struct Seed { pat: usize, len: usize, fail: usize, row: usize }
+
+    #[summary("A node is added behind those of d, and node n goes to it with the letter c. Nothing else is changed")]
+    spec fn added(col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], n: usize, c: u8) -> bool {
+        n < d.len() && e.len() == d.len() + 1 && (forall|m: usize| m < d.len() ==> #[trigger] e[m] == d[m]) && at(col, e, y, n, c) == d.len() && (forall|m: usize| m < d.len() ==> #[trigger] as_was(col, d, x, e, y, m, n, c)) && (forall|a: u8| #[trigger] at(col, e, y, d.len(), a) == 0)
+    }
+
+    #[summary("Text p goes on by a letter, to a node that is there or to a new one; false when there is no room")]
+    #[effects(alloc)]
+    #[uses(added, at, fit, fits, gone, held, leaf, named, node, nodes, on, row, sane, shaped, short_to, sound, text, texts, turn)]
+    fn advance(w: &[Vec<u8>], col: &[usize], d: &mut Vec<Seed>, x: &mut Vec<u32>, wide: usize, v: &[usize], u: &mut Vec<usize>, p: usize, l: usize, a: usize) -> (r: bool)
+        requires shaped(w, col, d.as_slice(), x.len(), wide), v.len() == w.len(), u.len() == p, short_to(d.as_slice(), a, l), p < w.len(), l <= 1073741824, nodes(w, col, d.as_slice(), x.as_slice(), v, d.len(), l, p), texts(w, col, d.as_slice(), x.as_slice(), v, u.as_slice(), w.len(), l, p),
+        ensures r ==> shaped(w, col, d.as_slice(), x.len(), wide) && u.len() == p + 1 && short_to(d.as_slice(), a, l) && nodes(w, col, d.as_slice(), x.as_slice(), v, d.len(), l, p + 1) && texts(w, col, d.as_slice(), x.as_slice(), v, u.as_slice(), w.len(), l, p + 1),
+    {
+        proof {
+            assert(text(w, col, d.as_slice(), x.as_slice(), v, u.as_slice(), p, l, p));
+            assert(sound(w, col, p));
+        }
+        let q: usize = v[p];
+        if l >= w[p].len() {
+            u.push(q);
+            proof {
+                nodes_passed(w, col, d.as_slice(), x.as_slice(), v, d.len(), l, p, q, 0);
+                texts_passed(w, col, d.as_slice(), x.as_slice(), v, old(u).as_slice(), u.as_slice(), w.len(), l, p);
+            }
+            return true;
+        }
+        let c: u8 = w[p][l];
+        proof {
+            assert(node(w, col, d.as_slice(), x.as_slice(), v, q, l, p));
+            assert(leaf(w, col, d.as_slice(), x.as_slice(), q, c, l, p));
+            assert(fit(w, d.as_slice(), q, x.len(), wide));
+        }
+        let t: usize = x[d[q].row + col[c as usize]] as usize;
+        if d[t].len > l {
+            u.push(t);
+            proof {
+                assert(node(w, col, d.as_slice(), x.as_slice(), v, t, l, p));
+                nodes_passed(w, col, d.as_slice(), x.as_slice(), v, d.len(), l, p, q, c);
+                texts_passed(w, col, d.as_slice(), x.as_slice(), v, old(u).as_slice(), u.as_slice(), w.len(), l, p);
+            }
+            return true;
+        }
+        if x.len() > 1073741824 - wide || d.len() >= 4294967294 {
+            return false;
+        }
+        let n: usize = d.len();
+        u.push(n);
+        proof {
+            texts_kept(w, col, d.as_slice(), x.as_slice(), v, old(u).as_slice(), u.as_slice(), w.len(), l, p);
+            is_named(w, col, d.as_slice(), x.len(), wide, 0, d[0].pat);
+        }
+        append(w, col, d, x, wide, p, l, q, c, t);
+        proof {
+            is_named(w, col, d.as_slice(), x.len(), wide, n, p);
+            assert(turn(w, col, old(d).as_slice(), old(x).as_slice(), d.as_slice(), x.as_slice(), v, p, l, q, c));
+            nodes_added(w, col, old(d).as_slice(), old(x).as_slice(), d.as_slice(), x.as_slice(), v, n, p, l, q, c);
+            node_new(w, col, old(d).as_slice(), old(x).as_slice(), d.as_slice(), x.as_slice(), v, p, l, q, c);
+            texts_added(w, col, old(d).as_slice(), old(x).as_slice(), d.as_slice(), x.as_slice(), v, u.as_slice(), w.len(), p, l, q, c);
+            assert(d[0] == old(d)[0]);
+        }
+        true
+    }
+
+    #[uses(all_ripe)]
+    proof fn all_copied(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], y: &[u32], v: &[usize], l: usize, n: usize, f: usize, h: usize)
+        requires all_ripe(w, col, d, x, v, d.len(), l, n), n < d.len(), d[n].len == l, l > 0, f == d[n].fail, f < d.len(), copied(col, d, x, y, n, f), h <= d.len(),
+        ensures all_ripe(w, col, d, y, v, h, l, n + 1),
+        decreases h,
+    {
+        if h > 0 {
+            all_copied(w, col, d, x, y, v, l, n, f, h - 1);
+            assert(ripe(w, col, d, x, v, h - 1, l, n));
+            assert(ripe(w, col, d, x, v, f, l, n));
+            assert(ripe(w, col, d, x, v, n, l, n));
+            ripe_copied(w, col, d, x, y, v, h - 1, l, n, f);
+        }
+    }
+
+    spec fn all_full(f: &aho_corasick::Finder, d: &[Seed], h: usize) -> bool {
+        forall|n: usize| n < h ==> #[trigger] full(f, d, n)
+    }
+
+    #[uses(go)]
+    proof fn all_go(f: &aho_corasick::Finder, d: &[Seed], n: usize, h: u8)
+        requires whole(f, d), n < d.len(),
+        ensures go(f, n, h),
+        decreases h,
+    {
+        is_goes(f, d, n, h, at(f.col.as_slice(), d, f.next.as_slice(), n, h));
+        is_marks(f, d, n, h, aho_corasick::cell(f, n, h));
+        if h > 0 {
+            all_go(f, d, n, h - 1);
+        }
+    }
+
+    #[uses(kept_to)]
+    proof fn all_kept(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], y: &[u32], wide: usize, n: usize, a: usize, b: usize, h: usize)
+        requires fits(w, d, x.len(), wide), apart(d, d.len(), wide), lettered(col, wide), n < d.len(), h <= d.len(), a == d[n].row, shifted(x, y, a, b, wide),
+        ensures kept_to(col, d, x, y, n, h),
+        decreases h,
+    {
+        if h > 0 {
+            all_kept(w, col, d, x, y, wide, n, a, b, h - 1);
+            if h - 1 != n {
+                is_kept(w, col, d, x, y, wide, n, a, b, h - 1);
+            }
+        }
+    }
+
+    spec fn all_led(f: &aho_corasick::Finder) -> bool {
+        f.first.len() == 0 || f.first.len() <= 3 && (forall|c: u8| #[trigger] aho_corasick::led(f, c))
+    }
+
+    #[uses(all_ripe, nodes)]
+    proof fn all_next(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], l: usize, h: usize)
+        requires nodes(w, col, d, x, v, d.len(), l, w.len()), texts(w, col, d, x, v, u, w.len(), l, w.len()), l <= 1073741824, h <= d.len(),
+        ensures all_ripe(w, col, d, x, u, h, l + 1, 0),
+        decreases h,
+    {
+        if h > 0 {
+            all_next(w, col, d, x, v, u, l, h - 1);
+            assert(node(w, col, d, x, v, h - 1, l, w.len()));
+            ripe_next(w, col, d, x, v, u, h - 1, l);
+        }
+    }
+
+    spec fn all_ripe(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], h: usize, l: usize, k: usize) -> bool {
+        forall|n: usize| n < h ==> #[trigger] ripe(w, col, d, x, v, n, l, k)
+    }
+
+    #[uses(all_ripe, ripe, short_to)]
+    proof fn all_skipped(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], l: usize, k: usize, g: usize, h: usize)
+        requires all_ripe(w, col, d, x, v, h, l, k), h <= d.len(), g <= d.len(), k <= g, g <= k + 1 && (k < g ==> d[k].len != l) || k == 0 && l > 0 && short_to(d, g, l - 1),
+        ensures all_ripe(w, col, d, x, v, h, l, g),
+        decreases h,
+    {
+        if h > 0 {
+            all_skipped(w, col, d, x, v, l, k, g, h - 1);
+            assert(ripe(w, col, d, x, v, h - 1, l, k));
+            assert(ripe(w, col, d, x, v, h - 1, l, g));
+        }
+    }
+
+    #[uses(fit, fits, under)]
+    proof fn all_under(w: &[Vec<u8>], d: &[Seed], size: usize, wide: usize, h: usize)
+        requires fits(w, d, size, wide), h <= d.len(),
+        ensures under(d, h, size, wide),
+        decreases h,
+    {
+        if h > 0 {
+            all_under(w, d, size, wide, h - 1);
+            assert(fit(w, d, h - 1, size, wide));
+        }
+    }
+
+    #[uses(goes_on, were)]
+    proof fn all_were(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], wide: usize, q: usize, c: u8, k: usize, h: usize)
+        requires fits(w, d, x.len(), wide), apart(d, d.len(), wide), lettered(col, wide), col[c] != 0, q < d.len(), h <= d.len(), k == d[q].row + col[c], longer(x, y, wide, k, d.len()), goes_on(d, e),
+        ensures were(col, d, x, e, y, q, c, h),
+        decreases h,
+    {
+        if h > 0 {
+            all_were(w, col, d, x, e, y, wide, q, c, k, h - 1);
+            was(w, col, d, x, e, y, wide, q, c, k, h - 1);
+        }
+    }
+
+    #[summary("The row of no other node has a place of that of node n")]
+    spec fn alone(d: &[Seed], wide: usize, n: usize, m: usize) -> bool {
+        m == n || d[m].row + wide <= d[n].row || d[n].row + wide <= d[m].row
+    }
+
+    #[summary("The parts of the table do not overlap")]
+    spec fn apart(d: &[Seed], k: usize, wide: usize) -> bool {
+        forall|n: usize| n < k ==> 0 <= d[n].row && d[n].row <= 18446744073709551615 && #[trigger] under(d, n, d[n].row, wide)
+    }
+
+    #[summary("Adds a node for the first l + 1 letters of text p, and lets node q go to it with c. Its longest shorter end is t")]
+    #[effects(alloc)]
+    #[uses(fit, fits, goes_on, lettered, longer, same_to, zeros)]
+    fn append(w: &[Vec<u8>], col: &[usize], d: &mut Vec<Seed>, x: &mut Vec<u32>, wide: usize, p: usize, l: usize, q: usize, c: u8, t: usize) -> ()
+        requires fits(w, d.as_slice(), x.len(), wide), apart(d.as_slice(), d.len(), wide), lettered(col, wide), col[c] != 0, q < d.len(), d.len() < 4294967295, x.len() <= 1073741824, wide <= 257, p < w.len(), l < w[p].len(), t < d.len(),
+        ensures added(col, old(d).as_slice(), old(x).as_slice(), d.as_slice(), x.as_slice(), q, c), fits(w, d.as_slice(), x.len(), wide), apart(d.as_slice(), d.len(), wide), d[old(d).len()].pat == p, d[old(d).len()].len == l + 1, d[old(d).len()].fail == t, x.len() == old(x).len() + wide,
+    {
+        proof {
+            assert(fit(w, d.as_slice(), q, x.len(), wide));
+        }
+        let n: usize = d.len();
+        let r: usize = x.len();
+        let k: usize = d[q].row + col[c as usize];
+        for j in 0..wide
+            invariant r == old(x).len(), r <= 1073741824, wide <= 257, x.len() == r + j, same_to(old(x).as_slice(), x.as_slice(), r), zeros(x.as_slice(), r),
+        {
+            x.push(0);
+        }
+        x[k] = n as u32;
+        d.push(Seed { pat: p, len: l + 1, fail: t, row: r });
+        proof {
+            assert(longer(old(x).as_slice(), x.as_slice(), wide, k, n));
+            assert(goes_on(old(d).as_slice(), d.as_slice()));
+            all_were(w, col, old(d).as_slice(), old(x).as_slice(), d.as_slice(), x.as_slice(), wide, q, c, k, n);
+            is_added(w, col, old(d).as_slice(), old(x).as_slice(), d.as_slice(), x.as_slice(), wide, q, c, k);
+            still_fits(w, old(d).as_slice(), d.as_slice(), r, wide);
+            all_under(w, old(d).as_slice(), r, wide, n);
+            still_apart(old(d).as_slice(), d.as_slice(), wide, n + 1, r);
+        }
+    }
+
+    #[summary("Node m has the same in both tables, but node n for the letter c")]
+    spec fn as_was(col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], m: usize, n: usize, c: u8) -> bool {
+        forall|a: u8| m != n || a != c ==> #[trigger] at(col, e, y, m, a) == at(col, d, x, m, a)
+    }
+
+    #[summary("What node n has for the letter c")]
+    spec fn at(col: &[usize], d: &[Seed], x: &[u32], n: usize, c: u8) -> usize {
+        x[d[n].row + col[c]] as usize
+    }
+
+    #[summary("All that ends the first l + 1 letters of p ends the first l of a and then c")]
+    spec fn backs(w: &[Vec<u8>], a: usize, l: usize, c: u8, p: usize) -> bool {
+        forall|b: usize, k: usize| #[trigger] aho_corasick::ends(w, p, l + 1, b, k) && k <= l ==> aho_corasick::ends_then(w, a, l, c, b, k)
+    }
+
+    #[summary("Every shorter end of l letters of text p that is the beginning of a text ends the first m of text q")]
+    spec fn below(w: &[Vec<u8>], p: usize, l: usize, q: usize, m: usize) -> bool {
+        forall|b: usize, k: usize| #[trigger] aho_corasick::ends(w, p, l, b, k) && k < l ==> aho_corasick::ends(w, q, m, b, k)
+    }
+
+    #[summary("The first m letters of text t are an end of the first l of text p and then c, and the longest of those that are no longer than z or of a text before e")]
+    spec fn best(w: &[Vec<u8>], p: usize, l: usize, c: u8, t: usize, m: usize, z: usize, e: usize) -> bool {
+        aho_corasick::ends_then(w, p, l, c, t, m) && (forall|b: usize, n: usize| #[trigger] aho_corasick::ends_then(w, p, l, c, b, n) && (n <= z || b < e) ==> n <= m)
+    }
+
+    #[summary("What quick is to have for node t")]
+    spec fn code(e: &[aho_corasick::Node], t: usize) -> usize {
+        e[t].row + (if e[t].out > 0 { 2147483648 } else { 0 })
+    }
+
+    spec fn coded(e: &[aho_corasick::Node], x: &[u32], y: &[u32]) -> bool {
+        y.len() == x.len() && (forall|k: usize| k < x.len() && x[k] < e.len() && e[x[k]].row <= 1073741824 ==> #[trigger] y[k] as usize == code(e, x[k] as usize))
+    }
+
+    #[effects(alloc)]
+    #[uses(counted, lettered, sane, sane_to, wider)]
+    fn columns(w: &[Vec<u8>]) -> (r: Option<Columns>)
+        requires true,
+        ensures match &r { None => true, Some(g) => lettered(g.col.as_slice(), g.wide) && sane(w, g.col.as_slice()) && 0 < g.wide && g.wide <= 257, },
+    {
+        let mut s: Vec<usize> = Vec::new();
+        for i in 0..256
+            invariant s.len() == i,
+        {
+            s.push(0);
+        }
+        for p in 0..w.len()
+            invariant s.len() == 256, sane_to(w, s.as_slice(), p),
+        {
+            if !mark_next(w, &mut s, p) {
+                return None;
+            }
+        }
+        let mut col: Vec<usize> = Vec::new();
+        let mut k: usize = 1;
+        for c in 0..s.len()
+            invariant s.len() == 256, col.len() == c, counted(s.as_slice(), col.as_slice(), k),
+        {
+            if s[c] != 0 {
+                col.push(k);
+                k = k + 1;
+            } else {
+                col.push(0);
+            }
+        }
+        proof {
+            sane_on(w, s.as_slice(), col.as_slice(), w.len());
+        }
+        Some(Columns { col: col, wide: k })
+    }
+
+    #[summary("Row n of y is row f of x, and every other row is as it was")]
+    spec fn copied(col: &[usize], d: &[Seed], x: &[u32], y: &[u32], n: usize, f: usize) -> bool {
+        (forall|a: u8| #[trigger] at(col, d, y, n, a) == at(col, d, x, f, a)) && (forall|m: usize| m < d.len() && m != n ==> #[trigger] keeps(col, d, x, y, m))
+    }
+
+    #[summary("Gives node n the row of node f, which is before it")]
+    #[effects(pure)]
+    #[uses(apart, fit, fits, shifted, under)]
+    fn copy(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &mut Vec<u32>, wide: usize, n: usize, f: usize) -> ()
+        requires fits(w, d, x.len(), wide), apart(d, d.len(), wide), lettered(col, wide), n < d.len(), f < n, x.len() <= 1073741824, wide <= 257,
+        ensures x.len() == old(x).len(), copied(col, d, old(x).as_slice(), x.as_slice(), n, f),
+    {
+        proof {
+            assert(fit(w, d, n, x.len(), wide));
+            assert(fit(w, d, f, x.len(), wide));
+            assert(under(d, n, d[n].row, wide));
+        }
+        let a: usize = d[n].row;
+        let b: usize = d[f].row;
+        for j in 0..wide
+            invariant x.len() == old(x).len(), a + wide <= x.len(), b + wide <= a, x.len() <= 1073741824, wide <= 257, shifted(old(x).as_slice(), x.as_slice(), a, b, j),
+        {
+            let k: u32 = x[b + j];
+            x[a + j] = k;
+        }
+        proof {
+            all_kept(w, col, d, old(x).as_slice(), x.as_slice(), wide, n, a, b, d.len());
+            is_copied(w, col, d, old(x).as_slice(), x.as_slice(), wide, n, f, a, b);
+        }
+    }
+
+    #[summary("Gives the nodes of l letters, which are at a or behind it, the rows of their longest shorter ends")]
+    #[effects(pure)]
+    #[uses(shaped)]
+    fn copy_all(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &mut Vec<u32>, wide: usize, v: &[usize], l: usize, a: usize) -> ()
+        requires shaped(w, col, d, x.len(), wide), l > 0, short_to(d, a, l - 1), a <= d.len(), all_ripe(w, col, d, x.as_slice(), v, d.len(), l, 0),
+        ensures x.len() == old(x).len(), all_ripe(w, col, d, x.as_slice(), v, d.len(), l, d.len()),
+    {
+        proof {
+            all_skipped(w, col, d, x.as_slice(), v, l, 0, a, d.len());
+        }
+        let mut n: usize = a;
+        while n < d.len()
+            invariant x.len() == old(x).len(), a <= n, n <= d.len(), l > 0, shaped(w, col, d, x.len(), wide), all_ripe(w, col, d, x.as_slice(), v, d.len(), l, n),
+            decreases d.len() - n,
+        {
+            if d[n].len == l {
+                copy_one(w, col, d, x, wide, v, l, n);
+            } else {
+                proof {
+                    all_skipped(w, col, d, x.as_slice(), v, l, n, n + 1, d.len());
+                }
+            }
+            n = n + 1;
+        }
+    }
+
+    #[summary("Gives node n, of l letters, the row of its longest shorter end")]
+    #[effects(pure)]
+    #[uses(all_ripe, fails, named, ripe, shaped)]
+    fn copy_one(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &mut Vec<u32>, wide: usize, v: &[usize], l: usize, n: usize) -> ()
+        requires shaped(w, col, d, x.len(), wide), l > 0, n < d.len(), d[n].len == l, all_ripe(w, col, d, x.as_slice(), v, d.len(), l, n),
+        ensures x.len() == old(x).len(), all_ripe(w, col, d, x.as_slice(), v, d.len(), l, n + 1),
+    {
+        proof {
+            assert(ripe(w, col, d, x.as_slice(), v, n, l, n));
+        }
+        let f: usize = d[n].fail;
+        copy(w, col, d, x, wide, n, f);
+        proof {
+            all_copied(w, col, d, old(x).as_slice(), x.as_slice(), v, l, n, f, d.len());
+        }
+    }
+
+    #[summary("Each marked letter has a column of its own from 1 on")]
+    spec fn counted(s: &[usize], col: &[usize], k: usize) -> bool {
+        0 < k && k <= col.len() + 1 && (forall|c: usize| c < col.len() ==> 0 <= #[trigger] col[c] && col[c] < k && (s[c] != 0 ==> col[c] != 0)) && (forall|c: usize, e: usize| c < col.len() && e < col.len() && c != e && col[c] != 0 ==> #[trigger] col[c] != #[trigger] col[e])
+    }
+
+    #[summary("fail is the longest end of node n but for itself")]
+    spec fn fails(w: &[Vec<u8>], d: &[Seed], n: usize) -> bool {
+        d[n].len == 0 || named(w, d, n) && named(w, d, d[n].fail) && d[n].fail < n && d[d[n].fail].len < d[n].len && aho_corasick::ends(w, d[n].pat, d[n].len, d[d[n].fail].pat, d[d[n].fail].len) && (forall|b: usize, m: usize| #[trigger] aho_corasick::ends(w, d[n].pat, d[n].len, b, m) && m < d[n].len ==> m <= d[d[n].fail].len)
+    }
+
+    #[summary("What the letter went to before, t, is the longest end of the new node but for itself")]
+    #[uses(added, backs, best, fails, leaf, named, on)]
+    proof fn falls(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], p: usize, l: usize, q: usize, c: u8, t: usize, g: usize)
+        requires leaf(w, col, d, x, q, c, l, g), named(w, d, q), d[q].len == l, aho_corasick::ends(w, d[q].pat, l, p, l), l < w[p].len(), w[p][l] == c, added(col, d, x, e, y, q, c), named(w, e, d.len()), e[d.len()].pat == p, e[d.len()].len == l + 1, e[d.len()].fail == t, t == at(col, d, x, q, c), d[t].len <= l,
+        ensures fails(w, e, d.len()),
+    {
+        is_back(w, d[q].pat, l, c, p);
+        forth(w, d[q].pat, l, c, p, d[t].pat, d[t].len);
+        assert(e[t] == d[t]);
+    }
+
+    spec fn first_of(u: &[usize], t: &[usize]) -> bool {
+        t.len() == u.len() + 1 && (forall|b: usize| b < u.len() ==> #[trigger] t[b] == u[b])
+    }
+
+    #[summary("The letters for which the row at i has something, or none when they are more than three")]
+    #[effects(alloc)]
+    #[uses(leader, memchr::among, starts)]
+    fn firsts(x: &[u32], i: usize, col: &[usize]) -> (r: Vec<u8>)
+        requires true,
+        ensures starts(x, i, col, r.as_slice()),
+    {
+        let mut a: u8 = 0;
+        let mut b: u8 = 0;
+        let mut d: u8 = 0;
+        let mut n: usize = 0;
+        for k in 0..256
+            invariant n <= 3, n < 3 ==> d == a, n < 2 ==> b == a, forall|c: u8| c < k ==> #[trigger] leader(x, i, col, c, a, b, d) && (n == 0 ==> x[i + col[c]] == 0),
+        {
+            let c: u8 = k as u8;
+            let has: bool = if k as usize >= col.len() || i >= x.len() || col[k as usize] >= x.len() - i {
+                true
+            } else {
+                x[i + col[k as usize]] != 0
+            };
+            if has {
+                if n == 0 {
+                    a = c;
+                    b = c;
+                    d = c;
+                } else if n == 1 {
+                    b = c;
+                } else if n == 2 {
+                    d = c;
+                } else {
+                    return Vec::new();
+                }
+                n = n + 1;
+            }
+        }
+        let mut v: Vec<u8> = Vec::new();
+        if n > 0 {
+            v.push(a);
+        }
+        if n > 1 {
+            v.push(b);
+        }
+        if n > 2 {
+            v.push(d);
+        }
+        v
+    }
+
+    #[summary("Node n has its letters and its part of the table")]
+    spec fn fit(w: &[Vec<u8>], d: &[Seed], n: usize, size: usize, wide: usize) -> bool {
+        0 <= n && n < d.len() && 0 <= d[n].pat && d[n].pat < w.len() && 0 <= d[n].len && d[n].len <= w[d[n].pat].len() && 0 <= d[n].row && d[n].row + wide <= size && 0 <= d[n].fail && d[n].fail < d.len()
+    }
+
+    spec fn fits(w: &[Vec<u8>], d: &[Seed], size: usize, wide: usize) -> bool {
+        forall|n: usize| n < d.len() ==> #[trigger] fit(w, d, n, size, wide)
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre)]
+    proof fn forth(w: &[Vec<u8>], a: usize, l: usize, c: u8, p: usize, b: usize, k: usize)
+        requires aho_corasick::ends(w, a, l, p, l), l < w[p].len(), w[p][l] == c, aho_corasick::ends_then(w, a, l, c, b, k), k <= l, l <= 1073741824,
+        ensures aho_corasick::ends(w, p, l + 1, b, k),
+    {}
+
+    #[summary("The new node knows nothing yet")]
+    #[uses(held)]
+    proof fn fresh(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], p: usize, l: usize, q: usize, c: u8)
+        requires added(col, d, x, e, y, q, c), named(w, e, d.len()), named(w, e, 0), e[d.len()].len == l + 1, e[0].len == 0, p < w.len(),
+        ensures held(w, col, e, y, d.len(), l, p + 1),
+    {
+        fresh_row(w, col, d, x, e, y, p, l, q, c, 255);
+    }
+
+    #[uses(added, aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre, best, leaf, named)]
+    proof fn fresh_by(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], p: usize, l: usize, q: usize, c: u8, a: u8)
+        requires added(col, d, x, e, y, q, c), named(w, e, d.len()), named(w, e, 0), e[d.len()].len == l + 1, e[0].len == 0,
+        ensures leaf(w, col, e, y, d.len(), a, 0, 0),
+    {
+        assert(at(col, e, y, d.len(), a) == 0);
+    }
+
+    #[uses(row)]
+    proof fn fresh_row(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], p: usize, l: usize, q: usize, c: u8, h: u8)
+        requires added(col, d, x, e, y, q, c), named(w, e, d.len()), named(w, e, 0), e[d.len()].len == l + 1, e[0].len == 0,
+        ensures row(w, col, e, y, d.len(), h, 0, 0),
+        decreases h,
+    {
+        fresh_by(w, col, d, x, e, y, p, l, q, c, h);
+        if h > 0 {
+            fresh_row(w, col, d, x, e, y, p, l, q, c, h - 1);
+        }
+    }
+
+    spec fn full(f: &aho_corasick::Finder, d: &[Seed], n: usize) -> bool {
+        row(f.texts.as_slice(), f.col.as_slice(), d, f.next.as_slice(), n, 255, 0, f.texts.len())
+    }
+
+    spec fn go(f: &aho_corasick::Finder, n: usize, h: u8) -> bool {
+        (forall|c: u8| c <= h ==> #[trigger] aho_corasick::goes(f, n, c, aho_corasick::cell(f, n, c))) && (forall|c: u8| c <= h ==> #[trigger] aho_corasick::marks(f, n, c, aho_corasick::cell(f, n, c)))
+    }
+
+    spec fn goes_on(d: &[Seed], e: &[Seed]) -> bool {
+        e.len() == d.len() + 1 && (forall|m: usize| m < d.len() ==> #[trigger] e[m] == d[m])
+    }
+
+    #[summary("Text p goes on from its node to the next, or stays when it is at its end")]
+    spec fn gone(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], p: usize, l: usize) -> bool {
+        if l < w[p].len() {
+            0 <= w[p][l] && w[p][l] <= 255 && 0 <= v[p] && v[p] < d.len() && 0 <= u[p] && u[p] == at(col, d, x, v[p], w[p][l]) && u[p] < d.len() && d[u[p]].len == l + 1
+        } else {
+            u[p] == v[p]
+        }
+    }
+
+    #[summary("The nodes of all texts, none of which has more than long letters")]
+    #[effects(alloc)]
+    #[uses(layered, nulls, zeros)]
+    fn grow(w: &[Vec<u8>], col: &[usize], wide: usize, long: usize) -> (r: Option<Grown>)
+        requires w.len() > 0, sane(w, col), lettered(col, wide), 0 < wide, wide <= 257, long <= 1073741824,
+        ensures match &r { None => true, Some(g) => shaped(w, col, g.nodes.as_slice(), g.next.len(), wide) && layered(w, col, g.nodes.as_slice(), g.next.as_slice(), g.last.as_slice(), long + 1), },
+    {
+        let mut d: Vec<Seed> = Vec::new();
+        d.push(Seed { pat: 0, len: 0, fail: 0, row: 0 });
+        let mut x: Vec<u32> = Vec::new();
+        for i in 0..wide
+            invariant x.len() == i, zeros(x.as_slice(), 0),
+        {
+            x.push(0);
+        }
+        let mut v: Vec<usize> = Vec::new();
+        for i in 0..w.len()
+            invariant v.len() == i, nulls(v.as_slice(), i),
+        {
+            v.push(0);
+        }
+        proof {
+            root(w, col, d.as_slice(), x.as_slice(), v.as_slice(), wide);
+        }
+        let mut a: usize = 0;
+        for l in 0..long + 1
+            invariant long <= 1073741824, a <= d.len(), shaped(w, col, d.as_slice(), x.len(), wide), layered(w, col, d.as_slice(), x.as_slice(), v.as_slice(), l), l > 0 ==> short_to(d.as_slice(), a, l - 1),
+        {
+            let b: usize = d.len();
+            if !layer(w, col, &mut d, &mut x, wide, &mut v, l, a) {
+                return None;
+            }
+            a = b;
+        }
+        Some(Grown { nodes: d, next: x, last: v })
+    }
+
+    #[summary("And for the node that goes to the new one")]
+    #[uses(added, held)]
+    proof fn grown(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], p: usize, l: usize, q: usize, c: u8)
+        requires held(w, col, d, x, q, l, p), p < w.len(), named(w, d, q), d[q].len == l, added(col, d, x, e, y, q, c), named(w, e, d.len()), e[d.len()].len == l + 1, aho_corasick::ends_then(w, d[q].pat, l, c, e[d.len()].pat, l + 1), short(w, d[q].pat, l, c), mine(w, d, q, p, l, q, c),
+        ensures held(w, col, e, y, q, l, p + 1),
+    {
+        grown_row(w, col, d, x, e, y, p, l, q, c, 255, if d[q].len == l { l } else { 0 }, if d[q].len < l { w.len() } else if d[q].len == l { p } else { 0 }, if d[q].len < l { w.len() } else if d[q].len == l { p + 1 } else { 0 });
+    }
+
+    #[uses(added, as_was, best, leaf, mine, named, short)]
+    proof fn grown_by(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], p: usize, l: usize, q: usize, c: u8, a: u8, z: usize, g: usize, g2: usize)
+        requires leaf(w, col, d, x, q, a, z, g), p < w.len(), named(w, d, q), d[q].len == l, added(col, d, x, e, y, q, c), named(w, e, d.len()), e[d.len()].len == l + 1, aho_corasick::ends_then(w, d[q].pat, l, c, e[d.len()].pat, l + 1), short(w, d[q].pat, l, c), mine(w, d, q, p, l, q, c), g2 == g || d[q].len == l && z == l && g == p && g2 == p + 1,
+        ensures leaf(w, col, e, y, q, a, z, g2),
+    {
+        if a == c {
+            reached(w, col, d, x, e, y, q, l, c, z, g2);
+        } else {
+            other(w, col, d, x, q, p, l, q, c, a, z, g, g2, at(col, d, x, q, a));
+            moved(w, col, d, x, e, y, q, q, c, a, z, g2, at(col, d, x, q, a));
+        }
+    }
+
+    #[uses(row)]
+    proof fn grown_row(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], p: usize, l: usize, q: usize, c: u8, h: u8, z: usize, g: usize, g2: usize)
+        requires row(w, col, d, x, q, h, z, g), p < w.len(), named(w, d, q), d[q].len == l, added(col, d, x, e, y, q, c), named(w, e, d.len()), e[d.len()].len == l + 1, aho_corasick::ends_then(w, d[q].pat, l, c, e[d.len()].pat, l + 1), short(w, d[q].pat, l, c), mine(w, d, q, p, l, q, c), g2 == g || d[q].len == l && z == l && g == p && g2 == p + 1,
+        ensures row(w, col, e, y, q, h, z, g2),
+        decreases h,
+    {
+        grown_by(w, col, d, x, e, y, p, l, q, c, h, z, g, g2);
+        if h > 0 {
+            grown_row(w, col, d, x, e, y, p, l, q, c, h - 1, z, g, g2);
+        }
+    }
+
+    #[summary("Node n as far as it is known while the nodes of l letters are gone through up to text p")]
+    spec fn held(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, l: usize, p: usize) -> bool {
+        row(w, col, d, x, n, 255, if d[n].len == l { l } else { 0 }, if d[n].len < l { w.len() } else if d[n].len == l { p } else { 0 })
+    }
+
+    #[uses(added, at, fit, fits, goes_on, lettered, longer, were)]
+    proof fn is_added(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], wide: usize, q: usize, c: u8, k: usize)
+        requires fits(w, d, x.len(), wide), lettered(col, wide), q < d.len(), k == d[q].row + col[c], longer(x, y, wide, k, d.len()), goes_on(d, e), e[d.len()].row == x.len(), were(col, d, x, e, y, q, c, d.len()),
+        ensures added(col, d, x, e, y, q, c),
+    {
+        assert(fit(w, d, q, x.len(), wide));
+        assert(e[q] == d[q]);
+    }
+
+    #[uses(alone, apart, under)]
+    proof fn is_alone(d: &[Seed], wide: usize, n: usize, m: usize)
+        requires apart(d, d.len(), wide), n < d.len(), m < d.len(),
+        ensures alone(d, wide, n, m),
+    {
+        if m < n {
+            assert(under(d, n, d[n].row, wide));
+            assert(d[m].row + wide <= d[n].row);
+        } else if n < m {
+            assert(under(d, m, d[m].row, wide));
+            assert(d[n].row + wide <= d[m].row);
+        }
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre, backs)]
+    proof fn is_back(w: &[Vec<u8>], a: usize, l: usize, c: u8, p: usize)
+        requires aho_corasick::ends(w, a, l, p, l), l < w[p].len(), w[p][l] == c, l <= 1073741824,
+        ensures backs(w, a, l, c, p),
+    {}
+
+    #[uses(aho_corasick::ends, aho_corasick::pre, below, fails, named)]
+    proof fn is_below(w: &[Vec<u8>], d: &[Seed], n: usize, f: usize)
+        requires named(w, d, n), d[n].len > 0, f == d[n].fail, fails(w, d, n),
+        ensures below(w, d[n].pat, d[n].len, d[f].pat, d[f].len),
+    {}
+
+    #[uses(at, copied, fit, fits, kept_to, lettered, shifted)]
+    proof fn is_copied(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], y: &[u32], wide: usize, n: usize, f: usize, a: usize, b: usize)
+        requires fits(w, d, x.len(), wide), lettered(col, wide), n < d.len(), f < d.len(), a == d[n].row, b == d[f].row, shifted(x, y, a, b, wide), kept_to(col, d, x, y, n, d.len()),
+        ensures copied(col, d, x, y, n, f),
+    {
+        assert(fit(w, d, n, x.len(), wide));
+        assert(fit(w, d, f, x.len(), wide));
+    }
+
+    #[uses(aho_corasick::fine, fit, fits, told, whole)]
+    proof fn is_fine(f: &aho_corasick::Finder, d: &[Seed], n: usize)
+        requires whole(f, d), n < d.len(),
+        ensures aho_corasick::fine(f, n), f.nodes[n].pat == d[n].pat, f.nodes[n].len == d[n].len, f.nodes[n].row == d[n].row,
+    {
+        assert(fit(f.texts.as_slice(), d, n, f.next.len(), f.wide));
+        assert(f.nodes[n].pat == d[n].pat);
+    }
+
+    #[uses(all_full, all_ripe, full, layered, named, none_over, ripe)]
+    proof fn is_full(f: &aho_corasick::Finder, d: &[Seed], v: &[usize], long: usize, h: usize)
+        requires layered(f.texts.as_slice(), f.col.as_slice(), d, f.next.as_slice(), v, long + 1), none_over(f.texts.as_slice(), long, f.texts.len()), long <= 1073741824, h <= d.len(),
+        ensures all_full(f, d, h),
+        decreases h,
+    {
+        if h > 0 {
+            is_full(f, d, v, long, h - 1);
+            assert(ripe(f.texts.as_slice(), f.col.as_slice(), d, f.next.as_slice(), v, h - 1, long + 1, 0));
+        }
+    }
+
+    #[uses(aho_corasick::cell, aho_corasick::ends_then, aho_corasick::goes, aho_corasick::pre, all_full, at, best, full, leaf, named, row, whole)]
+    proof fn is_goes(f: &aho_corasick::Finder, d: &[Seed], n: usize, c: u8, t: usize)
+        requires whole(f, d), n < d.len(), t == at(f.col.as_slice(), d, f.next.as_slice(), n, c),
+        ensures aho_corasick::goes(f, n, c, aho_corasick::cell(f, n, c)),
+    {
+        assert(full(f, d, n));
+        assert(leaf(f.texts.as_slice(), f.col.as_slice(), d, f.next.as_slice(), n, c, 0, f.texts.len()));
+        is_fine(f, d, n);
+        is_fine(f, d, t);
+        assert(aho_corasick::cell(f, n, c) == t);
+    }
+
+    #[uses(alone, at, fit, fits, keeps, lettered, shifted)]
+    proof fn is_kept(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], y: &[u32], wide: usize, n: usize, a: usize, b: usize, m: usize)
+        requires fits(w, d, x.len(), wide), apart(d, d.len(), wide), lettered(col, wide), n < d.len(), m < d.len(), m != n, a == d[n].row, shifted(x, y, a, b, wide),
+        ensures keeps(col, d, x, y, m),
+    {
+        is_alone(d, wide, n, m);
+        assert(fit(w, d, m, x.len(), wide));
+        assert(fit(w, d, n, x.len(), wide));
+    }
+
+    #[uses(aho_corasick::cell, aho_corasick::led, all_led, leader, starts)]
+    proof fn is_led(f: &aho_corasick::Finder, i: usize)
+        requires i == f.nodes[0].row, starts(f.next.as_slice(), i, f.col.as_slice(), f.first.as_slice()),
+        ensures all_led(f),
+    {}
+
+    #[uses(aho_corasick::cell, aho_corasick::fine, aho_corasick::goes, aho_corasick::marks, code, coded, lettered, whole)]
+    proof fn is_marks(f: &aho_corasick::Finder, d: &[Seed], n: usize, c: u8, t: usize)
+        requires whole(f, d), n < d.len(), t == aho_corasick::cell(f, n, c), aho_corasick::goes(f, n, c, t),
+        ensures aho_corasick::marks(f, n, c, t),
+    {
+        assert(f.next[f.nodes[n].row + f.col[c]] == t);
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre, mine, named, sole)]
+    proof fn is_mine(w: &[Vec<u8>], d: &[Seed], v: &[usize], n: usize, p: usize, l: usize, q: usize, c: u8)
+        requires named(w, d, n), d[n].len == l, sole(w, d, v, n, l), p < w.len(), q == v[p], l < w[p].len(), c == w[p][l],
+        ensures mine(w, d, n, p, l, q, c),
+    {}
+
+    #[uses(fit, fits, named, sane, sound)]
+    proof fn is_named(w: &[Vec<u8>], col: &[usize], d: &[Seed], size: usize, wide: usize, n: usize, r: usize)
+        requires fits(w, d, size, wide), sane(w, col), n < d.len(), r == d[n].pat,
+        ensures named(w, d, n),
+    {
+        assert(fit(w, d, n, size, wide));
+        assert(sound(w, col, r));
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::pre, named, owned, partial, sole)]
+    proof fn is_partial(w: &[Vec<u8>], d: &[Seed], v: &[usize], o: &[usize], n: usize, l: usize)
+        requires v.len() == w.len(), o.len() == d.len(), named(w, d, n), sole(w, d, v, n, l), owned(v, o, 0), o[n] == 0,
+        ensures partial(w, d[n].pat, d[n].len),
+    {}
+
+    #[uses(go, ready_to, tell, told, whole)]
+    proof fn is_ready(f: &aho_corasick::Finder, d: &[Seed], h: usize)
+        requires whole(f, d), h <= d.len(),
+        ensures ready_to(f, h),
+        decreases h,
+    {
+        if h > 0 {
+            is_ready(f, d, h - 1);
+            is_fine(f, d, h - 1);
+            all_go(f, d, h - 1, 255);
+            assert(tell(f.texts.as_slice(), d, h - 1, f.nodes[h - 1].out));
+            is_tells(f, d, h - 1, f.nodes[h - 1].out);
+        }
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre, short)]
+    proof fn is_short(w: &[Vec<u8>], a: usize, l: usize, c: u8)
+        requires l <= 1073741824,
+        ensures short(w, a, l, c),
+    {}
+
+    #[uses(all_ripe, ripe, short_to)]
+    proof fn is_short_to(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], l: usize, k: usize, h: usize)
+        requires all_ripe(w, col, d, x, v, d.len(), l, k), h <= d.len(),
+        ensures short_to(d, h, l),
+        decreases h,
+    {
+        if h > 0 {
+            is_short_to(w, col, d, x, v, l, k, h - 1);
+            assert(ripe(w, col, d, x, v, h - 1, l, k));
+        }
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::pre, named, sole, sole_to)]
+    proof fn is_sole(w: &[Vec<u8>], d: &[Seed], v: &[usize], n: usize, l: usize)
+        requires named(w, d, n), sole_to(w, d, v, n, l, w.len()),
+        ensures sole(w, d, v, n, l),
+    {}
+
+    #[uses(aho_corasick::tells, tell, told, whole)]
+    proof fn is_tells(f: &aho_corasick::Finder, d: &[Seed], n: usize, z: usize)
+        requires whole(f, d), n < d.len(), z == f.nodes[n].out,
+        ensures aho_corasick::tells(f, n, z),
+    {
+        is_fine(f, d, n);
+        assert(tell(f.texts.as_slice(), d, n, z));
+    }
+
+    spec fn keeps(col: &[usize], d: &[Seed], x: &[u32], y: &[u32], m: usize) -> bool {
+        forall|a: u8| #[trigger] at(col, d, y, m, a) == at(col, d, x, m, a)
+    }
+
+    #[summary("So it is for the other nodes when a node is added for it")]
+    #[uses(added, held)]
+    proof fn kept(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], n: usize, p: usize, l: usize, q: usize, c: u8)
+        requires held(w, col, d, x, n, l, p), p < w.len(), d[n].len == l ==> mine(w, d, n, p, l, q, c), n < d.len(), n != q, added(col, d, x, e, y, q, c),
+        ensures held(w, col, e, y, n, l, p + 1),
+    {
+        kept_row(w, col, d, x, e, y, n, p, l, q, c, 255, if d[n].len == l { l } else { 0 }, if d[n].len < l { w.len() } else if d[n].len == l { p } else { 0 }, if d[n].len < l { w.len() } else if d[n].len == l { p + 1 } else { 0 });
+    }
+
+    #[uses(added, as_was, best, leaf, mine, named)]
+    proof fn kept_by(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], n: usize, p: usize, l: usize, q: usize, c: u8, a: u8, z: usize, g: usize, g2: usize)
+        requires leaf(w, col, d, x, n, a, z, g), p < w.len(), d[n].len == l ==> mine(w, d, n, p, l, q, c), n < d.len(), n != q, added(col, d, x, e, y, q, c), g2 == g || d[n].len == l && z == l && g == p && g2 == p + 1,
+        ensures leaf(w, col, e, y, n, a, z, g2),
+    {
+        other(w, col, d, x, n, p, l, q, c, a, z, g, g2, at(col, d, x, n, a));
+        moved(w, col, d, x, e, y, n, q, c, a, z, g2, at(col, d, x, n, a));
+    }
+
+    #[uses(row)]
+    proof fn kept_row(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], n: usize, p: usize, l: usize, q: usize, c: u8, h: u8, z: usize, g: usize, g2: usize)
+        requires row(w, col, d, x, n, h, z, g), p < w.len(), d[n].len == l ==> mine(w, d, n, p, l, q, c), n < d.len(), n != q, added(col, d, x, e, y, q, c), g2 == g || d[n].len == l && z == l && g == p && g2 == p + 1,
+        ensures row(w, col, e, y, n, h, z, g2),
+        decreases h,
+    {
+        kept_by(w, col, d, x, e, y, n, p, l, q, c, h, z, g, g2);
+        if h > 0 {
+            kept_row(w, col, d, x, e, y, n, p, l, q, c, h - 1, z, g, g2);
+        }
+    }
+
+    spec fn kept_to(col: &[usize], d: &[Seed], x: &[u32], y: &[u32], n: usize, h: usize) -> bool {
+        forall|m: usize| m < h && m != n ==> #[trigger] keeps(col, d, x, y, m)
+    }
+
+    #[summary("Goes through the nodes of l letters, which are at a or behind it, and makes those of l + 1; false when there is no room")]
+    #[effects(alloc)]
+    #[uses(layered)]
+    fn layer(w: &[Vec<u8>], col: &[usize], d: &mut Vec<Seed>, x: &mut Vec<u32>, wide: usize, v: &mut Vec<usize>, l: usize, a: usize) -> (r: bool)
+        requires shaped(w, col, d.as_slice(), x.len(), wide), layered(w, col, d.as_slice(), x.as_slice(), v.as_slice(), l), l <= 1073741824, a <= d.len(), l > 0 ==> short_to(d.as_slice(), a, l - 1),
+        ensures r ==> shaped(w, col, d.as_slice(), x.len(), wide) && layered(w, col, d.as_slice(), x.as_slice(), v.as_slice(), l + 1) && short_to(d.as_slice(), old(d).len(), l) && old(d).len() <= d.len(),
+    {
+        let b: usize = d.len();
+        if l > 0 {
+            copy_all(w, col, d.as_slice(), x, wide, v.as_slice(), l, a);
+        }
+        proof {
+            is_short_to(w, col, d.as_slice(), x.as_slice(), v.as_slice(), l, d.len(), d.len());
+            nodes_start(w, col, d.as_slice(), x.as_slice(), v.as_slice(), l, d.len());
+        }
+        let mut u: Vec<usize> = Vec::new();
+        proof {
+            texts_start(w, col, d.as_slice(), x.as_slice(), v.as_slice(), u.as_slice(), l, w.len());
+        }
+        for p in 0..w.len()
+            invariant b == old(d).len(), v.len() == w.len(), u.len() == p, l <= 1073741824, shaped(w, col, d.as_slice(), x.len(), wide), short_to(d.as_slice(), b, l), nodes(w, col, d.as_slice(), x.as_slice(), v.as_slice(), d.len(), l, p), texts(w, col, d.as_slice(), x.as_slice(), v.as_slice(), u.as_slice(), w.len(), l, p),
+        {
+            if !advance(w, col, d, x, wide, v.as_slice(), &mut u, p, l, b) {
+                return false;
+            }
+        }
+        proof {
+            all_next(w, col, d.as_slice(), x.as_slice(), v.as_slice(), u.as_slice(), l, d.len());
+            placed_next(w, col, d.as_slice(), x.as_slice(), v.as_slice(), u.as_slice(), l, w.len());
+            is_short_to(w, col, d.as_slice(), x.as_slice(), u.as_slice(), l + 1, 0, 0);
+        }
+        *v = u;
+        true
+    }
+
+    #[summary("All nodes of up to l letters are there, and every text is at its node; the rows of l letters are still to be made, but for l == 0")]
+    spec fn layered(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], l: usize) -> bool {
+        v.len() == w.len() && all_ripe(w, col, d, x, v, d.len(), l, if l == 0 { d.len() } else { 0 }) && placed(w, d, v, w.len(), l)
+    }
+
+    #[summary("The letter c is among the first, or has nothing in the row at i")]
+    spec fn leader(x: &[u32], i: usize, col: &[usize], c: u8, a: u8, b: u8, d: u8) -> bool {
+        x[i + col[c]] == 0 || memchr::among(c, a, b, d)
+    }
+
+    #[summary("Node n goes with the letter c to the best")]
+    spec fn leaf(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, c: u8, z: usize, e: usize) -> bool {
+        named(w, d, n) && named(w, d, at(col, d, x, n, c)) && best(w, d[n].pat, d[n].len, c, d[at(col, d, x, n, c)].pat, d[at(col, d, x, n, c)].len, z, e)
+    }
+
+    #[uses(keeps, leaf, row)]
+    proof fn left(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], y: &[u32], n: usize, h: u8, z: usize, g: usize)
+        requires row(w, col, d, x, n, 255, z, g), keeps(col, d, x, y, n),
+        ensures row(w, col, d, y, n, h, z, g),
+        decreases h,
+    {
+        assert(leaf(w, col, d, x, n, h, z, g));
+        assert(at(col, d, y, n, h) == at(col, d, x, n, h));
+        if h > 0 {
+            left(w, col, d, x, y, n, h - 1, z, g);
+        }
+    }
+
+    #[summary("No two letters have one column, but those that no text has")]
+    spec fn lettered(col: &[usize], wide: usize) -> bool {
+        col.len() == 256 && (forall|c: usize| c < 256 ==> #[trigger] col[c] < wide) && (forall|c: usize, e: usize| c < 256 && e < 256 && c != e && col[c] != 0 ==> #[trigger] col[c] != #[trigger] col[e])
+    }
+
+    #[summary("Node n of l + 1 letters is where its text goes on to")]
+    spec fn linked(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], n: usize, l: usize) -> bool {
+        named(w, d, n) && (d[n].len == l + 1 ==> l < w[d[n].pat].len() && 0 <= w[d[n].pat][l] && w[d[n].pat][l] <= 255 && 0 <= v[d[n].pat] && v[d[n].pat] < d.len() && at(col, d, x, v[d[n].pat], w[d[n].pat][l]) == n)
+    }
+
+    #[summary("y is x with one more row of zeros behind it, and with v at the place k")]
+    spec fn longer(x: &[u32], y: &[u32], wide: usize, k: usize, v: usize) -> bool {
+        y.len() == x.len() + wide && k < x.len() && y[k] as usize == v && (forall|j: usize| j < x.len() && j != k ==> #[trigger] y[j] == x[j]) && (forall|j: usize| x.len() <= j && j < y.len() ==> #[trigger] y[j] == 0)
+    }
+
+    #[effects(pure)]
+    #[uses(none_over, sane, sound)]
+    fn longest_of(w: &[Vec<u8>], col: &[usize]) -> (r: usize)
+        requires sane(w, col),
+        ensures none_over(w, r, w.len()), r <= 1073741824,
+    {
+        let mut long: usize = 0;
+        for p in 0..w.len()
+            invariant sane(w, col), none_over(w, long, p), long <= 1073741824,
+        {
+            proof {
+                assert(sound(w, col, p));
+            }
+            if w[p].len() > long {
+                long = w[p].len();
+            }
+        }
+        long
+    }
+
+    #[summary("Marks the letters of text p; false when it is too long")]
+    #[effects(pure)]
+    #[uses(sound, wider)]
+    fn mark(w: &[Vec<u8>], s: &mut Vec<usize>, p: usize) -> (r: bool)
+        requires s.len() == 256, p < w.len(),
+        ensures s.len() == 256, wider(old(s).as_slice(), s.as_slice()), r ==> sound(w, s.as_slice(), p),
+    {
+        if w[p].len() > 1073741824 {
+            return false;
+        }
+        for j in 0..w[p].len()
+            invariant p < w.len(), w[p].len() <= 1073741824, s.len() == 256, wider(old(s).as_slice(), s.as_slice()), forall|i: usize| i < j ==> 0 <= #[trigger] w[p][i] && w[p][i] <= 255 && s[w[p][i]] != 0,
+        {
+            let c: u8 = w[p][j];
+            s[c as usize] = 1;
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(sane_to)]
+    fn mark_next(w: &[Vec<u8>], s: &mut Vec<usize>, p: usize) -> (r: bool)
+        requires s.len() == 256, p < w.len(), sane_to(w, s.as_slice(), p),
+        ensures s.len() == 256, r ==> sane_to(w, s.as_slice(), p + 1),
+    {
+        let r1: bool = mark(w, s, p);
+        proof {
+            sane_on(w, old(s).as_slice(), s.as_slice(), p);
+        }
+        r1
+    }
+
+    #[summary("Only node q goes to the next letter of text p, and with that letter, c, only")]
+    spec fn mine(w: &[Vec<u8>], d: &[Seed], n: usize, p: usize, l: usize, q: usize, c: u8) -> bool {
+        forall|a: u8, b: usize, k: usize| #[trigger] aho_corasick::ends_then(w, d[n].pat, d[n].len, a, b, k) && b == p && k > l ==> q == n && a == c && k == l + 1 && l < w[p].len()
+    }
+
+    #[uses(added, as_was, leaf, named)]
+    proof fn moved(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], n: usize, q: usize, c: u8, a: u8, z: usize, g: usize, t: usize)
+        requires leaf(w, col, d, x, n, a, z, g), t == at(col, d, x, n, a), n != q || a != c, added(col, d, x, e, y, q, c),
+        ensures leaf(w, col, e, y, n, a, z, g),
+    {
+        assert(as_was(col, d, x, e, y, n, q, c));
+        assert(at(col, e, y, n, a) == t);
+        assert(e[t] == d[t]);
+        assert(e[n] == d[n]);
+    }
+
+    #[summary("Node n is the beginning of a text")]
+    spec fn named(w: &[Vec<u8>], d: &[Seed], n: usize) -> bool {
+        0 <= n && n < d.len() && 0 <= d[n].pat && d[n].pat < w.len() && 0 <= d[n].len && d[n].len <= w[d[n].pat].len() && w[d[n].pat].len() <= 1073741824 && 0 <= d[n].fail && d[n].fail < d.len()
+    }
+
+    #[summary("Ready to find the texts; None when one has more than 2^30 letters, or when the table would have more than 2^30 places")]
+    #[effects(alloc)]
+    #[uses(aho_corasick::ready, aho_corasick::sized, all_led, coded, layered, lettered, ready_to, same_text, same_texts, shaped, whole)]
+    fn new(texts: Vec<Vec<u8>>, kind: aho_corasick::Kind) -> (r: Option<aho_corasick::Finder>)
+        requires true,
+        ensures match &r { None => true, Some(f) => aho_corasick::ready(f) && same_texts(texts.as_slice(), f.texts.as_slice()) && f.kind == kind, },
+    {
+        if texts.len() == 0 {
+            return Some(aho_corasick::Finder { texts: texts, col: Vec::new(), wide: 0, next: Vec::new(), nodes: Vec::new(), kind: kind, quick: Vec::new(), first: Vec::new() });
+        }
+        if texts.len() > 1073741824 {
+            return None;
+        }
+        let g: Columns = match columns(texts.as_slice()) {
+            None => { return None; },
+            Some(g1) => g1,
+        };
+        let long: usize = longest_of(texts.as_slice(), g.col.as_slice());
+        let t: Grown = match grow(texts.as_slice(), g.col.as_slice(), g.wide, long) {
+            None => { return None; },
+            Some(t1) => t1,
+        };
+        let e: Vec<aho_corasick::Node> = outs(texts.as_slice(), g.col.as_slice(), t.nodes.as_slice(), t.next.as_slice(), t.last.as_slice(), long + 1);
+        let y: Vec<u32> = quicks(e.as_slice(), t.next.as_slice());
+        let e0: usize = e[0].row;
+        let b: Vec<u8> = firsts(t.next.as_slice(), e0, g.col.as_slice());
+        let made: aho_corasick::Finder = aho_corasick::Finder { texts: texts, col: g.col, wide: g.wide, next: t.next, nodes: e, kind: kind, quick: y, first: b };
+        proof {
+            is_full(&made, t.nodes.as_slice(), t.last.as_slice(), long, t.nodes.len());
+            is_ready(&made, t.nodes.as_slice(), t.nodes.len());
+            is_led(&made, e0);
+        }
+        Some(made)
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre, mine, named)]
+    proof fn no_ones(w: &[Vec<u8>], d: &[Seed], n: usize, p: usize, l: usize, q: usize, c: u8)
+        requires named(w, d, n), p < w.len(), w[p].len() <= l,
+        ensures mine(w, d, n, p, l, q, c),
+    {}
+
+    #[summary("All that is known of node n while the nodes of l letters are gone through up to text p")]
+    spec fn node(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], n: usize, l: usize, p: usize) -> bool {
+        named(w, d, n) && d[n].len <= l + 1 && held(w, col, d, x, n, l, p) && fails(w, d, n) && linked(w, col, d, x, v, n, l) && (d[n].len <= l ==> sole(w, d, v, n, l))
+    }
+
+    #[uses(added, aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre, linked, named, node, on, turn)]
+    proof fn node_added(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], n: usize, p: usize, l: usize, q: usize, c: u8)
+        requires turn(w, col, d, x, e, y, v, p, l, q, c), n < d.len(), node(w, col, d, x, v, n, l, p),
+        ensures node(w, col, e, y, v, n, l, p + 1),
+    {
+        still_known(w, col, d, x, e, y, v, n, l, q, c, d[n].fail);
+        if d[n].len == l {
+            is_mine(w, d, v, n, p, l, q, c);
+        }
+        if n == q {
+            is_short(w, d[q].pat, l, c);
+            grown(w, col, d, x, e, y, p, l, q, c);
+        } else {
+            kept(w, col, d, x, e, y, n, p, l, q, c);
+        }
+        if d[n].len == l + 1 {
+            still_linked(w, col, d, x, e, y, v, n, l, q, c, w[d[n].pat][l], v[d[n].pat]);
+        } else {
+            still_linked(w, col, d, x, e, y, v, n, l, q, c, 0, 0);
+        }
+    }
+
+    #[uses(added, held, linked, named, node, on, row, turn)]
+    proof fn node_new(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], p: usize, l: usize, q: usize, c: u8)
+        requires turn(w, col, d, x, e, y, v, p, l, q, c), node(w, col, d, x, v, q, l, p), named(w, d, 0), d[0].len == 0,
+        ensures node(w, col, e, y, v, d.len(), l, p + 1),
+    {
+        assert(e[0] == d[0]);
+        fresh(w, col, d, x, e, y, p, l, q, c);
+        assert(leaf(w, col, d, x, q, c, l, p));
+        falls(w, col, d, x, e, y, p, l, q, c, at(col, d, x, q, c), p);
+    }
+
+    #[uses(node)]
+    proof fn node_passed(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], n: usize, l: usize, p: usize, q: usize, c: u8)
+        requires node(w, col, d, x, v, n, l, p), p < w.len(), l <= 1073741824, l < w[p].len() ==> q == v[p] && c == w[p][l] && d[at(col, d, x, q, c)].len == l + 1,
+        ensures node(w, col, d, x, v, n, l, p + 1),
+    {
+        if d[n].len == l {
+            if l < w[p].len() {
+                is_mine(w, d, v, n, p, l, q, c);
+            } else {
+                no_ones(w, d, n, p, l, q, c);
+            }
+        }
+        passed(w, col, d, x, n, p, l, q, c);
+    }
+
+    spec fn nodes(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], h: usize, l: usize, p: usize) -> bool {
+        forall|n: usize| n < h ==> #[trigger] node(w, col, d, x, v, n, l, p)
+    }
+
+    #[uses(nodes, turn)]
+    proof fn nodes_added(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], h: usize, p: usize, l: usize, q: usize, c: u8)
+        requires turn(w, col, d, x, e, y, v, p, l, q, c), h <= d.len(), nodes(w, col, d, x, v, h, l, p),
+        ensures nodes(w, col, e, y, v, h, l, p + 1),
+        decreases h,
+    {
+        if h > 0 {
+            nodes_added(w, col, d, x, e, y, v, h - 1, p, l, q, c);
+            assert(node(w, col, d, x, v, h - 1, l, p));
+            node_added(w, col, d, x, e, y, v, h - 1, p, l, q, c);
+        }
+    }
+
+    #[uses(nodes)]
+    proof fn nodes_passed(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], h: usize, l: usize, p: usize, q: usize, c: u8)
+        requires nodes(w, col, d, x, v, h, l, p), p < w.len(), l <= 1073741824, l < w[p].len() ==> q == v[p] && c == w[p][l] && d[at(col, d, x, q, c)].len == l + 1,
+        ensures nodes(w, col, d, x, v, h, l, p + 1),
+        decreases h,
+    {
+        if h > 0 {
+            nodes_passed(w, col, d, x, v, h - 1, l, p, q, c);
+            assert(node(w, col, d, x, v, h - 1, l, p));
+            node_passed(w, col, d, x, v, h - 1, l, p, q, c);
+        }
+    }
+
+    #[uses(all_ripe, held, linked, node, nodes, ripe)]
+    proof fn nodes_start(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], l: usize, h: usize)
+        requires all_ripe(w, col, d, x, v, h, l, d.len()), h <= d.len(),
+        ensures nodes(w, col, d, x, v, h, l, 0),
+        decreases h,
+    {
+        if h > 0 {
+            nodes_start(w, col, d, x, v, l, h - 1);
+            assert(ripe(w, col, d, x, v, h - 1, l, d.len()));
+            assert(node(w, col, d, x, v, h - 1, l, 0));
+        }
+    }
+
+    #[summary("No text has more than long letters")]
+    spec fn none_over(w: &[Vec<u8>], long: usize, h: usize) -> bool {
+        forall|p: usize| p < h ==> #[trigger] w[p].len() <= long
+    }
+
+    spec fn nulls(v: &[usize], h: usize) -> bool {
+        v.len() == h && (forall|j: usize| j < h ==> #[trigger] v[j] == 0)
+    }
+
+    #[summary("v[p] is the node of the first l letters of text p, or of all when it has fewer")]
+    spec fn on(w: &[Vec<u8>], d: &[Seed], v: &[usize], p: usize, l: usize) -> bool {
+        named(w, d, v[p]) && d[v[p]].len == (if l < w[p].len() { l } else { w[p].len() }) && aho_corasick::ends(w, d[v[p]].pat, d[v[p]].len, p, d[v[p]].len)
+    }
+
+    #[summary("One level further each text is at the node of one letter more")]
+    #[uses(best, gone, leaf, named, on)]
+    proof fn on_next(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], p: usize, l: usize, q: usize, t: usize, c: u8)
+        requires p < w.len(), l <= 1073741824, on(w, d, v, p, l), q == v[p], gone(w, col, d, x, v, u, p, l), l < w[p].len() ==> c == w[p][l] && t == u[p] && leaf(w, col, d, x, q, c, l, w.len()),
+        ensures on(w, d, u, p, l + 1),
+    {
+        if l < w[p].len() {
+            same_then(w, d[q].pat, l, c, d[t].pat, p);
+            assert(d[t].len == l + 1);
+            assert(aho_corasick::ends(w, d[t].pat, d[t].len, p, d[t].len));
+        } else {
+            assert(u[p] == q);
+        }
+    }
+
+    #[uses(best, leaf, mine, named)]
+    proof fn other(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, p: usize, l: usize, q: usize, c: u8, a: u8, z: usize, g: usize, g2: usize, t: usize)
+        requires leaf(w, col, d, x, n, a, z, g), t == at(col, d, x, n, a), d[n].len == l ==> mine(w, d, n, p, l, q, c), n != q || a != c, g2 == g || d[n].len == l && z == l && g == p && g2 == p + 1,
+        ensures leaf(w, col, d, x, n, a, z, g2),
+    {}
+
+    #[summary("The nodes, each with the text that it ends with")]
+    #[effects(alloc)]
+    #[uses(all_ripe, fails, layered, named, none_over, owned, placed, ripe, tell, told)]
+    fn outs(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], l: usize) -> (r: Vec<aho_corasick::Node>)
+        requires layered(w, col, d, x, v, l), none_over(w, l, w.len()), w.len() < 18446744073709551615,
+        ensures r.len() == d.len(), told(w, d, r.as_slice()),
+    {
+        let o: Vec<usize> = owners(w, d, v, l);
+        let mut e: Vec<aho_corasick::Node> = Vec::new();
+        for n in 0..d.len()
+            invariant layered(w, col, d, x, v, l), none_over(w, l, w.len()), o.len() == d.len(), owned(v, o.as_slice(), 0), e.len() == n, told(w, d, e.as_slice()),
+        {
+            proof {
+                assert(ripe(w, col, d, x, v, n, l, if l == 0 { d.len() } else { 0 }));
+            }
+            let mut z: usize = o[n];
+            if z > 0 {
+                proof {
+                    assert(on(w, d, v, z - 1, l));
+                    tell_own(w, d, v, o.as_slice(), n, l, z - 1);
+                }
+            } else if d[n].len > 0 {
+                let f: usize = d[n].fail;
+                z = e[f].out;
+                proof {
+                    tell_by(w, d, v, o.as_slice(), n, l, f, z);
+                }
+            } else {
+                proof {
+                    tell_none(w, d, v, o.as_slice(), n, l);
+                }
+            }
+            e.push(aho_corasick::Node { pat: d[n].pat, len: d[n].len, out: z, row: d[n].row });
+        }
+        e
+    }
+
+    #[summary("o[n] is one more than the lowest text from g on that is at its end at node n, 0 for none")]
+    spec fn owned(v: &[usize], o: &[usize], g: usize) -> bool {
+        (forall|b: usize| g <= b && b < v.len() ==> 0 <= #[trigger] v[b] && v[b] < o.len() && 0 < o[v[b]] && o[v[b]] <= b + 1) && (forall|n: usize| n < o.len() ==> 0 <= #[trigger] o[n] && o[n] <= v.len() && (o[n] > 0 ==> g < o[n] && v[o[n] - 1] == n))
+    }
+
+    #[effects(alloc)]
+    #[uses(on, owned, placed)]
+    fn owners(w: &[Vec<u8>], d: &[Seed], v: &[usize], l: usize) -> (r: Vec<usize>)
+        requires v.len() == w.len(), placed(w, d, v, w.len(), l), w.len() < 18446744073709551615,
+        ensures r.len() == d.len(), owned(v, r.as_slice(), 0),
+    {
+        let mut o: Vec<usize> = Vec::new();
+        for i in 0..d.len()
+            invariant o.len() == i, forall|j: usize| j < i ==> #[trigger] o[j] == 0,
+        {
+            o.push(0);
+        }
+        let mut b: usize = v.len();
+        while b > 0
+            invariant b <= v.len(), v.len() == w.len(), v.len() < 18446744073709551615, o.len() == d.len(), placed(w, d, v, w.len(), l), owned(v, o.as_slice(), b),
+            decreases b,
+        {
+            b = b - 1;
+            proof {
+                assert(on(w, d, v, b, l));
+                assert(named(w, d, v[b]));
+            }
+            let n: usize = v[b];
+            o[n] = b + 1;
+        }
+        o
+    }
+
+    #[summary("Whole texts that l letters of text p end with are shorter than l")]
+    spec fn partial(w: &[Vec<u8>], p: usize, l: usize) -> bool {
+        forall|b: usize| #[trigger] aho_corasick::ends(w, p, l, b, w[b].len()) ==> b < w.len() && w[b].len() < l
+    }
+
+    #[summary("When the next letter of text p is there already, one more text is known")]
+    #[uses(added, held)]
+    proof fn passed(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, p: usize, l: usize, q: usize, c: u8)
+        requires held(w, col, d, x, n, l, p), p < w.len(), d[n].len == l ==> mine(w, d, n, p, l, q, c), l < w[p].len() ==> d[at(col, d, x, q, c)].len == l + 1,
+        ensures held(w, col, d, x, n, l, p + 1),
+    {
+        passed_row(w, col, d, x, n, p, l, q, c, 255, if d[n].len == l { l } else { 0 }, if d[n].len < l { w.len() } else if d[n].len == l { p } else { 0 }, if d[n].len < l { w.len() } else if d[n].len == l { p + 1 } else { 0 });
+    }
+
+    #[uses(best, leaf, mine, named)]
+    proof fn passed_by(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, p: usize, l: usize, q: usize, c: u8, a: u8, z: usize, g: usize, g2: usize)
+        requires leaf(w, col, d, x, n, a, z, g), p < w.len(), d[n].len == l ==> mine(w, d, n, p, l, q, c), l < w[p].len() ==> d[at(col, d, x, q, c)].len == l + 1, g2 == g || d[n].len == l && z == l && g == p && g2 == p + 1,
+        ensures leaf(w, col, d, x, n, a, z, g2),
+    {}
+
+    #[uses(row)]
+    proof fn passed_row(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, p: usize, l: usize, q: usize, c: u8, h: u8, z: usize, g: usize, g2: usize)
+        requires row(w, col, d, x, n, h, z, g), p < w.len(), d[n].len == l ==> mine(w, d, n, p, l, q, c), l < w[p].len() ==> d[at(col, d, x, q, c)].len == l + 1, g2 == g || d[n].len == l && z == l && g == p && g2 == p + 1,
+        ensures row(w, col, d, x, n, h, z, g2),
+        decreases h,
+    {
+        passed_by(w, col, d, x, n, p, l, q, c, h, z, g, g2);
+        if h > 0 {
+            passed_row(w, col, d, x, n, p, l, q, c, h - 1, z, g, g2);
+        }
+    }
+
+    #[summary("Every text is at its node")]
+    spec fn placed(w: &[Vec<u8>], d: &[Seed], v: &[usize], h: usize, l: usize) -> bool {
+        forall|p: usize| p < h ==> #[trigger] on(w, d, v, p, l)
+    }
+
+    #[uses(gone, held, named, node, nodes, on, placed, row, text, texts)]
+    proof fn placed_next(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], l: usize, h: usize)
+        requires nodes(w, col, d, x, v, d.len(), l, w.len()), texts(w, col, d, x, v, u, w.len(), l, w.len()), l <= 1073741824, h <= w.len(),
+        ensures placed(w, d, u, h, l + 1),
+        decreases h,
+    {
+        if h > 0 {
+            placed_next(w, col, d, x, v, u, l, h - 1);
+            assert(text(w, col, d, x, v, u, h - 1, l, w.len()));
+            assert(node(w, col, d, x, v, v[h - 1], l, w.len()));
+            if l < w[h - 1].len() {
+                assert(leaf(w, col, d, x, v[h - 1], w[h - 1][l], l, w.len()));
+                on_next(w, col, d, x, v, u, h - 1, l, v[h - 1], u[h - 1], w[h - 1][l]);
+            } else {
+                on_next(w, col, d, x, v, u, h - 1, l, v[h - 1], 0, 0);
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(code, coded)]
+    fn quicks(e: &[aho_corasick::Node], x: &[u32]) -> (r: Vec<u32>)
+        requires true,
+        ensures coded(e, x, r.as_slice()),
+    {
+        let mut y: Vec<u32> = Vec::new();
+        for k in 0..x.len()
+            invariant y.len() == k, forall|i: usize| i < k && x[i] < e.len() && e[x[i]].row <= 1073741824 ==> #[trigger] y[i] as usize == code(e, x[i] as usize),
+        {
+            let t: usize = x[k] as usize;
+            if t < e.len() && e[t].row <= 1073741824 {
+                let a: u32 = e[t].row as u32;
+                y.push(if e[t].out > 0 { a + 2147483648 } else { a });
+            } else {
+                y.push(0);
+            }
+        }
+        y
+    }
+
+    #[uses(added, best, leaf, named, short)]
+    proof fn reached(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], q: usize, l: usize, c: u8, z: usize, g: usize)
+        requires named(w, d, q), d[q].len == l, added(col, d, x, e, y, q, c), named(w, e, d.len()), e[d.len()].len == l + 1, aho_corasick::ends_then(w, d[q].pat, l, c, e[d.len()].pat, l + 1), short(w, d[q].pat, l, c),
+        ensures leaf(w, col, e, y, q, c, z, g),
+    {
+        assert(e[q] == d[q]);
+    }
+
+    #[summary("The first h nodes are as they are to be")]
+    spec fn ready_to(f: &aho_corasick::Finder, h: usize) -> bool {
+        (forall|n: usize| n < h ==> #[trigger] aho_corasick::fine(f, n)) && (forall|n: usize, c: u8| n < h ==> #[trigger] aho_corasick::goes(f, n, c, aho_corasick::cell(f, n, c))) && (forall|n: usize| n < h ==> #[trigger] aho_corasick::tells(f, n, f.nodes[n].out)) && (forall|n: usize, c: u8| n < h ==> #[trigger] aho_corasick::marks(f, n, c, aho_corasick::cell(f, n, c)))
+    }
+
+    #[summary("All that is known of node n when the nodes of l letters are about to be gone through, and the rows before k are there")]
+    spec fn ripe(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], n: usize, l: usize, k: usize) -> bool {
+        named(w, d, n) && d[n].len <= l && (d[n].len < l ==> row(w, col, d, x, n, 255, 0, w.len())) && (d[n].len == l && n < k ==> row(w, col, d, x, n, 255, l, 0)) && fails(w, d, n) && sole(w, d, v, n, l)
+    }
+
+    #[uses(copied, fails, named, ripe)]
+    proof fn ripe_copied(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], y: &[u32], v: &[usize], m: usize, l: usize, n: usize, f: usize)
+        requires ripe(w, col, d, x, v, m, l, n), ripe(w, col, d, x, v, f, l, n), ripe(w, col, d, x, v, n, l, n), m < d.len(), n < d.len(), d[n].len == l, l > 0, f == d[n].fail, copied(col, d, x, y, n, f),
+        ensures ripe(w, col, d, y, v, m, l, n + 1),
+    {
+        if m == n {
+            taken(w, col, d, x, y, n, f, 255);
+        } else {
+            assert(keeps(col, d, x, y, m));
+            if d[m].len < l {
+                left(w, col, d, x, y, m, 255, 0, w.len());
+            } else if m < n {
+                left(w, col, d, x, y, m, 255, l, 0);
+            }
+        }
+    }
+
+    #[uses(held, node, ripe)]
+    proof fn ripe_next(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], n: usize, l: usize)
+        requires node(w, col, d, x, v, n, l, w.len()), nodes(w, col, d, x, v, d.len(), l, w.len()), texts(w, col, d, x, v, u, w.len(), l, w.len()), l <= 1073741824,
+        ensures ripe(w, col, d, x, u, n, l + 1, 0),
+    {
+        sole_next(w, col, d, x, v, u, n, l, w.len());
+        is_sole(w, d, u, n, l + 1);
+        if d[n].len == l {
+            settle(w, col, d, x, n, 255, l, w.len());
+        }
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::pre, all_ripe, apart, fails, fit, fits, layered, lettered, named, nulls, on, placed, ripe, sane, shaped, sole, sound, under)]
+    proof fn root(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], wide: usize)
+        requires w.len() > 0, d.len() == 1, d[0].pat == 0, d[0].len == 0, d[0].fail == 0, d[0].row == 0, zeros(x, 0), x.len() == wide, 0 < wide, wide <= 257, lettered(col, wide), sane(w, col), nulls(v, w.len()),
+        ensures shaped(w, col, d, x.len(), wide), layered(w, col, d, x, v, 0),
+    {
+        assert(sound(w, col, 0));
+        assert(named(w, d, 0));
+        root_row(w, col, d, x, 255);
+        assert(under(d, 0, 0, wide));
+        assert(ripe(w, col, d, x, v, 0, 0, 1));
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre, at, best, leaf, named, row)]
+    proof fn root_row(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], h: u8)
+        requires w.len() > 0, named(w, d, 0), d[0].row == 0, d[0].len == 0, col.len() == 256, zeros(x, 0), lettered(col, x.len()),
+        ensures row(w, col, d, x, 0, h, 0, 0),
+        decreases h,
+    {
+        assert(at(col, d, x, 0, h) == 0);
+        assert(leaf(w, col, d, x, 0, h, 0, 0));
+        if h > 0 {
+            root_row(w, col, d, x, h - 1);
+        }
+    }
+
+    #[summary("Every letter of node n up to h goes to the best")]
+    spec fn row(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, h: u8, z: usize, e: usize) -> bool {
+        forall|c: u8| c <= h ==> #[trigger] leaf(w, col, d, x, n, c, z, e)
+    }
+
+    spec fn same_text(a: &[Vec<u8>], b: &[Vec<u8>], p: usize) -> bool {
+        a[p].len() == b[p].len() && (forall|j: usize| j < a[p].len() ==> #[trigger] b[p][j] == a[p][j])
+    }
+
+    #[summary("The same texts in the same order")]
+    spec fn same_texts(a: &[Vec<u8>], b: &[Vec<u8>]) -> bool {
+        a.len() == b.len() && (forall|p: usize| p < a.len() ==> #[trigger] same_text(a, b, p))
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre)]
+    proof fn same_then(w: &[Vec<u8>], a: usize, l: usize, c: u8, t: usize, p: usize)
+        requires l <= 1073741824, aho_corasick::ends_then(w, a, l, c, t, l + 1), aho_corasick::ends(w, a, l, p, l), l < w[p].len(), w[p][l] == c,
+        ensures aho_corasick::ends(w, t, l + 1, p, l + 1),
+    {}
+
+    spec fn same_to(x: &[u32], y: &[u32], n: usize) -> bool {
+        n <= x.len() && n <= y.len() && (forall|j: usize| j < n ==> #[trigger] y[j] == x[j])
+    }
+
+    #[summary("The texts are not too long, and each of their letters has a column")]
+    spec fn sane(w: &[Vec<u8>], col: &[usize]) -> bool {
+        forall|p: usize| p < w.len() ==> #[trigger] sound(w, col, p)
+    }
+
+    #[uses(sane_to)]
+    proof fn sane_on(w: &[Vec<u8>], a: &[usize], b: &[usize], h: usize)
+        requires sane_to(w, a, h), wider(a, b), h <= w.len(),
+        ensures sane_to(w, b, h),
+        decreases h,
+    {
+        if h > 0 {
+            sane_on(w, a, b, h - 1);
+            sound_on(w, a, b, h - 1);
+        }
+    }
+
+    spec fn sane_to(w: &[Vec<u8>], col: &[usize], h: usize) -> bool {
+        forall|p: usize| p < h ==> #[trigger] sound(w, col, p)
+    }
+
+    #[uses(row)]
+    proof fn settle(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, h: u8, z: usize, g: usize)
+        requires row(w, col, d, x, n, 255, z, g),
+        ensures row(w, col, d, x, n, h, 0, g),
+        decreases h,
+    {
+        settle_by(w, col, d, x, n, h, z, g, at(col, d, x, n, h));
+        if h > 0 {
+            settle(w, col, d, x, n, h - 1, z, g);
+        }
+    }
+
+    #[uses(best, leaf, named, row)]
+    proof fn settle_by(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], n: usize, a: u8, z: usize, g: usize, t: usize)
+        requires leaf(w, col, d, x, n, a, z, g), t == at(col, d, x, n, a),
+        ensures leaf(w, col, d, x, n, a, 0, g),
+    {}
+
+    #[summary("The table has its shape")]
+    spec fn shaped(w: &[Vec<u8>], col: &[usize], d: &[Seed], size: usize, wide: usize) -> bool {
+        fits(w, d, size, wide) && apart(d, d.len(), wide) && lettered(col, wide) && sane(w, col) && d.len() > 0 && d[0].len == 0 && 0 < wide && wide <= 257 && d.len() < 4294967295 && size <= 1073741824
+    }
+
+    #[summary("The first j places from a are as those from b were, and no other place changed")]
+    spec fn shifted(x: &[u32], y: &[u32], a: usize, b: usize, j: usize) -> bool {
+        y.len() == x.len() && a + j <= x.len() && b + j <= x.len() && (forall|i: usize| a <= i && i < a + j ==> #[trigger] y[i] == x[i - a + b]) && (forall|i: usize| i < y.len() && (i < a || a + j <= i) ==> #[trigger] y[i] == x[i])
+    }
+
+    #[summary("No more letters end l letters and c than there are")]
+    spec fn short(w: &[Vec<u8>], a: usize, l: usize, c: u8) -> bool {
+        forall|b: usize, k: usize| #[trigger] aho_corasick::ends_then(w, a, l, c, b, k) ==> k <= l + 1
+    }
+
+    #[summary("The first a nodes have no more than l letters")]
+    spec fn short_to(d: &[Seed], a: usize, l: usize) -> bool {
+        a <= d.len() && (forall|n: usize| n < a ==> #[trigger] d[n].len <= l)
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::ends_then, aho_corasick::pre, fails, named, shrinks)]
+    proof fn shrink(w: &[Vec<u8>], d: &[Seed], n: usize, c: u8, f: usize)
+        requires named(w, d, n), f == d[n].fail, d[n].len > 0, fails(w, d, n),
+        ensures shrinks(w, d[n].pat, d[n].len, c, d[f].pat, d[f].len),
+    {}
+
+    #[summary("All that ends l letters and c, and is no longer than l, ends the longest shorter end and c")]
+    spec fn shrinks(w: &[Vec<u8>], a: usize, l: usize, c: u8, f: usize, m: usize) -> bool {
+        forall|b: usize, k: usize| #[trigger] aho_corasick::ends_then(w, a, l, c, b, k) && k <= l ==> aho_corasick::ends_then(w, f, m, c, b, k) && b < w.len()
+    }
+
+    #[summary("Every text that begins with the letters of node n is at n, when it is as long or nodes of l letters are gone through")]
+    spec fn sole(w: &[Vec<u8>], d: &[Seed], v: &[usize], n: usize, l: usize) -> bool {
+        forall|p: usize| #[trigger] aho_corasick::ends(w, d[n].pat, d[n].len, p, d[n].len) && (d[n].len == l || w[p].len() == d[n].len) ==> v[p] == n
+    }
+
+    #[summary("And each node of one letter more is the only one of its letters")]
+    #[uses(aho_corasick::ends, aho_corasick::pre, gone, linked, named, on, sole)]
+    proof fn sole_by(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], n: usize, p: usize, l: usize, r: usize, q: usize, a: u8)
+        requires named(w, d, n), d[n].len == l + 1, linked(w, col, d, x, v, n, l), r == d[n].pat, a == w[r][l], q == v[r], on(w, d, v, r, l), sole(w, d, v, q, l), aho_corasick::ends(w, r, l + 1, p, l + 1), p < w.len(), gone(w, col, d, x, v, u, p, l),
+        ensures u[p] == n,
+    {
+        aho_corasick::cut(w, r, l, p);
+        aho_corasick::on(w, d[q].pat, l, r, l, p, l);
+        assert(v[p] == q);
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::pre, gone, linked, named, node, nodes, on, sole, sole_to, text, texts)]
+    proof fn sole_next(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], n: usize, l: usize, h: usize)
+        requires node(w, col, d, x, v, n, l, w.len()), nodes(w, col, d, x, v, d.len(), l, w.len()), texts(w, col, d, x, v, u, w.len(), l, w.len()), h <= w.len(), l <= 1073741824,
+        ensures sole_to(w, d, u, n, l + 1, h),
+        decreases h,
+    {
+        if h > 0 {
+            sole_next(w, col, d, x, v, u, n, l, h - 1);
+            assert(text(w, col, d, x, v, u, h - 1, l, w.len()));
+            if d[n].len == l + 1 {
+                if aho_corasick::ends(w, d[n].pat, l + 1, h - 1, l + 1) {
+                    assert(text(w, col, d, x, v, u, d[n].pat, l, w.len()));
+                    assert(node(w, col, d, x, v, v[d[n].pat], l, w.len()));
+                    sole_by(w, col, d, x, v, u, n, h - 1, l, d[n].pat, v[d[n].pat], w[d[n].pat][l]);
+                }
+            }
+        }
+    }
+
+    #[summary("The texts before h are alone at their nodes")]
+    spec fn sole_to(w: &[Vec<u8>], d: &[Seed], v: &[usize], n: usize, l: usize, h: usize) -> bool {
+        forall|p: usize| p < h && #[trigger] aho_corasick::ends(w, d[n].pat, d[n].len, p, d[n].len) && (d[n].len == l || w[p].len() == d[n].len) ==> v[p] == n
+    }
+
+    spec fn sound(w: &[Vec<u8>], col: &[usize], p: usize) -> bool {
+        w[p].len() <= 1073741824 && (forall|j: usize| j < w[p].len() ==> 0 <= #[trigger] w[p][j] && w[p][j] <= 255 && col[w[p][j]] != 0)
+    }
+
+    #[uses(sound, wider)]
+    proof fn sound_on(w: &[Vec<u8>], a: &[usize], b: &[usize], p: usize)
+        requires sound(w, a, p), wider(a, b), p < w.len(),
+        ensures sound(w, b, p),
+    {}
+
+    spec fn starts(x: &[u32], i: usize, col: &[usize], v: &[u8]) -> bool {
+        v.len() <= 3 && (v.len() > 0 ==> (forall|c: u8| #[trigger] leader(x, i, col, c, v[0], v[if v.len() > 1 { 1 } else { 0 }], v[if v.len() > 2 { 2 } else { 0 }])))
+    }
+
+    #[uses(apart, goes_on, under)]
+    proof fn still_apart(d: &[Seed], e: &[Seed], wide: usize, h: usize, r: usize)
+        requires apart(d, d.len(), wide), goes_on(d, e), e[d.len()].row == r, under(d, d.len(), r, wide), h <= d.len() + 1,
+        ensures apart(e, h, wide),
+        decreases h,
+    {
+        if h > 0 {
+            still_apart(d, e, wide, h - 1, r);
+            if h <= d.len() {
+                assert(under(d, h - 1, d[h - 1].row, wide));
+                assert(e[h - 1] == d[h - 1]);
+            }
+            assert(under(e, h - 1, e[h - 1].row, wide));
+        }
+    }
+
+    #[uses(fit, fits, goes_on)]
+    proof fn still_fits(w: &[Vec<u8>], d: &[Seed], e: &[Seed], size: usize, wide: usize)
+        requires fits(w, d, size, wide), goes_on(d, e), size <= 1073741824, wide <= 1073741824, e[d.len()].row == size, e[d.len()].pat < w.len(), 0 <= e[d.len()].pat, 0 <= e[d.len()].len, e[d.len()].len <= w[e[d.len()].pat].len(), 0 <= e[d.len()].fail, e[d.len()].fail < d.len(),
+        ensures fits(w, e, size + wide, wide),
+    {}
+
+    #[uses(added, as_was, gone, named)]
+    proof fn still_gone(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], u: &[usize], b: usize, l: usize, q: usize, c: u8, a: u8, g: usize, t: usize)
+        requires gone(w, col, d, x, v, u, b, l), b < w.len(), l < w[b].len() ==> a == w[b][l] && g == v[b] && t == u[b], added(col, d, x, e, y, q, c), d[at(col, d, x, q, c)].len <= l,
+        ensures gone(w, col, e, y, v, u, b, l),
+    {
+        if l < w[b].len() {
+            assert(as_was(col, d, x, e, y, g, q, c));
+            assert(at(col, d, x, g, a) == t);
+            assert(at(col, e, y, g, a) == t);
+            assert(e[t] == d[t]);
+        }
+    }
+
+    #[uses(added, fails, named, sole)]
+    proof fn still_known(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], n: usize, l: usize, q: usize, c: u8, f: usize)
+        requires named(w, d, n), fails(w, d, n), f == d[n].fail, added(col, d, x, e, y, q, c),
+        ensures named(w, e, n), fails(w, e, n), e[n] == d[n], sole(w, d, v, n, l) ==> sole(w, e, v, n, l),
+    {
+        assert(e[n] == d[n]);
+        assert(e[f] == d[f]);
+    }
+
+    #[uses(added, as_was, linked, named)]
+    proof fn still_linked(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], n: usize, l: usize, q: usize, c: u8, a: u8, g: usize)
+        requires linked(w, col, d, x, v, n, l), n < d.len(), d[n].len == l + 1 ==> a == w[d[n].pat][l] && g == v[d[n].pat], added(col, d, x, e, y, q, c), d[at(col, d, x, q, c)].len <= l,
+        ensures linked(w, col, e, y, v, n, l),
+    {
+        assert(e[n] == d[n]);
+        if d[n].len == l + 1 {
+            assert(as_was(col, d, x, e, y, g, q, c));
+            assert(at(col, d, x, g, a) == n);
+            assert(at(col, e, y, g, a) == n);
+        }
+    }
+
+    #[uses(row)]
+    proof fn taken(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], y: &[u32], n: usize, f: usize, h: u8)
+        requires row(w, col, d, x, f, 255, 0, w.len()), named(w, d, n), f == d[n].fail, d[n].len > 0, fails(w, d, n), copied(col, d, x, y, n, f),
+        ensures row(w, col, d, y, n, h, d[n].len, 0),
+        decreases h,
+    {
+        taken_by(w, col, d, x, y, n, f, h, at(col, d, x, f, h));
+        if h > 0 {
+            taken(w, col, d, x, y, n, f, h - 1);
+        }
+    }
+
+    #[uses(best, copied, fails, leaf, named, shrinks)]
+    proof fn taken_by(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], y: &[u32], n: usize, f: usize, a: u8, t: usize)
+        requires leaf(w, col, d, x, f, a, 0, w.len()), t == at(col, d, x, f, a), named(w, d, n), f == d[n].fail, d[n].len > 0, fails(w, d, n), copied(col, d, x, y, n, f),
+        ensures leaf(w, col, d, y, n, a, d[n].len, 0),
+    {
+        shrink(w, d, n, a, f);
+        aho_corasick::on_then(w, d[n].pat, d[n].len, d[f].pat, d[f].len, a, d[t].pat, d[t].len);
+        assert(at(col, d, y, n, a) == t);
+    }
+
+    #[summary("o is one more than the number of the longest text that the letters of node n end with, and the lowest of those; 0 for none")]
+    spec fn tell(w: &[Vec<u8>], d: &[Seed], n: usize, o: usize) -> bool {
+        0 <= o && o <= w.len() && (o > 0 ==> aho_corasick::ends(w, d[n].pat, d[n].len, o - 1, w[o - 1].len())) && (forall|b: usize| #[trigger] aho_corasick::ends(w, d[n].pat, d[n].len, b, w[b].len()) ==> o > 0 && (w[b].len() < w[o - 1].len() || w[b].len() == w[o - 1].len() && o - 1 <= b))
+    }
+
+    #[uses(below, fails, named, partial, tell)]
+    proof fn tell_by(w: &[Vec<u8>], d: &[Seed], v: &[usize], o: &[usize], n: usize, l: usize, f: usize, z: usize)
+        requires v.len() == w.len(), o.len() == d.len(), named(w, d, n), sole(w, d, v, n, l), owned(v, o, 0), o[n] == 0, d[n].len > 0, f == d[n].fail, fails(w, d, n), tell(w, d, f, z),
+        ensures tell(w, d, n, z),
+    {
+        is_below(w, d, n, f);
+        is_partial(w, d, v, o, n, l);
+        if z > 0 {
+            aho_corasick::on(w, d[n].pat, d[n].len, d[f].pat, d[f].len, z - 1, w[z - 1].len());
+        }
+    }
+
+    #[uses(aho_corasick::ends, aho_corasick::pre, named, owned, sole, tell)]
+    proof fn tell_none(w: &[Vec<u8>], d: &[Seed], v: &[usize], o: &[usize], n: usize, l: usize)
+        requires v.len() == w.len(), o.len() == d.len(), named(w, d, n), sole(w, d, v, n, l), owned(v, o, 0), o[n] == 0, d[n].len == 0,
+        ensures tell(w, d, n, 0),
+    {}
+
+    #[uses(aho_corasick::ends, aho_corasick::pre, named, on, owned, sole, tell)]
+    proof fn tell_own(w: &[Vec<u8>], d: &[Seed], v: &[usize], o: &[usize], n: usize, l: usize, b: usize)
+        requires v.len() == w.len(), o.len() == d.len(), named(w, d, n), sole(w, d, v, n, l), owned(v, o, 0), o[n] == b + 1, on(w, d, v, b, l), w[b].len() <= l,
+        ensures tell(w, d, n, b + 1),
+    {}
+
+    #[summary("All that is known of text b then")]
+    spec fn text(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], b: usize, l: usize, p: usize) -> bool {
+        on(w, d, v, b, l) && (b < p ==> gone(w, col, d, x, v, u, b, l))
+    }
+
+    #[uses(added, gone, named, on, text, turn)]
+    proof fn text_added(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], u: &[usize], b: usize, p: usize, l: usize, q: usize, c: u8)
+        requires turn(w, col, d, x, e, y, v, p, l, q, c), b < w.len(), text(w, col, d, x, v, u, b, l, p), b == p ==> u[b] == d.len(),
+        ensures text(w, col, e, y, v, u, b, l, p + 1),
+    {
+        assert(e[v[b]] == d[v[b]]);
+        if b < p {
+            if l < w[b].len() {
+                still_gone(w, col, d, x, e, y, v, u, b, l, q, c, w[b][l], v[b], u[b]);
+            } else {
+                still_gone(w, col, d, x, e, y, v, u, b, l, q, c, 0, 0, 0);
+            }
+        }
+    }
+
+    #[uses(gone, text)]
+    proof fn text_kept(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], t: &[usize], b: usize, l: usize, p: usize)
+        requires text(w, col, d, x, v, u, b, l, p), b < p ==> t[b] == u[b],
+        ensures text(w, col, d, x, v, t, b, l, p),
+    {}
+
+    #[uses(gone, text)]
+    proof fn text_passed(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], t: &[usize], b: usize, l: usize, p: usize)
+        requires text(w, col, d, x, v, u, b, l, p), u.len() == p, t.len() == p + 1, b < p ==> t[b] == u[b], b == p ==> gone(w, col, d, x, v, t, b, l),
+        ensures text(w, col, d, x, v, t, b, l, p + 1),
+    {}
+
+    spec fn texts(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], h: usize, l: usize, p: usize) -> bool {
+        forall|b: usize| b < h ==> #[trigger] text(w, col, d, x, v, u, b, l, p)
+    }
+
+    #[uses(texts)]
+    proof fn texts_added(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], u: &[usize], h: usize, p: usize, l: usize, q: usize, c: u8)
+        requires turn(w, col, d, x, e, y, v, p, l, q, c), h <= w.len(), texts(w, col, d, x, v, u, h, l, p), u[p] == d.len(),
+        ensures texts(w, col, e, y, v, u, h, l, p + 1),
+        decreases h,
+    {
+        if h > 0 {
+            texts_added(w, col, d, x, e, y, v, u, h - 1, p, l, q, c);
+            assert(text(w, col, d, x, v, u, h - 1, l, p));
+            text_added(w, col, d, x, e, y, v, u, h - 1, p, l, q, c);
+        }
+    }
+
+    #[uses(first_of, texts)]
+    proof fn texts_kept(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], t: &[usize], h: usize, l: usize, p: usize)
+        requires texts(w, col, d, x, v, u, h, l, p), u.len() == p, first_of(u, t),
+        ensures texts(w, col, d, x, v, t, h, l, p),
+        decreases h,
+    {
+        if h > 0 {
+            texts_kept(w, col, d, x, v, u, t, h - 1, l, p);
+            assert(text(w, col, d, x, v, u, h - 1, l, p));
+            text_kept(w, col, d, x, v, u, t, h - 1, l, p);
+        }
+    }
+
+    #[uses(first_of, texts)]
+    proof fn texts_passed(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], t: &[usize], h: usize, l: usize, p: usize)
+        requires texts(w, col, d, x, v, u, h, l, p), u.len() == p, first_of(u, t), gone(w, col, d, x, v, t, p, l),
+        ensures texts(w, col, d, x, v, t, h, l, p + 1),
+        decreases h,
+    {
+        if h > 0 {
+            texts_passed(w, col, d, x, v, u, t, h - 1, l, p);
+            assert(text(w, col, d, x, v, u, h - 1, l, p));
+            text_passed(w, col, d, x, v, u, t, h - 1, l, p);
+        }
+    }
+
+    #[uses(placed, text, texts)]
+    proof fn texts_start(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], v: &[usize], u: &[usize], l: usize, h: usize)
+        requires placed(w, d, v, h, l),
+        ensures texts(w, col, d, x, v, u, h, l, 0),
+        decreases h,
+    {
+        if h > 0 {
+            texts_start(w, col, d, x, v, u, l, h - 1);
+            assert(on(w, d, v, h - 1, l));
+            assert(text(w, col, d, x, v, u, h - 1, l, 0));
+        }
+    }
+
+    spec fn told(w: &[Vec<u8>], d: &[Seed], e: &[aho_corasick::Node]) -> bool {
+        forall|m: usize| m < e.len() ==> e[m].pat == d[m].pat && e[m].len == d[m].len && e[m].row == d[m].row && 0 <= e[m].out && e[m].out <= w.len() && tell(w, d, m, (#[trigger] e[m]).out)
+    }
+
+    #[summary("What holds when text p gets its next node")]
+    spec fn turn(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], v: &[usize], p: usize, l: usize, q: usize, c: u8) -> bool {
+        p < w.len() && l < w[p].len() && w[p].len() <= 1073741824 && v.len() == w.len() && q == v[p] && c == w[p][l] && added(col, d, x, e, y, q, c) && named(w, e, d.len()) && e[d.len()].pat == p && e[d.len()].len == l + 1 && e[d.len()].fail == at(col, d, x, q, c) && d[at(col, d, x, q, c)].len <= l && on(w, d, v, p, l)
+    }
+
+    #[summary("The parts of the nodes before n end before the place size")]
+    spec fn under(d: &[Seed], n: usize, size: usize, wide: usize) -> bool {
+        forall|a: usize| a < n ==> 0 <= #[trigger] d[a].row && d[a].row + wide <= size
+    }
+
+    #[uses(alone, as_was, at, fit, fits, lettered, longer)]
+    proof fn was(w: &[Vec<u8>], col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], wide: usize, q: usize, c: u8, k: usize, m: usize)
+        requires fits(w, d, x.len(), wide), apart(d, d.len(), wide), lettered(col, wide), col[c] != 0, q < d.len(), m < d.len(), k == d[q].row + col[c], longer(x, y, wide, k, d.len()), e[m] == d[m],
+        ensures as_was(col, d, x, e, y, m, q, c),
+    {
+        is_alone(d, wide, q, m);
+        assert(fit(w, d, m, x.len(), wide));
+        assert(fit(w, d, q, x.len(), wide));
+    }
+
+    #[summary("All before h are as they were")]
+    spec fn were(col: &[usize], d: &[Seed], x: &[u32], e: &[Seed], y: &[u32], q: usize, c: u8, h: usize) -> bool {
+        forall|m: usize| m < h ==> #[trigger] as_was(col, d, x, e, y, m, q, c)
+    }
+
+    #[summary("The table of f is that of the nodes d, and each of them has its whole row")]
+    spec fn whole(f: &aho_corasick::Finder, d: &[Seed]) -> bool {
+        f.nodes.len() == d.len() && told(f.texts.as_slice(), d, f.nodes.as_slice()) && fits(f.texts.as_slice(), d, f.next.len(), f.wide) && lettered(f.col.as_slice(), f.wide) && all_full(f, d, d.len()) && f.next.len() <= 1073741824 && coded(f.nodes.as_slice(), f.next.as_slice(), f.quick.as_slice())
+    }
+
+    #[summary("Every letter with a column in a has one in b")]
+    spec fn wider(a: &[usize], b: &[usize]) -> bool {
+        a.len() == 256 && b.len() == 256 && (forall|c: usize| c < 256 && a[c] != 0 ==> #[trigger] b[c] != 0)
+    }
+
+    spec fn zeros(y: &[u32], n: usize) -> bool {
+        forall|j: usize| n <= j && j < y.len() ==> #[trigger] y[j] == 0
+    }
+}

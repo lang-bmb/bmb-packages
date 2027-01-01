@@ -1,0 +1,554 @@
+#[summary("The first of many texts in a text, looked for all at once, in time linear in what is searched")]
+mod aho_corasick {
+    #[summary("The texts, and a table: after the letters of node n comes c, and next[row + col[c]], with the row of n, is the longest node that they end with. quick has the row of that node in the same place, and 2^31 more when the node ends with a text. first has the letters that a text can begin with when they are three or fewer, else none")]
+    struct Finder { texts: Vec<Vec<u8>>, col: Vec<usize>, wide: usize, next: Vec<u32>, nodes: Vec<Node>, kind: Kind, quick: Vec<u32>, first: Vec<u8> }
+
+    #[summary("What is given when more than one text stands there: Standard is the one that ends first, First the one that begins first and is named first, Longest the one that begins first and is the longest")]
+    enum Kind { Standard, First, Longest }
+
+    #[summary("The text number pat stands in from..to")]
+    struct Match { pat: usize, from: usize, to: usize }
+
+    #[summary("The first len letters of the text number pat. out is one more than the number of the longest text that this ends with, 0 when it ends with none. Its part of the table begins at row")]
+    struct Node { pat: usize, len: usize, out: usize, row: usize }
+
+    #[summary("A place in what is searched, and the node there")]
+    struct Stop { at: usize, node: usize }
+
+    #[summary("The text o - 1, which the letters of node q end with")]
+    #[effects(pure)]
+    #[uses(fine, longest, pre, read, right, stands, tells)]
+    fn at_end(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize, o: usize) -> (c: Match)
+        requires longest(f, s, lo, i, q), tells(f, q, o), o > 0, i <= s.len(),
+        ensures right(f, s, lo, &c), c.to == i, c.pat == o - 1,
+    {
+        proof {
+            read_on(f.texts.as_slice(), s, lo, i, f.nodes[q].pat, f.nodes[q].len, o - 1, f.texts[o - 1].len());
+        }
+        Match { pat: o - 1, from: i - f.texts[o - 1].len(), to: i }
+    }
+
+    #[summary("What stands before i + 1 stood before i but for its last letter")]
+    spec fn back(w: &[Vec<u8>], s: &[u8], lo: usize, i: usize) -> bool {
+        forall|b: usize, m: usize| #[trigger] read(w, s, lo, i + 1, b, m) && m > 0 ==> read(w, s, lo, i, b, m - 1) && w[b][m - 1] == s[i]
+    }
+
+    #[uses(back, pre, read)]
+    proof fn backs(w: &[Vec<u8>], s: &[u8], lo: usize, i: usize)
+        requires i < s.len(),
+        ensures back(w, s, lo, i),
+    {}
+
+    #[uses(begun, pre, read, stands)]
+    proof fn begin(f: &Finder, s: &[u8], lo: usize, i: usize)
+        requires i <= s.len(),
+        ensures begun(f, s, lo, i),
+    {}
+
+    #[summary("What ends behind i and began before it stands there in part")]
+    spec fn begun(f: &Finder, s: &[u8], lo: usize, i: usize) -> bool {
+        forall|p: usize, e: usize| #[trigger] stands(f, s, lo, p, e) && e > i && e - f.texts[p].len() < i ==> read(f.texts.as_slice(), s, lo, i, p, i - (e - f.texts[p].len()))
+    }
+
+    #[summary("Of two ends of one text the shorter is an end of the longer")]
+    #[uses(ends, pre)]
+    proof fn both(w: &[Vec<u8>], p: usize, l: usize, a: usize, m: usize, b: usize, n: usize)
+        requires ends(w, p, l, a, m), ends(w, p, l, b, n), n <= m,
+        ensures ends(w, a, m, b, n),
+    {}
+
+    #[summary("What the letters of node n and then c go to")]
+    spec fn cell(f: &Finder, n: usize, c: u8) -> usize {
+        f.next[f.nodes[n].row + f.col[c]] as usize
+    }
+
+    #[uses(found, pre, read, stands, upto)]
+    proof fn closed(f: &Finder, s: &[u8], lo: usize, h: bool, a: &Match)
+        requires upto(f, s, lo, s.len(), h, a),
+        ensures h ==> found(f, s, lo, &Some(*a)), !h ==> found(f, s, lo, &None),
+    {}
+
+    #[uses(back, comes, covers, ends_then, fine, longest, pre, read)]
+    proof fn come(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize)
+        requires lo <= i, i < s.len(), longest(f, s, lo, i, q), back(f.texts.as_slice(), s, lo, i), covers(f.texts.as_slice(), s, lo, i, f.nodes[q].pat, f.nodes[q].len),
+        ensures comes(f.texts.as_slice(), s, lo, i, f.nodes[q].pat, f.nodes[q].len, s[i]),
+    {}
+
+    #[summary("All that stands before i + 1 ends the first l letters of p and then c")]
+    spec fn comes(w: &[Vec<u8>], s: &[u8], lo: usize, i: usize, p: usize, l: usize, c: u8) -> bool {
+        forall|b: usize, m: usize| #[trigger] read(w, s, lo, i + 1, b, m) ==> ends_then(w, p, l, c, b, m)
+    }
+
+    #[uses(covers, ends, pre, read)]
+    proof fn cover(w: &[Vec<u8>], s: &[u8], lo: usize, i: usize, a: usize, m: usize)
+        requires read(w, s, lo, i, a, m),
+        ensures covers(w, s, lo, i, a, m),
+    {}
+
+    #[summary("All that stands before i and is no longer than m ends the first m letters of a")]
+    spec fn covers(w: &[Vec<u8>], s: &[u8], lo: usize, i: usize, a: usize, m: usize) -> bool {
+        forall|b: usize, n: usize| #[trigger] read(w, s, lo, i, b, n) && n <= m ==> ends(w, a, m, b, n)
+    }
+
+    #[summary("The same letters without the last")]
+    #[uses(ends, pre)]
+    proof fn cut(w: &[Vec<u8>], p: usize, l: usize, q: usize)
+        requires ends(w, p, l + 1, q, l + 1), l <= 1073741824,
+        ensures ends(w, p, l, q, l), w[q][l] == w[p][l], l < w[p].len(), l < w[q].len(),
+    {
+        assert(w[q][l] == w[p][l + 1 - (l + 1) + l]);
+    }
+
+    #[summary("The first l letters of text p end with the first m of text q")]
+    spec fn ends(w: &[Vec<u8>], p: usize, l: usize, q: usize, m: usize) -> bool {
+        pre(w, p, l) && pre(w, q, m) && m <= l && (forall|j: usize| j < m ==> #[trigger] w[q][j] == w[p][l - m + j])
+    }
+
+    #[summary("The first l letters of text p and then c end with the first m of text q")]
+    spec fn ends_then(w: &[Vec<u8>], p: usize, l: usize, c: u8, q: usize, m: usize) -> bool {
+        pre(w, p, l) && pre(w, q, m) && (m == 0 || w[q][m - 1] == c && ends(w, p, l, q, m - 1))
+    }
+
+    #[summary("The first of the texts in s from lo on")]
+    #[effects(pure)]
+    #[uses(cell, fine, first, found, goes, leads, longest, pre, read, ready, right, sized, stands, tells, upto)]
+    fn find_at(f: &Finder, s: &[u8], lo: usize) -> (r: Option<Match>)
+        requires ready(f), lo <= s.len(), s.len() < 4294967296,
+        ensures found(f, s, lo, &r),
+    {
+        if f.texts.len() == 0 {
+            return None;
+        }
+        let mut i: usize = lo;
+        let mut q: usize = 0;
+        let mut has: bool = false;
+        let mut m: Match = Match { pat: 0, from: 0, to: 0 };
+        proof {
+            none(f, s, lo, false, &m);
+            start(f, s, lo);
+        }
+        loop
+            invariant ready(f), f.texts.len() > 0, lo <= i, i <= s.len(), s.len() < 4294967296, longest(f, s, lo, i, q), leads(f, s, lo, i, false, has, &m), has ==> right(f, s, lo, &m) && m.to < i,
+            decreases s.len() - i,
+        {
+            if !has && f.nodes[q].out == 0 {
+                let p: Stop = run(f, s, lo, i, q, &m);
+                i = p.at;
+                q = p.node;
+            }
+            let o: usize = f.nodes[q].out;
+            if o > 0 {
+                m = merge(f, s, lo, i, q, o, has, m);
+                has = true;
+            }
+            proof {
+                hear(f, s, lo, i, q);
+                newer(f, s, lo, i, q, o, has, &m);
+                joined(f, s, lo, i, has, &m);
+            }
+            if has {
+                let z: bool = match f.kind {
+                    Kind::Standard => true,
+                    Kind::First => m.from < i - f.nodes[q].len,
+                    Kind::Longest => m.from < i - f.nodes[q].len,
+                };
+                if z {
+                    proof {
+                        begin(f, s, lo, i);
+                        over(f, s, lo, i, q, &m);
+                    }
+                    return Some(m);
+                }
+            }
+            if i == s.len() {
+                proof {
+                    closed(f, s, lo, has, &m);
+                }
+                return if has { Some(m) } else { None };
+            }
+            let t: usize = f.next[f.nodes[q].row + f.col[s[i] as usize]] as usize;
+            proof {
+                there(f, q, s[i]);
+                step(f, s, lo, i, q, t);
+                later(f, s, lo, i, has, &m);
+            }
+            q = t;
+            i = i + 1;
+        }
+    }
+
+    #[summary("Node n is the beginning of a text that is there")]
+    spec fn fine(f: &Finder, n: usize) -> bool {
+        0 <= n && n < f.nodes.len() && 0 <= f.nodes[n].pat && f.nodes[n].pat < f.texts.len() && 0 <= f.nodes[n].len && f.nodes[n].len <= f.texts[f.nodes[n].pat].len() && 0 <= f.nodes[n].out && f.nodes[n].out <= f.texts.len() && 0 <= f.nodes[n].row && f.nodes[n].row + f.wide <= f.next.len()
+    }
+
+    #[summary("m comes before the text p that ends at e, or is it")]
+    spec fn first(f: &Finder, m: &Match, p: usize, e: usize) -> bool {
+        match f.kind {
+            Kind::Standard => m.to < e || m.to == e && (f.texts[p].len() < m.to - m.from || f.texts[p].len() == m.to - m.from && m.pat <= p),
+            Kind::First => m.from < e - f.texts[p].len() || m.from == e - f.texts[p].len() && m.pat <= p,
+            Kind::Longest => m.from < e - f.texts[p].len() || m.from == e - f.texts[p].len() && (f.texts[p].len() < m.to - m.from || f.texts[p].len() == m.to - m.from && m.pat <= p),
+        }
+    }
+
+    #[uses(ends_then, fine, goes, longest, pre, read)]
+    proof fn forward(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize, t: usize)
+        requires lo <= i, i < s.len(), longest(f, s, lo, i, q), goes(f, q, s[i], t),
+        ensures read(f.texts.as_slice(), s, lo, i + 1, f.nodes[t].pat, f.nodes[t].len),
+    {
+        if f.nodes[t].len > 0 {
+            read_on(f.texts.as_slice(), s, lo, i, f.nodes[q].pat, f.nodes[q].len, f.nodes[t].pat, f.nodes[t].len - 1);
+            read_more(f.texts.as_slice(), s, lo, i, f.nodes[t].pat, f.nodes[t].len);
+        }
+    }
+
+    #[summary("None only when no text stands from lo on; else the first that does")]
+    spec fn found(f: &Finder, s: &[u8], lo: usize, r: &Option<Match>) -> bool {
+        match r {
+            None => forall|p: usize, e: usize| !#[trigger] stands(f, s, lo, p, e),
+            Some(m) => right(f, s, lo, m) && (forall|p: usize, e: usize| #[trigger] stands(f, s, lo, p, e) ==> first(f, m, p, e)),
+        }
+    }
+
+    #[summary("Node t is the longest that the letters of node n and then c end with")]
+    spec fn goes(f: &Finder, n: usize, c: u8, t: usize) -> bool {
+        fine(f, n) && fine(f, t) && ends_then(f.texts.as_slice(), f.nodes[n].pat, f.nodes[n].len, c, f.nodes[t].pat, f.nodes[t].len) && (forall|b: usize, m: usize| #[trigger] ends_then(f.texts.as_slice(), f.nodes[n].pat, f.nodes[n].len, c, b, m) ==> m <= f.nodes[t].len)
+    }
+
+    #[uses(fine, heard, longest, pre, stands)]
+    proof fn hear(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize)
+        requires longest(f, s, lo, i, q),
+        ensures heard(f, s, lo, i, q),
+    {
+        cover(f.texts.as_slice(), s, lo, i, f.nodes[q].pat, f.nodes[q].len);
+        heard_by(f, s, lo, i, q);
+    }
+
+    #[summary("What ends at i ends the letters of node q")]
+    spec fn heard(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize) -> bool {
+        forall|p: usize, e: usize| #[trigger] stands(f, s, lo, p, e) && e == i ==> ends(f.texts.as_slice(), f.nodes[q].pat, f.nodes[q].len, p, f.texts[p].len())
+    }
+
+    #[uses(covers, fine, heard, longest, pre, stands)]
+    proof fn heard_by(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize)
+        requires longest(f, s, lo, i, q), covers(f.texts.as_slice(), s, lo, i, f.nodes[q].pat, f.nodes[q].len),
+        ensures heard(f, s, lo, i, q),
+    {}
+
+    #[uses(cell, fine, goes, marks, ready, sized, standing, stepped)]
+    proof fn is_on(f: &Finder, s: &[u8], lo: usize, j: usize, n: usize, row: usize, c: u8, t: usize, m: &Match)
+        requires t == cell(f, n, c), ready(f), sized(f), f.texts.len() > 0, lo <= j, j < s.len(), s.len() < 4294967296, c == s[j], standing(f, s, lo, j, n, row, m),
+        ensures row + f.wide <= f.next.len(), stepped(f, s, lo, j + 1, row + f.col[c], m),
+    {
+        on_one(f, s, lo, j, n, c, t, m);
+        there(f, n, c);
+    }
+
+    #[uses(leads, right, upto)]
+    proof fn joined(f: &Finder, s: &[u8], lo: usize, i: usize, g: bool, b: &Match)
+        requires leads(f, s, lo, i, false, g, b), leads(f, s, lo, i, true, g, b), g ==> right(f, s, lo, b) && b.to <= i,
+        ensures upto(f, s, lo, i, g, b),
+    {}
+
+    #[summary("The next place from i on with a letter that a text begins with")]
+    #[effects(pure)]
+    #[uses(led, memchr::among, memchr::first, memchr::without, ready, still)]
+    fn jump(f: &Finder, s: &[u8], i: usize) -> (z: usize)
+        requires ready(f), f.texts.len() > 0, f.first.len() > 0, i <= s.len(),
+        ensures i <= z, z <= s.len(), still(f, s, i, z),
+    {
+        let c: u8 = f.first[0];
+        if f.first.len() == 1 {
+            memchr::next(c, s, i)
+        } else if f.first.len() == 2 {
+            memchr::next2(c, f.first[1], s, i)
+        } else {
+            memchr::next3(c, f.first[1], f.first[2], s, i)
+        }
+    }
+
+    #[uses(leads, upto)]
+    proof fn later(f: &Finder, s: &[u8], lo: usize, i: usize, h: bool, a: &Match)
+        requires upto(f, s, lo, i, h, a), i < 4294967296,
+        ensures leads(f, s, lo, i + 1, false, h, a),
+    {}
+
+    #[summary("Of all that ends before i, or at i when last is set, b is the first")]
+    spec fn leads(f: &Finder, s: &[u8], lo: usize, i: usize, last: bool, g: bool, b: &Match) -> bool {
+        forall|p: usize, e: usize| #[trigger] stands(f, s, lo, p, e) && (if last { e == i } else { e < i }) ==> g && first(f, b, p, e)
+    }
+
+    #[summary("c is one of the first letters, or no text begins with it")]
+    spec fn led(f: &Finder, c: u8) -> bool {
+        cell(f, 0, c) == 0 || memchr::among(c, f.first[0], f.first[if f.first.len() > 1 { 1 } else { 0 }], f.first[if f.first.len() > 2 { 2 } else { 0 }])
+    }
+
+    #[summary("Node q is the longest that stands before the place i and begins at lo or after")]
+    spec fn longest(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize) -> bool {
+        fine(f, q) && read(f.texts.as_slice(), s, lo, i, f.nodes[q].pat, f.nodes[q].len) && (forall|b: usize, m: usize| #[trigger] read(f.texts.as_slice(), s, lo, i, b, m) ==> m <= f.nodes[q].len)
+    }
+
+    #[summary("quick says where the letter c leads from node n, which is to node t")]
+    spec fn marks(f: &Finder, n: usize, c: u8, t: usize) -> bool {
+        f.quick[f.nodes[n].row + f.col[c]] as usize == f.nodes[t].row + (if f.nodes[t].out > 0 { 2147483648 } else { 0 })
+    }
+
+    #[summary("The first of a and what ends at i")]
+    #[effects(pure)]
+    #[uses(first, right)]
+    fn merge(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize, o: usize, h: bool, a: Match) -> (b: Match)
+        requires longest(f, s, lo, i, q), tells(f, q, o), o > 0, i <= s.len(), leads(f, s, lo, i, false, h, &a), h ==> right(f, s, lo, &a) && a.to < i,
+        ensures right(f, s, lo, &b), b.to <= i, leads(f, s, lo, i, false, true, &b), first(f, &b, o - 1, i),
+    {
+        let c: Match = at_end(f, s, lo, i, q, o);
+        if !h || sooner(f, s, lo, &c, &a) {
+            proof {
+                older(f, s, lo, i, h, &a, true, &c);
+            }
+            return c;
+        }
+        a
+    }
+
+    #[uses(ends, fine, first, heard, leads, right, stands, tells)]
+    proof fn newer(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize, o: usize, g: bool, b: &Match)
+        requires fine(f, q), heard(f, s, lo, i, q), tells(f, q, o), o > 0 ==> g && right(f, s, lo, b) && first(f, b, o - 1, i),
+        ensures leads(f, s, lo, i, true, g, b),
+    {}
+
+    #[summary("Nothing that begins at lo or after ends before lo")]
+    #[uses(leads, pre, read, stands)]
+    proof fn none(f: &Finder, s: &[u8], lo: usize, g: bool, b: &Match)
+        ensures leads(f, s, lo, lo, false, g, b),
+    {}
+
+    #[summary("What came after a comes after what comes before a")]
+    #[uses(first, leads, right, stands, upto)]
+    proof fn older(f: &Finder, s: &[u8], lo: usize, i: usize, h: bool, a: &Match, g: bool, b: &Match)
+        requires leads(f, s, lo, i, false, h, a), h ==> g && right(f, s, lo, a) && right(f, s, lo, b) && first(f, b, a.pat, a.to),
+        ensures leads(f, s, lo, i, false, g, b),
+    {}
+
+    #[uses(ends, pre)]
+    proof fn on(w: &[Vec<u8>], p: usize, l: usize, a: usize, m: usize, b: usize, n: usize)
+        requires ends(w, p, l, a, m), ends(w, a, m, b, n),
+        ensures ends(w, p, l, b, n),
+    {}
+
+    #[summary("One letter further from a node that ends with no text")]
+    #[uses(cell, goes, longest, ready)]
+    proof fn on_one(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize, c: u8, t: usize, m: &Match)
+        requires ready(f), f.texts.len() > 0, lo <= i, i < s.len(), s.len() < 4294967296, longest(f, s, lo, i, q), q < f.nodes.len(), f.nodes[q].out == 0, c == s[i], t == cell(f, q, c), leads(f, s, lo, i, false, false, m),
+        ensures longest(f, s, lo, i + 1, t), leads(f, s, lo, i + 1, false, false, m), marks(f, q, c, t), t < f.nodes.len(), fine(f, q),
+    {
+        hear(f, s, lo, i, q);
+        assert(fine(f, q));
+        assert(tells(f, q, 0));
+        newer(f, s, lo, i, q, 0, false, m);
+        joined(f, s, lo, i, false, m);
+        there(f, q, c);
+        step(f, s, lo, i, q, t);
+        later(f, s, lo, i, false, m);
+    }
+
+    #[uses(ends_then, pre)]
+    proof fn on_then(w: &[Vec<u8>], p: usize, l: usize, a: usize, m: usize, c: u8, b: usize, n: usize)
+        requires ends(w, p, l, a, m), ends_then(w, a, m, c, b, n),
+        ensures ends_then(w, p, l, c, b, n),
+    {
+        if n > 0 {
+            on(w, p, l, a, m, b, n - 1);
+        } else {
+            part(w, p, l, a, m);
+        }
+    }
+
+    #[uses(begun, fine, first, found, longest, right, stands, upto)]
+    proof fn over(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize, m: &Match)
+        requires longest(f, s, lo, i, q), begun(f, s, lo, i), upto(f, s, lo, i, true, m), match f.kind { Kind::Standard => true, Kind::First => m.from < i - f.nodes[q].len, Kind::Longest => m.from < i - f.nodes[q].len, },
+        ensures found(f, s, lo, &Some(*m)),
+    {}
+
+    #[uses(ends)]
+    proof fn part(w: &[Vec<u8>], p: usize, l: usize, a: usize, m: usize)
+        requires ends(w, p, l, a, m),
+        ensures pre(w, p, l), pre(w, a, m), m <= l,
+    {}
+
+    #[summary("The first l letters of text p are there")]
+    spec fn pre(w: &[Vec<u8>], p: usize, l: usize) -> bool {
+        0 <= p && p < w.len() && 0 <= l && l <= w[p].len()
+    }
+
+    #[summary("The first m letters of text q stand in s up to the place i, and begin at lo or after")]
+    spec fn read(w: &[Vec<u8>], s: &[u8], lo: usize, i: usize, q: usize, m: usize) -> bool {
+        pre(w, q, m) && 0 <= lo && lo + m <= i && i <= s.len() && (forall|j: usize| j < m ==> #[trigger] w[q][j] == s[i - m + j])
+    }
+
+    #[uses(pre, read)]
+    proof fn read_more(w: &[Vec<u8>], s: &[u8], lo: usize, i: usize, b: usize, n: usize)
+        requires n > 0, pre(w, b, n), read(w, s, lo, i, b, n - 1), i < s.len(), w[b][n - 1] == s[i],
+        ensures read(w, s, lo, i + 1, b, n),
+    {}
+
+    #[uses(ends, pre, read)]
+    proof fn read_on(w: &[Vec<u8>], s: &[u8], lo: usize, i: usize, a: usize, m: usize, b: usize, n: usize)
+        requires read(w, s, lo, i, a, m), ends(w, a, m, b, n),
+        ensures read(w, s, lo, i, b, n),
+    {}
+
+    #[summary("The table says what the texts say")]
+    spec fn ready(f: &Finder) -> bool {
+        f.texts.len() == 0 || sized(f) && f.next.len() <= 1073741824 && (forall|n: usize| n < f.nodes.len() ==> #[trigger] fine(f, n)) && (forall|n: usize, c: u8| n < f.nodes.len() ==> #[trigger] goes(f, n, c, cell(f, n, c))) && (forall|n: usize| n < f.nodes.len() ==> #[trigger] tells(f, n, f.nodes[n].out)) && f.quick.len() == f.next.len() && (forall|n: usize, c: u8| n < f.nodes.len() ==> #[trigger] marks(f, n, c, cell(f, n, c))) && (f.first.len() == 0 || f.first.len() <= 3 && (forall|c: u8| #[trigger] led(f, c)))
+    }
+
+    #[summary("m is one of the texts and stands there")]
+    spec fn right(f: &Finder, s: &[u8], lo: usize, m: &Match) -> bool {
+        m.pat < f.texts.len() && lo <= m.from && m.from <= m.to && m.to <= s.len() && m.to - m.from == f.texts[m.pat].len() && stands(f, s, lo, m.pat, m.to)
+    }
+
+    #[summary("Goes on from node q at i to the next place where a text ends, or to the end")]
+    #[effects(pure)]
+    #[uses(fine, ready, sized, standing, stepped)]
+    fn run(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize, m: &Match) -> (r: Stop)
+        requires ready(f), f.texts.len() > 0, lo <= i, i <= s.len(), s.len() < 4294967296, longest(f, s, lo, i, q), q < f.nodes.len(), f.nodes[q].out == 0, leads(f, s, lo, i, false, false, m),
+        ensures i <= r.at, r.at <= s.len(), r.node < f.nodes.len(), longest(f, s, lo, r.at, r.node), leads(f, s, lo, r.at, false, false, m),
+    {
+        proof {
+            assert(fine(f, q));
+            assert(fine(f, 0));
+        }
+        let base: usize = f.nodes[0].row;
+        let mut skips: bool = f.first.len() > 0;
+        let mut won: usize = 256;
+        let mut j: usize = i;
+        if skips && q == 0 {
+            j = jump(f, s, i);
+            proof {
+                stays(f, s, lo, i, j, m);
+            }
+        }
+        let mut row: usize = f.nodes[q].row;
+        let mut k: usize = 0;
+        let mut moved: bool = false;
+        while j < s.len()
+            invariant ready(f), f.texts.len() > 0, sized(f), f.next.len() <= 1073741824, f.quick.len() == f.next.len(), lo <= i, i <= j, j <= s.len(), s.len() < 4294967296, q < f.nodes.len(), k < f.next.len(), won <= 8589934592, skips ==> f.first.len() > 0, standing(f, s, lo, j, if moved { f.next[k] as usize } else { q }, row, m),
+            decreases s.len() - j,
+        {
+            proof {
+                is_on(f, s, lo, j, if moved { f.next[k] as usize } else { q }, row, s[j], cell(f, if moved { f.next[k] as usize } else { q }, s[j]), m);
+            }
+            k = row + f.col[s[j] as usize];
+            moved = true;
+            j = j + 1;
+            let e: usize = f.quick[k] as usize;
+            if e >= 2147483648 {
+                return Stop { at: j, node: f.next[k] as usize };
+            }
+            row = e;
+            if skips && e == base && f.next[k] == 0 {
+                let z: usize = jump(f, s, j);
+                proof {
+                    stays(f, s, lo, j, z, m);
+                }
+                if won + (z - j) < 16 {
+                    skips = false;
+                } else if won < 4294967296 {
+                    won = won + (z - j) - 16;
+                }
+                j = z;
+            }
+        }
+        Stop { at: j, node: if moved { f.next[k] as usize } else { q } }
+    }
+
+    #[summary("The table is there for every node and letter")]
+    spec fn sized(f: &Finder) -> bool {
+        f.col.len() == 256 && f.wide > 0 && f.nodes.len() > 0 && f.nodes[0].len == 0 && (forall|c: usize| c < 256 ==> #[trigger] f.col[c] < f.wide)
+    }
+
+    #[summary("Whether c comes before m")]
+    #[effects(pure)]
+    #[uses(first, right)]
+    fn sooner(f: &Finder, s: &[u8], lo: usize, c: &Match, m: &Match) -> (y: bool)
+        requires right(f, s, lo, c), right(f, s, lo, m),
+        ensures y ==> first(f, c, m.pat, m.to), !y ==> first(f, m, c.pat, c.to),
+    {
+        let n: usize = c.to - c.from;
+        let l: usize = m.to - m.from;
+        match f.kind {
+            Kind::Standard => c.to < m.to || c.to == m.to && (l < n || l == n && c.pat <= m.pat),
+            Kind::First => c.from < m.from || c.from == m.from && c.pat <= m.pat,
+            Kind::Longest => c.from < m.from || c.from == m.from && (l < n || l == n && c.pat <= m.pat),
+        }
+    }
+
+    #[summary("Node n, which ends with no text and has its row at row, is the longest that stands before j, and no text ends before j")]
+    spec fn standing(f: &Finder, s: &[u8], lo: usize, j: usize, n: usize, row: usize, m: &Match) -> bool {
+        n < f.nodes.len() && f.nodes[n].out == 0 && f.nodes[n].row == row && longest(f, s, lo, j, n) && leads(f, s, lo, j, false, false, m)
+    }
+
+    #[summary("Text p stands in s, ends at e and begins at lo or after")]
+    spec fn stands(f: &Finder, s: &[u8], lo: usize, p: usize, e: usize) -> bool {
+        0 <= p && p < f.texts.len() && read(f.texts.as_slice(), s, lo, e, p, f.texts[p].len())
+    }
+
+    #[uses(fine, longest, pre, read, ready, sized)]
+    proof fn start(f: &Finder, s: &[u8], lo: usize)
+        requires ready(f), f.texts.len() > 0, lo <= s.len(),
+        ensures longest(f, s, lo, lo, 0),
+    {
+        assert(fine(f, 0));
+    }
+
+    #[summary("At node 0 the letters that no text begins with change nothing")]
+    #[uses(still)]
+    proof fn stays(f: &Finder, s: &[u8], lo: usize, i: usize, z: usize, m: &Match)
+        requires ready(f), f.texts.len() > 0, lo <= i, i <= z, z <= s.len(), s.len() < 4294967296, longest(f, s, lo, i, 0), f.nodes.len() > 0, f.nodes[0].out == 0, leads(f, s, lo, i, false, false, m), still(f, s, i, z),
+        ensures longest(f, s, lo, z, 0), leads(f, s, lo, z, false, false, m),
+        decreases z - i,
+    {
+        if i < z {
+            on_one(f, s, lo, i, 0, s[i], 0, m);
+            stays(f, s, lo, i + 1, z, m);
+        }
+    }
+
+    #[summary("One letter further")]
+    #[uses(comes, fine, goes, longest)]
+    proof fn step(f: &Finder, s: &[u8], lo: usize, i: usize, q: usize, t: usize)
+        requires lo <= i, i < s.len(), longest(f, s, lo, i, q), goes(f, q, s[i], t),
+        ensures longest(f, s, lo, i + 1, t),
+    {
+        backs(f.texts.as_slice(), s, lo, i);
+        cover(f.texts.as_slice(), s, lo, i, f.nodes[q].pat, f.nodes[q].len);
+        come(f, s, lo, i, q);
+        forward(f, s, lo, i, q, t);
+    }
+
+    #[summary("The place k of the tables is where j was come to")]
+    spec fn stepped(f: &Finder, s: &[u8], lo: usize, j: usize, k: usize, m: &Match) -> bool {
+        k < f.next.len() && 0 <= f.next[k] && f.next[k] < f.nodes.len() && fine(f, f.next[k] as usize) && longest(f, s, lo, j, f.next[k] as usize) && leads(f, s, lo, j, false, false, m) && f.quick[k] as usize == f.nodes[f.next[k]].row + (if f.nodes[f.next[k]].out > 0 { 2147483648 } else { 0 })
+    }
+
+    #[summary("No letter from i to z is one that a text begins with")]
+    spec fn still(f: &Finder, s: &[u8], i: usize, z: usize) -> bool {
+        forall|k: usize| i <= k && k < z ==> cell(f, 0, #[trigger] s[k]) == 0
+    }
+
+    #[summary("Of the texts that the letters of node n end with, out is the longest, and the first of its like")]
+    spec fn tells(f: &Finder, n: usize, o: usize) -> bool {
+        o <= f.texts.len() && (o > 0 ==> ends(f.texts.as_slice(), f.nodes[n].pat, f.nodes[n].len, o - 1, f.texts[o - 1].len())) && (forall|b: usize| #[trigger] ends(f.texts.as_slice(), f.nodes[n].pat, f.nodes[n].len, b, f.texts[b].len()) ==> o > 0 && (f.texts[b].len() < f.texts[o - 1].len() || f.texts[b].len() == f.texts[o - 1].len() && o - 1 <= b))
+    }
+
+    #[uses(cell, ready)]
+    proof fn there(f: &Finder, n: usize, c: u8)
+        requires ready(f), f.texts.len() > 0, n < f.nodes.len(),
+        ensures goes(f, n, c, cell(f, n, c)),
+    {}
+
+    #[summary("Of all that stands from lo on and ends at h or before, m is the first; when has is not set, nothing does")]
+    spec fn upto(f: &Finder, s: &[u8], lo: usize, h: usize, has: bool, m: &Match) -> bool {
+        (has ==> right(f, s, lo, m) && m.to <= h) && (forall|p: usize, e: usize| #[trigger] stands(f, s, lo, p, e) && e <= h ==> has && first(f, m, p, e))
+    }
+}

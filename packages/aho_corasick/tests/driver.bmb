@@ -1,0 +1,113 @@
+#[summary("Reads lines of a kind (s, f or l), the texts with a comma before each, a colon and what is searched, and writes each match and what is left when match n is replaced by <n>")]
+mod driver {
+    #[effects(alloc)]
+    fn cut(t: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires b <= t.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        for k in a..b
+            invariant b <= t.len(),
+        {
+            v.push(t[k]);
+        }
+        v
+    }
+
+    #[effects(alloc)]
+    fn line(out: &mut Vec<u8>, t: &[u8]) -> () {
+        let b: usize = memchr::next(b':', t, 0);
+        if b == t.len() || b == 0 || t.len() >= 4294967296 {
+            return;
+        }
+        let k: aho_corasick::Kind = if t[0] == b's' {
+            aho_corasick::Kind::Standard
+        } else if t[0] == b'f' {
+            aho_corasick::Kind::First
+        } else {
+            aho_corasick::Kind::Longest
+        };
+        match aho_corasick_build::new(texts(&t[0..b]), k) {
+            None => { out.push(b'!'); out.push(10); },
+            Some(f) => { search(out, &f, &t[b + 1..t.len()]); },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(g) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        while i < s.len()
+            decreases s.len() - i,
+        {
+            let z: usize = memchr::next(10, s.as_slice(), i);
+            line(&mut out, &s[i..z]);
+            if z == s.len() {
+                break;
+            }
+            i = z + 1;
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[effects(alloc)]
+    fn marks(n: usize) -> (v: Vec<Vec<u8>>)
+        requires true,
+        ensures v.len() == n,
+    {
+        let mut v1: Vec<Vec<u8>> = Vec::new();
+        for i in 0..n
+            invariant v1.len() == i,
+        {
+            let mut m: Vec<u8> = Vec::new();
+            m.push(b'<');
+            std::bytes::push_u64(&mut m, i as u64);
+            m.push(b'>');
+            v1.push(m);
+        }
+        v1
+    }
+
+    #[effects(alloc)]
+    #[uses(aho_corasick_walk::moves)]
+    fn search(out: &mut Vec<u8>, f: &aho_corasick::Finder, s: &[u8]) -> ()
+        requires aho_corasick::ready(f), s.len() < 4294967296,
+    {
+        let mut w: aho_corasick_walk::Walk = aho_corasick_walk::walk();
+        loop
+            invariant aho_corasick::ready(f), s.len() < 4294967296, w.at <= s.len(),
+            decreases 2 * (s.len() - w.at) + (if w.behind { 0 } else { 1 }),
+        {
+            let a: Option<aho_corasick::Match> = aho_corasick_walk::next(f, s, &mut w);
+            match a {
+                None => { break; },
+                Some(m) => { std::bytes::push_u64(out, m.pat as u64); out.push(b' '); std::bytes::push_u64(out, m.from as u64); out.push(b' '); std::bytes::push_u64(out, m.to as u64); out.push(b';'); },
+            }
+        }
+        out.push(b'=');
+        let r: Vec<u8> = aho_corasick_walk::replace_all(f, s, marks(f.texts.len()).as_slice());
+        for k in 0..r.len() {
+            out.push(r[k]);
+        }
+        out.push(10);
+    }
+
+    #[effects(alloc)]
+    fn texts(t: &[u8]) -> Vec<Vec<u8>> {
+        let mut v: Vec<Vec<u8>> = Vec::new();
+        let mut i: usize = 1;
+        while i < t.len()
+            invariant 0 < i,
+            decreases t.len() - i,
+        {
+            let b: usize = memchr::next(b',', t, i + 1);
+            v.push(cut(t, i + 1, b));
+            i = b;
+        }
+        v
+    }
+}
