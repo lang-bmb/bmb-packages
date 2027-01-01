@@ -1,0 +1,28 @@
+{
+  "name": "ripgrep",
+  "version": "0.1.0",
+  "summary": "A program that looks for the lines a pattern matches, in files and directories, proved to write no other line and to leave none out",
+  "licence": "MIT",
+  "units": ["ripgrep", "ripgrep_args", "ripgrep_find", "ripgrep_show", "ripgrep_text", "main"],
+  "deps": {
+    "std": ["bytes", "num", "str", "utf8"],
+    "packages": {
+      "glob": { "path": "../glob", "version": "0.2.0" },
+      "lexopt": { "path": "../lexopt", "version": "0.1.0" },
+      "regex_lite": { "path": "../regex_lite", "version": "0.1.0" }
+    }
+  },
+  "origin": {
+    "crate": "ripgrep",
+    "version": "16.0.0",
+    "repository": "https://github.com/BurntSushi/ripgrep",
+    "commit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+    "licence": "Unlicense OR MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "rg": "main"
+  }
+}

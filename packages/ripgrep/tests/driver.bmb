@@ -1,0 +1,100 @@
+#[summary("Runs a command line, given on standard input as its arguments with \\x02 between them and the text after a \\x01, and writes the page and how it ends")]
+mod driver {
+    #[effects(alloc, io)]
+    #[uses(ripgrep_find::prepared)]
+    fn answer(args: Vec<String>, t: &[u8]) -> () {
+        let o: ripgrep_args::Options = match ripgrep_args::read(args) {
+            Ok(x) => x,
+            Err(m) => { print_str("exit 2\n"); return; },
+        };
+        let rs: Vec<regex_lite::Regex> = match ripgrep_find::regexes(&o) {
+            Ok(x1) => x1,
+            Err(m1) => { print_str("exit 2\n"); return; },
+        };
+        let mut st: ripgrep_text::State = ripgrep_text::State { page: ripgrep_show::Page { bytes: Vec::new(), any: false }, found: false, failed: false };
+        let named: bool = match &o.named {
+            None => false,
+            Some(y) => *y,
+        };
+        if t.len() < 4294967296 && o.limit > 0 {
+            ripgrep_text::search(&o, rs.as_slice(), &mut st, "<stdin>", t, named, false);
+        }
+        print_bytes(st.page.bytes.as_slice());
+        if st.found {
+            print_str("exit 0\n");
+        } else {
+            print_str("exit 1\n");
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(ripgrep_find::prepared)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { return; },
+        }
+        let mut args: Vec<String> = Vec::new();
+        args.push(String::from("rg"));
+        let mut a: usize = 0;
+        for k in 0..s.len()
+            invariant a <= k,
+        {
+            if s[k] == 2 || s[k] == 1 {
+                args.push(std::utf8::from_utf8_lossy(&s[a..k]));
+                a = k + 1;
+                if s[k] == 1 {
+                    if walked() {
+                        walk(args, &s[a..s.len()]);
+                    } else {
+                        answer(args, &s[a..s.len()]);
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    #[effects(alloc, io)]
+    #[uses(ripgrep_find::filtered)]
+    fn walk(args: Vec<String>, t: &[u8]) -> () {
+        let o: ripgrep_args::Options = match ripgrep_args::read(args) {
+            Ok(x) => x,
+            Err(m) => { print_str("exit 2\n"); return; },
+        };
+        let fs: Vec<ripgrep_find::Filter> = match ripgrep_find::filters(&o.globs) {
+            Ok(x1) => x1,
+            Err(m1) => { print_str("exit 2\n"); return; },
+        };
+        let mut from: usize = 0;
+        let mut part: usize = 0;
+        let mut on: bool = true;
+        for k in 0..t.len()
+            invariant ripgrep_find::read_all(fs.as_slice()), from <= part, part <= k,
+        {
+            if t[k] == b'\n' || t[k] == b'/' {
+                let path: String = std::utf8::from_utf8_lossy(&t[from..k]);
+                let name: String = std::utf8::from_utf8_lossy(&t[part..k]);
+                let shy: bool = !o.hidden && name.len() > 0 && name.as_bytes()[0] == b'.';
+                on = on && ripgrep_find::keeps(fs.as_slice(), path.as_str(), name.as_str(), t[k] == b'/', shy);
+                part = k + 1;
+                if t[k] == b'\n' {
+                    if on {
+                        print_str(path.as_str());
+                        print_str("\n");
+                    }
+                    from = k + 1;
+                    on = true;
+                }
+            }
+        }
+    }
+
+    #[summary("Whether the command is `walk`: which of the files named by the text, one on each line, a walk from `.` comes to")]
+    #[effects(alloc, io, nondet)]
+    fn walked() -> bool {
+        let v: Vec<String> = std::env::args();
+        v.len() > 1 && v[1].as_str() == "walk"
+    }
+}

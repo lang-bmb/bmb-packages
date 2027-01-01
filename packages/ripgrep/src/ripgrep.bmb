@@ -1,0 +1,246 @@
+#[summary("The lines of a text that patterns match: what is chosen is matched, and nothing that is matched is left out")]
+mod ripgrep {
+    #[summary("How to choose. `invert`: the lines that no pattern matches; `limit`: stop after so many")]
+    struct Choice { invert: bool, limit: usize }
+
+    #[summary("A line that was chosen: the text from..to, without the end of the line, and its number, the first being 1")]
+    struct Line { from: usize, to: usize, number: usize }
+
+    #[summary("Some pattern matches a part of t (yes), or none has a match that begins where a character begins (no)")]
+    spec fn any(rs: &[regex_lite::Regex], t: &[u8], y: bool) -> bool {
+        if y {
+            exists|k: usize| k < rs.len() && #[trigger] regex_lite::hit(&rs[k], t, true)
+        } else {
+            forall|k: usize| k < rs.len() ==> #[trigger] regex_lite::hit(&rs[k], t, false)
+        }
+    }
+
+    #[uses(last)]
+    proof fn before(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &[Line], a: usize)
+        requires v.len() > 0, last(v, a), done(rs, s, invert, v, a),
+        ensures done(rs, s, invert, v, v[v.len() - 1].to),
+    {
+        less(rs, s, invert, v, v[v.len() - 1].to, a);
+    }
+
+    #[summary("The lines of s that are wanted, in order: every one is, and none that is wanted is missing before the end of the last one; nor after it, when there are fewer than the limit")]
+    #[effects(alloc)]
+    #[uses(right, row, start)]
+    fn choose(rs: &[regex_lite::Regex], s: &[u8], c: &Choice) -> (v: Vec<Line>)
+        requires ready(rs), s.len() < 4294967296,
+        ensures right(rs, s, c.invert, v.as_slice()), v.len() <= c.limit, v.len() < c.limit ==> done(rs, s, c.invert, v.as_slice(), s.len()), v.len() > 0 ==> done(rs, s, c.invert, v.as_slice(), v[v.len() - 1].to),
+    {
+        let mut u: Vec<Line> = Vec::new();
+        let mut a: usize = 0;
+        let mut n: usize = 1;
+        proof {
+            none(rs, s, c.invert, u.as_slice());
+        }
+        while a < s.len() && u.len() < c.limit
+            invariant ready(rs), s.len() < 4294967296, a <= s.len() + 1, n <= a + 1, a <= s.len() ==> start(s, a) && n == row(s, a), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
+            decreases s.len() + 1 - a,
+        {
+            let b: usize = end(s, a);
+            let y: bool = is_match(rs, &s[a..b]);
+            if y != c.invert {
+                put(rs, s, c.invert, &mut u, Line { from: a, to: b, number: n });
+            } else {
+                proof {
+                    skip(rs, s, c.invert, u.as_slice(), a);
+                }
+            }
+            proof {
+                down(s, a);
+            }
+            a = b + 1;
+            n = n + 1;
+        }
+        proof {
+            if a > s.len() {
+                less(rs, s, c.invert, u.as_slice(), s.len(), a);
+            }
+            if u.len() > 0 {
+                before(rs, s, c.invert, u.as_slice(), a);
+            }
+        }
+        u
+    }
+
+    #[summary("Every line that begins before m is in u, or is not wanted")]
+    spec fn done(rs: &[regex_lite::Regex], s: &[u8], invert: bool, u: &[Line], m: usize) -> bool {
+        forall|a: usize| a < m && a < s.len() && #[trigger] start(s, a) ==> listed(u, a) || any(rs, &s[a..stop(s, a)], invert)
+    }
+
+    #[uses(row, start, stop)]
+    proof fn down(s: &[u8], a: usize)
+        requires a < s.len(),
+        ensures stop(s, a) < s.len() ==> start(s, stop(s, a) + 1) && row(s, stop(s, a) + 1) == row(s, a) + 1,
+    {
+        reach(s, a);
+        flat(s, a, stop(s, a));
+    }
+
+    #[summary("Where the line ends in which a is")]
+    #[effects(pure)]
+    #[uses(stop)]
+    fn end(s: &[u8], a: usize) -> (b: usize)
+        requires a <= s.len(),
+        ensures b == stop(s, a), a <= b, b <= s.len(),
+    {
+        let mut i: usize = a;
+        while i < s.len() && s[i] != b'\n'
+            invariant a <= i, i <= s.len(), stop(s, a) == stop(s, i),
+            decreases s.len() - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[summary("No line begins within a line")]
+    #[uses(row, start, stop)]
+    proof fn flat(s: &[u8], a: usize, k: usize)
+        requires a <= k, k <= stop(s, a), stop(s, a) <= s.len(),
+        ensures row(s, k) == row(s, a), stop(s, k) == stop(s, a), a < k ==> !start(s, k),
+        decreases k - a,
+    {
+        if a < k {
+            flat(s, a, k - 1);
+        }
+    }
+
+    #[summary("Whether some pattern matches a part of t")]
+    #[effects(alloc)]
+    #[uses(any, ready)]
+    fn is_match(rs: &[regex_lite::Regex], t: &[u8]) -> (y: bool)
+        requires ready(rs), t.len() < 4294967296,
+        ensures any(rs, t, y),
+    {
+        for k in 0..rs.len()
+            invariant ready(rs), t.len() < 4294967296, forall|q: usize| q < k ==> #[trigger] regex_lite::hit(&rs[q], t, false),
+        {
+            if regex_lite::is_match(&rs[k], t) {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[summary("What `right` says of one line")]
+    #[uses(right)]
+    proof fn known(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &[Line], k: usize)
+        requires right(rs, s, invert, v), 0 <= k, k < v.len(),
+        ensures v[k].from < s.len(), start(s, v[k].from), v[k].from <= v[k].to, v[k].to <= s.len(), k > 0 ==> v[k - 1].to < v[k].from,
+    {
+        assert(v[k].to == stop(s, v[k].from));
+    }
+
+    #[summary("The last of v ends before a")]
+    spec fn last(v: &[Line], a: usize) -> bool {
+        v.len() > 0 ==> v[v.len() - 1].to < a
+    }
+
+    #[uses(done)]
+    proof fn less(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &[Line], m: usize, n: usize)
+        requires m <= n, done(rs, s, invert, v, n),
+        ensures done(rs, s, invert, v, m),
+    {}
+
+    #[summary("The line that begins at a is in v")]
+    spec fn listed(v: &[Line], a: usize) -> bool {
+        exists|k: usize| k < v.len() && #[trigger] v[k].from == a
+    }
+
+    #[uses(done, last, right)]
+    proof fn none(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &[Line])
+        requires v.len() == 0,
+        ensures done(rs, s, invert, v, 0), last(v, 0), right(rs, s, invert, v),
+    {}
+
+    #[summary("Takes the line, which is wanted")]
+    #[effects(alloc)]
+    #[uses(done, last, listed, right, whole)]
+    fn put(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &mut Vec<Line>, l: Line) -> ()
+        requires l.from < s.len(), s.len() < 4294967296, start(s, l.from), l.to == stop(s, l.from), l.from <= l.to, l.to <= s.len(), l.number == row(s, l.from), any(rs, &s[l.from..l.to], !invert), right(rs, s, invert, v.as_slice()), done(rs, s, invert, v.as_slice(), l.from), last(v.as_slice(), l.from),
+        ensures v.len() == old(v).len() + 1, right(rs, s, invert, v.as_slice()), done(rs, s, invert, v.as_slice(), l.to + 1), last(v.as_slice(), l.to + 1),
+    {
+        v.push(l);
+        proof {
+            within(s, l.from, l.to);
+            assert(v[v.len() - 1].from == l.from);
+        }
+    }
+
+    #[uses(stop)]
+    proof fn reach(s: &[u8], a: usize)
+        requires a <= s.len(),
+        ensures a <= stop(s, a), stop(s, a) <= s.len(), stop(s, a) < s.len() ==> s[stop(s, a)] == b'\n',
+        decreases s.len() - a,
+    {
+        if a < s.len() && s[a] != b'\n' {
+            reach(s, a + 1);
+        }
+    }
+
+    spec fn ready(rs: &[regex_lite::Regex]) -> bool {
+        forall|k: usize| k < rs.len() ==> #[trigger] regex_lite::ready(&rs[k])
+    }
+
+    #[summary("Each of v is a line of s with its number, after the one before it, and is wanted")]
+    spec fn right(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &[Line]) -> bool {
+        forall|k: usize| k < v.len() ==> v[k].from < s.len() && start(s, v[k].from) && #[trigger] v[k].to == stop(s, v[k].from) && v[k].from <= v[k].to && v[k].to <= s.len() && v[k].number == row(s, v[k].from) && any(rs, &s[v[k].from..v[k].to], !invert) && (k > 0 ==> v[k - 1].to < v[k].from)
+    }
+
+    #[summary("The number of the line in which the byte a is: 1 and the ends of lines before it")]
+    spec fn row(s: &[u8], a: usize) -> usize
+        decreases a,
+    {
+        if a <= 0 {
+            1
+        } else {
+            row(s, a - 1) + (if s[a - 1] == b'\n' { 1 } else { 0 })
+        }
+    }
+
+    #[uses(done, last, whole)]
+    proof fn skip(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &[Line], a: usize)
+        requires a < s.len(), start(s, a), done(rs, s, invert, v, a), last(v, a), any(rs, &s[a..stop(s, a)], invert),
+        ensures done(rs, s, invert, v, stop(s, a) + 1), last(v, stop(s, a) + 1),
+    {
+        reach(s, a);
+        within(s, a, stop(s, a));
+    }
+
+    #[summary("A line begins at a")]
+    spec fn start(s: &[u8], a: usize) -> bool {
+        a == 0 || s[a - 1] == b'\n'
+    }
+
+    #[summary("The end of the line in which a is: the next end of a line, or the end of the text")]
+    spec fn stop(s: &[u8], a: usize) -> usize
+        decreases s.len() - a,
+    {
+        if 0 <= a && a < s.len() && s[a] != b'\n' {
+            stop(s, a + 1)
+        } else {
+            a
+        }
+    }
+
+    #[summary("No line begins after a up to m")]
+    spec fn whole(s: &[u8], a: usize, m: usize) -> bool {
+        forall|k: usize| a < k && k <= m ==> !#[trigger] start(s, k)
+    }
+
+    #[uses(whole)]
+    proof fn within(s: &[u8], a: usize, m: usize)
+        requires a <= m, m <= stop(s, a), stop(s, a) <= s.len(),
+        ensures whole(s, a, m),
+        decreases m - a,
+    {
+        if a < m {
+            within(s, a, m - 1);
+            flat(s, a, m);
+        }
+    }
+}

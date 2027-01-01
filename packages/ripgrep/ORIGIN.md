@@ -1,0 +1,73 @@
+# Origin of the `ripgrep` package
+
+## Source
+
+- Program: `ripgrep` 16.0.0 (crates.io), "a line-oriented search tool that recursively searches the current directory for a regex pattern".
+- Repository: <https://github.com/BurntSushi/ripgrep>, commit `669cb4c755db20b26c3af3d923c042ae224c7496`.
+- It was written from what the origin answers and from its `--help`, not from its source.
+- Licence of the origin: `Unlicense OR MIT`. The two texts are kept unchanged in [`UNLICENSE-origin`](UNLICENSE-origin) and [`LICENSE-MIT-origin`](LICENSE-MIT-origin). The port itself is under the repository's MIT licence.
+
+## What it is
+
+```text
+rg [OPTIONS] PATTERN [PATH ...]
+rg [OPTIONS] -e PATTERN ... [PATH ...]
+rg --files [PATH ...]
+```
+
+It writes the lines that a pattern matches: of files, of every file below a directory, or of standard input, for `-` or when no path is given. It is a small part of the origin: `-e -F -i -s -S -w -x -v -c --count-matches -o -l --files-without-match -q -n -N -H -I -m -A -B -C -a -. -g --files`, each with its long name. It ends with 0 when there was a match, with 1 when there was none and with 2 when something was not read.
+
+It is made of the packages `regex_lite`, `glob` and `lexopt`.
+
+## What is proved
+
+**Which lines** (`ripgrep::choose`). Each line that is given is a line of the text, with its number, in order (`right`), and some pattern matches a part of it, by the meaning of patterns that `regex_lite` states; with `-v` no match begins in it. Every line before the end of the last one given is among them or is not wanted (`done`), and so is every line of the text when there were fewer than `-m` asks for. So nothing is left out without a word.
+
+Every index, sum and call of the program is within its bounds, whatever the files and the arguments are, and every loop ends.
+
+**Not proved, and left to the tests:** how the page looks (the names, the numbers, the lines around, the `--` between groups), the reading of the command line, and which files a walk visits. These functions have a contract without an `ensures` for that reason: `main::bare`, `main::below`, `main::file`, `main::flush`, `main::from_here`, `main::input`, `main::is_dir`, `main::listing`, `main::piece`, `main::quiet`, `main::run`, `main::text`, `main::top`, `main::walk`, `ripgrep_args::bare`, `ripgrep_args::letter`, `ripgrep_args::letters`, `ripgrep_args::long`, `ripgrep_args::placed`, `ripgrep_args::read`, `ripgrep_args::set`, `ripgrep_args::take`, `ripgrep_args::valued`, `ripgrep_find::around`, `ripgrep_find::breaks`, `ripgrep_find::folds`, `ripgrep_find::has`, `ripgrep_find::keeps`, `ripgrep_find::most`, `ripgrep_find::text`, `ripgrep_find::wrong`, `ripgrep_show::each`, `ripgrep_show::head`, `ripgrep_show::lines`, `ripgrep_show::one`, `ripgrep_show::total`, `ripgrep_text::answer`, `ripgrep_text::binary`, `ripgrep_text::lines_of`, `ripgrep_text::number`, `ripgrep_text::path`, `ripgrep_text::search`.
+
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 71 definitions, 483 obligations, total rlimit 5,025,022, the largest single query 501,014.
+
+**What the proof refuses.** Programs made by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed).
+
+| Units | programs | refused by the proof | proved, refused by the tests | proved, the tests pass |
+| --- | --- | --- | --- | --- |
+| `ripgrep` | 24, which is all | 24 | 0 | 0 |
+| the others but `main` | 90 of 521, drawn at random | 34 | 49 | 7 |
+
+The 7 give the same answers. So what the lines are is the proof's to keep, and how they look is the tests'. When they were first counted the tests let 18 of 90 pass; cases for `-g`, `-S`, and `-m` with lines around were added for that.
+
+## Differences from the origin
+
+- A pattern is one of `regex_lite`: `\w`, `\d`, `\s`, `\b` and `-i` know the letters of ASCII only, where the origin knows those of every script, and there is no `\p{..}`.
+- Hidden files are passed over as in the origin, but `.gitignore` and its like are not read: it searches what `rg --no-ignore` does.
+- The files of a directory come in the order of their names, as with the origin's `--sort path`. The origin has no fixed order without it.
+- Without a path standard input is read. The origin looks at what standard input is, and may search the directory instead.
+- A file with a zero byte is passed over in a walk, wherever the byte is. The origin writes the matches that it finds before it comes to one.
+- `-g` does not take `{a,b}` or a name that ends in `/`, and says so.
+- With `-v`, `-o` does nothing. The origin then writes the matches of the lines around the others.
+- An empty match stands between two characters, and there is one at the end of each line. The origin has them between the bytes of a character too, and none at the end of a last line that has no line end.
+- With `-v`, `-m` and lines around together the origin writes other lines after the last one, or stops with a panic. This program writes them as it does without `-v`.
+- A pattern of `(?x)` may end in a comment. The origin refuses it.
+- The words of an error are not the origin's.
+
+There is no other difference: 12,000 command lines drawn at random over small directories and standard input give the same bytes and the same end (`tests/reference/compare.py`).
+
+## Speed
+
+The lines of a text of 2.4 MB in 40,000 lines, by the whole program, least of nine runs, in milliseconds.
+
+| Pattern | origin | this program | ratio |
+| --- | --- | --- | --- |
+| `error` | 4.4 | 43.1 | 9.9 |
+| `zzz` | 2.6 | 50.2 | 19.5 |
+| `\d{4}-\d\d-\d\d` | 12.0 | 53.4 | 4.4 |
+| `^GET.*html$` | 4.3 | 14.2 | 3.3 |
+| `(?i)USER x` | 6.1 | 58.0 | 9.6 |
+
+The time is proportional to the text. The origin looks for the letters of a pattern in the whole text, 16 or 32 bytes at once, before it looks at a line; this program goes through each line one character at a time.
+
+## Tests
+
+`gotgan test` builds `tests/driver.bmb` with the package and runs 2,046 command lines, whose expected output the origin wrote (`tests/reference/cases.py`): every option on standard input, alone and with others drawn at random, pairs of patterns under `-S`, and which files of a directory `-g` and `-.` let through. The walk itself is compared by `tests/reference/compare.py`, which needs the origin and is not part of `gotgan test`.

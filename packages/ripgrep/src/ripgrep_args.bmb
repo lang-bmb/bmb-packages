@@ -1,0 +1,315 @@
+#[summary("The command line: what is looked for, where, and how the answer is written")]
+mod ripgrep_args {
+    #[summary("How letters are told apart: all, none by their case, or none when the pattern has no capital")]
+    enum Case { Sensitive, Insensitive, Smart }
+
+    #[summary("What to answer: the lines, how many lines or matches there are, the files that have one or have none, whether there is one at all, or the files that would be searched")]
+    enum Mode { Lines, Count, CountMatches, With, Without, Quiet, Files }
+
+    #[summary("What was asked for. `named` and `numbered` are as said on the command line, if they were")]
+    struct Options { patterns: Vec<String>, paths: Vec<String>, globs: Vec<String>, mode: Mode, case: Case, fixed: bool, word: bool, whole: bool, invert: bool, only: bool, text: bool, hidden: bool, help: bool, named: Option<bool>, numbered: bool, limit: usize, before: Option<usize>, after: Option<usize>, around: usize }
+
+    #[effects(alloc)]
+    fn bare() -> Options {
+        Options { patterns: Vec::new(), paths: Vec::new(), globs: Vec::new(), mode: Mode::Lines, case: Case::Sensitive, fixed: false, word: false, whole: false, invert: false, only: false, text: false, hidden: false, help: false, named: None, numbered: false, limit: 18446744073709551615, before: None, after: None, around: 0 }
+    }
+
+    #[summary("The letter of an option, its own or that of its long name; `0` for a value, and a blank for what is not known")]
+    #[effects(pure)]
+    fn letter(a: &lexopt::Arg) -> char {
+        match a {
+            lexopt::Arg::Short(c) => if *c == '0' || *c == ' ' { ' ' } else { *c },
+            lexopt::Arg::Long(n) => long(n.as_str()),
+            lexopt::Arg::Value(v) => '0',
+        }
+    }
+
+    #[summary("More than the number of the options and the values in `args`")]
+    #[effects(pure)]
+    fn letters(args: &Vec<String>) -> usize {
+        let mut n: usize = 1;
+        for i in 0..args.len() {
+            n = n.saturating_add(args[i].len()).saturating_add(1);
+        }
+        n
+    }
+
+    #[effects(pure)]
+    fn long(n: &str) -> char {
+        if n == "regexp" {
+            return 'e';
+        }
+        if n == "fixed-strings" {
+            return 'F';
+        }
+        if n == "ignore-case" {
+            return 'i';
+        }
+        if n == "case-sensitive" {
+            return 's';
+        }
+        if n == "smart-case" {
+            return 'S';
+        }
+        if n == "word-regexp" {
+            return 'w';
+        }
+        if n == "line-regexp" {
+            return 'x';
+        }
+        if n == "invert-match" {
+            return 'v';
+        }
+        if n == "count" {
+            return 'c';
+        }
+        if n == "count-matches" {
+            return '1';
+        }
+        if n == "files-with-matches" {
+            return 'l';
+        }
+        if n == "files-without-match" {
+            return '2';
+        }
+        if n == "files" {
+            return '3';
+        }
+        if n == "quiet" {
+            return 'q';
+        }
+        if n == "only-matching" {
+            return 'o';
+        }
+        if n == "line-number" {
+            return 'n';
+        }
+        if n == "no-line-number" {
+            return 'N';
+        }
+        if n == "with-filename" {
+            return 'H';
+        }
+        if n == "no-filename" {
+            return 'I';
+        }
+        if n == "max-count" {
+            return 'm';
+        }
+        if n == "after-context" {
+            return 'A';
+        }
+        if n == "before-context" {
+            return 'B';
+        }
+        if n == "context" {
+            return 'C';
+        }
+        if n == "text" {
+            return 'a';
+        }
+        if n == "hidden" {
+            return '.';
+        }
+        if n == "glob" {
+            return 'g';
+        }
+        if n == "help" {
+            return 'h';
+        }
+        ' '
+    }
+
+    #[summary("The first of the values is the pattern, unless one was given by `-e` or none is needed; the others are where to look")]
+    #[effects(alloc)]
+    fn placed(x: Options, rest: Vec<String>) -> Result<Options, String> {
+        let mut o: Options = x;
+        let files: bool = match &o.mode {
+            Mode::Lines => false,
+            Mode::Count => false,
+            Mode::CountMatches => false,
+            Mode::With => false,
+            Mode::Without => false,
+            Mode::Quiet => false,
+            Mode::Files => true,
+        };
+        let mut lead: bool = !files && !o.help && o.patterns.len() == 0;
+        if lead && rest.len() == 0 {
+            return Err(String::from("no pattern was given"));
+        }
+        for i in 0..rest.len() {
+            if lead {
+                o.patterns.push(rest[i].clone());
+                lead = false;
+            } else {
+                o.paths.push(rest[i].clone());
+            }
+        }
+        Ok(o)
+    }
+
+    #[summary("Reads the arguments, the first of which is the name of the program, or says what is wrong with them")]
+    #[effects(alloc)]
+    fn read(args: Vec<String>) -> Result<Options, String> {
+        let mut o: Options = bare();
+        let mut left: usize = letters(&args);
+        let mut p: lexopt::Parser = lexopt::from_iter(args);
+        let mut rest: Vec<String> = Vec::new();
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            let g: lexopt::Arg = match lexopt::next(&mut p) {
+                Ok(a) => match a { None => { return placed(o, rest); }, Some(b) => b, },
+                Err(e) => { return Err(lexopt::message(&e)); },
+            };
+            let c: char = letter(&g);
+            if c == '0' {
+                match g {
+                    lexopt::Arg::Short(k) => {},
+                    lexopt::Arg::Long(n) => {},
+                    lexopt::Arg::Value(v) => { rest.push(v); },
+                }
+            } else if valued(c) {
+                let v1: String = match lexopt::value(&mut p) {
+                    Ok(x) => x,
+                    Err(e1) => { return Err(lexopt::message(&e1)); },
+                };
+                match take(&mut o, c, v1) {
+                    None => {},
+                    Some(m) => { return Err(m); },
+                }
+            } else if !set(&mut o, c) {
+                return Err(lexopt::message(&lexopt::unexpected(g)));
+            }
+        }
+        placed(o, rest)
+    }
+
+    #[summary("Takes an option without a value, or says that it is not known")]
+    #[effects(pure)]
+    fn set(o: &mut Options, c: char) -> bool {
+        if c == 'F' {
+            o.fixed = true;
+            return true;
+        }
+        if c == 'i' {
+            o.case = Case::Insensitive;
+            return true;
+        }
+        if c == 's' {
+            o.case = Case::Sensitive;
+            return true;
+        }
+        if c == 'S' {
+            o.case = Case::Smart;
+            return true;
+        }
+        if c == 'w' {
+            o.word = true;
+            o.whole = false;
+            return true;
+        }
+        if c == 'x' {
+            o.whole = true;
+            o.word = false;
+            return true;
+        }
+        if c == 'v' {
+            o.invert = true;
+            return true;
+        }
+        if c == 'c' {
+            o.mode = Mode::Count;
+            return true;
+        }
+        if c == '1' {
+            o.mode = Mode::CountMatches;
+            return true;
+        }
+        if c == 'l' {
+            o.mode = Mode::With;
+            return true;
+        }
+        if c == '2' {
+            o.mode = Mode::Without;
+            return true;
+        }
+        if c == '3' {
+            o.mode = Mode::Files;
+            return true;
+        }
+        if c == 'q' {
+            o.mode = Mode::Quiet;
+            return true;
+        }
+        if c == 'o' {
+            o.only = true;
+            return true;
+        }
+        if c == 'n' {
+            o.numbered = true;
+            return true;
+        }
+        if c == 'N' {
+            o.numbered = false;
+            return true;
+        }
+        if c == 'H' {
+            o.named = Some(true);
+            return true;
+        }
+        if c == 'I' {
+            o.named = Some(false);
+            return true;
+        }
+        if c == 'a' {
+            o.text = true;
+            return true;
+        }
+        if c == '.' {
+            o.hidden = true;
+            return true;
+        }
+        if c == 'h' {
+            o.help = true;
+            return true;
+        }
+        false
+    }
+
+    #[summary("Takes an option with its value, or says what is wrong")]
+    #[effects(alloc)]
+    fn take(o: &mut Options, c: char, v: String) -> Option<String> {
+        if c == 'e' {
+            o.patterns.push(v);
+            return None;
+        }
+        if c == 'g' {
+            o.globs.push(v);
+            return None;
+        }
+        let n: usize = match std::num::parse_u64(v.as_str()) {
+            None => { let mut e: String = String::from("not a number: "); e.push_str(v.as_str()); return Some(e); },
+            Some(x) => x as usize,
+        };
+        if c == 'm' {
+            o.limit = n;
+        }
+        if c == 'A' {
+            o.after = Some(n);
+        }
+        if c == 'B' {
+            o.before = Some(n);
+        }
+        if c == 'C' {
+            o.around = n;
+        }
+        None
+    }
+
+    #[effects(pure)]
+    fn valued(c: char) -> bool {
+        c == 'e' || c == 'g' || c == 'm' || c == 'A' || c == 'B' || c == 'C'
+    }
+}

@@ -1,0 +1,113 @@
+#[summary("One text looked through, and what is asked for written on a page")]
+mod ripgrep_text {
+    #[summary("The page written so far, whether something was found, and whether something failed")]
+    struct State { page: ripgrep_show::Page, found: bool, failed: bool }
+
+    #[summary("Writes what is asked for of one text, whose first zero byte was at `z`, its length when it had none")]
+    #[effects(alloc)]
+    fn answer(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut State, name: &str, s: &[u8], named: bool, z: usize) -> ()
+        requires ripgrep::ready(rs), s.len() < 4294967296,
+    {
+        let v: Vec<ripgrep::Line> = ripgrep::choose(rs, s, &ripgrep::Choice { invert: o.invert, limit: o.limit });
+        let any: bool = v.len() > 0;
+        match &o.mode {
+            ripgrep_args::Mode::Lines => { if any && z < s.len() { binary(st, name, named, z); } else { let l: ripgrep_show::Look = ripgrep_show::Look { before: lines_of(&o.before, o.around), after: lines_of(&o.after, o.around), named: named, numbered: o.numbered, only: o.only }; ripgrep_show::lines(&mut st.page, rs, s, v.as_slice(), o.invert, &l, name.as_bytes()); } },
+            ripgrep_args::Mode::Count => { number(st, name, named, if o.only && !o.invert { ripgrep_show::total(rs, s, v.as_slice(), o.invert) } else { v.len() }); },
+            ripgrep_args::Mode::CountMatches => { number(st, name, named, if o.invert { v.len() } else { ripgrep_show::total(rs, s, v.as_slice(), o.invert) }); },
+            ripgrep_args::Mode::With => { if any { path(st, name); } },
+            ripgrep_args::Mode::Without => { if !any { path(st, name); } return; },
+            ripgrep_args::Mode::Quiet => {},
+            ripgrep_args::Mode::Files => {},
+        }
+        if any {
+            st.found = true;
+        }
+    }
+
+    #[effects(alloc)]
+    fn binary(st: &mut State, name: &str, named: bool, z: usize) -> () {
+        if named {
+            st.page.bytes.extend_from_slice(name.as_bytes());
+            st.page.bytes.extend_from_slice(b": ");
+        }
+        st.page.bytes.extend_from_slice(b"binary file matches (found \"\\0\" byte around offset ");
+        std::bytes::push_u64(&mut st.page.bytes, z as u64);
+        st.page.bytes.extend_from_slice(b")\n");
+    }
+
+    #[summary("The text with each zero byte as the end of a line: so the origin reads a file that is no text")]
+    #[effects(alloc)]
+    fn cut(s: &[u8]) -> (u: Vec<u8>)
+        ensures u.len() == s.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        for k in 0..s.len()
+            invariant v.len() == k,
+        {
+            v.push(if s[k] == 0 { b'\n' } else { s[k] });
+        }
+        v
+    }
+
+    #[summary("What `-A` or `-B` says, else what `-C` says")]
+    #[effects(pure)]
+    fn lines_of(x: &Option<usize>, y: usize) -> usize {
+        match x {
+            None => y,
+            Some(n) => *n,
+        }
+    }
+
+    #[effects(alloc)]
+    fn number(st: &mut State, name: &str, named: bool, n: usize) -> () {
+        if n > 0 {
+            if named {
+                st.page.bytes.extend_from_slice(name.as_bytes());
+                st.page.bytes.push(b':');
+            }
+            std::bytes::push_u64(&mut st.page.bytes, n as u64);
+            st.page.bytes.push(b'\n');
+        }
+    }
+
+    #[effects(alloc)]
+    fn path(st: &mut State, p: &str) -> () {
+        st.found = true;
+        st.page.bytes.extend_from_slice(p.as_bytes());
+        st.page.bytes.push(b'\n');
+    }
+
+    #[summary("Looks through one text and writes what is asked for")]
+    #[effects(alloc)]
+    fn search(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut State, name: &str, s: &[u8], named: bool, walked: bool) -> ()
+        requires ripgrep::ready(rs), s.len() < 4294967296,
+    {
+        let z: usize = if o.text {
+            s.len()
+        } else {
+            zero(s)
+        };
+        if z < s.len() && walked {
+            return;
+        }
+        if z < s.len() {
+            let u: Vec<u8> = cut(s);
+            answer(o, rs, st, name, u.as_slice(), named, z);
+        } else {
+            answer(o, rs, st, name, s, named, z);
+        }
+    }
+
+    #[summary("The place of the first zero byte, or the length when there is none")]
+    #[effects(pure)]
+    fn zero(s: &[u8]) -> (r: usize)
+        ensures r <= s.len(),
+    {
+        for k in 0..s.len() {
+            if s[k] == 0 {
+                return k;
+            }
+        }
+        s.len()
+    }
+}

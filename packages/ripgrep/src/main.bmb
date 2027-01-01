@@ -1,0 +1,246 @@
+#[summary("Looks for the lines that a pattern matches in files, in the files of directories, or in standard input. It ends with 0 when there is one, with 1 when there is none, with 2 when something was not read")]
+mod main {
+    #[summary("The name of a directory without the `/` at its end")]
+    #[effects(alloc)]
+    fn bare(p: &str) -> String {
+        let n: usize = p.len();
+        if n > 1 && p.as_bytes()[n - 1] == b'/' {
+            piece(p.as_bytes(), 0, n - 1)
+        } else {
+            String::from(p)
+        }
+    }
+
+    #[effects(alloc)]
+    fn below(d: &str, name: &str) -> String {
+        let mut s: String = String::from(d);
+        if d.len() > 0 && d.as_bytes()[d.len() - 1] != b'/' {
+            s.push_str("/");
+        }
+        s.push_str(name);
+        s
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn file(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut ripgrep_text::State, p: &str, named: bool, walked: bool) -> ()
+        requires ripgrep::ready(rs),
+    {
+        if listing(o) {
+            ripgrep_text::path(st, p);
+            return;
+        }
+        match std::fs::read(p) {
+            Ok(s) => { text(o, rs, st, p, s.as_slice(), named, walked); },
+            Err(e) => { tell(p, e.message.as_str()); st.failed = true; },
+        }
+        if st.page.bytes.len() > 65536 {
+            flush(st);
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn flush(st: &mut ripgrep_text::State) -> () {
+        print_bytes(st.page.bytes.as_slice());
+        st.page.bytes = Vec::new();
+    }
+
+    #[summary("The name as a filter sees it: without a `./` in front, empty for `.`")]
+    #[effects(alloc)]
+    fn from_here(p: &str) -> String {
+        if p == "." {
+            return String::new();
+        }
+        let n: usize = p.len();
+        if n >= 2 && p.as_bytes()[0] == b'.' && p.as_bytes()[1] == b'/' {
+            piece(p.as_bytes(), 2, n)
+        } else {
+            String::from(p)
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn input(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut ripgrep_text::State, named: bool) -> ()
+        requires ripgrep::ready(rs),
+    {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => { text(o, rs, st, "<stdin>", s.as_slice(), named, false); },
+            Err(e) => { tell("<stdin>", e.message.as_str()); st.failed = true; },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn is_dir(p: &str) -> bool {
+        match std::fs::metadata(p) {
+            Ok(m) => m.is_dir,
+            Err(e) => false,
+        }
+    }
+
+    #[effects(pure)]
+    fn listing(o: &ripgrep_args::Options) -> bool {
+        match &o.mode {
+            ripgrep_args::Mode::Lines => false,
+            ripgrep_args::Mode::Count => false,
+            ripgrep_args::Mode::CountMatches => false,
+            ripgrep_args::Mode::With => false,
+            ripgrep_args::Mode::Without => false,
+            ripgrep_args::Mode::Quiet => false,
+            ripgrep_args::Mode::Files => true,
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(ripgrep_find::filtered, ripgrep_find::prepared)]
+    fn main() -> () {
+        let o: ripgrep_args::Options = match ripgrep_args::read(std::env::args()) {
+            Ok(x) => x,
+            Err(m) => { tell("rg", m.as_str()); std::process::exit(2); },
+        };
+        if o.help {
+            usage();
+            return;
+        }
+        let rs: Vec<regex_lite::Regex> = match ripgrep_find::regexes(&o) {
+            Ok(x1) => x1,
+            Err(m1) => { tell("rg", m1.as_str()); std::process::exit(2); },
+        };
+        let fs: Vec<ripgrep_find::Filter> = match ripgrep_find::filters(&o.globs) {
+            Ok(x2) => x2,
+            Err(m2) => { tell("rg", m2.as_str()); std::process::exit(2); },
+        };
+        let mut st: ripgrep_text::State = ripgrep_text::State { page: ripgrep_show::Page { bytes: Vec::new(), any: false }, found: false, failed: false };
+        if o.limit == 0 && !listing(&o) {
+            std::process::exit(1);
+        }
+        run(&o, rs.as_slice(), fs.as_slice(), &mut st);
+        flush(&mut st);
+        if quiet(&o) && st.found {
+            std::process::exit(0);
+        }
+        std::process::exit(if st.failed { 2 } else if st.found { 0 } else { 1 });
+    }
+
+    #[effects(alloc)]
+    fn piece(s: &[u8], a: usize, b: usize) -> String
+        requires a <= b, b <= s.len(),
+    {
+        std::utf8::from_utf8_lossy(&s[a..b])
+    }
+
+    #[effects(pure)]
+    fn quiet(o: &ripgrep_args::Options) -> bool {
+        match &o.mode {
+            ripgrep_args::Mode::Lines => false,
+            ripgrep_args::Mode::Count => false,
+            ripgrep_args::Mode::CountMatches => false,
+            ripgrep_args::Mode::With => false,
+            ripgrep_args::Mode::Without => false,
+            ripgrep_args::Mode::Quiet => true,
+            ripgrep_args::Mode::Files => false,
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn run(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State) -> ()
+        requires ripgrep::ready(rs), ripgrep_find::read_all(fs),
+    {
+        let named: bool = match &o.named {
+            None => o.paths.len() > 1 || o.paths.len() == 1 && is_dir(o.paths[0].as_str()),
+            Some(y) => *y,
+        };
+        if o.paths.len() == 0 {
+            if listing(o) {
+                walk(o, rs, fs, st, ".", "", named, 4096);
+            } else {
+                input(o, rs, st, named);
+            }
+        }
+        for k in 0..o.paths.len()
+            invariant ripgrep::ready(rs), ripgrep_find::read_all(fs),
+        {
+            if quiet(o) && st.found {
+                return;
+            }
+            top(o, rs, fs, st, o.paths[k].as_str(), named);
+        }
+    }
+
+    #[effects(io)]
+    fn tell(a: &str, b: &str) -> () {
+        eprint_str(a);
+        eprint_str(": ");
+        eprint_str(b);
+        eprint_str("\n");
+    }
+
+    #[effects(alloc, io)]
+    fn text(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut ripgrep_text::State, name: &str, s: &[u8], named: bool, walked: bool) -> ()
+        requires ripgrep::ready(rs),
+    {
+        if s.len() >= 4294967296 {
+            tell(name, "the file is too large");
+            st.failed = true;
+            return;
+        }
+        ripgrep_text::search(o, rs, st, name, s, named, walked);
+    }
+
+    #[summary("One path of the command line")]
+    #[effects(alloc, io, nondet)]
+    fn top(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, p: &str, named: bool) -> ()
+        requires ripgrep::ready(rs), ripgrep_find::read_all(fs),
+    {
+        if p == "-" {
+            input(o, rs, st, named);
+            return;
+        }
+        if is_dir(p) {
+            let d: String = bare(p);
+            walk(o, rs, fs, st, d.as_str(), from_here(d.as_str()).as_str(), named, 4096);
+            return;
+        }
+        file(o, rs, st, p, named, false);
+    }
+
+    #[effects(io)]
+    fn usage() -> () {
+        print_str("usage: rg [OPTIONS] PATTERN [PATH ...]\n       rg [OPTIONS] -e PATTERN ... [PATH ...]\n       rg --files [PATH ...]\nPATH: a file, a directory, or - for standard input, which is read when there is none\n");
+        print_str("  -e, --regexp P        a pattern; several are looked for together\n  -F, --fixed-strings   the pattern is a text, not a regular expression\n  -i, --ignore-case     -s, --case-sensitive   -S, --smart-case\n  -w, --word-regexp     -x, --line-regexp      -v, --invert-match\n");
+        print_str("  -c, --count           --count-matches        -o, --only-matching\n  -l, --files-with-matches   --files-without-match   -q, --quiet\n  -n, --line-number     -N, --no-line-number\n  -H, --with-filename   -I, --no-filename\n  -m, --max-count N     -A, --after-context N  -B, --before-context N  -C, --context N\n");
+        print_str("  -a, --text            a file with a zero byte is text too\n  -., --hidden          names that begin with a dot too\n  -g, --glob G          only files that G matches; !G: none of those\n");
+    }
+
+    #[summary("The files of a directory and of those in it, in the order of their names. A symbolic link is not followed")]
+    #[effects(alloc, io, nondet)]
+    fn walk(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, d: &str, seen: &str, named: bool, deep: usize) -> ()
+        requires ripgrep::ready(rs), ripgrep_find::read_all(fs),
+        decreases deep,
+    {
+        if deep == 0 {
+            tell(d, "the directories are too deep");
+            st.failed = true;
+            return;
+        }
+        let names: Vec<String> = match std::fs::read_dir(d) {
+            Ok(v) => v,
+            Err(e) => { tell(d, e.message.as_str()); st.failed = true; return; },
+        };
+        for k in 0..names.len()
+            invariant ripgrep::ready(rs), ripgrep_find::read_all(fs), deep > 0,
+        {
+            if quiet(o) && st.found {
+                return;
+            }
+            if names[k].len() > 0 {
+                let shy: bool = !o.hidden && names[k].as_bytes()[0] == b'.';
+                let p: String = below(d, names[k].as_str());
+                let q: String = below(seen, names[k].as_str());
+                match std::fs::symlink_metadata(p.as_str()) {
+                    Ok(m) => { if (m.is_dir || m.is_file) && ripgrep_find::keeps(fs, q.as_str(), names[k].as_str(), m.is_dir, shy) { if m.is_dir { walk(o, rs, fs, st, p.as_str(), q.as_str(), named, deep - 1); } else { file(o, rs, st, p.as_str(), named, true); } } },
+                    Err(e1) => { tell(p.as_str(), e1.message.as_str()); st.failed = true; },
+                }
+            }
+        }
+    }
+}

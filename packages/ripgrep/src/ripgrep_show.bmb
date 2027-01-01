@@ -1,0 +1,229 @@
+#[summary("What is written for one text: its lines that were chosen, the lines around them, or the matches alone")]
+mod ripgrep_show {
+    #[summary("How to write. `before` and `after`: so many lines around each one; `named`, `numbered`: the name of the file and the number of the line in front; `only`: each match on a line of its own")]
+    struct Look { before: usize, after: usize, named: bool, numbered: bool, only: bool }
+
+    #[summary("What is written so far, and whether it has a group of lines, so that a `--` stands before the next one")]
+    struct Page { bytes: Vec<u8>, any: bool }
+
+    #[summary("Where the lines before one begin, and how many they are")]
+    struct Start { from: usize, lines: usize }
+
+    #[summary("How far a line was searched: the place, whether a match ended there, and whether there are no more")]
+    struct Steps { at: usize, behind: bool, over: bool }
+
+    #[summary("The first of at most `n` lines before the line that begins at `a`, none of them before `floor`")]
+    #[effects(pure)]
+    fn back(s: &[u8], a: usize, floor: usize, n: usize) -> (r: Start)
+        requires floor <= a, a <= s.len(),
+        ensures floor <= r.from, r.from <= a,
+    {
+        let mut i: usize = a;
+        let mut c: usize = 0;
+        while c < n && i > floor
+            invariant floor <= i, i <= a, a <= s.len(),
+            decreases n - c,
+        {
+            i = i - 1;
+            while i > floor && s[i - 1] != b'\n'
+                invariant floor <= i, i <= a, a <= s.len(),
+                decreases i,
+            {
+                i = i - 1;
+            }
+            c = c + 1;
+        }
+        Start { from: i, lines: c }
+    }
+
+    #[effects(alloc)]
+    fn each(rs: &[regex_lite::Regex], t: &[u8]) -> usize
+        requires ripgrep::ready(rs), t.len() < 4294967296,
+    {
+        let mut w: Steps = Steps { at: 0, behind: false, over: false };
+        let mut n: usize = 0;
+        while !w.over
+            invariant ripgrep::ready(rs), t.len() < 4294967296, w.at <= t.len(),
+            decreases to_do(&w, t.len()),
+        {
+            match step(rs, t, &mut w) {
+                None => {},
+                Some(x) => { n = n.saturating_add(1); },
+            }
+        }
+        n
+    }
+
+    #[summary("The earliest match of any pattern at `at` or after; of two that begin together that of the first pattern")]
+    #[effects(alloc)]
+    #[uses(regex_lite::found, ripgrep::ready)]
+    fn earliest(rs: &[regex_lite::Regex], t: &[u8], at: usize) -> (r: Option<regex_lite::Span>)
+        requires ripgrep::ready(rs), at <= t.len(), t.len() < 4294967296,
+        ensures within(&r, at, t.len()),
+    {
+        let mut best: Option<regex_lite::Span> = None;
+        let mut low: usize = t.len() + 1;
+        for k in 0..rs.len()
+            invariant ripgrep::ready(rs), at <= t.len(), t.len() < 4294967296, within(&best, at, t.len()),
+        {
+            let m: Option<regex_lite::Span> = regex_lite::find_at(&rs[k], t, at);
+            match m {
+                None => {},
+                Some(x) => { if x.from < low { low = x.from; best = Some(x); } },
+            }
+        }
+        best
+    }
+
+    #[effects(alloc)]
+    fn head(p: &mut Page, n: usize, o: &Look, name: &[u8], c: u8) -> () {
+        if o.named {
+            p.bytes.extend_from_slice(name);
+            p.bytes.push(c);
+        }
+        if o.numbered {
+            std::bytes::push_u64(&mut p.bytes, n as u64);
+            p.bytes.push(c);
+        }
+    }
+
+    #[summary("Writes what is asked of the lines `v` of `s`, which `choose` gave")]
+    #[effects(alloc)]
+    fn lines(p: &mut Page, rs: &[regex_lite::Regex], s: &[u8], v: &[ripgrep::Line], invert: bool, o: &Look, name: &[u8]) -> ()
+        requires ripgrep::ready(rs), s.len() < 4294967296, ripgrep::right(rs, s, invert, v),
+    {
+        let around: bool = o.before > 0 || o.after > 0;
+        let mut at: usize = 0;
+        for k in 0..v.len()
+            invariant ripgrep::ready(rs), s.len() < 4294967296, ripgrep::right(rs, s, invert, v), at <= s.len() + 1, k < v.len() && k > 0 ==> at <= v[k].from, k == 0 ==> at == 0,
+        {
+            let l: ripgrep::Line = v[k];
+            proof {
+                ripgrep::known(rs, s, invert, v, k);
+                if k + 1 < v.len() {
+                    ripgrep::known(rs, s, invert, v, k + 1);
+                }
+            }
+            if around {
+                let a: Start = back(s, l.from, at, o.before);
+                if p.any && (k == 0 || a.from > at) {
+                    p.bytes.extend_from_slice(b"--\n");
+                }
+                p.any = true;
+                let n: usize = l.number.saturating_sub(a.lines);
+                let e: usize = some(p, rs, s, a.from, l.from, a.lines, n, o, name, false, invert);
+            }
+            one(p, rs, &s[l.from..l.to], l.number, o, name, true);
+            at = l.to + 1;
+            if o.after > 0 {
+                let stop: usize = if k + 1 < v.len() {
+                    v[k + 1].from
+                } else {
+                    s.len()
+                };
+                if at <= stop {
+                    at = some(p, rs, s, at, stop, o.after, l.number.saturating_add(1), o, name, k + 1 == v.len(), invert);
+                }
+            }
+        }
+    }
+
+    #[summary("Writes one line: whole, or its matches when they alone are asked for. `hit`: it was chosen, and is not one of those around")]
+    #[effects(alloc)]
+    #[uses(regex_lite_char::hop, ripgrep::ready)]
+    fn one(p: &mut Page, rs: &[regex_lite::Regex], t: &[u8], n: usize, o: &Look, name: &[u8], hit: bool) -> ()
+        requires ripgrep::ready(rs), t.len() < 4294967296,
+    {
+        let mut done: bool = false;
+        if hit && o.only {
+            let mut w: Steps = Steps { at: 0, behind: false, over: false };
+            while !w.over
+                invariant ripgrep::ready(rs), t.len() < 4294967296, w.at <= t.len(),
+                decreases to_do(&w, t.len()),
+            {
+                match step(rs, t, &mut w) {
+                    None => {},
+                    Some(x) => { done = true; head(p, n, o, name, b':'); p.bytes.extend_from_slice(&t[x.from..x.to]); p.bytes.push(b'\n'); },
+                }
+            }
+        }
+        if !done {
+            head(p, n, o, name, if hit { b':' } else { b'-' });
+            p.bytes.extend_from_slice(t);
+            p.bytes.push(b'\n');
+        }
+    }
+
+    #[summary("Writes at most `n` lines of s[a..b] as lines around another, and gives the place after them. With `look`, one that is wanted is written as chosen: that is so after the last one that the limit lets through")]
+    #[effects(alloc)]
+    fn some(p: &mut Page, rs: &[regex_lite::Regex], s: &[u8], a: usize, b: usize, n: usize, number: usize, o: &Look, name: &[u8], look: bool, invert: bool) -> (e: usize)
+        requires ripgrep::ready(rs), s.len() < 4294967296, a <= b, b <= s.len(), b == s.len() || ripgrep::start(s, b),
+        ensures a <= e, e <= s.len() + 1, e <= b || b == s.len(),
+    {
+        let mut i: usize = a;
+        let mut k: usize = 0;
+        while k < n && i < b
+            invariant ripgrep::ready(rs), s.len() < 4294967296, a <= i, i <= s.len() + 1, b <= s.len(), b == s.len() || ripgrep::start(s, b), i <= b || b == s.len(),
+            decreases n - k,
+        {
+            let z: usize = ripgrep::end(s, i);
+            let y: bool = look && ripgrep::is_match(rs, &s[i..z]) != invert;
+            proof {
+                if b <= z {
+                    ripgrep::flat(s, i, b);
+                }
+            }
+            one(p, rs, &s[i..z], number.saturating_add(k), o, name, y);
+            i = z + 1;
+            k = k + 1;
+        }
+        i
+    }
+
+    #[summary("The next match in the line. An empty one where the last one ended is passed over")]
+    #[effects(alloc)]
+    #[uses(to_do, within)]
+    fn step(rs: &[regex_lite::Regex], t: &[u8], w: &mut Steps) -> (r: Option<regex_lite::Span>)
+        requires ripgrep::ready(rs), t.len() < 4294967296, w.at <= t.len(), !w.over,
+        ensures w.at <= t.len(), within(&r, 0, t.len()), to_do(w, t.len()) < to_do(old(w), t.len()),
+    {
+        let m: Option<regex_lite::Span> = earliest(rs, t, w.at);
+        match m {
+            None => { w.over = true; None },
+            Some(x) => { if x.from == x.to && w.behind && x.to == w.at { w.behind = false; if w.at >= t.len() { w.over = true; } else { w.at = regex_lite_char::after(t, w.at); } return None; } w.at = x.to; w.behind = true; Some(x) },
+        }
+    }
+
+    #[summary("What is left of the line to search, which each step makes less")]
+    spec fn to_do(w: &Steps, n: usize) -> usize {
+        if w.over {
+            0
+        } else if w.behind {
+            2 * (n - w.at) + 1
+        } else {
+            2 * (n - w.at) + 2
+        }
+    }
+
+    #[summary("How many matches the lines have")]
+    #[effects(alloc)]
+    #[uses(ripgrep::right)]
+    fn total(rs: &[regex_lite::Regex], s: &[u8], v: &[ripgrep::Line], invert: bool) -> usize
+        requires ripgrep::ready(rs), s.len() < 4294967296, ripgrep::right(rs, s, invert, v),
+    {
+        let mut n: usize = 0;
+        for k in 0..v.len()
+            invariant ripgrep::ready(rs), s.len() < 4294967296, ripgrep::right(rs, s, invert, v),
+        {
+            n = n.saturating_add(each(rs, &s[v[k].from..v[k].to]));
+        }
+        n
+    }
+
+    spec fn within(r: &Option<regex_lite::Span>, a: usize, n: usize) -> bool {
+        match r {
+            None => true,
+            Some(x) => a <= x.from && x.from <= x.to && x.to <= n,
+        }
+    }
+}

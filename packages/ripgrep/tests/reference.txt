@@ -1,0 +1,2047 @@
+# Written by tests/reference/cases.py: arguments with \x02 between them, \x01, a text | what ripgrep 16.0.0 prints, and how it ends
+run|-c\x02-e\x02a\x01|exit 1\n
+run|-c\x02-e\x02foo\x01|exit 1\n
+run|-l\x02-e\x02a\x01|exit 1\n
+run|-l\x02-e\x02foo\x01|exit 1\n
+run|-q\x02-e\x02a\x01|exit 1\n
+run|-q\x02-e\x02foo\x01|exit 1\n
+run|-o\x02-e\x02a\x01|exit 1\n
+run|-o\x02-e\x02foo\x01|exit 1\n
+run|-v\x02-e\x02a\x01|exit 1\n
+run|-v\x02-e\x02foo\x01|exit 1\n
+run|-i\x02-e\x02a\x01|exit 1\n
+run|-i\x02-e\x02foo\x01|exit 1\n
+run|-S\x02-e\x02a\x01|exit 1\n
+run|-S\x02-e\x02foo\x01|exit 1\n
+run|-w\x02-e\x02a\x01|exit 1\n
+run|-w\x02-e\x02foo\x01|exit 1\n
+run|-x\x02-e\x02a\x01|exit 1\n
+run|-x\x02-e\x02foo\x01|exit 1\n
+run|-n\x02-e\x02a\x01|exit 1\n
+run|-n\x02-e\x02foo\x01|exit 1\n
+run|-N\x02-e\x02a\x01|exit 1\n
+run|-N\x02-e\x02foo\x01|exit 1\n
+run|-H\x02-e\x02a\x01|exit 1\n
+run|-H\x02-e\x02foo\x01|exit 1\n
+run|-I\x02-e\x02a\x01|exit 1\n
+run|-I\x02-e\x02foo\x01|exit 1\n
+run|-a\x02-e\x02a\x01|exit 1\n
+run|-a\x02-e\x02foo\x01|exit 1\n
+run|--count-matches\x02-e\x02a\x01|exit 1\n
+run|--count-matches\x02-e\x02foo\x01|exit 1\n
+run|--files-without-match\x02-e\x02a\x01|<stdin>\nexit 0\n
+run|--files-without-match\x02-e\x02foo\x01|<stdin>\nexit 0\n
+run|-F\x02-e\x02a\x01|exit 1\n
+run|-F\x02-e\x02foo\x01|exit 1\n
+run|-A1\x02-e\x02a\x01|exit 1\n
+run|-A1\x02-e\x02foo\x01|exit 1\n
+run|-B1\x02-e\x02a\x01|exit 1\n
+run|-B1\x02-e\x02foo\x01|exit 1\n
+run|-C1\x02-e\x02a\x01|exit 1\n
+run|-C1\x02-e\x02foo\x01|exit 1\n
+run|-m1\x02-e\x02a\x01|exit 1\n
+run|-m1\x02-e\x02foo\x01|exit 1\n
+run|-m0\x02-e\x02a\x01|exit 1\n
+run|-m0\x02-e\x02foo\x01|exit 1\n
+run|--context=2\x02-e\x02a\x01|exit 1\n
+run|--context=2\x02-e\x02foo\x01|exit 1\n
+run|--nope\x02-e\x02a\x01|exit 2\n
+run|--nope\x02-e\x02foo\x01|exit 2\n
+run|-Ax\x02-e\x02a\x01|exit 2\n
+run|-Ax\x02-e\x02foo\x01|exit 2\n
+run|-e\x01|exit 2\n
+run|-e\x01|exit 2\n
+run|--count\x02-e\x02a\x01|exit 1\n
+run|--count\x02-e\x02foo\x01|exit 1\n
+run|--files-with-matches\x02-e\x02a\x01|exit 1\n
+run|--files-with-matches\x02-e\x02foo\x01|exit 1\n
+run|--quiet\x02-e\x02a\x01|exit 1\n
+run|--quiet\x02-e\x02foo\x01|exit 1\n
+run|--only-matching\x02-e\x02a\x01|exit 1\n
+run|--only-matching\x02-e\x02foo\x01|exit 1\n
+run|--invert-match\x02-e\x02a\x01|exit 1\n
+run|--invert-match\x02-e\x02foo\x01|exit 1\n
+run|--ignore-case\x02-e\x02a\x01|exit 1\n
+run|--ignore-case\x02-e\x02foo\x01|exit 1\n
+run|--smart-case\x02-e\x02a\x01|exit 1\n
+run|--smart-case\x02-e\x02foo\x01|exit 1\n
+run|--word-regexp\x02-e\x02a\x01|exit 1\n
+run|--word-regexp\x02-e\x02foo\x01|exit 1\n
+run|--line-regexp\x02-e\x02a\x01|exit 1\n
+run|--line-regexp\x02-e\x02foo\x01|exit 1\n
+run|--line-number\x02-e\x02a\x01|exit 1\n
+run|--line-number\x02-e\x02foo\x01|exit 1\n
+run|--no-line-number\x02-e\x02a\x01|exit 1\n
+run|--no-line-number\x02-e\x02foo\x01|exit 1\n
+run|--with-filename\x02-e\x02a\x01|exit 1\n
+run|--with-filename\x02-e\x02foo\x01|exit 1\n
+run|--no-filename\x02-e\x02a\x01|exit 1\n
+run|--no-filename\x02-e\x02foo\x01|exit 1\n
+run|--text\x02-e\x02a\x01|exit 1\n
+run|--text\x02-e\x02foo\x01|exit 1\n
+run|--fixed-strings\x02-e\x02a\x01|exit 1\n
+run|--fixed-strings\x02-e\x02foo\x01|exit 1\n
+run|--after-context=1\x02-e\x02a\x01|exit 1\n
+run|--after-context=1\x02-e\x02foo\x01|exit 1\n
+run|--before-context=1\x02-e\x02a\x01|exit 1\n
+run|--before-context=1\x02-e\x02foo\x01|exit 1\n
+run|--max-count=2\x02-e\x02a\x01|exit 1\n
+run|--max-count=2\x02-e\x02foo\x01|exit 1\n
+run|--regexp=q\x02-e\x02a\x01|exit 1\n
+run|--regexp=q\x02-e\x02foo\x01|exit 1\n
+run|--case-sensitive\x02-e\x02a\x01|exit 1\n
+run|--case-sensitive\x02-e\x02foo\x01|exit 1\n
+run|--hidden\x02-e\x02a\x01|exit 1\n
+run|--hidden\x02-e\x02foo\x01|exit 1\n
+run|-c\x02-e\x02a\x01\n|exit 1\n
+run|-c\x02-e\x02foo\x01\n|exit 1\n
+run|-l\x02-e\x02a\x01\n|exit 1\n
+run|-l\x02-e\x02foo\x01\n|exit 1\n
+run|-q\x02-e\x02a\x01\n|exit 1\n
+run|-q\x02-e\x02foo\x01\n|exit 1\n
+run|-o\x02-e\x02a\x01\n|exit 1\n
+run|-o\x02-e\x02foo\x01\n|exit 1\n
+run|-v\x02-e\x02a\x01\n|\nexit 0\n
+run|-v\x02-e\x02foo\x01\n|\nexit 0\n
+run|-i\x02-e\x02a\x01\n|exit 1\n
+run|-i\x02-e\x02foo\x01\n|exit 1\n
+run|-S\x02-e\x02a\x01\n|exit 1\n
+run|-S\x02-e\x02foo\x01\n|exit 1\n
+run|-w\x02-e\x02a\x01\n|exit 1\n
+run|-w\x02-e\x02foo\x01\n|exit 1\n
+run|-x\x02-e\x02a\x01\n|exit 1\n
+run|-x\x02-e\x02foo\x01\n|exit 1\n
+run|-n\x02-e\x02a\x01\n|exit 1\n
+run|-n\x02-e\x02foo\x01\n|exit 1\n
+run|-N\x02-e\x02a\x01\n|exit 1\n
+run|-N\x02-e\x02foo\x01\n|exit 1\n
+run|-H\x02-e\x02a\x01\n|exit 1\n
+run|-H\x02-e\x02foo\x01\n|exit 1\n
+run|-I\x02-e\x02a\x01\n|exit 1\n
+run|-I\x02-e\x02foo\x01\n|exit 1\n
+run|-a\x02-e\x02a\x01\n|exit 1\n
+run|-a\x02-e\x02foo\x01\n|exit 1\n
+run|--count-matches\x02-e\x02a\x01\n|exit 1\n
+run|--count-matches\x02-e\x02foo\x01\n|exit 1\n
+run|--files-without-match\x02-e\x02a\x01\n|<stdin>\nexit 0\n
+run|--files-without-match\x02-e\x02foo\x01\n|<stdin>\nexit 0\n
+run|-F\x02-e\x02a\x01\n|exit 1\n
+run|-F\x02-e\x02foo\x01\n|exit 1\n
+run|-A1\x02-e\x02a\x01\n|exit 1\n
+run|-A1\x02-e\x02foo\x01\n|exit 1\n
+run|-B1\x02-e\x02a\x01\n|exit 1\n
+run|-B1\x02-e\x02foo\x01\n|exit 1\n
+run|-C1\x02-e\x02a\x01\n|exit 1\n
+run|-C1\x02-e\x02foo\x01\n|exit 1\n
+run|-m1\x02-e\x02a\x01\n|exit 1\n
+run|-m1\x02-e\x02foo\x01\n|exit 1\n
+run|-m0\x02-e\x02a\x01\n|exit 1\n
+run|-m0\x02-e\x02foo\x01\n|exit 1\n
+run|--context=2\x02-e\x02a\x01\n|exit 1\n
+run|--context=2\x02-e\x02foo\x01\n|exit 1\n
+run|--nope\x02-e\x02a\x01\n|exit 2\n
+run|--nope\x02-e\x02foo\x01\n|exit 2\n
+run|-Ax\x02-e\x02a\x01\n|exit 2\n
+run|-Ax\x02-e\x02foo\x01\n|exit 2\n
+run|-e\x01\n|exit 2\n
+run|-e\x01\n|exit 2\n
+run|--count\x02-e\x02a\x01\n|exit 1\n
+run|--count\x02-e\x02foo\x01\n|exit 1\n
+run|--files-with-matches\x02-e\x02a\x01\n|exit 1\n
+run|--files-with-matches\x02-e\x02foo\x01\n|exit 1\n
+run|--quiet\x02-e\x02a\x01\n|exit 1\n
+run|--quiet\x02-e\x02foo\x01\n|exit 1\n
+run|--only-matching\x02-e\x02a\x01\n|exit 1\n
+run|--only-matching\x02-e\x02foo\x01\n|exit 1\n
+run|--invert-match\x02-e\x02a\x01\n|\nexit 0\n
+run|--invert-match\x02-e\x02foo\x01\n|\nexit 0\n
+run|--ignore-case\x02-e\x02a\x01\n|exit 1\n
+run|--ignore-case\x02-e\x02foo\x01\n|exit 1\n
+run|--smart-case\x02-e\x02a\x01\n|exit 1\n
+run|--smart-case\x02-e\x02foo\x01\n|exit 1\n
+run|--word-regexp\x02-e\x02a\x01\n|exit 1\n
+run|--word-regexp\x02-e\x02foo\x01\n|exit 1\n
+run|--line-regexp\x02-e\x02a\x01\n|exit 1\n
+run|--line-regexp\x02-e\x02foo\x01\n|exit 1\n
+run|--line-number\x02-e\x02a\x01\n|exit 1\n
+run|--line-number\x02-e\x02foo\x01\n|exit 1\n
+run|--no-line-number\x02-e\x02a\x01\n|exit 1\n
+run|--no-line-number\x02-e\x02foo\x01\n|exit 1\n
+run|--with-filename\x02-e\x02a\x01\n|exit 1\n
+run|--with-filename\x02-e\x02foo\x01\n|exit 1\n
+run|--no-filename\x02-e\x02a\x01\n|exit 1\n
+run|--no-filename\x02-e\x02foo\x01\n|exit 1\n
+run|--text\x02-e\x02a\x01\n|exit 1\n
+run|--text\x02-e\x02foo\x01\n|exit 1\n
+run|--fixed-strings\x02-e\x02a\x01\n|exit 1\n
+run|--fixed-strings\x02-e\x02foo\x01\n|exit 1\n
+run|--after-context=1\x02-e\x02a\x01\n|exit 1\n
+run|--after-context=1\x02-e\x02foo\x01\n|exit 1\n
+run|--before-context=1\x02-e\x02a\x01\n|exit 1\n
+run|--before-context=1\x02-e\x02foo\x01\n|exit 1\n
+run|--max-count=2\x02-e\x02a\x01\n|exit 1\n
+run|--max-count=2\x02-e\x02foo\x01\n|exit 1\n
+run|--regexp=q\x02-e\x02a\x01\n|exit 1\n
+run|--regexp=q\x02-e\x02foo\x01\n|exit 1\n
+run|--case-sensitive\x02-e\x02a\x01\n|exit 1\n
+run|--case-sensitive\x02-e\x02foo\x01\n|exit 1\n
+run|--hidden\x02-e\x02a\x01\n|exit 1\n
+run|--hidden\x02-e\x02foo\x01\n|exit 1\n
+run|-c\x02-e\x02a\x01a|1\nexit 0\n
+run|-c\x02-e\x02foo\x01a|exit 1\n
+run|-l\x02-e\x02a\x01a|<stdin>\nexit 0\n
+run|-l\x02-e\x02foo\x01a|exit 1\n
+run|-q\x02-e\x02a\x01a|exit 0\n
+run|-q\x02-e\x02foo\x01a|exit 1\n
+run|-o\x02-e\x02a\x01a|a\nexit 0\n
+run|-o\x02-e\x02foo\x01a|exit 1\n
+run|-v\x02-e\x02a\x01a|exit 1\n
+run|-v\x02-e\x02foo\x01a|a\nexit 0\n
+run|-i\x02-e\x02a\x01a|a\nexit 0\n
+run|-i\x02-e\x02foo\x01a|exit 1\n
+run|-S\x02-e\x02a\x01a|a\nexit 0\n
+run|-S\x02-e\x02foo\x01a|exit 1\n
+run|-w\x02-e\x02a\x01a|a\nexit 0\n
+run|-w\x02-e\x02foo\x01a|exit 1\n
+run|-x\x02-e\x02a\x01a|a\nexit 0\n
+run|-x\x02-e\x02foo\x01a|exit 1\n
+run|-n\x02-e\x02a\x01a|1:a\nexit 0\n
+run|-n\x02-e\x02foo\x01a|exit 1\n
+run|-N\x02-e\x02a\x01a|a\nexit 0\n
+run|-N\x02-e\x02foo\x01a|exit 1\n
+run|-H\x02-e\x02a\x01a|<stdin>:a\nexit 0\n
+run|-H\x02-e\x02foo\x01a|exit 1\n
+run|-I\x02-e\x02a\x01a|a\nexit 0\n
+run|-I\x02-e\x02foo\x01a|exit 1\n
+run|-a\x02-e\x02a\x01a|a\nexit 0\n
+run|-a\x02-e\x02foo\x01a|exit 1\n
+run|--count-matches\x02-e\x02a\x01a|1\nexit 0\n
+run|--count-matches\x02-e\x02foo\x01a|exit 1\n
+run|--files-without-match\x02-e\x02a\x01a|exit 1\n
+run|--files-without-match\x02-e\x02foo\x01a|<stdin>\nexit 0\n
+run|-F\x02-e\x02a\x01a|a\nexit 0\n
+run|-F\x02-e\x02foo\x01a|exit 1\n
+run|-A1\x02-e\x02a\x01a|a\nexit 0\n
+run|-A1\x02-e\x02foo\x01a|exit 1\n
+run|-B1\x02-e\x02a\x01a|a\nexit 0\n
+run|-B1\x02-e\x02foo\x01a|exit 1\n
+run|-C1\x02-e\x02a\x01a|a\nexit 0\n
+run|-C1\x02-e\x02foo\x01a|exit 1\n
+run|-m1\x02-e\x02a\x01a|a\nexit 0\n
+run|-m1\x02-e\x02foo\x01a|exit 1\n
+run|-m0\x02-e\x02a\x01a|exit 1\n
+run|-m0\x02-e\x02foo\x01a|exit 1\n
+run|--context=2\x02-e\x02a\x01a|a\nexit 0\n
+run|--context=2\x02-e\x02foo\x01a|exit 1\n
+run|--nope\x02-e\x02a\x01a|exit 2\n
+run|--nope\x02-e\x02foo\x01a|exit 2\n
+run|-Ax\x02-e\x02a\x01a|exit 2\n
+run|-Ax\x02-e\x02foo\x01a|exit 2\n
+run|-e\x01a|exit 2\n
+run|-e\x01a|exit 2\n
+run|--count\x02-e\x02a\x01a|1\nexit 0\n
+run|--count\x02-e\x02foo\x01a|exit 1\n
+run|--files-with-matches\x02-e\x02a\x01a|<stdin>\nexit 0\n
+run|--files-with-matches\x02-e\x02foo\x01a|exit 1\n
+run|--quiet\x02-e\x02a\x01a|exit 0\n
+run|--quiet\x02-e\x02foo\x01a|exit 1\n
+run|--only-matching\x02-e\x02a\x01a|a\nexit 0\n
+run|--only-matching\x02-e\x02foo\x01a|exit 1\n
+run|--invert-match\x02-e\x02a\x01a|exit 1\n
+run|--invert-match\x02-e\x02foo\x01a|a\nexit 0\n
+run|--ignore-case\x02-e\x02a\x01a|a\nexit 0\n
+run|--ignore-case\x02-e\x02foo\x01a|exit 1\n
+run|--smart-case\x02-e\x02a\x01a|a\nexit 0\n
+run|--smart-case\x02-e\x02foo\x01a|exit 1\n
+run|--word-regexp\x02-e\x02a\x01a|a\nexit 0\n
+run|--word-regexp\x02-e\x02foo\x01a|exit 1\n
+run|--line-regexp\x02-e\x02a\x01a|a\nexit 0\n
+run|--line-regexp\x02-e\x02foo\x01a|exit 1\n
+run|--line-number\x02-e\x02a\x01a|1:a\nexit 0\n
+run|--line-number\x02-e\x02foo\x01a|exit 1\n
+run|--no-line-number\x02-e\x02a\x01a|a\nexit 0\n
+run|--no-line-number\x02-e\x02foo\x01a|exit 1\n
+run|--with-filename\x02-e\x02a\x01a|<stdin>:a\nexit 0\n
+run|--with-filename\x02-e\x02foo\x01a|exit 1\n
+run|--no-filename\x02-e\x02a\x01a|a\nexit 0\n
+run|--no-filename\x02-e\x02foo\x01a|exit 1\n
+run|--text\x02-e\x02a\x01a|a\nexit 0\n
+run|--text\x02-e\x02foo\x01a|exit 1\n
+run|--fixed-strings\x02-e\x02a\x01a|a\nexit 0\n
+run|--fixed-strings\x02-e\x02foo\x01a|exit 1\n
+run|--after-context=1\x02-e\x02a\x01a|a\nexit 0\n
+run|--after-context=1\x02-e\x02foo\x01a|exit 1\n
+run|--before-context=1\x02-e\x02a\x01a|a\nexit 0\n
+run|--before-context=1\x02-e\x02foo\x01a|exit 1\n
+run|--max-count=2\x02-e\x02a\x01a|a\nexit 0\n
+run|--max-count=2\x02-e\x02foo\x01a|exit 1\n
+run|--regexp=q\x02-e\x02a\x01a|a\nexit 0\n
+run|--regexp=q\x02-e\x02foo\x01a|exit 1\n
+run|--case-sensitive\x02-e\x02a\x01a|a\nexit 0\n
+run|--case-sensitive\x02-e\x02foo\x01a|exit 1\n
+run|--hidden\x02-e\x02a\x01a|a\nexit 0\n
+run|--hidden\x02-e\x02foo\x01a|exit 1\n
+run|-c\x02-e\x02a\x01a\n|1\nexit 0\n
+run|-c\x02-e\x02foo\x01a\n|exit 1\n
+run|-l\x02-e\x02a\x01a\n|<stdin>\nexit 0\n
+run|-l\x02-e\x02foo\x01a\n|exit 1\n
+run|-q\x02-e\x02a\x01a\n|exit 0\n
+run|-q\x02-e\x02foo\x01a\n|exit 1\n
+run|-o\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-o\x02-e\x02foo\x01a\n|exit 1\n
+run|-v\x02-e\x02a\x01a\n|exit 1\n
+run|-v\x02-e\x02foo\x01a\n|a\nexit 0\n
+run|-i\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-i\x02-e\x02foo\x01a\n|exit 1\n
+run|-S\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-S\x02-e\x02foo\x01a\n|exit 1\n
+run|-w\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-w\x02-e\x02foo\x01a\n|exit 1\n
+run|-x\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-x\x02-e\x02foo\x01a\n|exit 1\n
+run|-n\x02-e\x02a\x01a\n|1:a\nexit 0\n
+run|-n\x02-e\x02foo\x01a\n|exit 1\n
+run|-N\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-N\x02-e\x02foo\x01a\n|exit 1\n
+run|-H\x02-e\x02a\x01a\n|<stdin>:a\nexit 0\n
+run|-H\x02-e\x02foo\x01a\n|exit 1\n
+run|-I\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-I\x02-e\x02foo\x01a\n|exit 1\n
+run|-a\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-a\x02-e\x02foo\x01a\n|exit 1\n
+run|--count-matches\x02-e\x02a\x01a\n|1\nexit 0\n
+run|--count-matches\x02-e\x02foo\x01a\n|exit 1\n
+run|--files-without-match\x02-e\x02a\x01a\n|exit 1\n
+run|--files-without-match\x02-e\x02foo\x01a\n|<stdin>\nexit 0\n
+run|-F\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-F\x02-e\x02foo\x01a\n|exit 1\n
+run|-A1\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-A1\x02-e\x02foo\x01a\n|exit 1\n
+run|-B1\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-B1\x02-e\x02foo\x01a\n|exit 1\n
+run|-C1\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-C1\x02-e\x02foo\x01a\n|exit 1\n
+run|-m1\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-m1\x02-e\x02foo\x01a\n|exit 1\n
+run|-m0\x02-e\x02a\x01a\n|exit 1\n
+run|-m0\x02-e\x02foo\x01a\n|exit 1\n
+run|--context=2\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--context=2\x02-e\x02foo\x01a\n|exit 1\n
+run|--nope\x02-e\x02a\x01a\n|exit 2\n
+run|--nope\x02-e\x02foo\x01a\n|exit 2\n
+run|-Ax\x02-e\x02a\x01a\n|exit 2\n
+run|-Ax\x02-e\x02foo\x01a\n|exit 2\n
+run|-e\x01a\n|exit 2\n
+run|-e\x01a\n|exit 2\n
+run|--count\x02-e\x02a\x01a\n|1\nexit 0\n
+run|--count\x02-e\x02foo\x01a\n|exit 1\n
+run|--files-with-matches\x02-e\x02a\x01a\n|<stdin>\nexit 0\n
+run|--files-with-matches\x02-e\x02foo\x01a\n|exit 1\n
+run|--quiet\x02-e\x02a\x01a\n|exit 0\n
+run|--quiet\x02-e\x02foo\x01a\n|exit 1\n
+run|--only-matching\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--only-matching\x02-e\x02foo\x01a\n|exit 1\n
+run|--invert-match\x02-e\x02a\x01a\n|exit 1\n
+run|--invert-match\x02-e\x02foo\x01a\n|a\nexit 0\n
+run|--ignore-case\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--ignore-case\x02-e\x02foo\x01a\n|exit 1\n
+run|--smart-case\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--smart-case\x02-e\x02foo\x01a\n|exit 1\n
+run|--word-regexp\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--word-regexp\x02-e\x02foo\x01a\n|exit 1\n
+run|--line-regexp\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--line-regexp\x02-e\x02foo\x01a\n|exit 1\n
+run|--line-number\x02-e\x02a\x01a\n|1:a\nexit 0\n
+run|--line-number\x02-e\x02foo\x01a\n|exit 1\n
+run|--no-line-number\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--no-line-number\x02-e\x02foo\x01a\n|exit 1\n
+run|--with-filename\x02-e\x02a\x01a\n|<stdin>:a\nexit 0\n
+run|--with-filename\x02-e\x02foo\x01a\n|exit 1\n
+run|--no-filename\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--no-filename\x02-e\x02foo\x01a\n|exit 1\n
+run|--text\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--text\x02-e\x02foo\x01a\n|exit 1\n
+run|--fixed-strings\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--fixed-strings\x02-e\x02foo\x01a\n|exit 1\n
+run|--after-context=1\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--after-context=1\x02-e\x02foo\x01a\n|exit 1\n
+run|--before-context=1\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--before-context=1\x02-e\x02foo\x01a\n|exit 1\n
+run|--max-count=2\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--max-count=2\x02-e\x02foo\x01a\n|exit 1\n
+run|--regexp=q\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--regexp=q\x02-e\x02foo\x01a\n|exit 1\n
+run|--case-sensitive\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--case-sensitive\x02-e\x02foo\x01a\n|exit 1\n
+run|--hidden\x02-e\x02a\x01a\n|a\nexit 0\n
+run|--hidden\x02-e\x02foo\x01a\n|exit 1\n
+run|-c\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|3\nexit 0\n
+run|-c\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2\nexit 0\n
+run|-l\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-q\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-q\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-o\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|a\na\na\na\nexit 0\n
+run|-o\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo\nexit 0\n
+run|-v\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\n\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-v\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-i\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-i\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nFOO\nexit 0\n
+run|-S\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-S\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nFOO\nexit 0\n
+run|-w\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nexit 0\n
+run|-w\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|-x\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-x\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nexit 0\n
+run|-n\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2:bar\n4:foo bar\n5:Baz_1 a-b\nexit 0\n
+run|-n\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n4:foo bar\nexit 0\n
+run|-N\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-N\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|-H\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:bar\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\nexit 0\n
+run|-H\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:foo bar\nexit 0\n
+run|-I\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-I\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|-a\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-a\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--count-matches\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|4\nexit 0\n
+run|--count-matches\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2\nexit 0\n
+run|--files-without-match\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|--files-without-match\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-F\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-F\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|-A1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-A1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n--\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-B1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-B1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\n--\n\nfoo bar\nexit 0\n
+run|-C1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-C1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-m1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nexit 0\n
+run|-m1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nexit 0\n
+run|-m0\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-m0\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|--context=2\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
+run|--context=2\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|--nope\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|--nope\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-Ax\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-Ax\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-e\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-e\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|--count\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|3\nexit 0\n
+run|--count\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2\nexit 0\n
+run|--files-with-matches\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|--files-with-matches\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|--quiet\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|--quiet\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|--only-matching\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|a\na\na\na\nexit 0\n
+run|--only-matching\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo\nexit 0\n
+run|--invert-match\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\n\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|--invert-match\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|--ignore-case\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--ignore-case\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nFOO\nexit 0\n
+run|--smart-case\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--smart-case\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nFOO\nexit 0\n
+run|--word-regexp\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nexit 0\n
+run|--word-regexp\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--line-regexp\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|--line-regexp\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nexit 0\n
+run|--line-number\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2:bar\n4:foo bar\n5:Baz_1 a-b\nexit 0\n
+run|--line-number\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n4:foo bar\nexit 0\n
+run|--no-line-number\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--no-line-number\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--with-filename\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:bar\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\nexit 0\n
+run|--with-filename\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:foo bar\nexit 0\n
+run|--no-filename\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--no-filename\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--text\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--text\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--fixed-strings\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--fixed-strings\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--after-context=1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|--after-context=1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n--\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--before-context=1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--before-context=1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\n--\n\nfoo bar\nexit 0\n
+run|--max-count=2\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nexit 0\n
+run|--max-count=2\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--regexp=q\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--regexp=q\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--case-sensitive\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--case-sensitive\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|--hidden\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--hidden\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nfoo bar\nexit 0\n
+run|-c\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|4\nexit 0\n
+run|-c\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-l\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-l\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-q\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-q\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-o\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a\na\na\na\na\nexit 0\n
+run|-o\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|b\nc\nd\ne\nf\ng\nh\ni\nexit 0\n
+run|-v\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-i\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-i\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-S\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-x\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-x\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-n\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-N\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-N\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>:a3\n<stdin>:a4\n<stdin>:a5\nexit 0\n
+run|-H\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-I\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-I\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-a\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-a\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--count-matches\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|5\nexit 0\n
+run|--count-matches\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--files-without-match\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--files-without-match\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-F\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-F\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-A1\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\n--\na3\ne\n--\na4\na5\ni\nexit 0\n
+run|-A1\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-B1\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\n--\nd\na3\n--\nh\na4\na5\nexit 0\n
+run|-B1\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-C1\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\n--\nd\na3\ne\n--\nh\na4\na5\ni\nexit 0\n
+run|-C1\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-m1\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nexit 0\n
+run|-m1\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-m0\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-m0\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--context=2\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|--context=2\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--nope\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|--nope\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-Ax\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-Ax\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-e\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-e\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|--count\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|4\nexit 0\n
+run|--count\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--files-with-matches\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|--files-with-matches\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--quiet\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|--quiet\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--only-matching\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a\na\na\na\na\nexit 0\n
+run|--only-matching\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--invert-match\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|b\nc\nd\ne\nf\ng\nh\ni\nexit 0\n
+run|--invert-match\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|--ignore-case\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--ignore-case\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--smart-case\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--smart-case\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--word-regexp\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--word-regexp\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--line-regexp\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--line-regexp\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--line-number\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|--line-number\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--no-line-number\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--no-line-number\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--with-filename\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>:a3\n<stdin>:a4\n<stdin>:a5\nexit 0\n
+run|--with-filename\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--no-filename\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--no-filename\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--text\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--text\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--fixed-strings\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--fixed-strings\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--after-context=1\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\n--\na3\ne\n--\na4\na5\ni\nexit 0\n
+run|--after-context=1\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--before-context=1\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\n--\nd\na3\n--\nh\na4\na5\nexit 0\n
+run|--before-context=1\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--max-count=2\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\nexit 0\n
+run|--max-count=2\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--regexp=q\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--regexp=q\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--case-sensitive\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--case-sensitive\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--hidden\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|--hidden\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02a\x01|exit 1\n
+run|-n\x02-e\x02a\x01\n|exit 1\n
+run|-n\x02-e\x02a\x01a|1:a\nexit 0\n
+run|-n\x02-e\x02a\x01a\n|1:a\nexit 0\n
+run|-n\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2:bar\n4:foo bar\n5:Baz_1 a-b\nexit 0\n
+run|-n\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-n\x02-e\x02a\x01z a\x0d\nq\x0d\n|1:z a\x0d\nexit 0\n
+run|-n\x02-e\x02foo\x01|exit 1\n
+run|-n\x02-e\x02foo\x01\n|exit 1\n
+run|-n\x02-e\x02foo\x01a|exit 1\n
+run|-n\x02-e\x02foo\x01a\n|exit 1\n
+run|-n\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n4:foo bar\nexit 0\n
+run|-n\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02foo\x01z a\x0d\nq\x0d\n|exit 1\n
+run|-n\x02-e\x02A\x01|exit 1\n
+run|-n\x02-e\x02A\x01\n|exit 1\n
+run|-n\x02-e\x02A\x01a|exit 1\n
+run|-n\x02-e\x02A\x01a\n|exit 1\n
+run|-n\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-n\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02A\x01z a\x0d\nq\x0d\n|exit 1\n
+run|-n\x02-e\x02\x01|exit 1\n
+run|-n\x02-e\x02\x01\n|1:\nexit 0\n
+run|-n\x02-e\x02\x01a|1:a\nexit 0\n
+run|-n\x02-e\x02\x01a\n|1:a\nexit 0\n
+run|-n\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-n\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-n\x02-e\x02\x01z a\x0d\nq\x0d\n|1:z a\x0d\n2:q\x0d\nexit 0\n
+run|-n\x02-e\x02^\x01|exit 1\n
+run|-n\x02-e\x02^\x01\n|1:\nexit 0\n
+run|-n\x02-e\x02^\x01a|1:a\nexit 0\n
+run|-n\x02-e\x02^\x01a\n|1:a\nexit 0\n
+run|-n\x02-e\x02^\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-n\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-n\x02-e\x02^\x01z a\x0d\nq\x0d\n|1:z a\x0d\n2:q\x0d\nexit 0\n
+run|-n\x02-e\x02o+\x01|exit 1\n
+run|-n\x02-e\x02o+\x01\n|exit 1\n
+run|-n\x02-e\x02o+\x01a|exit 1\n
+run|-n\x02-e\x02o+\x01a\n|exit 1\n
+run|-n\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n4:foo bar\nexit 0\n
+run|-n\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02o+\x01z a\x0d\nq\x0d\n|exit 1\n
+run|-n\x02-e\x02[0-9]\x01|exit 1\n
+run|-n\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-n\x02-e\x02[0-9]\x01a|exit 1\n
+run|-n\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-n\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|5:Baz_1 a-b\n6:x1 2027-01-01\nexit 0\n
+run|-n\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-n\x02-e\x02[0-9]\x01z a\x0d\nq\x0d\n|exit 1\n
+run|-n\x02-e\x02a\x7cb\x01|exit 1\n
+run|-n\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-n\x02-e\x02a\x7cb\x01a|1:a\nexit 0\n
+run|-n\x02-e\x02a\x7cb\x01a\n|1:a\nexit 0\n
+run|-n\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2:bar\n4:foo bar\n5:Baz_1 a-b\nexit 0\n
+run|-n\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-n\x02-e\x02a\x7cb\x01z a\x0d\nq\x0d\n|1:z a\x0d\nexit 0\n
+run|-n\x02-e\x02(\x01|exit 2\n
+run|-n\x02-e\x02(\x01\n|exit 2\n
+run|-n\x02-e\x02(\x01a|exit 2\n
+run|-n\x02-e\x02(\x01a\n|exit 2\n
+run|-n\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-n\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-n\x02-e\x02(\x01z a\x0d\nq\x0d\n|exit 2\n
+run|-n\x02-e\x02\\ba\x01|exit 1\n
+run|-n\x02-e\x02\\ba\x01\n|exit 1\n
+run|-n\x02-e\x02\\ba\x01a|1:a\nexit 0\n
+run|-n\x02-e\x02\\ba\x01a\n|1:a\nexit 0\n
+run|-n\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|5:Baz_1 a-b\nexit 0\n
+run|-n\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-n\x02-e\x02\\ba\x01z a\x0d\nq\x0d\n|1:z a\x0d\nexit 0\n
+run|-n\x02-e\x02a.\x01|exit 1\n
+run|-n\x02-e\x02a.\x01\n|exit 1\n
+run|-n\x02-e\x02a.\x01a|exit 1\n
+run|-n\x02-e\x02a.\x01a\n|exit 1\n
+run|-n\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2:bar\n4:foo bar\n5:Baz_1 a-b\nexit 0\n
+run|-n\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-n\x02-e\x02a.\x01z a\x0d\nq\x0d\n|1:z a\x0d\nexit 0\n
+run|-n\x02-e\x02^$\x01|exit 1\n
+run|-n\x02-e\x02^$\x01\n|1:\nexit 0\n
+run|-n\x02-e\x02^$\x01a|exit 1\n
+run|-n\x02-e\x02^$\x01a\n|exit 1\n
+run|-n\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|3:\nexit 0\n
+run|-n\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02^$\x01z a\x0d\nq\x0d\n|exit 1\n
+run|-n\x02-e\x02z\x01|exit 1\n
+run|-n\x02-e\x02z\x01\n|exit 1\n
+run|-n\x02-e\x02z\x01a|exit 1\n
+run|-n\x02-e\x02z\x01a\n|exit 1\n
+run|-n\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|5:Baz_1 a-b\nexit 0\n
+run|-n\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02z\x01z a\x0d\nq\x0d\n|1:z a\x0d\nexit 0\n
+run|-n\x02-e\x02\\n\x01|exit 2\n
+run|-n\x02-e\x02\\n\x01\n|exit 2\n
+run|-n\x02-e\x02\\n\x01a|exit 2\n
+run|-n\x02-e\x02\\n\x01a\n|exit 2\n
+run|-n\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-n\x02-e\x02\\n\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-n\x02-e\x02\\n\x01z a\x0d\nq\x0d\n|exit 2\n
+run|-n\x02-e\x02.\x01|exit 1\n
+run|-n\x02-e\x02.\x01\n|exit 1\n
+run|-n\x02-e\x02.\x01a|1:a\nexit 0\n
+run|-n\x02-e\x02.\x01a\n|1:a\nexit 0\n
+run|-n\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-n\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-n\x02-e\x02.\x01z a\x0d\nq\x0d\n|1:z a\x0d\n2:q\x0d\nexit 0\n
+run|-n\x02-e\x02$\x01|exit 1\n
+run|-n\x02-e\x02$\x01\n|1:\nexit 0\n
+run|-n\x02-e\x02$\x01a|1:a\nexit 0\n
+run|-n\x02-e\x02$\x01a\n|1:a\nexit 0\n
+run|-n\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-n\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-n\x02-e\x02$\x01z a\x0d\nq\x0d\n|1:z a\x0d\n2:q\x0d\nexit 0\n
+run|-n\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-n\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-n\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-n\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-n\x02-e\x02\xed\x95\x9c.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
+run|-n\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02\xed\x95\x9c.\x01z a\x0d\nq\x0d\n|exit 1\n
+run|-n\x02-e\x02\\.\x01|exit 1\n
+run|-n\x02-e\x02\\.\x01\n|exit 1\n
+run|-n\x02-e\x02\\.\x01a|exit 1\n
+run|-n\x02-e\x02\\.\x01a\n|exit 1\n
+run|-n\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|8:.hid\nexit 0\n
+run|-n\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02\\.\x01z a\x0d\nq\x0d\n|exit 1\n
+run|-n\x02-e\x02-\x01|exit 1\n
+run|-n\x02-e\x02-\x01\n|exit 1\n
+run|-n\x02-e\x02-\x01a|exit 1\n
+run|-n\x02-e\x02-\x01a\n|exit 1\n
+run|-n\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|5:Baz_1 a-b\n6:x1 2027-01-01\nexit 0\n
+run|-n\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02-\x01z a\x0d\nq\x0d\n|exit 1\n
+run|a\x01ab\x00a\nq a\n|binary file matches (found "\\0" byte around offset 2)\nexit 0\n
+run|-c\x02a\x01ab\x00a\nq a\n|3\nexit 0\n
+run|-a\x02a\x01ab\x00a\nq a\n|ab\x00a\nq a\nexit 0\n
+run|-H\x02q\x01ab\x00a\nq a\n|<stdin>: binary file matches (found "\\0" byte around offset 2)\nexit 0\n
+run|-l\x02a\x01ab\x00a\nq a\n|<stdin>\nexit 0\n
+run|-o\x02-e\x02a\x02-e\x02ab\x01abab foo\n\\n\\\n|a\na\nexit 0\n
+run|-o\x02-e\x02ab\x02-e\x02a\x01abab foo\n\\n\\\n|ab\nab\nexit 0\n
+run|-o\x02-e\x02o\x02-e\x02f\x7cfoo\x01abab foo\n\\n\\\n|f\no\no\nexit 0\n
+run|-o\x02-w\x02-e\x02fo\x02-e\x02foo\x01abab foo\n\\n\\\n|foo\nexit 0\n
+run|-c\x02-e\x02\\\\n\x01abab foo\n\\n\\\n|1\nexit 0\n
+run|-c\x02-e\x02\\\\\\n\x01abab foo\n\\n\\\n|exit 2\n
+run|-F\x02-c\x02\\n\x01abab foo\n\\n\\\n|1\nexit 0\n
+run|a\x01\x00a\nb\n|binary file matches (found "\\0" byte around offset 0)\nexit 0\n
+run|-c\x02a\x01\x00a\nb\n|1\nexit 0\n
+run|-a\x02-c\x02a\x01\x00a\nb\n|1\nexit 0\n
+run|-m1\x02-A1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\nexit 0\n
+run|-m1\x02-A1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\nexit 0\n
+run|-m1\x02-A2\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\nexit 0\n
+run|-m1\x02-A2\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\nexit 0\n
+run|-m1\x02-A4\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\n4-d\n5:a3\nexit 0\n
+run|-m1\x02-A4\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\nexit 0\n
+run|-m1\x02-B1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\nexit 0\n
+run|-m1\x02-B1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\nexit 0\n
+run|-m1\x02-C1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\nexit 0\n
+run|-m1\x02-C1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\nexit 0\n
+run|-m1\x02-C3\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\n4-d\nexit 0\n
+run|-m1\x02-C3\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\nexit 0\n
+run|-m2\x02-A1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n--\n5:a3\n6-e\nexit 0\n
+run|-m2\x02-A1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\nexit 0\n
+run|-m2\x02-A2\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\n--\n5:a3\n6-e\n7-f\nexit 0\n
+run|-m2\x02-A2\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\nexit 0\n
+run|-m2\x02-A4\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\n4-d\n5:a3\n6-e\n7-f\n8-g\n9-h\nexit 0\n
+run|-m2\x02-A4\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6-e\nexit 0\n
+run|-m2\x02-B1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n--\n4-d\n5:a3\nexit 0\n
+run|-m2\x02-B1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\nexit 0\n
+run|-m2\x02-C1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n--\n4-d\n5:a3\n6-e\nexit 0\n
+run|-m2\x02-C1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\nexit 0\n
+run|-m2\x02-C3\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\n4-d\n5:a3\n6-e\n7-f\n8-g\nexit 0\n
+run|-m2\x02-C3\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\nexit 0\n
+run|-m3\x02-A1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n--\n5:a3\n6-e\n--\n10:a4\n11:a5\nexit 0\n
+run|-m3\x02-A1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\nexit 0\n
+run|-m3\x02-A2\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\n--\n5:a3\n6-e\n7-f\n--\n10:a4\n11:a5\n12-i\nexit 0\n
+run|-m3\x02-A2\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\nexit 0\n
+run|-m3\x02-A4\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\n4-d\n5:a3\n6-e\n7-f\n8-g\n9-h\n10:a4\n11:a5\n12-i\nexit 0\n
+run|-m3\x02-A4\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6-e\n7-f\nexit 0\n
+run|-m3\x02-B1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n--\n4-d\n5:a3\n--\n9-h\n10:a4\nexit 0\n
+run|-m3\x02-B1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\nexit 0\n
+run|-m3\x02-C1\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n--\n4-d\n5:a3\n6-e\n--\n9-h\n10:a4\n11:a5\nexit 0\n
+run|-m3\x02-C1\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\nexit 0\n
+run|-m3\x02-C3\x02-n\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2-b\n3-c\n4-d\n5:a3\n6-e\n7-f\n8-g\n9-h\n10:a4\n11:a5\n12-i\nexit 0\n
+run|-m3\x02-C3\x02-n\x02^[a-d]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6-e\nexit 0\n
+run|-c\x02b\x01b\n-\n|1\nexit 0\n
+run|-l\x02b\x01b\n-\n|<stdin>\nexit 0\n
+run|-q\x02b\x01b\n-\n|exit 0\n
+run|--count-matches\x02b\x01b\n-\n|1\nexit 0\n
+run|--files-without-match\x02b\x01b\n-\n|exit 1\n
+run|b\x02-\x01b\n-\n|b\nexit 0\n
+run|-n\x02-F\x02b\x02-\x01b\n-\n|1:b\nexit 0\n
+run|-e\x02b\x02-\x01b\n-\n|b\nexit 0\n
+run|-e\x02zz\x02-c\x02-\x01b\n-\n|exit 1\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\nexit 0\n
+run|-S\x02-n\x02-e\x02a\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\W\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\D\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02A\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02^\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\^\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02Foo\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.a\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\.A\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\[\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\nexit 0\n
+run|-S\x02-n\x02-e\x02[a]\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02[A]\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n4:.a\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|exit 1\n
+run|-S\x02-n\x02-e\x02\\{A\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|exit 1\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\.\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\W\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|3:.\n4:.a\n5:.A\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\D\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\^\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02Foo\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|7:Foo\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\.a\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\.A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\[\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\{\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n3:.\n4:.a\n5:.A\n6:foo\n7:Foo\n8:^ [ {\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02[a]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|1:a\n2:A\n4:.a\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02[A]\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|2:A\n5:.A\nexit 0\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\{A\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|exit 1\n
+run|-S\x02-n\x02-e\x02\\`\x02-e\x02\\`\x01a\nA\n.\n.a\n.A\nfoo\nFoo\n^ [ {\n|exit 1\n
+walk|--files\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nd/.h/g.txt\nd/c.txt\nd/e/z\nz\n
+walk|--files\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nz\n
+walk|--files\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02-.\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nz\n
+walk|--files\x02--glob=/a.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=/a.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02-.\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02-.\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02-.\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nz\n
+walk|--files\x02-.\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nz\n
+walk|--files\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02-.\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nz\n
+walk|--files\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02--glob=\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02-.\x02--glob=\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02--glob=!\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02-.\x02--glob=!\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02--glob=/\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02-.\x02--glob=/\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02--glob=d/\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02-.\x02--glob=d/\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02--glob={a,b}\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02-.\x02--glob={a,b}\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02--glob=[\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02-.\x02--glob=[\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|exit 2\n
+walk|--files\x02--glob=d/**\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=*\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nz\n
+walk|--files\x02--glob=*\x02--glob=/a.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=?\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=**/f.rs\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=?\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=!*.rs\x02--glob=/*.txt\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=!/d\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\n
+walk|--files\x02--glob=e\x02--glob=**/f.rs\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!*.rs\x02--glob=/a.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=**/f.rs\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02--glob=*.txt\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=!e\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=d/**\x02--glob=/*.txt\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!.hid\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02--glob=e\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=/a.txt\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=d/*.txt\x02--glob=!.hid\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02-.\x02--glob=*.rs\x02--glob=/d/*/f.rs\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\n
+walk|--files\x02--glob=*.rs\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=e\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=[a-c]*\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=.*\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02-.\x02--glob=*\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=.*\x02--glob=d/*.txt\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\nd/c.txt\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!*.rs\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nd/.h/g.txt\nd/c.txt\nz\n
+walk|--files\x02--glob=*.txt\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=d/**\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=e\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=d/*.txt\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\nd/e/f.rs\n
+walk|--files\x02--glob=/a.txt\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=?\x02--glob=!/d\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nz\n
+walk|--files\x02--glob=.*\x02--glob=/a.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\n
+walk|--files\x02-.\x02--glob=d/**\x02--glob=!/d\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=/d/*/f.rs\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=?\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=**/f.rs\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=**/f.rs\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02--glob=[a-c]*\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02-.\x02--glob=*.rs\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02--glob=?\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=.*\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02--glob=!.hid\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=**/f.rs\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=!*.rs\x02--glob=*.rs\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02--glob=*\x02--glob=/*.txt\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nz\n
+walk|--files\x02-.\x02--glob=!e\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=[a-c]*\x02--glob=.*\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=*.rs\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02--glob=!*.rs\x02--glob=*\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=?\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02--glob=d/*.txt\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02-.\x02--glob=!.hid\x02--glob=.*\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=!/d\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=e\x02--glob=!/d\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02--glob=.*\x02--glob=!.hid\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02-.\x02--glob=!.hid\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02--glob=!e\x02--glob=d/**\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!.hid\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02--glob=!/d\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02-.\x02--glob=d/*.txt\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=e\x02--glob=!*.rs\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=/a.txt\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=!e\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=.*\x02--glob=/a.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\n
+walk|--files\x02--glob=/*.txt\x02--glob=*.rs\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x02--glob=?\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=[a-c]*\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=/*.txt\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=*.rs\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\n
+walk|--files\x02--glob=d/**\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!e\x02--glob=!/d\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=/a.txt\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=e\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=/a.txt\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=.*\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02--glob=?\x02--glob=!.hid\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=d/*.txt\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=!/d\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\n
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02--glob=!e\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=*.txt\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=[a-c]*\x02--glob=e\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02--glob=?\x02--glob=/*.txt\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!*.rs\x02--glob=d/**\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=!.hid\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=**/f.rs\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02--glob=/a.txt\x02--glob=!e\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=*.rs\x02--glob=/*.txt\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=e\x02--glob=!/d\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=[a-c]*\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02--glob=*\x02--glob=!d/e\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=e\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02--glob=!*.rs\x02--glob=!d/e\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02-.\x02--glob=!/d\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=e\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02-.\x02--glob=/*.txt\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=!d/e/*\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02-.\x02--glob=*\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nd/.h/g.txt\nd/c.txt\nd/e/z\nz\n
+walk|--files\x02--glob=*.txt\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=e\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=/a.txt\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=e\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=.*\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02--glob=d/**\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=!e\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=!.hid\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=/a.txt\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/z\nz\n
+walk|--files\x02--glob=!.hid\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=.*\x02--glob=!.hid\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=!e\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=?\x02--glob=!e\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|z\n
+walk|--files\x02--glob=?\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=e\x02--glob=!*.rs\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=/d/*/f.rs\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=*.txt\x02--glob=d/*.txt\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=!/d\x02--glob=!*.rs\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=*.rs\x02--glob=*.txt\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\n
+walk|--files\x02--glob=/a.txt\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=d/**\x02--glob=!d/e\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=!e\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=d/*.txt\x02--glob=*.txt\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=**/f.rs\x02--glob=*.txt\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=*.txt\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=!*.rs\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02--glob=/d/*/f.rs\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=.*\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=[a-c]*\x02--glob=.*\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\n
+walk|--files\x02-.\x02--glob=!e\x02--glob=/*.txt\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=/*.txt\x02--glob=?\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nz\n
+walk|--files\x02-.\x02--glob=!e\x02--glob=*.txt\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/z\nz\n
+walk|--files\x02--glob=!e\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02-.\x02--glob=/*.txt\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/f.rs\n
+walk|--files\x02--glob=!d/e/*\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nz\n
+walk|--files\x02-.\x02--glob=!*.rs\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=e\x02--glob=d/**\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=d/*.txt\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02--glob=/a.txt\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x02--glob=*.rs\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\nb.rs\nd/e/f.rs\n
+walk|--files\x02--glob=*.txt\x02--glob=d/**\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=/a.txt\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/e/f.rs\n
+walk|--files\x02--glob=*.rs\x02--glob=!e\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\n
+walk|--files\x02-.\x02--glob=/*.txt\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=*.txt\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=*.rs\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=!.hid\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=?\x02--glob=/a.txt\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=**/f.rs\x02--glob=!*.rs\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=*\x02--glob=[a-c]*\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02--glob=/a.txt\x02--glob=/d/*/f.rs\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=.*\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=[a-c]*\x02--glob=/*.txt\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=[a-c]*\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=**/f.rs\x02--glob=[a-c]*\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=d/**\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=!d/e/*\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!/d\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02--glob=!*.rs\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=*.rs\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=e\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=.*\x02--glob=!*.rs\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02-.\x02--glob=*.txt\x02--glob=*.rs\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02--glob=d/**\x02--glob=?\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=.*\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02--glob=!/d\x02--glob=**/f.rs\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=?\x02--glob=*.txt\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/z\nz\n
+walk|--files\x02--glob=!.hid\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02-.\x02--glob=!/d\x02--glob=?\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02--glob=/d/*/f.rs\x02--glob=d/**\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=d/**\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=!.hid\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02-.\x02--glob=?\x02--glob=[a-c]*\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nz\n
+walk|--files\x02--glob=!d/e/*\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=d/**\x02--glob=!d/e/*\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=*.rs\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=**/f.rs\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02--glob=/a.txt\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=*.txt\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=!e\x02--glob=!*.rs\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=!e\x02--glob=!.hid\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=*.txt\x02--glob=[a-c]*\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02-.\x02--glob=!.hid\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+walk|--files\x02--glob=/*.txt\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=[a-c]*\x02--glob=e\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=[a-c]*\x02--glob=d/*.txt\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=/a.txt\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=/a.txt\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=d/*.txt\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02--glob=!d/e\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nz\n
+walk|--files\x02-.\x02--glob=**/f.rs\x02--glob=*.txt\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=e\x02--glob=!.hid\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=[a-c]*\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\nd/e/f.rs\n
+walk|--files\x02--glob=/*.txt\x02--glob=!/d\x02--glob=!d/e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=.*\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\nb.rs\nd/e/f.rs\n
+walk|--files\x02--glob=*\x02--glob=/d/*/f.rs\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=/a.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=*.rs\x02--glob=!e\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\n
+walk|--files\x02-.\x02--glob=[a-c]*\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=/*.txt\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\n
+walk|--files\x02-.\x02--glob=*\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nz\n
+walk|--files\x02--glob=d/**\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=!e\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nz\n
+walk|--files\x02--glob=!d/e\x02--glob=/d/*/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=e\x02--glob=d/**\x02--glob=/a.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=!.hid\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nz\n
+walk|--files\x02-.\x02--glob=*.rs\x02--glob=.*\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\nb.rs\n
+walk|--files\x02--glob=/a.txt\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=/*.txt\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!.hid\x02--glob=/a.txt\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=d/*.txt\x02--glob=*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02-.\x02--glob=d/**\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|b.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=?\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02-.\x02--glob=d/*.txt\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=*.txt\x02--glob=!.hid\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/c.txt\n
+walk|--files\x02-.\x02--glob=.*\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=!d/e/*\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nz\n
+walk|--files\x02-.\x02--glob=d/**\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02--glob=/d/*/f.rs\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=/*.txt\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02--glob=.*\x02--glob=*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\nb.rs\nd/e/f.rs\n
+walk|--files\x02-.\x02--glob=d/*.txt\x02--glob=[a-c]*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nb.rs\nd/c.txt\n
+walk|--files\x02--glob=/d/*/f.rs\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\n
+walk|--files\x02-.\x02--glob=*\x02--glob=!d/e/*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nz\n
+walk|--files\x02--glob=*.txt\x02--glob=/*.txt\x02--glob=d/**\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=?\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/z\nz\n
+walk|--files\x02--glob=d/**\x02--glob=/a.txt\x02--glob=*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\n
+walk|--files\x02-.\x02--glob=!d/e/*\x02--glob=d/*.txt\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02--glob=?\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|z\n
+walk|--files\x02-.\x02--glob=*\x02--glob=/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=d/*.txt\x02--glob=.*\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\nd/c.txt\n
+walk|--files\x02-.\x02--glob=*.txt\x02--glob=!*.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=!.hid\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=!d/e\x02--glob=d/*.txt\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/c.txt\n
+walk|--files\x02--glob=*.txt\x02--glob=!/d\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=/d/*/f.rs\x02--glob=?\x02--glob=e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|d/e/f.rs\nd/e/z\nz\n
+walk|--files\x02--glob=d/**\x02--glob=!/d\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|
+walk|--files\x02-.\x02--glob=d/**\x02--glob=/a.txt\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\n
+walk|--files\x02--glob=/*.txt\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
+walk|--files\x02-.\x02--glob=**/f.rs\x02--glob=.*\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
+run|-i\x02-w\x02-H\x02-o\x02-B2\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-v\x02-e\x02-\x01a\n|a\nexit 0\n
+run|-v\x02--files-without-match\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-S\x02-e\x02foo\x01a|exit 1\n
+run|-S\x02-v\x02-n\x02-x\x02-A0\x02-e\x02[0-9]\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-S\x02-F\x02-B3\x02-e\x02foo\x01a|exit 1\n
+run|-n\x02-e\x02$\x02-e\x02a\x7cb\x01|exit 1\n
+run|-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-w\x02-o\x02-e\x02^$\x01\n|\nexit 0\n
+run|-i\x02-H\x02-C1\x02-e\x02-\x01|exit 1\n
+run|-S\x02-H\x02-l\x02-e\x02^\x02-e\x02\\.\x01a|<stdin>\nexit 0\n
+run|-i\x02-x\x02-e\x02^\x01a|exit 1\n
+run|-H\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:foo bar\nexit 0\n
+run|-S\x02-v\x02-q\x02-m3\x02-e\x02-\x02-e\x02\xed\x95\x9c.\x01\n|exit 0\n
+run|-i\x02-n\x02-F\x02-q\x02-m1\x02-e\x02A\x01a\n|exit 0\n
+run|-v\x02-x\x02-m2\x02-e\x02o+\x02-e\x02[0-9]\x01\n|\nexit 0\n
+run|-o\x02--files-without-match\x02-e\x02.\x01\n|<stdin>\nexit 0\n
+run|-i\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|.hid\nexit 0\n
+run|-o\x02-e\x02^$\x01a\n|exit 1\n
+run|-i\x02-e\x02z\x02-e\x02a.\x01|exit 1\n
+run|-S\x02-o\x02-C3\x02-e\x02a\x01\n|exit 1\n
+run|-i\x02-H\x02-e\x02\xed\x95\x9c.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
+run|-e\x02a\x7cb\x01|exit 1\n
+run|--files-without-match\x02-e\x02a\x7cb\x01\n|<stdin>\nexit 0\n
+run|-B3\x02-e\x02(\x02-e\x02a\x01a|exit 2\n
+run|-w\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-w\x02-v\x02-F\x02-C2\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-S\x02-x\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|b\nc\nd\ne\nf\ng\nh\ni\nexit 0\n
+run|-H\x02-x\x02-q\x02-e\x02^\x02-e\x02a.\x01a|exit 1\n
+run|-e\x02.\x01|exit 1\n
+run|-v\x02-l\x02-e\x02z\x01a|<stdin>\nexit 0\n
+run|-i\x02-w\x02-F\x02-m1\x02-e\x02.\x01a\n|exit 1\n
+run|-S\x02-w\x02-A2\x02-e\x02z\x01a|exit 1\n
+run|-w\x02-e\x02\\n\x01a\n|exit 2\n
+run|-S\x02-x\x02-e\x02foo\x02-e\x02[0-9]\x01|exit 1\n
+run|-i\x02-F\x02-m1\x02-e\x02-\x01a|exit 1\n
+run|-i\x02-S\x02-q\x02-e\x02foo\x02-e\x02.\x01|exit 1\n
+run|-l\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-n\x02-F\x02-e\x02^\x01|exit 1\n
+run|-i\x02-v\x02-A2\x02-e\x02z\x01\n|\nexit 0\n
+run|-S\x02-w\x02-o\x02--count-matches\x02-e\x02z\x02-e\x02A\x01|exit 1\n
+run|-S\x02-o\x02-x\x02-e\x02\\n\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-n\x02-B2\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-w\x02-v\x02-H\x02-e\x02.\x01a|exit 1\n
+run|-w\x02-q\x02-e\x02A\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-S\x02-n\x02-F\x02-e\x02foo\x01\n|exit 1\n
+run|-w\x02-C2\x02-e\x02-\x01a|exit 1\n
+run|-v\x02-F\x02-A2\x02-e\x02.\x02-e\x02[0-9]\x01|exit 1\n
+run|-S\x02-F\x02-q\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-w\x02-H\x02-o\x02-e\x02\x01\n|<stdin>:\nexit 0\n
+run|-B3\x02-m1\x02-e\x02(\x01|exit 2\n
+run|-H\x02-x\x02-C3\x02-e\x02a\x7cb\x02-e\x02-\x01a|<stdin>:a\nexit 0\n
+run|--files-without-match\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-c\x02-m1\x02-e\x02(\x01\n|exit 2\n
+run|-i\x02-A2\x02-m2\x02-e\x02(\x01|exit 2\n
+run|-q\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-w\x02-l\x02-m3\x02-e\x02o+\x02-e\x02^$\x01a\n|exit 1\n
+run|-S\x02-A3\x02-e\x02\xed\x95\x9c.\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-B1\x02-e\x02a\x7cb\x02-e\x02.\x01|exit 1\n
+run|-n\x02-H\x02-x\x02-B1\x02-e\x02\xed\x95\x9c.\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-w\x02-v\x02-n\x02-e\x02A\x01a\n|1:a\nexit 0\n
+run|-H\x02-A0\x02-e\x02\xed\x95\x9c.\x02-e\x02^\x01a|<stdin>:a\nexit 0\n
+run|-o\x02-e\x02z\x01a\n|exit 1\n
+run|-S\x02-w\x02-H\x02--count-matches\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-F\x02--files-without-match\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-x\x02-e\x02a.\x01a|exit 1\n
+run|-n\x02--files-without-match\x02-e\x02[0-9]\x02-e\x02\\ba\x01a|exit 1\n
+run|-S\x02-F\x02-c\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-v\x02-n\x02-x\x02-B0\x02-e\x02-\x02-e\x02[0-9]\x01|exit 1\n
+run|-i\x02-S\x02-F\x02-C3\x02-m3\x02-e\x02a.\x01a\n|exit 1\n
+run|-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-o\x02-x\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-S\x02-B0\x02-m2\x02-e\x02^\x01a|a\nexit 0\n
+run|-w\x02-e\x02foo\x01a|exit 1\n
+run|-i\x02-w\x02-m2\x02-e\x02foo\x01a|exit 1\n
+run|-n\x02-e\x02\\n\x01a|exit 2\n
+run|-w\x02-l\x02-m2\x02-e\x02\x01|exit 1\n
+run|-i\x02-S\x02-v\x02-n\x02-B3\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-S\x02-x\x02-m3\x02-e\x02(\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-v\x02-e\x02o+\x01|exit 1\n
+run|-o\x02-F\x02-q\x02-e\x02\\n\x01|exit 1\n
+run|-i\x02-n\x02-H\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:1:a1 a2\n<stdin>:5:a3\n<stdin>:10:a4\n<stdin>:11:a5\nexit 0\n
+run|-v\x02-n\x02-A2\x02-e\x02^$\x02-e\x02\\ba\x01a|exit 1\n
+run|-w\x02-n\x02-A2\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-c\x02-e\x02\\ba\x01a|1\nexit 0\n
+run|-e\x02\x01|exit 1\n
+run|-m2\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|-v\x02-F\x02-B3\x02-e\x02z\x01\n|\nexit 0\n
+run|-i\x02-o\x02-e\x02o+\x01\n|exit 1\n
+run|-H\x02-o\x02-x\x02-A0\x02-e\x02^$\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-c\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:3\nexit 0\n
+run|-n\x02-B0\x02-e\x02^$\x02-e\x02-\x01a\n|exit 1\n
+run|-v\x02-x\x02-c\x02-e\x02.\x01\n|1\nexit 0\n
+run|-i\x02-e\x02a.\x01|exit 1\n
+run|-w\x02--count-matches\x02-m3\x02-e\x02^$\x01\n|1\nexit 0\n
+run|-F\x02-A1\x02-e\x02$\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-w\x02-e\x02foo\x02-e\x02o+\x01a\n|exit 1\n
+run|-n\x02-q\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-S\x02-w\x02-B0\x02-e\x02a.\x02-e\x02foo\x01a\n|exit 1\n
+run|-w\x02-c\x02-m2\x02-e\x02\x02-e\x02\xed\x95\x9c.\x01\n|1\nexit 0\n
+run|-S\x02--count-matches\x02-m1\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1\nexit 0\n
+run|-S\x02-B1\x02-e\x02\\ba\x02-e\x02A\x01a\n|a\nexit 0\n
+run|-v\x02-n\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-w\x02-v\x02-n\x02-B1\x02-e\x02a\x7cb\x01|exit 1\n
+run|-S\x02-x\x02--count-matches\x02-e\x02a.\x02-e\x02$\x01|exit 1\n
+run|-w\x02-n\x02-H\x02-l\x02-e\x02A\x02-e\x02a\x01a\n|<stdin>\nexit 0\n
+run|-i\x02-e\x02^\x02-e\x02\xed\x95\x9c.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-B1\x02-e\x02A\x02-e\x02A\x01\n|exit 1\n
+run|--count-matches\x02-e\x02foo\x01a\n|exit 1\n
+run|-S\x02-w\x02-F\x02--count-matches\x02-e\x02$\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-n\x02-H\x02-x\x02-B0\x02-e\x02\\n\x01\n|exit 2\n
+run|-H\x02-m1\x02-e\x02a\x01a\n|<stdin>:a\nexit 0\n
+run|-w\x02-H\x02-C3\x02-e\x02\\.\x01a|exit 1\n
+run|-i\x02-n\x02-x\x02-B0\x02-m3\x02-e\x02^\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-x\x02-B2\x02-e\x02\\n\x01|exit 2\n
+run|-i\x02-c\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|5\nexit 0\n
+run|-w\x02-F\x02-A1\x02-e\x02^$\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-x\x02-q\x02-m1\x02-e\x02\x01|exit 1\n
+run|-w\x02-n\x02-F\x02-C1\x02-e\x02$\x01\n|exit 1\n
+run|-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-i\x02-C2\x02-e\x02o+\x01\n|exit 1\n
+run|-S\x02-n\x02-q\x02-e\x02o+\x01a|exit 1\n
+run|-S\x02-e\x02\x01a\n|a\nexit 0\n
+run|-w\x02-n\x02-H\x02--files-without-match\x02-e\x02z\x01a|<stdin>\nexit 0\n
+run|-n\x02-o\x02-e\x02A\x01a\n|exit 1\n
+run|-w\x02-o\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-n\x02-H\x02-F\x02-B2\x02-e\x02\xed\x95\x9c.\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:1:a1 a2\n<stdin>:2:b\n<stdin>:3:c\n<stdin>:4:d\n<stdin>:5:a3\n<stdin>:6:e\n<stdin>:7:f\n<stdin>:8:g\n<stdin>:9:h\n<stdin>:10:a4\n<stdin>:11:a5\n<stdin>:12:i\nexit 0\n
+run|-S\x02-v\x02--files-without-match\x02-m3\x02-e\x02(\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-l\x02-m3\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-A0\x02-e\x02^$\x02-e\x02.\x01\n|\nexit 0\n
+run|-S\x02-v\x02-C3\x02-e\x02-\x01\n|\nexit 0\n
+run|-w\x02-e\x02-\x02-e\x02a.\x01a|exit 1\n
+run|-S\x02-H\x02-o\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-c\x02-e\x02^$\x02-e\x02[0-9]\x01\n|<stdin>:1\nexit 0\n
+run|-S\x02-v\x02-x\x02-q\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-o\x02-B2\x02-e\x02foo\x02-e\x02.\x01\n|exit 1\n
+run|-i\x02-e\x02\x02-e\x02$\x01a\n|a\nexit 0\n
+run|-S\x02-n\x02-A3\x02-e\x02\x01|exit 1\n
+run|-F\x02-A1\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-F\x02-A2\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-o\x02-e\x02o+\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:\n2:\n3:\n4:\n5:\n6:\n7:\n8:\n9:\n10:\n11:\n12:\nexit 0\n
+run|-H\x02-C1\x02-e\x02\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:bar\n<stdin>:\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
+run|-v\x02-e\x02a.\x01|exit 1\n
+run|-w\x02-n\x02-e\x02a.\x01a\n|exit 1\n
+run|-F\x02-c\x02-e\x02-\x01a\n|exit 1\n
+run|-F\x02-A0\x02-e\x02z\x01\n|exit 1\n
+run|-F\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-q\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-c\x02-e\x02o+\x02-e\x02[0-9]\x01a|exit 1\n
+run|-x\x02-A1\x02-e\x02a.\x01a\n|exit 1\n
+run|-B3\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-o\x02-e\x02\\ba\x01|exit 1\n
+run|-w\x02-o\x02-m1\x02-e\x02A\x01a\n|exit 1\n
+run|-v\x02-e\x02$\x02-e\x02a\x01a\n|exit 1\n
+run|-w\x02-H\x02-c\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-A0\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-w\x02-H\x02-o\x02-A3\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-A3\x02-m1\x02-e\x02a.\x01a|exit 1\n
+run|-C3\x02-e\x02\\n\x01|exit 2\n
+run|-w\x02-n\x02-F\x02-C1\x02-e\x02foo\x01a\n|exit 1\n
+run|-w\x02-H\x02-o\x02-F\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-n\x02-e\x02[0-9]\x02-e\x02a.\x01\n|exit 1\n
+run|-S\x02-c\x02-e\x02a\x7cb\x02-e\x02^\x01a|1\nexit 0\n
+run|-n\x02-H\x02-o\x02-x\x02-A3\x02-e\x02.\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:2:b\n<stdin>:3:c\n<stdin>:4:d\n<stdin>-5-a3\n<stdin>:6:e\n<stdin>:7:f\n<stdin>:8:g\n<stdin>:9:h\n<stdin>-10-a4\n<stdin>-11-a5\n<stdin>:12:i\nexit 0\n
+run|-w\x02-H\x02--files-without-match\x02-e\x02[0-9]\x02-e\x02A\x01a|<stdin>\nexit 0\n
+run|-w\x02-l\x02-e\x02-\x02-e\x02z\x01a\n|exit 1\n
+run|-i\x02-S\x02-H\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-v\x02-H\x02-e\x02a.\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
+run|-w\x02-q\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-n\x02-e\x02a\x7cb\x02-e\x02^\x01\n|1:\nexit 0\n
+run|-v\x02-H\x02-A3\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>:b\n<stdin>:c\n<stdin>:d\n<stdin>:a3\n<stdin>:e\n<stdin>:f\n<stdin>:g\n<stdin>:h\n<stdin>:a4\n<stdin>:a5\n<stdin>:i\nexit 0\n
+run|-i\x02-S\x02-n\x02-e\x02foo\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n4:foo bar\n9:FOO\nexit 0\n
+run|-F\x02-x\x02-e\x02a\x02-e\x02A\x01a|a\nexit 0\n
+run|-i\x02-n\x02-B1\x02-e\x02a\x7cb\x01a\n|1:a\nexit 0\n
+run|-n\x02-H\x02-c\x02-e\x02a\x7cb\x02-e\x02foo\x01a\n|<stdin>:1\nexit 0\n
+run|-H\x02-o\x02-A2\x02-e\x02(\x01\n|exit 2\n
+run|-w\x02-n\x02-c\x02-e\x02\\ba\x01\n|exit 1\n
+run|-S\x02-w\x02-n\x02-B0\x02-m3\x02-e\x02$\x01\n|1:\nexit 0\n
+run|-S\x02-B1\x02-e\x02A\x01a|exit 1\n
+run|-w\x02-v\x02-A1\x02-e\x02.\x01\n|\nexit 0\n
+run|-l\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-w\x02-n\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|2:b\n3:c\n4:d\n6:e\n7:f\n8:g\n9:h\n12:i\nexit 0\n
+run|-S\x02-o\x02-e\x02foo\x01\n|exit 1\n
+run|-e\x02\xed\x95\x9c.\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-F\x02-x\x02-B0\x02-m1\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-o\x02--files-without-match\x02-e\x02a.\x02-e\x02$\x01|<stdin>\nexit 0\n
+run|-v\x02-e\x02\\n\x01a|exit 2\n
+run|-C1\x02-e\x02a\x7cb\x01a|a\nexit 0\n
+run|-o\x02-F\x02-e\x02\\ba\x01\n|exit 1\n
+run|--count-matches\x02-m3\x02-e\x02a\x01\n|exit 1\n
+run|-i\x02-H\x02-x\x02--count-matches\x02-e\x02\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-F\x02-A0\x02-e\x02a.\x01a\n|a\nexit 0\n
+run|-m2\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nexit 0\n
+run|-v\x02-n\x02-H\x02-x\x02-q\x02-e\x02a\x01\n|exit 0\n
+run|-H\x02-F\x02-C1\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-e\x02(\x01\n|exit 2\n
+run|-v\x02-H\x02-x\x02-q\x02-e\x02$\x01a\n|exit 0\n
+run|-S\x02-n\x02-o\x02-x\x02-C1\x02-e\x02^$\x01|exit 1\n
+run|-n\x02-H\x02-e\x02a\x01a|<stdin>:1:a\nexit 0\n
+run|-H\x02-c\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:12\nexit 0\n
+run|-o\x02-e\x02a.\x01|exit 1\n
+run|-S\x02-H\x02-x\x02-B2\x02-e\x02a.\x01\n|exit 1\n
+run|-i\x02-v\x02-n\x02-H\x02-m1\x02-e\x02a\x02-e\x02^\x01a|exit 1\n
+run|-H\x02-x\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-H\x02-e\x02\\ba\x01a\n|<stdin>:1:a\nexit 0\n
+run|-n\x02-e\x02A\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-o\x02--files-without-match\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|--files-without-match\x02-e\x02\\n\x01|exit 2\n
+run|-H\x02-o\x02-m3\x02-e\x02foo\x02-e\x02-\x01a\n|exit 1\n
+run|-n\x02-o\x02-x\x02-e\x02(\x02-e\x02-\x01a\n|exit 2\n
+run|-S\x02-o\x02-e\x02o+\x01\n|exit 1\n
+run|-c\x02-e\x02\xed\x95\x9c.\x02-e\x02\\.\x01a\n|exit 1\n
+run|-S\x02-n\x02-e\x02^\x01a|1:a\nexit 0\n
+run|-B3\x02-e\x02a\x7cb\x02-e\x02.\x01a|a\nexit 0\n
+run|-e\x02a.\x01a|exit 1\n
+run|-i\x02-x\x02-A0\x02-m3\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-o\x02-c\x02-e\x02\xed\x95\x9c.\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|5\nexit 0\n
+run|-i\x02-B2\x02-e\x02[0-9]\x02-e\x02o+\x01|exit 1\n
+run|-B2\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nexit 0\n
+run|-H\x02-e\x02a.\x01|exit 1\n
+run|-S\x02-F\x02-x\x02-C1\x02-m2\x02-e\x02\xed\x95\x9c.\x02-e\x02(\x01|exit 1\n
+run|-S\x02-o\x02-F\x02-q\x02-m3\x02-e\x02a\x7cb\x01a\n|exit 1\n
+run|-o\x02-F\x02-e\x02a\x01|exit 1\n
+run|-v\x02-H\x02-x\x02-e\x02^\x01a|<stdin>:a\nexit 0\n
+run|-S\x02-e\x02^\x01a\n|a\nexit 0\n
+run|-i\x02-H\x02-q\x02-e\x02^$\x01a|exit 1\n
+run|-i\x02-F\x02-q\x02-m3\x02-e\x02(\x02-e\x02^\x01\n|exit 1\n
+run|-i\x02-B0\x02-e\x02o+\x01|exit 1\n
+run|-i\x02-w\x02-H\x02-A1\x02-e\x02$\x02-e\x02$\x01|exit 1\n
+run|-o\x02-F\x02-c\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-H\x02--count-matches\x02-e\x02\x01a\n|<stdin>:2\nexit 0\n
+run|-i\x02-o\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-q\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-v\x02-e\x02A\x01\n|\nexit 0\n
+run|-H\x02-F\x02-e\x02\\ba\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|--files-without-match\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-i\x02-S\x02--count-matches\x02-e\x02A\x01a\n|exit 1\n
+run|-i\x02-H\x02-o\x02-F\x02-e\x02o+\x01a\n|exit 1\n
+run|-x\x02--files-without-match\x02-e\x02a\x7cb\x01|<stdin>\nexit 0\n
+run|-v\x02-e\x02z\x01|exit 1\n
+run|-S\x02-n\x02-B2\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-n\x02-l\x02-e\x02[0-9]\x02-e\x02A\x01a\n|exit 1\n
+run|-v\x02-x\x02-l\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-w\x02-B2\x02-m1\x02-e\x02(\x01a\n|exit 2\n
+run|-S\x02-w\x02-F\x02-B0\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-o\x02-F\x02-m2\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-o\x02-F\x02-e\x02a.\x01\n|exit 1\n
+run|-S\x02-w\x02-v\x02-n\x02-H\x02-B0\x02-e\x02a\x01a\n|exit 1\n
+run|-H\x02-x\x02-e\x02[0-9]\x01a|exit 1\n
+run|-n\x02-B0\x02-e\x02o+\x01|exit 1\n
+run|-S\x02-w\x02-e\x02a.\x02-e\x02[0-9]\x01|exit 1\n
+run|-S\x02-w\x02--files-without-match\x02-e\x02$\x01a\n|<stdin>\nexit 0\n
+run|-w\x02-n\x02-c\x02-e\x02A\x01\n|exit 1\n
+run|-i\x02-v\x02-n\x02-A0\x02-e\x02A\x01\n|1:\nexit 0\n
+run|-n\x02--files-without-match\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-S\x02-v\x02-C3\x02-e\x02^$\x01|exit 1\n
+run|-F\x02-e\x02(\x01\n|exit 1\n
+run|-F\x02-x\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|--count-matches\x02-m2\x02-e\x02-\x02-e\x02o+\x01a\n|exit 1\n
+run|-v\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-S\x02-n\x02-o\x02--files-without-match\x02-e\x02foo\x01a\n|<stdin>\nexit 0\n
+run|-C3\x02-e\x02\x01|exit 1\n
+run|-H\x02-x\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-S\x02-F\x02-A0\x02-m1\x02-e\x02.\x01\n|exit 1\n
+run|-i\x02-n\x02-l\x02-e\x02a\x7cb\x01|exit 1\n
+run|-H\x02-C1\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-F\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-S\x02-x\x02-l\x02-e\x02^$\x01\n|<stdin>\nexit 0\n
+run|-S\x02-n\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|5:Baz_1 a-b\nexit 0\n
+run|-v\x02-n\x02-H\x02-q\x02-m2\x02-e\x02\x02-e\x02\\.\x01a\n|exit 1\n
+run|-S\x02-B2\x02-e\x02^\x01\n|\nexit 0\n
+run|-v\x02-F\x02-x\x02-e\x02a\x7cb\x02-e\x02[0-9]\x01a\n|a\nexit 0\n
+run|-v\x02-B1\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\n--\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-A2\x02-e\x02\x01a\n|a\nexit 0\n
+run|-i\x02-w\x02-F\x02-C3\x02-e\x02-\x01a\n|exit 1\n
+run|-i\x02-H\x02-A1\x02-m1\x02-e\x02a\x01|exit 1\n
+run|-v\x02-n\x02-B2\x02-e\x02\\ba\x01a\n|exit 1\n
+run|-i\x02-w\x02-C2\x02-e\x02^$\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-o\x02-F\x02-x\x02-c\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-o\x02-x\x02-A0\x02-m3\x02-e\x02-\x02-e\x02^\x01|exit 1\n
+run|-v\x02-x\x02-c\x02-e\x02a\x7cb\x01|exit 1\n
+run|-i\x02-n\x02-e\x02.\x01|exit 1\n
+run|-S\x02-n\x02-o\x02-e\x02^$\x01|exit 1\n
+run|-F\x02-e\x02(\x01\n|exit 1\n
+run|-A3\x02-e\x02\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-v\x02-q\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-i\x02-v\x02-x\x02-c\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-v\x02-n\x02-e\x02\x01a|exit 1\n
+run|-x\x02-e\x02foo\x02-e\x02a.\x01a|exit 1\n
+run|-i\x02-n\x02-x\x02-e\x02.\x01|exit 1\n
+run|-i\x02-H\x02-c\x02-e\x02a\x01\n|exit 1\n
+run|-F\x02-e\x02.\x01a\n|exit 1\n
+run|-F\x02-x\x02-B1\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nexit 0\n
+run|-S\x02-o\x02-A2\x02-e\x02o+\x01\n|exit 1\n
+run|-w\x02-F\x02-e\x02.\x01\n|exit 1\n
+run|-S\x02-F\x02-e\x02^$\x02-e\x02(\x01a\n|exit 1\n
+run|-S\x02-H\x02-x\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|--files-without-match\x02-e\x02a\x01|<stdin>\nexit 0\n
+run|-S\x02-x\x02-l\x02-e\x02$\x02-e\x02^$\x01\n|<stdin>\nexit 0\n
+run|-o\x02-e\x02^\x02-e\x02.\x01\n|\nexit 0\n
+run|-S\x02-A3\x02-e\x02(\x02-e\x02\\.\x01\n|exit 2\n
+run|-A1\x02-e\x02\x01a\n|a\nexit 0\n
+run|-F\x02-A2\x02-e\x02foo\x01\n|exit 1\n
+run|-v\x02-l\x02-e\x02foo\x02-e\x02^$\x01a\n|<stdin>\nexit 0\n
+run|-H\x02-x\x02-e\x02(\x02-e\x02^$\x01a\n|exit 2\n
+run|-c\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2\nexit 0\n
+run|-H\x02-e\x02\x02-e\x02\x01a|<stdin>:a\nexit 0\n
+run|-w\x02-m1\x02-e\x02\\ba\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-S\x02-H\x02-o\x02-F\x02-x\x02-e\x02foo\x01\n|exit 1\n
+run|-S\x02-w\x02-e\x02\\.\x01\n|exit 1\n
+run|-B0\x02-e\x02^\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-v\x02-n\x02-c\x02-e\x02\\ba\x01|exit 1\n
+run|-v\x02-q\x02-m3\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-H\x02--files-without-match\x02-m3\x02-e\x02A\x02-e\x02\x01a|exit 1\n
+run|-i\x02-F\x02-x\x02-C0\x02-e\x02z\x01\n|exit 1\n
+run|-i\x02-H\x02-C1\x02-e\x02\\n\x01\n|exit 2\n
+run|-C3\x02-e\x02a\x7cb\x01a\n|a\nexit 0\n
+run|-H\x02-o\x02-F\x02-c\x02-e\x02\x01\n|<stdin>:1\nexit 0\n
+run|-i\x02-n\x02-o\x02-B2\x02-e\x02\\.\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-B0\x02-e\x02\\n\x01a\n|exit 2\n
+run|-i\x02-S\x02-l\x02-e\x02$\x01\n|<stdin>\nexit 0\n
+run|-F\x02-B1\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-F\x02-C2\x02-e\x02\\ba\x02-e\x02a\x7cb\x01a|exit 1\n
+run|-q\x02-e\x02\\n\x01\n|exit 2\n
+run|-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-H\x02-c\x02-e\x02\\.\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-i\x02-H\x02-o\x02-e\x02-\x01|exit 1\n
+run|-H\x02--count-matches\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-v\x02-x\x02-e\x02\xed\x95\x9c.\x02-e\x02$\x01a|a\nexit 0\n
+run|-v\x02-x\x02-q\x02-e\x02-\x02-e\x02\\ba\x01|exit 1\n
+run|-S\x02-o\x02-x\x02-e\x02foo\x01|exit 1\n
+run|--count-matches\x02-e\x02(\x01|exit 2\n
+run|-o\x02-x\x02-A3\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a3\ne\nf\ng\n--\na4\na5\ni\nexit 0\n
+run|-S\x02-v\x02-e\x02o+\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-i\x02-S\x02-v\x02-e\x02\x01a\n|exit 1\n
+run|-n\x02-e\x02^\x01a|1:a\nexit 0\n
+run|-i\x02-w\x02-c\x02-e\x02.\x02-e\x02a\x01|exit 1\n
+run|-S\x02-w\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-H\x02-B0\x02-e\x02[0-9]\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\nexit 0\n
+run|-v\x02-F\x02-l\x02-e\x02-\x01\n|<stdin>\nexit 0\n
+run|-i\x02-H\x02-e\x02[0-9]\x02-e\x02(\x01a\n|exit 2\n
+run|-w\x02-B2\x02-e\x02.\x01a\n|a\nexit 0\n
+run|-i\x02-n\x02-x\x02-e\x02a\x7cb\x01a\n|1:a\nexit 0\n
+run|-w\x02-v\x02-C0\x02-e\x02^$\x01a|a\nexit 0\n
+run|-c\x02-e\x02^\x01\n|1\nexit 0\n
+run|-o\x02-e\x02$\x01a\n|\nexit 0\n
+run|-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-w\x02-n\x02-H\x02-C1\x02-e\x02\x02-e\x02-\x01a|exit 1\n
+run|-e\x02^\x01a|a\nexit 0\n
+run|-i\x02-m3\x02-e\x02a.\x02-e\x02-\x01|exit 1\n
+run|-w\x02-v\x02-l\x02-e\x02A\x01|exit 1\n
+run|-i\x02-v\x02-n\x02-F\x02-m3\x02-e\x02\xed\x95\x9c.\x01a|1:a\nexit 0\n
+run|-S\x02-A3\x02-e\x02\\.\x02-e\x02(\x01\n|exit 2\n
+run|-x\x02-B1\x02-m3\x02-e\x02\\ba\x01|exit 1\n
+run|-S\x02--files-without-match\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-e\x02o+\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-i\x02-o\x02-C0\x02-m2\x02-e\x02^\x02-e\x02foo\x01|exit 1\n
+run|-i\x02-A0\x02-e\x02\x02-e\x02.\x01\n|\nexit 0\n
+run|-w\x02-v\x02-A1\x02-e\x02foo\x01\n|\nexit 0\n
+run|-i\x02-S\x02-n\x02-C0\x02-e\x02\xed\x95\x9c.\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-i\x02-S\x02-H\x02-C3\x02-e\x02A\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-n\x02-H\x02-o\x02--count-matches\x02-e\x02-\x01a\n|exit 1\n
+run|-H\x02-m1\x02-e\x02\xed\x95\x9c.\x02-e\x02(\x01a\n|exit 2\n
+run|-v\x02-F\x02-B0\x02-e\x02a\x7cb\x01a\n|a\nexit 0\n
+run|-i\x02-v\x02-H\x02-A1\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:bar\n<stdin>:\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>-.hid\n<stdin>:FOO\nexit 0\n
+run|-i\x02-n\x02-x\x02-C1\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-H\x02-o\x02--count-matches\x02-e\x02o+\x01a\n|exit 1\n
+run|-o\x02-e\x02foo\x01|exit 1\n
+run|-v\x02-n\x02-B3\x02-e\x02A\x01a\n|1:a\nexit 0\n
+run|-n\x02-o\x02-F\x02-B1\x02-e\x02a\x7cb\x01|exit 1\n
+run|-w\x02-v\x02-n\x02-H\x02-F\x02-B1\x02-e\x02\x02-e\x02^\x01\n|exit 1\n
+run|-q\x02-e\x02^$\x01a|exit 1\n
+run|-F\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-n\x02-x\x02-e\x02\\ba\x01a|1:a\nexit 0\n
+run|-C2\x02-e\x02\\ba\x02-e\x02.\x01a|a\nexit 0\n
+run|-m1\x02-e\x02(\x02-e\x02o+\x01a|exit 2\n
+run|-S\x02-n\x02-o\x02-x\x02-C3\x02-e\x02\x01\n|1:\nexit 0\n
+run|-v\x02-x\x02-A1\x02-e\x02(\x02-e\x02^\x01a\n|exit 2\n
+run|-F\x02-m3\x02-e\x02\\n\x01a\n|exit 1\n
+run|-H\x02-C3\x02-e\x02A\x01a|exit 1\n
+run|-i\x02-o\x02-c\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-F\x02--files-without-match\x02-e\x02^$\x01|<stdin>\nexit 0\n
+run|-S\x02-v\x02-c\x02-e\x02foo\x02-e\x02[0-9]\x01\n|1\nexit 0\n
+run|-F\x02-x\x02-e\x02a.\x01a\n|exit 1\n
+run|-S\x02-H\x02-F\x02-B3\x02-e\x02\\.\x02-e\x02[0-9]\x01a|exit 1\n
+run|-S\x02-v\x02-C3\x02-e\x02\\ba\x02-e\x02a\x01a|exit 1\n
+run|-i\x02-H\x02-o\x02-F\x02-C2\x02-e\x02\\n\x01a\n|exit 1\n
+run|-v\x02-F\x02--files-without-match\x02-e\x02[0-9]\x02-e\x02A\x01a|exit 1\n
+run|-S\x02-H\x02-F\x02-c\x02-e\x02^\x02-e\x02^$\x01|exit 1\n
+run|-S\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nexit 0\n
+run|-H\x02-F\x02-A0\x02-e\x02\\.\x01\n|exit 1\n
+run|-o\x02-F\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-n\x02-e\x02a\x01a|1:a\nexit 0\n
+run|-w\x02-A0\x02-e\x02a\x7cb\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|b\nc\nd\ne\nf\ng\nh\ni\nexit 0\n
+run|-v\x02-H\x02-x\x02-C0\x02-e\x02[0-9]\x01|exit 1\n
+run|-S\x02-e\x02^$\x02-e\x02\\ba\x01\n|\nexit 0\n
+run|-i\x02-H\x02-A3\x02-e\x02\\ba\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>-b\n<stdin>-c\n<stdin>-d\n<stdin>:a3\n<stdin>-e\n<stdin>-f\n<stdin>-g\n--\n<stdin>:a4\n<stdin>:a5\n<stdin>-i\nexit 0\n
+run|-i\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-v\x02-e\x02A\x02-e\x02\\.\x01\n|\nexit 0\n
+run|-S\x02-x\x02-e\x02foo\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-o\x02-c\x02-e\x02A\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-n\x02-e\x02A\x01a\n|1:a\nexit 0\n
+run|-i\x02-n\x02-m3\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-n\x02-A2\x02-e\x02\x01a\n|1:a\nexit 0\n
+run|-S\x02-H\x02-l\x02-m1\x02-e\x02\\ba\x01a\n|<stdin>\nexit 0\n
+run|-S\x02-o\x02-x\x02-e\x02\\ba\x01|exit 1\n
+run|-F\x02-e\x02a\x01a|a\nexit 0\n
+run|-x\x02-e\x02-\x01a\n|exit 1\n
+run|-w\x02-n\x02-F\x02-e\x02\x01\n|1:\nexit 0\n
+run|-w\x02-F\x02-e\x02\\n\x01a\n|exit 1\n
+run|-H\x02-C2\x02-e\x02\x01|exit 1\n
+run|-x\x02-C0\x02-e\x02A\x01a|exit 1\n
+run|-S\x02-v\x02--files-without-match\x02-e\x02o+\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-i\x02-F\x02-B2\x02-e\x02z\x01a\n|exit 1\n
+run|-v\x02-e\x02-\x02-e\x02^$\x01\n|exit 1\n
+run|-o\x02-B3\x02-e\x02a\x01\n|exit 1\n
+run|-S\x02-e\x02a\x7cb\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\na3\na4\na5\nexit 0\n
+run|-n\x02-H\x02-l\x02-e\x02\\ba\x01|exit 1\n
+run|-w\x02-n\x02--count-matches\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-w\x02-H\x02--files-without-match\x02-e\x02.\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-F\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-n\x02-x\x02-B0\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-m1\x02-e\x02.\x02-e\x02\xed\x95\x9c.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nexit 0\n
+run|--count-matches\x02-m1\x02-e\x02foo\x01a\n|exit 1\n
+run|-S\x02-m3\x02-e\x02\x01a|a\nexit 0\n
+run|-w\x02-v\x02-q\x02-e\x02a\x02-e\x02a.\x01|exit 1\n
+run|-S\x02-x\x02-c\x02-e\x02(\x02-e\x02a\x01a\n|exit 2\n
+run|-n\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-v\x02--files-without-match\x02-e\x02\\.\x01|<stdin>\nexit 0\n
+run|-v\x02-e\x02\\ba\x01\n|\nexit 0\n
+run|-i\x02-w\x02-c\x02-e\x02a\x01a\n|1\nexit 0\n
+run|-w\x02-n\x02-F\x02-e\x02a\x01|exit 1\n
+run|-e\x02$\x02-e\x02$\x01a|a\nexit 0\n
+run|-S\x02-v\x02-A2\x02-e\x02^$\x01\n|exit 1\n
+run|-w\x02-n\x02-H\x02-e\x02\\.\x01a|exit 1\n
+run|-i\x02-n\x02-H\x02-o\x02--files-without-match\x02-m2\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-w\x02-n\x02-H\x02-o\x02-e\x02^\x01|exit 1\n
+run|-q\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-S\x02-H\x02-F\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-v\x02-H\x02-l\x02-e\x02a\x7cb\x02-e\x02a.\x01|exit 1\n
+run|-w\x02-n\x02-B1\x02-e\x02o+\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-i\x02-v\x02-H\x02-C0\x02-e\x02^\x01a\n|exit 1\n
+run|-n\x02-o\x02-x\x02-l\x02-e\x02a.\x01|exit 1\n
+run|-F\x02-m1\x02-e\x02\x02-e\x02\\.\x01a\n|a\nexit 0\n
+run|-i\x02-S\x02-C1\x02-e\x02a.\x01a\n|exit 1\n
+run|-x\x02-B2\x02-m3\x02-e\x02z\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\nexit 0\n
+run|-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-A2\x02-e\x02A\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-H\x02-B0\x02-e\x02.\x01a\n|<stdin>:1:a\nexit 0\n
+run|-i\x02-H\x02-o\x02-A1\x02-e\x02^$\x01\n|<stdin>:\nexit 0\n
+run|-S\x02-v\x02-A2\x02-e\x02-\x02-e\x02^$\x01a|a\nexit 0\n
+run|-n\x02-x\x02-l\x02-m2\x02-e\x02[0-9]\x02-e\x02^\x01\n|<stdin>\nexit 0\n
+run|-v\x02-A0\x02-e\x02$\x02-e\x02\\.\x01|exit 1\n
+run|-i\x02-w\x02-C3\x02-e\x02-\x01\n|exit 1\n
+run|-v\x02-e\x02foo\x01a\n|a\nexit 0\n
+run|-w\x02-H\x02-F\x02-c\x02-e\x02\\.\x01|exit 1\n
+run|-B2\x02-e\x02^$\x01\n|\nexit 0\n
+run|-i\x02--count-matches\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|6\nexit 0\n
+run|-v\x02-e\x02z\x02-e\x02\x01|exit 1\n
+run|-w\x02-e\x02(\x01\n|exit 2\n
+run|-c\x02-m2\x02-e\x02$\x01\n|1\nexit 0\n
+run|-i\x02-w\x02-v\x02--count-matches\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-S\x02-n\x02-x\x02-e\x02\x02-e\x02\\ba\x01a\n|1:a\nexit 0\n
+run|-S\x02-v\x02-q\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-i\x02-n\x02-c\x02-e\x02.\x01\n|exit 1\n
+run|-H\x02-m2\x02-e\x02[0-9]\x01|exit 1\n
+run|-o\x02-B0\x02-e\x02[0-9]\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1\n2\n3\n4\n5\nexit 0\n
+run|-H\x02-B2\x02-e\x02-\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n--\n<stdin>-c\n<stdin>-d\n<stdin>:a3\n--\n<stdin>-g\n<stdin>-h\n<stdin>:a4\n<stdin>:a5\nexit 0\n
+run|-H\x02-c\x02-e\x02a\x01a|<stdin>:1\nexit 0\n
+run|-S\x02-o\x02-B3\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|-w\x02-o\x02-B0\x02-e\x02a\x7cb\x02-e\x02a\x7cb\x01|exit 1\n
+run|-i\x02-w\x02-H\x02-e\x02a.\x01|exit 1\n
+run|-w\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-i\x02-o\x02-F\x02-e\x02[0-9]\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a\na\na\na\na\nexit 0\n
+run|-S\x02-H\x02-B1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n--\n<stdin>-\n<stdin>:foo bar\n--\n<stdin>-.hid\n<stdin>:FOO\nexit 0\n
+run|-o\x02-F\x02-e\x02$\x02-e\x02(\x01\n|exit 1\n
+run|-n\x02-F\x02-B1\x02-e\x02A\x01a|exit 1\n
+run|-i\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-v\x02-e\x02a.\x02-e\x02-\x01a|a\nexit 0\n
+run|-H\x02--files-without-match\x02-e\x02$\x01\n|exit 1\n
+run|-S\x02-w\x02-n\x02-m1\x02-e\x02a\x7cb\x01|exit 1\n
+run|-x\x02-A3\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-x\x02-e\x02z\x01a\n|exit 1\n
+run|-w\x02-F\x02-A1\x02-e\x02-\x01a\n|exit 1\n
+run|-i\x02-S\x02-x\x02-c\x02-m2\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1\nexit 0\n
+run|-n\x02-x\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-S\x02-H\x02-C0\x02-m1\x02-e\x02^\x02-e\x02-\x01|exit 1\n
+run|-C3\x02-e\x02A\x01|exit 1\n
+run|-i\x02-S\x02-H\x02-A0\x02-e\x02(\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|--files-without-match\x02-e\x02a\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-B0\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-i\x02-S\x02-v\x02-B2\x02-e\x02(\x01a\n|exit 2\n
+run|-i\x02-x\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nFOO\nexit 0\n
+run|-C1\x02-e\x02a\x7cb\x01a|a\nexit 0\n
+run|-H\x02-o\x02--files-without-match\x02-e\x02\\ba\x01\n|<stdin>\nexit 0\n
+run|-i\x02-v\x02-c\x02-e\x02(\x01|exit 2\n
+run|-e\x02.\x02-e\x02\\.\x01|exit 1\n
+run|-v\x02-x\x02-e\x02o+\x01a|a\nexit 0\n
+run|--count-matches\x02-e\x02^\x02-e\x02foo\x01|exit 1\n
+run|-S\x02-n\x02-H\x02--files-without-match\x02-e\x02a.\x01a|<stdin>\nexit 0\n
+run|-o\x02-x\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|-x\x02-e\x02a\x02-e\x02\xed\x95\x9c.\x01a\n|a\nexit 0\n
+run|-A1\x02-e\x02.\x01a\n|a\nexit 0\n
+run|-H\x02-q\x02-e\x02z\x01a\n|exit 1\n
+run|-S\x02--files-without-match\x02-e\x02(\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-A1\x02-e\x02^$\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\n--\na3\ne\n--\na4\na5\ni\nexit 0\n
+run|-e\x02^$\x01|exit 1\n
+run|-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-S\x02-v\x02-e\x02^\x01|exit 1\n
+run|-e\x02o+\x01a\n|exit 1\n
+run|-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-w\x02-F\x02-A1\x02-e\x02z\x02-e\x02a\x7cb\x01a|exit 1\n
+run|-n\x02-H\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:1:foo\n<stdin>:2:bar\n<stdin>:4:foo bar\n<stdin>:5:Baz_1 a-b\n<stdin>:6:x1 2027-01-01\n<stdin>:7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:8:.hid\n<stdin>:9:FOO\nexit 0\n
+run|-S\x02-w\x02-n\x02-e\x02\\n\x01a\n|exit 2\n
+run|-v\x02-q\x02-m2\x02-e\x02\\ba\x02-e\x02(\x01\n|exit 2\n
+run|-w\x02-v\x02-e\x02\\.\x02-e\x02foo\x01a|a\nexit 0\n
+run|-i\x02-w\x02-H\x02-F\x02-e\x02\xed\x95\x9c.\x02-e\x02a.\x01\n|exit 1\n
+run|-F\x02--count-matches\x02-e\x02$\x01a\n|exit 1\n
+run|-i\x02-S\x02-w\x02-F\x02-e\x02^\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-w\x02-c\x02-e\x02.\x02-e\x02\\.\x01a\n|1\nexit 0\n
+run|-i\x02-F\x02--files-without-match\x02-e\x02.\x01|<stdin>\nexit 0\n
+run|-n\x02-H\x02-e\x02foo\x01|exit 1\n
+run|-o\x02-F\x02-x\x02-e\x02\\ba\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-o\x02-x\x02-c\x02-m2\x02-e\x02a.\x01\n|exit 1\n
+run|-A2\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-i\x02-w\x02--files-without-match\x02-e\x02\\n\x01a|exit 2\n
+run|--files-without-match\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-o\x02-C0\x02-e\x02(\x01|exit 2\n
+run|-w\x02-F\x02-A2\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-e\x02z\x01a|exit 1\n
+run|-e\x02\\ba\x01a|a\nexit 0\n
+run|-v\x02-n\x02-H\x02-F\x02-C1\x02-e\x02\\.\x01\n|<stdin>:1:\nexit 0\n
+run|-S\x02-H\x02--files-without-match\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-o\x02-F\x02-A0\x02-e\x02.\x01a\n|exit 1\n
+run|-n\x02-A1\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-S\x02-n\x02-e\x02z\x02-e\x02a\x01a\n|1:a\nexit 0\n
+run|-i\x02-w\x02--files-without-match\x02-e\x02\xed\x95\x9c.\x02-e\x02-\x01a\n|<stdin>\nexit 0\n
+run|-w\x02-H\x02-F\x02--files-without-match\x02-e\x02$\x02-e\x02[0-9]\x01\n|<stdin>\nexit 0\n
+run|-o\x02-F\x02-A3\x02-e\x02z\x01\n|exit 1\n
+run|-w\x02-c\x02-e\x02^\x01a|exit 1\n
+run|-x\x02-l\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-x\x02-B3\x02-e\x02\x01\n|\nexit 0\n
+run|-o\x02-C1\x02-e\x02^\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|\n\n\n\n\n\n\n\n\n\n\n\nexit 0\n
+run|-A1\x02-e\x02-\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n--\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
+run|-i\x02-F\x02-x\x02-A3\x02-m1\x02-e\x02\\ba\x02-e\x02a.\x01|exit 1\n
+run|-x\x02-A2\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-e\x02.\x01|exit 1\n
+run|-C0\x02-e\x02$\x01|exit 1\n
+run|-i\x02-v\x02-m1\x02-e\x02a.\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-w\x02-F\x02-c\x02-e\x02foo\x02-e\x02$\x01\n|exit 1\n
+run|-H\x02-l\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|--count-matches\x02-e\x02(\x01a\n|exit 2\n
+run|-w\x02-n\x02--files-without-match\x02-m3\x02-e\x02^\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-H\x02-o\x02-e\x02$\x01\n|<stdin>:\nexit 0\n
+run|-H\x02-o\x02-x\x02-B0\x02-e\x02\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-x\x02-c\x02-e\x02\\ba\x02-e\x02(\x01\n|exit 2\n
+run|-i\x02-n\x02-o\x02-x\x02-B3\x02-m3\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-v\x02-n\x02-B0\x02-e\x02z\x01a\n|1:a\nexit 0\n
+run|-i\x02-w\x02-C1\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-o\x02-C2\x02-e\x02-\x01a\n|exit 1\n
+run|--files-without-match\x02-e\x02a\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-H\x02--files-without-match\x02-e\x02a.\x01a|<stdin>\nexit 0\n
+run|-i\x02-w\x02-v\x02-A3\x02-e\x02a\x01\n|\nexit 0\n
+run|-H\x02-B1\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-v\x02-n\x02-H\x02-x\x02--count-matches\x02-e\x02\x01a\n|<stdin>:1\nexit 0\n
+run|-C0\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nexit 0\n
+run|-i\x02-o\x02-C2\x02-e\x02.\x01\n|exit 1\n
+run|-v\x02-H\x02--count-matches\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:12\nexit 0\n
+run|-C2\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
+run|-n\x02-x\x02-A0\x02-e\x02a.\x02-e\x02z\x01a\n|exit 1\n
+run|-n\x02-C0\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-e\x02A\x01a|exit 1\n
+run|-i\x02-v\x02-e\x02a\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-v\x02-n\x02-x\x02-m2\x02-e\x02^$\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\nexit 0\n
+run|-x\x02-q\x02-e\x02a.\x01a|exit 1\n
+run|-v\x02-C3\x02-e\x02-\x02-e\x02^$\x01|exit 1\n
+run|-S\x02-e\x02$\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-e\x02a\x7cb\x01\n|exit 1\n
+run|-S\x02-F\x02-e\x02o+\x01|exit 1\n
+run|-x\x02-l\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-S\x02-H\x02-B2\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>-\n<stdin>-foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\nexit 0\n
+run|-m3\x02-e\x02\xed\x95\x9c.\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-v\x02-A1\x02-e\x02foo\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-i\x02-H\x02-o\x02-C3\x02-m2\x02-e\x02foo\x01|exit 1\n
+run|-i\x02-o\x02-A3\x02-e\x02a.\x01a\n|exit 1\n
+run|-i\x02-H\x02-o\x02--count-matches\x02-m3\x02-e\x02[0-9]\x01|exit 1\n
+run|-n\x02--files-without-match\x02-e\x02foo\x01\n|<stdin>\nexit 0\n
+run|-n\x02-e\x02^\x01\n|1:\nexit 0\n
+run|-i\x02-v\x02-c\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|8\nexit 0\n
+run|-o\x02-B1\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1\n2\n--\nd\n3\n--\nh\n4\n5\nexit 0\n
+run|-v\x02-F\x02-A0\x02-e\x02$\x01\n|\nexit 0\n
+run|-i\x02-n\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|8:.hid\nexit 0\n
+run|-n\x02-F\x02-l\x02-e\x02(\x01a|exit 1\n
+run|-S\x02-n\x02-H\x02-x\x02--files-without-match\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-S\x02-F\x02-m1\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-H\x02-q\x02-e\x02.\x01a|exit 0\n
+run|-v\x02-n\x02-e\x02$\x01|exit 1\n
+run|-v\x02-x\x02--count-matches\x02-e\x02\\.\x01\n|1\nexit 0\n
+run|-w\x02-A0\x02-e\x02o+\x02-e\x02\\.\x01a\n|exit 1\n
+run|-w\x02-n\x02-F\x02-c\x02-e\x02a\x7cb\x02-e\x02\x01|exit 1\n
+run|-x\x02--count-matches\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-v\x02-m1\x02-e\x02$\x01a|exit 1\n
+run|-H\x02-x\x02-q\x02-e\x02(\x02-e\x02$\x01\n|exit 2\n
+run|-S\x02-v\x02-e\x02z\x01a|a\nexit 0\n
+run|-v\x02-F\x02-m2\x02-e\x02z\x01\n|\nexit 0\n
+run|-H\x02-A0\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-v\x02-C1\x02-e\x02z\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-i\x02-S\x02-o\x02-C0\x02-e\x02$\x01|exit 1\n
+run|--files-without-match\x02-e\x02$\x02-e\x02[0-9]\x01|<stdin>\nexit 0\n
+run|-w\x02-F\x02--count-matches\x02-e\x02\x02-e\x02(\x01\n|1\nexit 0\n
+run|-i\x02-n\x02-H\x02-x\x02-C0\x02-m2\x02-e\x02a\x7cb\x01a\n|<stdin>:1:a\nexit 0\n
+run|-c\x02-e\x02\\n\x01|exit 2\n
+run|-i\x02-w\x02-e\x02z\x02-e\x02(\x01\n|exit 2\n
+run|-i\x02-A1\x02-e\x02.\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-o\x02-l\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-H\x02-B1\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>-bar\n<stdin>:\nexit 0\n
+run|-S\x02-v\x02-F\x02--count-matches\x02-e\x02^$\x02-e\x02o+\x01a\n|1\nexit 0\n
+run|-w\x02-o\x02--count-matches\x02-e\x02o+\x01a\n|exit 1\n
+run|-v\x02-n\x02-B0\x02-e\x02-\x01|exit 1\n
+run|-F\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-o\x02--files-without-match\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-i\x02-S\x02-v\x02-H\x02-F\x02-e\x02z\x01\n|<stdin>:\nexit 0\n
+run|-o\x02-x\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-v\x02-e\x02.\x02-e\x02\x01\n|exit 1\n
+run|-q\x02-e\x02\\.\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-w\x02-c\x02-e\x02^$\x01\n|1\nexit 0\n
+run|-w\x02-v\x02-e\x02a\x7cb\x01\n|\nexit 0\n
+run|-w\x02-v\x02--files-without-match\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-A0\x02-e\x02A\x01a\n|exit 1\n
+run|-e\x02$\x01a|a\nexit 0\n
+run|-v\x02-n\x02-A2\x02-e\x02a\x7cb\x01\n|1:\nexit 0\n
+run|-S\x02-H\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\nexit 0\n
+run|-l\x02-e\x02$\x01\n|<stdin>\nexit 0\n
+run|-v\x02-x\x02-e\x02-\x02-e\x02o+\x01a|a\nexit 0\n
+run|-w\x02-v\x02-H\x02-e\x02^\x01a\n|<stdin>:a\nexit 0\n
+run|-H\x02-e\x02a\x7cb\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-i\x02-S\x02-w\x02-B2\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|--files-without-match\x02-e\x02^\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-H\x02-x\x02-B3\x02-e\x02(\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-w\x02-v\x02-n\x02-F\x02-l\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-n\x02-o\x02--count-matches\x02-e\x02a.\x01|exit 1\n
+run|-w\x02-e\x02a\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-v\x02-n\x02-C3\x02-e\x02\\.\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-H\x02-l\x02-m3\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-S\x02-v\x02-F\x02--files-without-match\x02-e\x02\x01\n|<stdin>\nexit 0\n
+run|-B1\x02-e\x02A\x02-e\x02foo\x01a\n|exit 1\n
+run|-n\x02-H\x02-A1\x02-e\x02a.\x01a|exit 1\n
+run|-v\x02-e\x02^\x01a\n|exit 1\n
+run|-w\x02-F\x02-C0\x02-m1\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-i\x02-w\x02-B2\x02-e\x02z\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-x\x02-e\x02A\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nexit 0\n
+run|-F\x02-e\x02o+\x02-e\x02A\x01a\n|exit 1\n
+run|-i\x02-w\x02-o\x02-q\x02-e\x02\\ba\x01a\n|exit 0\n
+run|-S\x02-F\x02-e\x02^$\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-S\x02-o\x02-e\x02\\n\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-w\x02-e\x02\x01\n|\nexit 0\n
+run|-i\x02-S\x02-l\x02-e\x02o+\x01a|exit 1\n
+run|-H\x02-F\x02-m1\x02-e\x02-\x01a|exit 1\n
+run|-i\x02-n\x02-x\x02--files-without-match\x02-m3\x02-e\x02A\x01\n|<stdin>\nexit 0\n
+run|-n\x02-B3\x02-m2\x02-e\x02^$\x01a\n|exit 1\n
+run|-x\x02-C2\x02-m2\x02-e\x02z\x01|exit 1\n
+run|-H\x02-e\x02^\x01a\n|<stdin>:a\nexit 0\n
+run|-n\x02-H\x02-A3\x02-e\x02[0-9]\x01a|exit 1\n
+run|-F\x02--count-matches\x02-m1\x02-e\x02^\x01a\n|exit 1\n
+run|-A1\x02-e\x02\\ba\x02-e\x02\xed\x95\x9c.\x01a\n|a\nexit 0\n
+run|-S\x02-n\x02-F\x02-x\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-F\x02-e\x02z\x02-e\x02-\x01|exit 1\n
+run|-S\x02-c\x02-e\x02$\x02-e\x02a\x7cb\x01a|1\nexit 0\n
+run|-n\x02-e\x02(\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-v\x02-l\x02-e\x02[0-9]\x02-e\x02$\x01\n|exit 1\n
+run|-i\x02-S\x02-F\x02-e\x02A\x02-e\x02\\.\x01|exit 1\n
+run|-i\x02-B0\x02-m3\x02-e\x02\\.\x01\n|exit 1\n
+run|-v\x02-F\x02-A2\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-v\x02-n\x02-H\x02-x\x02-q\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-w\x02-n\x02-F\x02-A3\x02-e\x02\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-l\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-o\x02-C1\x02-e\x02\\ba\x02-e\x02foo\x01\n|exit 1\n
+run|-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-H\x02-F\x02-e\x02\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:bar\n<stdin>:\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
+run|-e\x02\\.\x01a\n|exit 1\n
+run|-n\x02-m1\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\nexit 0\n
+run|-w\x02-H\x02-l\x02-e\x02z\x02-e\x02a.\x01|exit 1\n
+run|-n\x02-C3\x02-e\x02z\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2-bar\n3-\n4-foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7-\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8-.hid\n9-FOO\nexit 0\n
+run|-v\x02-H\x02-A2\x02-e\x02^\x01a\n|exit 1\n
+run|-S\x02-v\x02-m3\x02-e\x02^\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-i\x02-S\x02-e\x02^$\x01a\n|exit 1\n
+run|-B0\x02-m3\x02-e\x02o+\x02-e\x02a\x7cb\x01|exit 1\n
+run|-w\x02-n\x02-H\x02--files-without-match\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-n\x02--files-without-match\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-A0\x02-e\x02\\ba\x01|exit 1\n
+run|-w\x02-H\x02-B0\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-n\x02-x\x02--files-without-match\x02-m3\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-A2\x02-e\x02\\ba\x01a|a\nexit 0\n
+run|-S\x02-n\x02-l\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-w\x02--count-matches\x02-e\x02a\x01|exit 1\n
+run|-w\x02-n\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-F\x02--count-matches\x02-m2\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-n\x02-H\x02-m2\x02-e\x02\\ba\x01a|<stdin>:1:a\nexit 0\n
+run|-F\x02--count-matches\x02-m1\x02-e\x02a\x7cb\x01\n|exit 1\n
