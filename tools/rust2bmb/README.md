@@ -81,11 +81,12 @@ target/release/rust2bmb --tables -o DIR FILE.rs UNIT=TABLE[:DEFAULT]..    a unit
 It reads `const` and `static` arrays of literals, tuples, arrays and enum variants, in modules of the file and under references and one-field structs (`Align64([..])`). Other expressions are reported and not read.
 
 - **Ranges**, `(from, to)` or `(from, to, value)` in rising order, become rows that leave nothing out: where each begins, and its value, with `DEFAULT` between the ranges (for a set 1 and 0). The unit has `of(c)`, the value of c, and for walking over the rows `find`, `kind`, `start`, `end`. The variants of an enum become constants. `UNIT=A+B` is the numbers of two sets.
+- **`UNIT=TABLE:by_key`**: rows whose first column rises get `find(c)`, the row with that key, and a function for each other column.
 - **Anything else** becomes one array for each column, with a function that reads it; arrays in arrays are laid end to end.
 
 A proof opens the definitions that the contracts of its callees name. So that a table of thousands of rows is not in the question of every caller, the contracts say `is_of(r, c)`, whose body says `r == kind_of(c)`, and only that one names the arrays.
 
-The units pass `bmb fmt --check` and `bmb verify` as they are written. `unicode_segmentation` has three (4,500 rows), and `unicode_category` has its table from here.
+The units pass `bmb fmt --check` and `bmb verify` as they are written. `unicode_segmentation` has three (4,500 rows), `unicode_normalization` four (14,800 rows), and `unicode_category` has its table from here.
 
 ## What a port starts from (`--extract`)
 

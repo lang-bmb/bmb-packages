@@ -1,0 +1,65 @@
+#[summary("Reads texts, each ended by a byte 30, and writes for each its forms NFC, NFD, NFKC and NFKD, each ended by a byte 31, and a newline. `all` alone: the same for every code point; `sum` the SHA-256 of that")]
+mod driver {
+    #[effects(alloc)]
+    fn forms(o: &mut String, t: &str) -> () {
+        o.push_str(unicode_normalization::nfc(t).as_str());
+        o.push_str("\u{1f}");
+        o.push_str(unicode_normalization::nfd(t).as_str());
+        o.push_str("\u{1f}");
+        o.push_str(unicode_normalization::nfkc(t).as_str());
+        o.push_str("\u{1f}");
+        o.push_str(unicode_normalization::nfkd(t).as_str());
+        o.push_str("\u{1f}");
+        o.push_str("\n");
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut o: String = String::new();
+        if s.len() == 3 && (s[0] == 97 || s[0] == 115) {
+            for c in 0..1114112 {
+                let mut t: String = String::new();
+                match char::from_u32(c as u32) {
+                    None => t.push('�'),
+                    Some(x) => t.push(x),
+                }
+                forms(&mut o, t.as_str());
+            }
+            if s[0] == 115 {
+                o = sum(o.as_bytes());
+            }
+        }
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 {
+                let t: String = std::utf8::from_utf8_lossy(&s[a..i]);
+                forms(&mut o, t.as_str());
+                a = i + 1;
+            }
+        }
+        print_str(o.as_str());
+    }
+
+    #[effects(alloc)]
+    #[uses(std::sha256::msg_ok)]
+    fn sum(s: &[u8]) -> String {
+        let mut t: String = String::new();
+        if s.len() > 2305843009213693000 {
+            return t;
+        }
+        let h: [u8; 32] = std::sha256::digest(s);
+        for i in 0..h.len() {
+            std::num::push_u64(&mut t, h[i] as u64);
+            t.push(' ');
+        }
+        t.push('\n');
+        t
+    }
+}

@@ -70,3 +70,21 @@ fn other_rows_become_one_array_for_each_column() {
     assert!(t.unit(t.find("WORDS").unwrap(), "u", None).is_err());
     assert_eq!(t.find("WORDS").unwrap().json(), r#"[["a\rb",["a","\rb"]]]"#);
 }
+
+#[test]
+fn rows_are_found_by_a_rising_first_column() {
+    let t = read("const M: &[(u64, char)] = &[(5, 'a'), (7, 'b')]; const N: [(u8, u8); 2] = [(2, 1), (1, 1)];").unwrap();
+    let u = t.unit(t.find("M").unwrap(), "u", Some("by_key")).unwrap();
+    for l in [
+        "const KEYS: [u64; 2] = [5, 7];",
+        "const VALUES_1: [u32; 2] = [97, 98];",
+        "fn find(c: u64)",
+    ] {
+        assert!(u.contains(l), "{l}{u}");
+    }
+    assert!(
+        !u.contains("value_0") && !u.contains("VALUES_0") && !u.contains('@'),
+        "{u}"
+    );
+    assert!(t.unit(t.find("N").unwrap(), "u", Some("by_key")).is_err());
+}

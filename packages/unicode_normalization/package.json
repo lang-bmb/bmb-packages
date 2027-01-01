@@ -1,0 +1,39 @@
+{
+  "name": "unicode_normalization",
+  "version": "0.1.0",
+  "summary": "The normal forms NFC, NFD, NFKC and NFKD of a text (Unicode 18)",
+  "licence": "MIT",
+  "units": [
+    "unicode_normalization",
+    "unicode_normalization_classes",
+    "unicode_normalization_join",
+    "unicode_normalization_letters",
+    "unicode_normalization_order",
+    "unicode_normalization_pairs",
+    "unicode_normalization_parts",
+    "unicode_normalization_split"
+  ],
+  "deps": {
+    "std": [
+      "slice",
+      "utf8"
+    ]
+  },
+  "origin": {
+    "crate": "unicode-normalization",
+    "version": "0.1.26",
+    "repository": "https://github.com/unicode-rs/unicode-normalization",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    {
+      "units": [
+        "driver"
+      ],
+      "cases": [
+        "cases.txt"
+      ],
+      "format": "args|stdin|stdout"
+    }
+  ]
+}

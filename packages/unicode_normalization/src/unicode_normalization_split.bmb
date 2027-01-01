@@ -1,0 +1,121 @@
+#[summary("What a letter is made of")]
+mod unicode_normalization_split {
+    #[effects(pure)]
+    #[uses(row_count, unicode_normalization_parts::is_value_2, unicode_normalization_parts::is_value_4)]
+    fn count_of(i: usize, compatible: bool) -> (r: usize)
+        requires i < 5982,
+        ensures r == row_count(i, compatible), r < 256,
+    {
+        if compatible {
+            unicode_normalization_parts::value_4(i) as usize
+        } else {
+            unicode_normalization_parts::value_2(i) as usize
+        }
+    }
+
+    #[summary("The row i of the table has letters, and they are in the list of letters")]
+    spec fn has_row(i: usize, compatible: bool) -> bool {
+        row_count(i, compatible) > 0 && row_start(i, compatible) + row_count(i, compatible) <= 6828
+    }
+
+    #[summary("The letters of v from n on are the parts of c, the first k of them")]
+    spec fn holds(v: &[u32], n: usize, c: u32, compatible: bool, k: usize) -> bool {
+        v.len() == n + k && (forall|j: usize| j < k ==> #[trigger] v[n + j] == part(c, compatible, j))
+    }
+
+    spec fn is_hangul(c: u32) -> bool {
+        44032 <= c && c <= 55203
+    }
+
+    #[summary("The k-th letter that c is made of. A Hangul syllable is made of two or three parts by arithmetic, other letters by the table, and a letter that is not there of itself")]
+    spec fn part(c: u32, compatible: bool, k: usize) -> u32 {
+        if is_hangul(c) {
+            if k == 0 {
+                4352 + (c - 44032) / 588
+            } else if k == 1 {
+                4449 + (c - 44032) % 588 / 28
+            } else {
+                4519 + (c - 44032) % 28
+            }
+        } else if c >= 160 && unicode_normalization_parts::is_key(c) && has_row(unicode_normalization_parts::row_of(c), compatible) {
+            unicode_normalization_letters::value_at(row_start(unicode_normalization_parts::row_of(c), compatible) + k)
+        } else {
+            c
+        }
+    }
+
+    #[summary("How many letters c is made of")]
+    spec fn parts(c: u32, compatible: bool) -> usize {
+        if is_hangul(c) {
+            if (c - 44032) % 28 > 0 {
+                3
+            } else {
+                2
+            }
+        } else if c >= 160 && unicode_normalization_parts::is_key(c) && has_row(unicode_normalization_parts::row_of(c), compatible) {
+            row_count(unicode_normalization_parts::row_of(c), compatible)
+        } else {
+            1
+        }
+    }
+
+    spec fn row_count(i: usize, compatible: bool) -> usize {
+        if compatible {
+            unicode_normalization_parts::value_4_at(i)
+        } else {
+            unicode_normalization_parts::value_2_at(i)
+        }
+    }
+
+    spec fn row_start(i: usize, compatible: bool) -> usize {
+        if compatible {
+            unicode_normalization_parts::value_3_at(i)
+        } else {
+            unicode_normalization_parts::value_1_at(i)
+        }
+    }
+
+    #[summary("Puts the letters that c is made of behind those of v: its canonical decomposition, or the compatible one; c itself when it has none")]
+    #[effects(alloc)]
+    #[uses(has_row, holds, is_hangul, part, parts, unicode_normalization_letters::is_value, unicode_normalization_parts::is_found)]
+    fn split(v: &mut Vec<u32>, c: u32, compatible: bool) -> ()
+        ensures holds(v.as_slice(), old(v).len(), c, compatible, parts(c, compatible)), starts(v.as_slice(), old(v).as_slice()),
+    {
+        if c < 160 {
+            v.push(c);
+            return;
+        }
+        if c >= 44032 && c <= 55203 {
+            let h: u32 = c - 44032;
+            v.push(4352 + h / 588);
+            v.push(4449 + h % 588 / 28);
+            if h % 28 > 0 {
+                v.push(4519 + h % 28);
+            }
+            return;
+        }
+        match unicode_normalization_parts::find(c) {
+            None => {},
+            Some(i) => { let at: usize = start_of(i, compatible); let n: usize = count_of(i, compatible); if n > 0 && at + n <= 6828 { for k in 0..n invariant holds(v.as_slice(), old(v).len(), c, compatible, k), starts(v.as_slice(), old(v).as_slice()), { v.push(unicode_normalization_letters::value(at + k)); } return; } },
+        }
+        v.push(c);
+    }
+
+    #[effects(pure)]
+    #[uses(row_start, unicode_normalization_parts::is_value_1, unicode_normalization_parts::is_value_3)]
+    fn start_of(i: usize, compatible: bool) -> (r: usize)
+        requires i < 5982,
+        ensures r == row_start(i, compatible), r < 65536,
+    {
+        if compatible {
+            unicode_normalization_parts::value_3(i) as usize
+        } else {
+            unicode_normalization_parts::value_1(i) as usize
+        }
+    }
+
+    #[summary("v begins with u")]
+    spec fn starts(v: &[u32], u: &[u32]) -> bool {
+        u.len() <= v.len() && (forall|k: usize| k < u.len() ==> #[trigger] v[k] == u[k])
+    }
+}

@@ -1,0 +1,158 @@
+#[summary("Puts letters together that are one code point")]
+mod unicode_normalization_join {
+    #[summary("Where the walk over the letters stands: `n` letters are written; `any`: one of them is of class 0, the last such is at `at` and is now `lead`; `last` is the class of the last letter that did not go into another")]
+    struct Walk { any: bool, at: usize, last: u8, lead: u32, n: usize }
+
+    #[summary("The walk w after the letter c")]
+    spec fn after(w: Walk, c: u32) -> Walk {
+        if goes_in(w, c) {
+            Walk { any: true, at: w.at, last: w.last, lead: made(w.lead, c), n: w.n }
+        } else if unicode_normalization_order::class(c) == 0 {
+            Walk { any: true, at: w.n, last: 0, lead: c, n: w.n + 1 }
+        } else {
+            Walk { any: w.any, at: w.at, last: unicode_normalization_order::class(c), lead: w.lead, n: w.n + 1 }
+        }
+    }
+
+    #[summary("The walk ends at i, or a letter of class 0 that goes into no other is there: the one before it is done")]
+    spec fn done(v: &[u32], i: usize) -> bool {
+        walk(v, i).any && (i == v.len() || !goes_in(walk(v, i), v[i]) && unicode_normalization_order::class(v[i]) == 0)
+    }
+
+    #[summary("The letter c goes into the last one of class 0: the two make one, and nothing of its class or a higher one stands between")]
+    spec fn goes_in(w: Walk, c: u32) -> bool {
+        w.any && (w.at + 1 == w.n || w.last < unicode_normalization_order::class(c)) && makes(w.lead, c)
+    }
+
+    #[summary("The Hangul syllable that two parts of one make, 0 when they make none")]
+    spec fn hangul(a: u32, b: u32) -> u32 {
+        if 4352 <= a && a <= 4370 && 4449 <= b && b <= 4469 {
+            44032 + (a - 4352) * 588 + (b - 4449) * 28
+        } else if 44032 <= a && a <= 55203 && (a - 44032) % 28 == 0 && 4520 <= b && b <= 4546 {
+            a + (b - 4519)
+        } else {
+            0
+        }
+    }
+
+    #[summary("What a syllable is taken apart into makes the syllable again")]
+    #[uses(hangul, unicode_normalization_split::is_hangul, unicode_normalization_split::part, unicode_normalization_split::parts)]
+    proof fn hangul_again(c: u32)
+        requires unicode_normalization_split::is_hangul(c),
+        ensures unicode_normalization_split::parts(c, false) == 2 ==> hangul(unicode_normalization_split::part(c, false, 0), unicode_normalization_split::part(c, false, 1)) == c, unicode_normalization_split::parts(c, false) == 3 ==> hangul(hangul(unicode_normalization_split::part(c, false, 0), unicode_normalization_split::part(c, false, 1)), unicode_normalization_split::part(c, false, 2)) == c,
+    {}
+
+    #[summary("The letters of r are those of v put together: every mark that stays is in its place, and every letter of class 0 is there with what went into it")]
+    spec fn is_joined(r: &[u32], v: &[u32]) -> bool {
+        r.len() == walk(v, v.len()).n && (forall|i: usize| i < v.len() && #[trigger] stays(v, i) ==> walk(v, i).n < r.len() && r[walk(v, i).n] == v[i]) && (forall|i: usize| i <= v.len() && #[trigger] done(v, i) ==> walk(v, i).at < r.len() && r[walk(v, i).at] == walk(v, i).lead)
+    }
+
+    spec fn is_made(r: Option<u32>, a: u32, b: u32) -> bool {
+        match r {
+            None => !makes(a, b),
+            Some(c) => makes(a, b) && c == made(a, b),
+        }
+    }
+
+    #[summary("The letters of v, which is taken apart and in order, put together")]
+    #[effects(alloc)]
+    #[uses(after, done, goes_in, is_joined, so_far, stays, walk)]
+    fn join(v: &[u32]) -> (r: Vec<u32>)
+        ensures is_joined(r.as_slice(), v),
+    {
+        let mut o: Vec<u32> = Vec::with_capacity(v.len());
+        let mut w: Walk = Walk { any: false, at: 0, last: 0, lead: 0, n: 0 };
+        for i in 0..v.len()
+            invariant w == walk(v, i), so_far(o.as_slice(), v, i), w.n <= i,
+        {
+            let x: Walk = next(&w, v[i]);
+            if x.n == w.n {
+                o[x.at] = x.lead;
+            } else {
+                o.push(v[i]);
+            }
+            w = x;
+        }
+        o
+    }
+
+    spec fn key(a: u64, b: u64) -> u64 {
+        a * 4294967296 + b
+    }
+
+    #[summary("The letter that a and b make")]
+    spec fn made(a: u32, b: u32) -> u32 {
+        if hangul(a, b) != 0 {
+            hangul(a, b)
+        } else {
+            unicode_normalization_pairs::value_1_at(unicode_normalization_pairs::row_of(key(a, b)))
+        }
+    }
+
+    spec fn makes(a: u32, b: u32) -> bool {
+        hangul(a, b) != 0 || !unicode_normalization_order::is_plain(b) && unicode_normalization_pairs::is_key(key(a, b))
+    }
+
+    #[summary("The walk w after the letter c")]
+    #[effects(pure)]
+    #[uses(after, goes_in, is_made, unicode_normalization_order::is_class)]
+    fn next(w: &Walk, c: u32) -> (r: Walk)
+        requires w.n < 18446744073709551615, w.any ==> w.at < w.n,
+        ensures r == after(*w, c),
+    {
+        let k: u8 = unicode_normalization_order::class_of(c);
+        if w.any && (w.at + 1 == w.n || w.last < k) {
+            match pair(w.lead, c) {
+                None => {},
+                Some(x) => { return Walk { any: true, at: w.at, last: w.last, lead: x, n: w.n }; },
+            }
+        }
+        if k == 0 {
+            Walk { any: true, at: w.n, last: 0, lead: c, n: w.n + 1 }
+        } else {
+            Walk { any: w.any, at: w.at, last: k, lead: w.lead, n: w.n + 1 }
+        }
+    }
+
+    #[summary("The letter that a and b make. None when they make none")]
+    #[effects(pure)]
+    #[uses(hangul, is_made, key, made, makes, unicode_normalization_pairs::is_found, unicode_normalization_pairs::is_value_1)]
+    fn pair(a: u32, b: u32) -> (r: Option<u32>)
+        ensures is_made(r, a, b),
+    {
+        if a >= 4352 && a <= 4370 && b >= 4449 && b <= 4469 {
+            return Some(44032 + (a - 4352) * 588 + (b - 4449) * 28);
+        }
+        if a >= 44032 && a <= 55203 && (a - 44032) % 28 == 0 && b >= 4520 && b <= 4546 {
+            return Some(a + (b - 4519));
+        }
+        if unicode_normalization_order::in_plain(b) {
+            return None;
+        }
+        match unicode_normalization_pairs::find(a as u64 * 4294967296 + b as u64) {
+            None => None,
+            Some(i) => Some(unicode_normalization_pairs::value_1(i)),
+        }
+    }
+
+    #[summary("The same of the first m letters, where the last letter of class 0 may still change")]
+    spec fn so_far(r: &[u32], v: &[u32], m: usize) -> bool {
+        m <= v.len() && r.len() == walk(v, m).n && (walk(v, m).any ==> walk(v, m).at < r.len() && r[walk(v, m).at] == walk(v, m).lead) && (forall|i: usize| i < m && #[trigger] stays(v, i) ==> walk(v, i).n < r.len() && r[walk(v, i).n] == v[i] && (walk(v, m).any ==> walk(v, i).n != walk(v, m).at)) && (forall|i: usize| i < m && #[trigger] done(v, i) ==> walk(v, i).at < walk(v, m).at && walk(v, m).any && r[walk(v, i).at] == walk(v, i).lead)
+    }
+
+    #[summary("The letter i is a mark that goes into no other")]
+    spec fn stays(v: &[u32], i: usize) -> bool {
+        !goes_in(walk(v, i), v[i]) && unicode_normalization_order::class(v[i]) != 0
+    }
+
+    #[summary("The walk before the letter i of v")]
+    spec fn walk(v: &[u32], i: usize) -> Walk
+        decreases i,
+    {
+        if i == 0 {
+            Walk { any: false, at: 0, last: 0, lead: 0, n: 0 }
+        } else {
+            after(walk(v, i - 1), v[i - 1])
+        }
+    }
+}

@@ -1,0 +1,158 @@
+#[summary("The order of marks: between two letters of class 0 the marks stand by their classes, those of one class as they came (the canonical ordering algorithm)")]
+mod unicode_normalization_order {
+    #[summary("The letters in order, and where each of them was")]
+    struct Order { letters: Vec<u32>, places: Vec<usize> }
+
+    spec fn are_keys(keys: &[usize], v: &[u32]) -> bool {
+        forall|k: usize| k < keys.len() ==> #[trigger] keys[k] == key(v, k)
+    }
+
+    #[summary("How many of the first n letters are of class 0: a mark never passes one of those")]
+    spec fn block(v: &[u32], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else {
+            block(v, n - 1) + (if class(v[n - 1]) == 0 { 1 } else { 0 })
+        }
+    }
+
+    #[summary("No mark of the first n letters comes after one of a higher class")]
+    spec fn calm(v: &[u32], n: usize) -> bool {
+        n <= v.len() && (forall|k: usize| k < n ==> #[trigger] follows(v, k))
+    }
+
+    #[summary("The combining class of c: 0 is a letter that a mark stands on, others are marks. Most letters are in a range where there is no mark, and need no look at the table")]
+    spec fn class(c: u32) -> u8 {
+        if is_plain(c) {
+            0
+        } else {
+            unicode_normalization_classes::kind_of(c)
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(class, is_class, is_plain, unicode_normalization_classes::is_of)]
+    fn class_of(c: u32) -> (r: u8)
+        ensures is_class(r, c),
+    {
+        if in_plain(c) {
+            0
+        } else {
+            unicode_normalization_classes::of(c)
+        }
+    }
+
+    spec fn comes(v: &[u32], x: usize, y: usize) -> bool {
+        key(v, x) < key(v, y) || key(v, x) == key(v, y) && x < y
+    }
+
+    #[summary("The letter at k is of class 0, or the one before it is of no higher class")]
+    spec fn follows(v: &[u32], k: usize) -> bool {
+        class(v[k]) == 0 || k == 0 || class(v[k - 1]) <= class(v[k])
+    }
+
+    #[summary("The letters of v in order; v itself when it is so")]
+    #[effects(alloc)]
+    #[uses(calm, is_order, same)]
+    fn in_order(v: &mut Vec<u32>) -> ()
+        ensures v.len() == old(v).len(), calm(old(v).as_slice(), old(v).len()) ==> same(v.as_slice(), old(v).as_slice()),
+    {
+        if settled(v.as_slice()) < v.len() && v.len() <= 72057594037927935 {
+            let o: Order = order(v.as_slice());
+            *v = o.letters;
+        }
+    }
+
+    #[summary("c is in a range of letters that are no marks and that go into no other, but the parts of Hangul syllables")]
+    #[effects(pure)]
+    #[uses(is_plain)]
+    fn in_plain(c: u32) -> (r: bool)
+        ensures r == is_plain(c),
+    {
+        c < 768 || c >= 4352 && c < 4608 || c >= 12544 && c < 42496 || c >= 44032 && c < 55204
+    }
+
+    spec fn is_class(r: u8, c: u32) -> bool {
+        r == class(c)
+    }
+
+    #[summary("The letters of o are those of v, each once, by their keys, and those of one key as they came")]
+    spec fn is_order(o: &Order, v: &[u32]) -> bool {
+        o.letters.len() == v.len() && o.places.len() == v.len() && (forall|k: usize| k < v.len() ==> #[trigger] o.places[k] < v.len() && o.letters[k] == v[o.places[k]]) && (forall|a: usize, b: usize| a < b && b < v.len() ==> comes(v, #[trigger] o.places[a], #[trigger] o.places[b]))
+    }
+
+    spec fn is_plain(c: u32) -> bool {
+        c < 768 || 4352 <= c && c < 4608 || 12544 <= c && c < 42496 || 44032 <= c && c < 55204
+    }
+
+    #[summary("What the letter at k is sorted by: the block it is in, then its class")]
+    spec fn key(v: &[u32], k: usize) -> usize {
+        256 * block(v, k + 1) + size(class(v[k]))
+    }
+
+    #[effects(alloc)]
+    #[uses(are_keys, block, is_class, key, size)]
+    fn keys(v: &[u32]) -> (r: Vec<usize>)
+        requires v.len() <= 72057594037927935,
+        ensures r.len() == v.len(), are_keys(r.as_slice(), v),
+    {
+        let mut w: Vec<usize> = Vec::with_capacity(v.len());
+        let mut n: usize = 0;
+        for i in 0..v.len()
+            invariant w.len() == i, are_keys(w.as_slice(), v), n == block(v, i), n <= i,
+        {
+            let c: u8 = class_of(v[i]);
+            if c == 0 {
+                n = n + 1;
+            }
+            w.push(256 * n + c as usize);
+        }
+        w
+    }
+
+    #[effects(alloc)]
+    #[uses(are_keys, comes, is_order, std::slice::before, std::slice::below, std::slice::ordered_but, std::slice::sorted_order)]
+    fn order(v: &[u32]) -> (r: Order)
+        requires v.len() <= 72057594037927935,
+        ensures is_order(&r, v),
+    {
+        let k: Vec<usize> = keys(v);
+        let p: Vec<usize> = std::slice::sort_indices::<usize>(k.as_slice());
+        let mut w: Vec<u32> = Vec::with_capacity(v.len());
+        for i in 0..p.len()
+            invariant p.len() == v.len(), std::slice::below(p.as_slice(), v.len()), w.len() == i, forall|j: usize| j < i ==> #[trigger] w[j] == v[p[j]],
+        {
+            w.push(v[p[i]]);
+        }
+        Order { letters: w, places: p }
+    }
+
+    spec fn same(v: &[u32], w: &[u32]) -> bool {
+        v.len() == w.len() && (forall|k: usize| k < v.len() ==> #[trigger] v[k] == w[k])
+    }
+
+    #[summary("How many letters stand in order from the start on")]
+    #[effects(pure)]
+    #[uses(calm, follows, is_class)]
+    fn settled(v: &[u32]) -> (r: usize)
+        ensures calm(v, r), r < v.len() ==> !follows(v, r),
+    {
+        let mut last: u8 = 0;
+        for i in 0..v.len()
+            invariant calm(v, i), i > 0 ==> last == class(v[i - 1]),
+        {
+            let c: u8 = class_of(v[i]);
+            if c != 0 && i > 0 && c < last {
+                return i;
+            }
+            last = c;
+        }
+        v.len()
+    }
+
+    spec fn size(c: usize) -> usize {
+        c
+    }
+}

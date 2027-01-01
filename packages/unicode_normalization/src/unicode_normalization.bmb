@@ -1,0 +1,108 @@
+#[summary("The normal forms of a text (Unicode Standard Annex 15, Unicode 18): texts that a reader takes for the same become the same bytes")]
+mod unicode_normalization {
+    #[summary("The letters of s taken apart, the marks in order. Where no character starts, a byte is U+FFFD")]
+    #[effects(alloc)]
+    fn apart(s: &[u8], compatible: bool) -> Vec<u32> {
+        let mut v: Vec<u32> = Vec::with_capacity(if s.len() < 1152921504606846976 { s.len() } else { 0 });
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant i <= s.len(),
+            decreases s.len() - i,
+        {
+            let w: usize = std::utf8::width(s, i);
+            if w == 0 {
+                v.push(65533);
+                i = i + 1;
+            } else {
+                unicode_normalization_split::split(&mut v, u32::from(std::utf8::code(s, i, w)), compatible);
+                i = i + w;
+            }
+        }
+        unicode_normalization_order::in_order(&mut v);
+        v
+    }
+
+    #[summary("Every byte is ASCII: the text is in every normal form")]
+    #[effects(pure)]
+    #[uses(std::utf8::low)]
+    fn is_ascii(s: &[u8]) -> (r: bool)
+        ensures r == std::utf8::low(s, 0, s.len()),
+    {
+        for i in 0..s.len()
+            invariant std::utf8::low(s, 0, i),
+        {
+            if s[i] >= 128 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("Composed: a letter and its marks are one code point where there is one")]
+    #[effects(alloc)]
+    #[uses(same, std::utf8::low)]
+    fn nfc(s: &str) -> (r: String)
+        ensures std::utf8::low(s.as_bytes(), 0, s.len()) ==> same(r.as_bytes(), s.as_bytes()),
+    {
+        if is_ascii(s.as_bytes()) {
+            return String::from(s);
+        }
+        let v: Vec<u32> = apart(s.as_bytes(), false);
+        let w: Vec<u32> = unicode_normalization_join::join(v.as_slice());
+        written(w.as_slice())
+    }
+
+    #[summary("Decomposed: letters and marks are code points of their own, the marks in one order")]
+    #[effects(alloc)]
+    #[uses(same, std::utf8::low)]
+    fn nfd(s: &str) -> (r: String)
+        ensures std::utf8::low(s.as_bytes(), 0, s.len()) ==> same(r.as_bytes(), s.as_bytes()),
+    {
+        if is_ascii(s.as_bytes()) {
+            return String::from(s);
+        }
+        written(apart(s.as_bytes(), false).as_slice())
+    }
+
+    #[summary("Composed, and letters that differ only in how they are set (ligatures, wide and narrow ones, raised digits) as the plain ones")]
+    #[effects(alloc)]
+    #[uses(same, std::utf8::low)]
+    fn nfkc(s: &str) -> (r: String)
+        ensures std::utf8::low(s.as_bytes(), 0, s.len()) ==> same(r.as_bytes(), s.as_bytes()),
+    {
+        if is_ascii(s.as_bytes()) {
+            return String::from(s);
+        }
+        let v: Vec<u32> = apart(s.as_bytes(), true);
+        let w: Vec<u32> = unicode_normalization_join::join(v.as_slice());
+        written(w.as_slice())
+    }
+
+    #[summary("Decomposed, and letters that differ only in how they are set as the plain ones")]
+    #[effects(alloc)]
+    #[uses(same, std::utf8::low)]
+    fn nfkd(s: &str) -> (r: String)
+        ensures std::utf8::low(s.as_bytes(), 0, s.len()) ==> same(r.as_bytes(), s.as_bytes()),
+    {
+        if is_ascii(s.as_bytes()) {
+            return String::from(s);
+        }
+        written(apart(s.as_bytes(), true).as_slice())
+    }
+
+    spec fn same(r: &[u8], s: &[u8]) -> bool {
+        r.len() == s.len() && (forall|k: usize| k < s.len() ==> #[trigger] r[k] == s[k])
+    }
+
+    #[effects(alloc)]
+    fn written(v: &[u32]) -> String {
+        let mut o: String = String::with_capacity(v.len());
+        for i in 0..v.len() {
+            match char::from_u32(v[i]) {
+                None => o.push('�'),
+                Some(c) => o.push(c),
+            }
+        }
+        o
+    }
+}

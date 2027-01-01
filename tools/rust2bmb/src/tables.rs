@@ -370,8 +370,11 @@ impl Tables {
     /// one value (`default` between them); of anything else, one array for
     /// each column.
     pub fn unit(&self, t: &Table, unit: &str, default: Option<&str>) -> Result<String, String> {
+        if default == Some("by_key") {
+            return self.columns(t, unit, true);
+        }
         let Some(ranges) = t.ranges() else {
-            return self.columns(t, unit);
+            return self.columns(t, unit, false);
         };
         let ty = t.types.get(2).map_or("bool", String::as_str);
         let (kind, mut constants) = self.column(ty)?;
@@ -433,7 +436,9 @@ impl Tables {
             .replace("@N", &rows.len().to_string()))
     }
 
-    fn columns(&self, t: &Table, unit: &str) -> Result<String, String> {
+    /// One array for each column. With `keyed` the first column is strictly
+    /// rising, and `find` gives the row of a key.
+    fn columns(&self, t: &Table, unit: &str, keyed: bool) -> Result<String, String> {
         // A row that is an array is that many rows; one that is a tuple is one.
         let mut flat = Vec::new();
         let mut per_row = 1;
@@ -489,17 +494,110 @@ impl Tables {
                 body.push((fill(name), fill(part)));
             }
         }
+        let mut what = String::new();
+        if keyed {
+            let key = match &cells[0][..] {
+                "char" | "u8" | "u16" | "u32" => "u32",
+                "u64" | "usize" => "u64",
+                t => return Err(format!("a key of type {t}")),
+            };
+            let keys: Result<Vec<i128>, String> = (0..n)
+                .map(|i| self.number(cells[0], flat[i * per_row]))
+                .collect();
+            let keys = keys?;
+            if per_row < 2 || keys.windows(2).any(|w| w[0] >= w[1]) {
+                return Err("the first column does not rise from row to row".into());
+            }
+            let fill = |s: &str| s.replace("@KEY", key).replace("@COUNT", &n.to_string());
+            let parts = KEYED.split("===\n");
+            let names = ["among", "find", "is_found", "is_key", "key_at", "row_of"];
+            body.retain(|b| !b.0.ends_with("value_0") && b.0 != "value_0_at");
+            body.extend(
+                names
+                    .iter()
+                    .zip(parts)
+                    .map(|(n, p)| (n.to_string(), fill(p))),
+            );
+            head.retain(|h| !h.contains(" VALUES_0:"));
+            let keys: Vec<String> = keys.iter().map(i128::to_string).collect();
+            head.push(format!(
+                "    const KEYS: [{key}; {n}] = [{}];\n",
+                keys.join(", ")
+            ));
+            what.push_str(", found by the first of each row");
+        }
         head.sort();
         head.dedup();
         body.sort();
         let head = head.concat();
         let body: String = body.into_iter().map(|b| format!("\n{}", b.1)).collect();
         Ok(format!(
-            "#[summary(\"The table `{}` of the origin. `rust2bmb --tables` writes this unit. A contract names a value by `is_value`, whose body does not name the array, so that the proof of a caller does not have to read it\")]\nmod {unit} {{\n{head}{body}}}\n",
+            "#[summary(\"The table `{}` of the origin{what}. `rust2bmb --tables` writes this unit. A contract names a value by `is_value`, whose body does not name the array, so that the proof of a caller does not have to read it\")]\nmod {unit} {{\n{head}{body}}}\n",
             t.name
         ))
     }
 }
+
+/// The functions that find a row by its key, each under its name.
+const KEYED: &str = "    #[summary(\"The last of the rows a..b whose key is not above c, by halves; a when there is none\")]
+    spec fn among(c: @KEY, a: usize, b: usize) -> usize
+        decreases b - a,
+    {
+        if b <= a || b - a <= 1 {
+            a
+        } else if KEYS[a + (b - a) / 2] <= c {
+            among(c, a + (b - a) / 2, b)
+        } else {
+            among(c, a, a + (b - a) / 2)
+        }
+    }
+===
+    #[summary(\"The row with the key c\")]
+    #[effects(pure)]
+    #[uses(among, is_found, is_key, key_at, row_of)]
+    fn find(c: @KEY) -> (r: Option<usize>)
+        ensures is_found(r, c),
+    {
+        let mut a: usize = 0;
+        let mut b: usize = @COUNT;
+        while b - a > 1
+            invariant a < b, b <= @COUNT, among(c, a, b) == among(c, 0, @COUNT),
+            decreases b - a,
+        {
+            let m: usize = a + (b - a) / 2;
+            if KEYS[m] <= c {
+                a = m;
+            } else {
+                b = m;
+            }
+        }
+        if KEYS[a] == c {
+            Some(a)
+        } else {
+            None
+        }
+    }
+===
+    spec fn is_found(r: Option<usize>, c: @KEY) -> bool {
+        match r {
+            None => !is_key(c),
+            Some(i) => is_key(c) && i == row_of(c) && i < @COUNT,
+        }
+    }
+===
+    #[summary(\"One of the rows has the key c\")]
+    spec fn is_key(c: @KEY) -> bool {
+        key_at(row_of(c)) == c
+    }
+===
+    spec fn key_at(i: usize) -> @KEY {
+        KEYS[i]
+    }
+===
+    spec fn row_of(c: @KEY) -> usize {
+        among(c, 0, @COUNT)
+    }
+";
 
 /// The functions for a column: each is put where its name belongs.
 const COLUMN: &str = "    spec fn is_@LOW(r: @KIND, i: usize) -> bool {
