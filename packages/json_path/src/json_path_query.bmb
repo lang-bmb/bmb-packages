@@ -1,0 +1,230 @@
+#[summary("What a JSONPath is made of (RFC 9535), and which values of a JSON text it selects")]
+mod json_path_query {
+    #[summary("The selectors from..to, asked of what the segment before gave, or with `down` also of all below it")]
+    struct Segment { down: bool, from: usize, to: usize }
+
+    #[summary("One of what stands in the brackets; a filter by its number")]
+    enum Selector { All, Name(String), At(i64), Cut(Slice), Filter(usize) }
+
+    #[summary("The elements from..to of an array, each step-th; a number below 0 counts from the end")]
+    struct Slice { from: Option<i64>, to: Option<i64>, step: i64 }
+
+    #[summary("v, but not below a nor above b")]
+    spec fn between(v: i64, a: i64, b: i64) -> i64 {
+        if v < a {
+            a
+        } else if v > b {
+            b
+        } else {
+            v
+        }
+    }
+
+    #[summary("Where a slice of n elements begins or ends that is to do so at v (RFC 9535, Bounds)")]
+    spec fn bound(v: i64, step: i64, n: usize) -> i64 {
+        if step > 0 {
+            between(v, 0, int(n))
+        } else {
+            between(v, 0 - 1, int(n - 1))
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(between, int)]
+    fn bounded(i: i64, step: i64, n: usize) -> (r: i64)
+        requires n <= 1152921504606846975,
+        ensures r == bound(from_end(i, n), step, n),
+    {
+        let m: i64 = n as i64;
+        let v: i64 = if i >= 0 {
+            i
+        } else {
+            m + i
+        };
+        if step > 0 {
+            if v < 0 {
+                0
+            } else if v > m {
+                m
+            } else {
+                v
+            }
+        } else if v < 0 - 1 {
+            0 - 1
+        } else if v > m - 1 {
+            m - 1
+        } else {
+            v
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(between, bound, first, has, int, last)]
+    fn cuts(s: &Slice, k: usize, n: usize) -> (r: bool)
+        requires k <= 1152921504606846975, n <= 1152921504606846975,
+        ensures r == has(s, k, n),
+    {
+        let m: i64 = n as i64;
+        let x: i64 = k as i64;
+        let a: i64 = match s.from {
+            None => if s.step > 0 { 0 } else { m - 1 },
+            Some(i) => bounded(i, s.step, n),
+        };
+        let b: i64 = match s.to {
+            None => if s.step > 0 { m } else { 0 - 1 },
+            Some(i) => bounded(i, s.step, n),
+        };
+        if s.step > 0 {
+            x >= a && x < b && (x - a) % s.step == 0
+        } else if s.step < 0 - 9000000000000000000 {
+            x == a && x > b
+        } else if s.step < 0 {
+            x <= a && x > b && (a - x) % (0 - s.step) == 0
+        } else {
+            false
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(is_inner, many, picks, place)]
+    fn does_pick(s: &Selector, kept: &[bool], d: &std::json::Doc, t: &[u8], r: &json_path_tree::Tree, x: usize) -> (y: bool)
+        requires x < d.nodes.len(), std::json::of_text(d, t), json_path_tree::is_tree(r, d), d.nodes.len() <= 1152921504606846975,
+        ensures y == picks(s, kept, d, t, x),
+    {
+        if x == 0 {
+            return false;
+        }
+        let a: json_path_tree::Seat = json_path_tree::seat(r, d, x);
+        if a.above >= x {
+            return false;
+        }
+        let k: u8 = d.kind(a.above);
+        if k != 5 && (k != 6 || a.place % 2 == 0) {
+            return false;
+        }
+        match s {
+            Selector::All => true,
+            Selector::Name(w) => k == 6 && reads(d, t, x - 1, w.as_bytes()),
+            Selector::At(i) => k == 5 && is_at(*i, a.place, a.many),
+            Selector::Cut(c) => k == 5 && cuts(c, a.place, a.many),
+            Selector::Filter(f) => x < kept.len() && kept[x],
+        }
+    }
+
+    spec fn equal(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && (forall|i: usize| i < a.len() ==> #[trigger] a[i] == b[i])
+    }
+
+    spec fn first(s: &Slice, n: usize) -> i64 {
+        match s.from {
+            None => if s.step > 0 { 0 } else { int(n - 1) },
+            Some(i) => bound(from_end(i, n), s.step, n),
+        }
+    }
+
+    #[summary("RFC 9535 §2.3.4.2.2, Normalize")]
+    spec fn from_end(i: i64, n: usize) -> i64 {
+        if i >= 0 {
+            i
+        } else {
+            int(n + i)
+        }
+    }
+
+    #[summary("RFC 9535 §2.3.4.2.2: whether the slice s of n elements has the one at k")]
+    spec fn has(s: &Slice, k: usize, n: usize) -> bool {
+        if s.step > 0 {
+            k >= first(s, n) && k < last(s, n) && (k - first(s, n)) % s.step == 0
+        } else if s.step < 0 {
+            k <= first(s, n) && k > last(s, n) && (first(s, n) - k) % (0 - s.step) == 0
+        } else {
+            false
+        }
+    }
+
+    spec fn int(n: i64) -> i64 {
+        n
+    }
+
+    #[effects(pure)]
+    #[uses(from_end, int)]
+    fn is_at(a: i64, i: usize, n: usize) -> (y: bool)
+        requires i <= 1152921504606846975, n <= 1152921504606846975,
+        ensures y == (i == from_end(a, n)),
+    {
+        if a >= 0 {
+            a == i as i64
+        } else {
+            n as i64 + a == i as i64
+        }
+    }
+
+    #[summary("Whether node x is a value that stands in another: not the first, and not a name")]
+    spec fn is_inner(d: &std::json::Doc, x: usize) -> bool {
+        x > 0 && json_path_tree::above(d, x) < x && (d.nodes[json_path_tree::above(d, x)].kind == 5 || d.nodes[json_path_tree::above(d, x)].kind == 6 && place(d, x) % 2 == 1)
+    }
+
+    #[summary("Whether the text of node c is k")]
+    spec fn is_text(d: &std::json::Doc, t: &[u8], c: usize, k: &[u8]) -> bool {
+        d.nodes[c].kind == 4 && d.nodes[c].start + 2 <= d.nodes[c].end && std::json::text_ok(t, d.nodes[c].start + 1, d.nodes[c].end - 1) && std::json::is_read(k, t, d.nodes[c].start + 1, d.nodes[c].end - 1)
+    }
+
+    spec fn last(s: &Slice, n: usize) -> i64 {
+        match s.to {
+            None => if s.step > 0 { int(n) } else { 0 - 1 },
+            Some(i) => bound(from_end(i, n), s.step, n),
+        }
+    }
+
+    #[summary("How many elements what holds x has")]
+    spec fn many(d: &std::json::Doc, x: usize) -> usize {
+        json_path_tree::held(d, json_path_tree::above(d, x), d.nodes.len())
+    }
+
+    #[summary("Whether selector s, whose filter answered `kept`, picks node x out of what holds it")]
+    spec fn picks(s: &Selector, kept: &[bool], d: &std::json::Doc, t: &[u8], x: usize) -> bool {
+        is_inner(d, x) && (match s { Selector::All => true, Selector::Name(k) => d.nodes[json_path_tree::above(d, x)].kind == 6 && is_text(d, t, x - 1, k.as_bytes()), Selector::At(i) => d.nodes[json_path_tree::above(d, x)].kind == 5 && place(d, x) == from_end(*i, many(d, x)), Selector::Cut(c) => d.nodes[json_path_tree::above(d, x)].kind == 5 && has(c, place(d, x), many(d, x)), Selector::Filter(f) => x < kept.len() && kept[x], })
+    }
+
+    #[summary("How many nodes stand before x in what holds it")]
+    spec fn place(d: &std::json::Doc, x: usize) -> usize {
+        json_path_tree::held(d, json_path_tree::above(d, x), x)
+    }
+
+    #[effects(alloc)]
+    #[uses(is_text, std::json::doc_sound, std::json::is_read, std::json::nodes_in, std::json::read_as)]
+    fn reads(d: &std::json::Doc, t: &[u8], c: usize, k: &[u8]) -> (r: bool)
+        requires c < d.nodes.len(), std::json::of_text(d, t),
+        ensures r == is_text(d, t, c, k),
+    {
+        let s: usize = d.start(c);
+        let e: usize = d.end(c);
+        if d.kind(c) != 4 || e < s + 2 {
+            return false;
+        }
+        match std::json::unquoted(t, s + 1, e - 1) {
+            None => false,
+            Some(w) => same(w.as_slice(), k),
+        }
+    }
+
+    #[effects(pure)]
+    fn same(a: &[u8], b: &[u8]) -> (r: bool)
+        ensures r == equal(a, b),
+    {
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut i: usize = 0;
+        while i < a.len()
+            invariant i <= a.len(), a.len() == b.len(), forall|m: usize| m < i ==> #[trigger] a[m] == b[m],
+            decreases a.len() - i,
+        {
+            if a[i] != b[i] {
+                return false;
+            }
+            i = i + 1;
+        }
+        true
+    }
+}

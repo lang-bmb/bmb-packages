@@ -1,0 +1,745 @@
+#[summary("Reading a JSONPath (RFC 9535 §2)")]
+mod json_path_parse {
+    #[summary("What a filter asks, each by the number of an earlier one: those of `Lit` stand in `Query.literals`, those of `Exists`, `Single`, `Count` and `Value` in `Query.paths`. `Compare` has 0 for `==`, 1 `!=`, 2 `<`, 3 `<=`, 4 `>` and 5 `>=`")]
+    enum Ask { Any(Vec<usize>), All(Vec<usize>), Not(usize), Exists(usize), Compare(u8, usize, usize), Lit(usize), Single(usize), Length(usize), Count(usize), Value(usize), Match(usize, usize), Search(usize, usize) }
+
+    #[summary("An operand: its number, and whether it is a literal (1), a query for one value (2), a query (3), a function that gives a value (4) or one that says yes or no (5)")]
+    struct Operand { ask: usize, kind: u8 }
+
+    #[summary("A query from the first value (`$`) or from the one a filter looks at (`@`), by its segments from..to; `single` when it can give no more than one value")]
+    struct Path { root: bool, from: usize, to: usize, single: bool }
+
+    struct Query { path: Vec<json_path_query::Segment>, segments: Vec<json_path_query::Segment>, selectors: Vec<json_path_query::Selector>, asks: Vec<Ask>, paths: Vec<Path>, literals: std::json::Doc, words: String }
+
+    struct Reader { pos: usize, segments: Vec<json_path_query::Segment>, selectors: Vec<json_path_query::Selector>, asks: Vec<Ask>, paths: Vec<Path>, words: String, count: usize }
+
+    #[effects(alloc)]
+    fn add(r: &mut Reader, a: Ask) -> usize {
+        r.asks.push(a);
+        r.asks.len() - 1
+    }
+
+    #[effects(alloc)]
+    fn all(r: &mut Reader, t: &[u8], deep: usize) -> Result<usize, usize>
+        decreases deep,
+    {
+        if deep == 0 {
+            return Err(r.pos);
+        }
+        let mut v: Vec<usize> = Vec::new();
+        let mut left: usize = t.len();
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            v.push(basic(r, t, deep - 1)?);
+            let was: usize = r.pos;
+            blanks(r, t);
+            if !(takes(r, t, b'&') && takes(r, t, b'&')) {
+                r.pos = was;
+                break;
+            }
+            blanks(r, t);
+        }
+        Ok(add(r, Ask::All(v)))
+    }
+
+    #[summary("RFC 9535 §2.3.5.1 logical-or-expr")]
+    #[effects(alloc)]
+    fn any(r: &mut Reader, t: &[u8], deep: usize) -> Result<usize, usize>
+        decreases deep,
+    {
+        if deep == 0 {
+            return Err(r.pos);
+        }
+        let mut v: Vec<usize> = Vec::new();
+        let mut left: usize = t.len();
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            v.push(all(r, t, deep - 1)?);
+            let was: usize = r.pos;
+            blanks(r, t);
+            if !(takes(r, t, b'|') && takes(r, t, b'|')) {
+                r.pos = was;
+                break;
+            }
+            blanks(r, t);
+        }
+        Ok(add(r, Ask::Any(v)))
+    }
+
+    #[summary("The byte at i, 0 behind the end")]
+    #[effects(pure)]
+    fn at(t: &[u8], i: usize) -> u8 {
+        if i < t.len() {
+            t[i]
+        } else {
+            0
+        }
+    }
+
+    #[summary("RFC 9535 §2.3.5.1 basic-expr")]
+    #[effects(alloc)]
+    fn basic(r: &mut Reader, t: &[u8], deep: usize) -> Result<usize, usize>
+        decreases deep,
+    {
+        if deep == 0 {
+            return Err(r.pos);
+        }
+        let not: bool = takes(r, t, b'!');
+        if not {
+            blanks(r, t);
+        }
+        if takes(r, t, b'(') {
+            blanks(r, t);
+            let e: usize = any(r, t, deep - 1)?;
+            blanks(r, t);
+            needs(r, t, b')')?;
+            return Ok(if not { add(r, Ask::Not(e)) } else { e });
+        }
+        let a: usize = r.pos;
+        let x: Operand = operand(r, t, deep - 1)?;
+        let was: usize = r.pos;
+        blanks(r, t);
+        let o: u8 = operator(r, t);
+        if o < 6 {
+            blanks(r, t);
+            let y: Operand = operand(r, t, deep - 1)?;
+            if not || !is_value(x.kind) || !is_value(y.kind) {
+                return Err(a);
+            }
+            return Ok(add(r, Ask::Compare(o, x.ask, y.ask)));
+        }
+        r.pos = was;
+        let mut e: usize = x.ask;
+        if x.kind == 2 || x.kind == 3 {
+            if r.paths.len() == 0 {
+                return Err(a);
+            }
+            let n: usize = r.paths.len() - 1;
+            e = add(r, Ask::Exists(n));
+        } else if x.kind != 5 {
+            return Err(a);
+        }
+        Ok(if not { add(r, Ask::Not(e)) } else { e })
+    }
+
+    #[effects(pure)]
+    fn blanks(r: &mut Reader, t: &[u8]) -> () {
+        let mut i: usize = r.pos;
+        while i < t.len() && (t[i] == b' ' || t[i] == b'\n' || t[i] == b'\t' || t[i] == b'\r')
+            decreases t.len() - i,
+        {
+            i = i + 1;
+        }
+        r.pos = i;
+    }
+
+    #[summary("A number of a slice, or none, and the blanks on both sides")]
+    #[effects(pure)]
+    fn bound(r: &mut Reader, t: &[u8]) -> Result<Option<i64>, usize> {
+        blanks(r, t);
+        let b: u8 = at(t, r.pos);
+        if b != b'-' && !is_digit(b) {
+            return Ok(None);
+        }
+        let i: i64 = int(r, t)?;
+        blanks(r, t);
+        Ok(Some(i))
+    }
+
+    #[summary("RFC 9535 §2.5.1.1 bracketed-selection")]
+    #[effects(alloc)]
+    fn brackets(r: &mut Reader, t: &[u8], deep: usize) -> Result<Vec<json_path_query::Selector>, usize>
+        decreases deep,
+    {
+        if deep == 0 {
+            return Err(r.pos);
+        }
+        needs(r, t, b'[')?;
+        let mut v: Vec<json_path_query::Selector> = Vec::new();
+        let mut left: usize = t.len();
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            blanks(r, t);
+            v.push(selector(r, t, deep - 1)?);
+            blanks(r, t);
+            if takes(r, t, b']') {
+                return Ok(v);
+            }
+            needs(r, t, b',')?;
+        }
+        Err(r.pos)
+    }
+
+    #[summary("RFC 9535 §2.4: `length`, `count`, `value`, `match` and `search`, and the words `true`, `false` and `null`; the word is t[a..b]")]
+    #[effects(alloc)]
+    fn call(r: &mut Reader, t: &[u8], a: usize, b: usize, deep: usize) -> Result<Operand, usize>
+        requires a <= b, b <= t.len(),
+        decreases deep,
+    {
+        if deep == 0 {
+            return Err(a);
+        }
+        if at(t, b) != b'(' {
+            if std::bytes::eq(&t[a..b], b"true") {
+                return Ok(literal(r, "true"));
+            }
+            if std::bytes::eq(&t[a..b], b"false") {
+                return Ok(literal(r, "false"));
+            }
+            if std::bytes::eq(&t[a..b], b"null") {
+                return Ok(literal(r, "null"));
+            }
+            return Err(a);
+        }
+        let length: bool = std::bytes::eq(&t[a..b], b"length");
+        let count: bool = std::bytes::eq(&t[a..b], b"count");
+        let value: bool = std::bytes::eq(&t[a..b], b"value");
+        let whole: bool = std::bytes::eq(&t[a..b], b"match");
+        if !(length || count || value || whole || std::bytes::eq(&t[a..b], b"search")) {
+            return Err(a);
+        }
+        next(r);
+        blanks(r, t);
+        let c: usize = r.pos;
+        let x: Operand = operand(r, t, deep - 1)?;
+        blanks(r, t);
+        if count || value {
+            needs(r, t, b')')?;
+            if x.kind != 2 && x.kind != 3 || r.paths.len() == 0 {
+                return Err(c);
+            }
+            let n: usize = r.paths.len() - 1;
+            return Ok(Operand { ask: add(r, if count { Ask::Count(n) } else { Ask::Value(n) }), kind: 4 });
+        }
+        if !is_value(x.kind) {
+            return Err(c);
+        }
+        if length {
+            needs(r, t, b')')?;
+            return Ok(Operand { ask: add(r, Ask::Length(x.ask)), kind: 4 });
+        }
+        needs(r, t, b',')?;
+        blanks(r, t);
+        let e: usize = r.pos;
+        let y: Operand = operand(r, t, deep - 1)?;
+        blanks(r, t);
+        needs(r, t, b')')?;
+        if !is_value(y.kind) {
+            return Err(e);
+        }
+        Ok(Operand { ask: add(r, if whole { Ask::Match(x.ask, y.ask) } else { Ask::Search(x.ask, y.ask) }), kind: 5 })
+    }
+
+    #[effects(pure)]
+    fn digits(r: &mut Reader, t: &[u8]) -> () {
+        let mut i: usize = r.pos;
+        while i < t.len() && is_digit(t[i])
+            decreases t.len() - i,
+        {
+            i = i + 1;
+        }
+        r.pos = i;
+    }
+
+    #[summary("The segments a.. of g")]
+    #[effects(alloc)]
+    #[uses(within)]
+    fn from(g: &[json_path_query::Segment], a: usize, n: usize) -> (r: Option<Vec<json_path_query::Segment>>)
+        ensures within(&r, n),
+    {
+        let mut v: Vec<json_path_query::Segment> = Vec::new();
+        let mut i: usize = a;
+        while i < g.len()
+            invariant forall|k: usize| k < v.len() ==> #[trigger] v[k].to <= n,
+            decreases g.len() - i,
+        {
+            if g[i].to > n {
+                return None;
+            }
+            v.push(json_path_query::Segment { down: g[i].down, from: g[i].from, to: g[i].to });
+            i = i + 1;
+        }
+        Some(v)
+    }
+
+    #[effects(alloc)]
+    #[uses(is_read, sound, std::json::of_text, std::json::parsed, within)]
+    fn from_bytes(t: &[u8]) -> (q: Result<Query, usize>)
+        ensures is_read(&q),
+    {
+        let mut r: Reader = Reader { pos: 0, segments: Vec::new(), selectors: Vec::new(), asks: Vec::new(), paths: Vec::new(), words: String::new(), count: 0 };
+        needs(&mut r, t, b'$')?;
+        let p: Path = path(&mut r, t, true, 1000)?;
+        if r.pos != t.len() {
+            return Err(r.pos);
+        }
+        if r.count == 0 {
+            r.words.push('[');
+        }
+        r.words.push(']');
+        if r.words.len() > 1000000000000000000 {
+            return Err(0);
+        }
+        match std::json::parse(r.words.as_bytes()) {
+            None => Err(0),
+            Some(d) => match from(r.segments.as_slice(), p.from, r.selectors.len()) { None => Err(0), Some(g) => Ok(Query { path: g, segments: r.segments, selectors: r.selectors, asks: r.asks, paths: r.paths, literals: d, words: r.words }), },
+        }
+    }
+
+    #[effects(pure)]
+    fn hex4(r: &mut Reader, t: &[u8]) -> Result<u32, usize> {
+        let mut n: u32 = 0;
+        let mut k: usize = 0;
+        while k < 4
+            invariant k <= 4, k == 0 ==> n == 0, k == 1 ==> n < 16, k == 2 ==> n < 256, k == 3 ==> n < 4096, k == 4 ==> n < 65536,
+            decreases 4 - k,
+        {
+            let b: u8 = at(t, r.pos);
+            let v: u8 = if is_digit(b) {
+                b - b'0'
+            } else if b >= b'a' && b <= b'f' {
+                b - b'a' + 10
+            } else if b >= b'A' && b <= b'F' {
+                b - b'A' + 10
+            } else {
+                16
+            };
+            if v > 15 {
+                return Err(r.pos);
+            }
+            n = n * 16 + v as u32;
+            next(r);
+            k = k + 1;
+        }
+        Ok(n)
+    }
+
+    #[summary("RFC 9535 §2.3.3 int, from -(2^53)+1 to (2^53)-1")]
+    #[effects(pure)]
+    fn int(r: &mut Reader, t: &[u8]) -> Result<i64, usize> {
+        let a: usize = r.pos;
+        let minus: bool = takes(r, t, b'-');
+        if takes(r, t, b'0') {
+            return if minus { Err(a) } else { Ok(0) };
+        }
+        let mut n: i64 = 0;
+        let mut i: usize = r.pos;
+        if !is_digit(at(t, i)) {
+            return Err(a);
+        }
+        while i < t.len() && is_digit(t[i])
+            invariant 0 <= n, n <= 9007199254740991,
+            decreases t.len() - i,
+        {
+            n = n * 10 + (t[i] - b'0') as i64;
+            if n > 9007199254740991 {
+                return Err(a);
+            }
+            i = i + 1;
+        }
+        r.pos = i;
+        Ok(if minus { 0 - n } else { n })
+    }
+
+    #[effects(pure)]
+    fn is_digit(b: u8) -> (r: bool)
+        ensures r == (48 <= b && b <= 57),
+    {
+        b >= b'0' && b <= b'9'
+    }
+
+    spec fn is_read(q: &Result<Query, usize>) -> bool {
+        match q {
+            Ok(x) => sound(x),
+            Err(e) => true,
+        }
+    }
+
+    #[effects(pure)]
+    fn is_single(v: &[json_path_query::Selector]) -> bool {
+        v.len() == 1 && (match &v[0] { json_path_query::Selector::All => false, json_path_query::Selector::Name(s) => true, json_path_query::Selector::At(i) => true, json_path_query::Selector::Cut(c) => false, json_path_query::Selector::Filter(f) => false, })
+    }
+
+    #[effects(pure)]
+    fn is_value(kind: u8) -> bool {
+        kind == 1 || kind == 2 || kind == 4
+    }
+
+    #[effects(alloc)]
+    fn literal(r: &mut Reader, s: &str) -> Operand {
+        r.words.push(if r.count == 0 { '[' } else { ',' });
+        r.words.push_str(s);
+        if r.count < 1000000000000000000 {
+            r.count = r.count + 1;
+        }
+        let n: usize = r.count;
+        Operand { ask: add(r, Ask::Lit(n)), kind: 1 }
+    }
+
+    #[summary("Puts v behind `to`")]
+    #[effects(alloc)]
+    fn moved(v: &mut Vec<json_path_query::Selector>, to: &mut Vec<json_path_query::Selector>) -> () {
+        let mut w: Vec<json_path_query::Selector> = Vec::new();
+        while v.len() > 0
+            decreases v.len(),
+        {
+            match v.pop() {
+                None => {},
+                Some(s) => { w.push(s); },
+            }
+        }
+        while w.len() > 0
+            decreases w.len(),
+        {
+            match w.pop() {
+                None => {},
+                Some(s) => { to.push(s); },
+            }
+        }
+    }
+
+    #[summary("RFC 9535 §2.5.1.1 member-name-shorthand")]
+    #[effects(alloc)]
+    fn name(r: &mut Reader, t: &[u8]) -> Result<String, usize> {
+        let a: usize = r.pos;
+        let mut i: usize = a;
+        while i < t.len() && (t[i] >= 128 || t[i] == b'_' || t[i] >= b'a' && t[i] <= b'z' || t[i] >= b'A' && t[i] <= b'Z' || i > a && is_digit(t[i]))
+            invariant a <= i,
+            decreases t.len() - i,
+        {
+            i = i + 1;
+        }
+        if i == a || i > t.len() {
+            return Err(a);
+        }
+        r.pos = i;
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(&t[a..i]);
+        match String::from_utf8(v) {
+            Ok(s) => Ok(s),
+            Err(bad) => Err(a),
+        }
+    }
+
+    #[effects(pure)]
+    fn needs(r: &mut Reader, t: &[u8], b: u8) -> Result<(), usize> {
+        if takes(r, t, b) {
+            Ok(())
+        } else {
+            Err(r.pos)
+        }
+    }
+
+    #[effects(pure)]
+    fn next(r: &mut Reader) -> () {
+        if r.pos < 18000000000000000000 {
+            r.pos = r.pos + 1;
+        }
+    }
+
+    #[summary("RFC 9535 §2.3.5.1 number")]
+    #[effects(alloc)]
+    fn number(r: &mut Reader, t: &[u8]) -> Result<Operand, usize> {
+        let a: usize = r.pos;
+        let minus: bool = takes(r, t, b'-');
+        if !takes(r, t, b'0') {
+            if !is_digit(at(t, r.pos)) {
+                return Err(a);
+            }
+            digits(r, t);
+        }
+        if takes(r, t, b'.') {
+            if !is_digit(at(t, r.pos)) {
+                return Err(a);
+            }
+            digits(r, t);
+        }
+        if takes(r, t, b'e') || takes(r, t, b'E') {
+            let sign: bool = takes(r, t, b'-') || takes(r, t, b'+');
+            if !is_digit(at(t, r.pos)) {
+                return Err(a);
+            }
+            digits(r, t);
+        }
+        let b: usize = r.pos;
+        if b < a || b > t.len() {
+            return Err(a);
+        }
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(&t[a..b]);
+        match String::from_utf8(v) {
+            Ok(s) => Ok(literal(r, s.as_str())),
+            Err(bad) => Err(a),
+        }
+    }
+
+    #[effects(alloc)]
+    fn operand(r: &mut Reader, t: &[u8], deep: usize) -> Result<Operand, usize>
+        decreases deep,
+    {
+        if deep == 0 {
+            return Err(r.pos);
+        }
+        let a: usize = r.pos;
+        let b: u8 = at(t, a);
+        if b == b'$' || b == b'@' {
+            next(r);
+            let p: Path = path(r, t, b == b'$', deep - 1)?;
+            let k: u8 = if p.single {
+                2
+            } else {
+                3
+            };
+            r.paths.push(p);
+            let n: usize = r.paths.len() - 1;
+            return Ok(Operand { ask: add(r, Ask::Single(n)), kind: k });
+        }
+        if b == b'"' || b == 39 {
+            let s: String = string(r, t)?;
+            let mut w: String = String::new();
+            std::json::push_string(&mut w, s.as_str());
+            return Ok(literal(r, w.as_str()));
+        }
+        if b == b'-' || is_digit(b) {
+            return number(r, t);
+        }
+        let mut i: usize = a;
+        while i < t.len() && (t[i] >= b'a' && t[i] <= b'z' || i > a && (t[i] == b'_' || is_digit(t[i])))
+            invariant a <= i,
+            decreases t.len() - i,
+        {
+            i = i + 1;
+        }
+        if i == a || i > t.len() {
+            return Err(a);
+        }
+        r.pos = i;
+        call(r, t, a, i, deep - 1)
+    }
+
+    #[summary("As in `Ask::Compare`, 6 when there is none")]
+    #[effects(pure)]
+    fn operator(r: &mut Reader, t: &[u8]) -> u8 {
+        let b: u8 = at(t, r.pos);
+        if b != b'=' && b != b'!' && b != b'<' && b != b'>' {
+            return 6;
+        }
+        next(r);
+        let same: bool = takes(r, t, b'=');
+        if b == b'<' {
+            return if same { 3 } else { 2 };
+        }
+        if b == b'>' {
+            return if same { 5 } else { 4 };
+        }
+        if !same {
+            6
+        } else if b == b'=' {
+            0
+        } else {
+            1
+        }
+    }
+
+    #[summary("RFC 9535 §2.5: segments as long as there are any")]
+    #[effects(alloc)]
+    fn path(r: &mut Reader, t: &[u8], root: bool, deep: usize) -> Result<Path, usize>
+        decreases deep,
+    {
+        if deep == 0 {
+            return Err(r.pos);
+        }
+        let mut g: Vec<json_path_query::Segment> = Vec::new();
+        let mut single: bool = true;
+        let mut left: usize = t.len();
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            let was: usize = r.pos;
+            blanks(r, t);
+            let b: u8 = at(t, r.pos);
+            if b != b'.' && b != b'[' {
+                r.pos = was;
+                break;
+            }
+            let mut down: bool = false;
+            if b == b'.' {
+                next(r);
+                down = takes(r, t, b'.');
+            }
+            let mut v: Vec<json_path_query::Selector> = Vec::new();
+            if at(t, r.pos) == b'[' && (down || b == b'[') {
+                v = brackets(r, t, deep - 1)?;
+            } else if takes(r, t, b'*') {
+                v.push(json_path_query::Selector::All);
+            } else {
+                v.push(json_path_query::Selector::Name(name(r, t)?));
+            }
+            single = single && !down && is_single(v.as_slice());
+            let from: usize = r.selectors.len();
+            moved(&mut v, &mut r.selectors);
+            g.push(json_path_query::Segment { down: down, from: from, to: r.selectors.len() });
+        }
+        let first: usize = r.segments.len();
+        let mut i: usize = 0;
+        while i < g.len()
+            decreases g.len() - i,
+        {
+            r.segments.push(json_path_query::Segment { down: g[i].down, from: g[i].from, to: g[i].to });
+            i = i + 1;
+        }
+        Ok(Path { root: root, from: first, to: r.segments.len(), single: single })
+    }
+
+    #[summary("The query that t is; where it goes wrong as error")]
+    #[effects(alloc)]
+    fn read(s: &str) -> (q: Result<Query, usize>)
+        ensures is_read(&q),
+    {
+        from_bytes(s.as_bytes())
+    }
+
+    #[effects(alloc)]
+    fn selector(r: &mut Reader, t: &[u8], deep: usize) -> Result<json_path_query::Selector, usize>
+        decreases deep,
+    {
+        if deep == 0 {
+            return Err(r.pos);
+        }
+        let b: u8 = at(t, r.pos);
+        if b == b'"' || b == 39 {
+            return Ok(json_path_query::Selector::Name(string(r, t)?));
+        }
+        if takes(r, t, b'*') {
+            return Ok(json_path_query::Selector::All);
+        }
+        if takes(r, t, b'?') {
+            blanks(r, t);
+            return Ok(json_path_query::Selector::Filter(any(r, t, deep - 1)?));
+        }
+        let mut from: Option<i64> = None;
+        if b != b':' {
+            let i: i64 = int(r, t)?;
+            let was: usize = r.pos;
+            blanks(r, t);
+            if at(t, r.pos) != b':' {
+                r.pos = was;
+                return Ok(json_path_query::Selector::At(i));
+            }
+            from = Some(i);
+        }
+        needs(r, t, b':')?;
+        let to: Option<i64> = bound(r, t)?;
+        let mut step: i64 = 1;
+        if takes(r, t, b':') {
+            match bound(r, t)? {
+                None => {},
+                Some(i) => { step = i; },
+            }
+        }
+        Ok(json_path_query::Selector::Cut(json_path_query::Slice { from: from, to: to, step: step }))
+    }
+
+    #[summary("The segments name selectors that there are, and the literals are those of the query")]
+    spec fn sound(q: &Query) -> bool {
+        std::json::of_text(&q.literals, q.words.as_bytes()) && (forall|i: usize| i < q.path.len() ==> #[trigger] q.path[i].to <= q.selectors.len())
+    }
+
+    #[summary("RFC 9535 §2.3.1 string-literal")]
+    #[effects(alloc)]
+    fn string(r: &mut Reader, t: &[u8]) -> Result<String, usize> {
+        let a: usize = r.pos;
+        let q: u8 = at(t, a);
+        if q != b'"' && q != 39 {
+            return Err(a);
+        }
+        next(r);
+        let mut s: Vec<u8> = Vec::new();
+        let mut left: usize = t.len();
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            let b: u8 = at(t, r.pos);
+            if b < 32 {
+                return Err(r.pos);
+            }
+            next(r);
+            if b == q {
+                return match String::from_utf8(s) { Ok(x) => Ok(x), Err(bad) => Err(a), };
+            }
+            if b != b'\\' {
+                s.push(b);
+            } else {
+                let e: u8 = at(t, r.pos);
+                next(r);
+                if e == b'u' {
+                    let c: char = unicode(r, t)?;
+                    let mut w: String = String::new();
+                    w.push(c);
+                    s.extend_from_slice(w.as_bytes());
+                } else if e == b'b' {
+                    s.push(8);
+                } else if e == b'f' {
+                    s.push(12);
+                } else if e == b'n' {
+                    s.push(10);
+                } else if e == b'r' {
+                    s.push(13);
+                } else if e == b't' {
+                    s.push(9);
+                } else if e == b'/' || e == b'\\' || e == q {
+                    s.push(e);
+                } else {
+                    return Err(a);
+                }
+            }
+        }
+        Err(a)
+    }
+
+    #[summary("Goes on behind b when it stands here")]
+    #[effects(pure)]
+    fn takes(r: &mut Reader, t: &[u8], b: u8) -> bool {
+        if at(t, r.pos) == b && r.pos < t.len() {
+            next(r);
+            return true;
+        }
+        false
+    }
+
+    #[summary("What follows `\\u`: a character, of one or of two escapes")]
+    #[effects(pure)]
+    fn unicode(r: &mut Reader, t: &[u8]) -> Result<char, usize> {
+        let a: usize = r.pos;
+        let h: u32 = hex4(r, t)?;
+        let mut n: u32 = h;
+        if h >= 55296 && h < 56320 {
+            needs(r, t, b'\\')?;
+            needs(r, t, b'u')?;
+            let l: u32 = hex4(r, t)?;
+            if l < 56320 || l >= 57344 {
+                return Err(a);
+            }
+            n = 65536 + (h - 55296) * 1024 + (l - 56320);
+        }
+        match char::from_u32(n) {
+            None => Err(a),
+            Some(c) => Ok(c),
+        }
+    }
+
+    spec fn within(r: &Option<Vec<json_path_query::Segment>>, n: usize) -> bool {
+        match r {
+            None => true,
+            Some(v) => forall|k: usize| k < v.len() ==> #[trigger] v[k].to <= n,
+        }
+    }
+}

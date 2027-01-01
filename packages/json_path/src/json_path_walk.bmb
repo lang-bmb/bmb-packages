@@ -1,0 +1,145 @@
+#[summary("Following a query through a JSON text in the order of RFC 9535, and what its filters answer")]
+mod json_path_walk {
+    #[summary("The values that path p gives when x is looked at")]
+    #[effects(alloc)]
+    fn given(q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8], x: usize, p: usize, limit: usize) -> Vec<usize>
+        requires std::json::of_text(d, t), d.nodes.len() > 0, std::json::of_text(&q.literals, q.words.as_bytes()),
+        decreases 4 * limit + 2,
+    {
+        if p >= q.paths.len() {
+            return Vec::new();
+        }
+        let mut none: Vec<Vec<bool>> = Vec::new();
+        walk(q, q.segments.as_slice(), d, t, if q.paths[p].root { 0 } else { x }, q.paths[p].from, q.paths[p].to, limit, &mut none)
+    }
+
+    #[summary("Whether ask e holds of value x (RFC 9535 §2.3.5.2)")]
+    #[effects(alloc)]
+    fn holds(q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8], x: usize, e: usize) -> bool
+        requires x < d.nodes.len(), std::json::of_text(d, t), std::json::of_text(&q.literals, q.words.as_bytes()),
+        decreases 4 * e + 3,
+    {
+        if e >= q.asks.len() {
+            return false;
+        }
+        match &q.asks[e] {
+            json_path_parse::Ask::Any(v) => { let mut i: usize = 0; while i < v.len() decreases v.len() - i, { if v[i] < e && holds(q, d, t, x, v[i]) { return true; } i = i + 1; } false },
+            json_path_parse::Ask::All(v) => { let mut i: usize = 0; while i < v.len() decreases v.len() - i, { if v[i] >= e || !holds(q, d, t, x, v[i]) { return false; } i = i + 1; } true },
+            json_path_parse::Ask::Not(a) => *a < e && !holds(q, d, t, x, *a),
+            json_path_parse::Ask::Exists(p) => { let found: Vec<usize> = given(q, d, t, x, *p, e); found.len() > 0 },
+            json_path_parse::Ask::Compare(o, a, b) => { if *a >= e || *b >= e { return false; } let l: json_path_order::Got = value(q, d, t, x, *a); let r: json_path_order::Got = value(q, d, t, x, *b); json_path_order::compares(d, t, &q.literals, q.words.as_bytes(), *o, &l, &r) },
+            json_path_parse::Ask::Lit(n) => false,
+            json_path_parse::Ask::Single(p) => false,
+            json_path_parse::Ask::Length(a) => false,
+            json_path_parse::Ask::Count(p) => false,
+            json_path_parse::Ask::Value(p) => false,
+            json_path_parse::Ask::Match(a, b) => { if *a >= e || *b >= e { return false; } let l: json_path_order::Got = value(q, d, t, x, *a); let r: json_path_order::Got = value(q, d, t, x, *b); json_path_order::fits(d, t, &q.literals, q.words.as_bytes(), &l, &r, true) },
+            json_path_parse::Ask::Search(a, b) => { if *a >= e || *b >= e { return false; } let l: json_path_order::Got = value(q, d, t, x, *a); let r: json_path_order::Got = value(q, d, t, x, *b); json_path_order::fits(d, t, &q.literals, q.words.as_bytes(), &l, &r, false) },
+        }
+    }
+
+    #[summary("Puts what selector s picks out of x behind w")]
+    #[effects(alloc)]
+    fn pick(q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8], x: usize, s: usize, limit: usize, kept: &mut Vec<Vec<bool>>, w: &mut Vec<usize>) -> ()
+        requires x < d.nodes.len(), s < q.selectors.len(), std::json::of_text(d, t), std::json::of_text(&q.literals, q.words.as_bytes()),
+        ensures kept.len() == old(kept).len(),
+        decreases 4 * limit,
+    {
+        let v: Vec<usize> = json_path_order::inner(d, x);
+        match &q.selectors[s] {
+            json_path_query::Selector::All => { w.extend_from_slice(v.as_slice()); },
+            json_path_query::Selector::Name(n) => { if d.kind(x) == 6 { let mut i: usize = 0; while i < v.len() decreases v.len() - i, { if v[i] > 0 && v[i] <= d.nodes.len() && json_path_query::reads(d, t, v[i] - 1, n.as_bytes()) { w.push(v[i]); } i = i + 1; } } },
+            json_path_query::Selector::At(a) => { let mut i: usize = 0; while d.kind(x) == 5 && i < v.len() decreases v.len() - i, { if v.len() <= 1152921504606846975 && json_path_query::is_at(*a, i, v.len()) { w.push(v[i]); } i = i + 1; } },
+            json_path_query::Selector::Cut(c) => { let mut i: usize = 0; while d.kind(x) == 5 && i < v.len() && v.len() <= 1152921504606846975 decreases v.len() - i, { let k: usize = if c.step < 0 { v.len() - 1 - i } else { i }; if json_path_query::cuts(c, k, v.len()) { w.push(v[k]); } i = i + 1; } },
+            json_path_query::Selector::Filter(f) => { let mut i: usize = 0; while *f < limit && i < v.len() invariant kept.len() == old(kept).len(), decreases v.len() - i, { let y: usize = v[i]; if y < d.nodes.len() && holds(q, d, t, y, *f) { w.push(y); if s < kept.len() && y < kept[s].len() { kept[s][y] = true; } } i = i + 1; } },
+        }
+    }
+
+    #[summary("What operand e is for value x (RFC 9535 §2.3.5.2, §2.4)")]
+    #[effects(alloc)]
+    fn value(q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8], x: usize, e: usize) -> json_path_order::Got
+        requires x < d.nodes.len(), std::json::of_text(d, t), std::json::of_text(&q.literals, q.words.as_bytes()),
+        decreases 4 * e + 3,
+    {
+        if e >= q.asks.len() {
+            return json_path_order::Got::Nothing;
+        }
+        match &q.asks[e] {
+            json_path_parse::Ask::Any(v) => json_path_order::Got::Nothing,
+            json_path_parse::Ask::All(v) => json_path_order::Got::Nothing,
+            json_path_parse::Ask::Not(a) => json_path_order::Got::Nothing,
+            json_path_parse::Ask::Exists(p) => json_path_order::Got::Nothing,
+            json_path_parse::Ask::Compare(o, a, b) => json_path_order::Got::Nothing,
+            json_path_parse::Ask::Lit(n) => json_path_order::Got::Word(*n),
+            json_path_parse::Ask::Single(p) => { let found: Vec<usize> = given(q, d, t, x, *p, e); if found.len() == 0 { json_path_order::Got::Nothing } else { json_path_order::Got::Node(found[found.len() - 1]) } },
+            json_path_parse::Ask::Length(a) => { if *a >= e { return json_path_order::Got::Nothing; } let g: json_path_order::Got = value(q, d, t, x, *a); json_path_order::length(d, t, &q.literals, q.words.as_bytes(), &g) },
+            json_path_parse::Ask::Count(p) => { let found: Vec<usize> = given(q, d, t, x, *p, e); json_path_order::Got::Number(found.len()) },
+            json_path_parse::Ask::Value(p) => { let found: Vec<usize> = given(q, d, t, x, *p, e); if found.len() == 1 { json_path_order::Got::Node(found[0]) } else { json_path_order::Got::Nothing } },
+            json_path_parse::Ask::Match(a, b) => json_path_order::Got::Nothing,
+            json_path_parse::Ask::Search(a, b) => json_path_order::Got::Nothing,
+        }
+    }
+
+    #[summary("The values that the segments from..to of g give from value x, in the order of RFC 9535. Filters with a number below `limit` are asked; what the one of selector s answers for node y stands in kept[s][y], where there is such a place")]
+    #[effects(alloc)]
+    fn walk(q: &json_path_parse::Query, g: &[json_path_query::Segment], d: &std::json::Doc, t: &[u8], x: usize, from: usize, to: usize, limit: usize, kept: &mut Vec<Vec<bool>>) -> Vec<usize>
+        requires std::json::of_text(d, t), d.nodes.len() > 0, std::json::of_text(&q.literals, q.words.as_bytes()),
+        ensures kept.len() == old(kept).len(),
+        decreases 4 * limit + 1,
+    {
+        let mut v: Vec<usize> = Vec::new();
+        v.push(x);
+        let mut i: usize = from;
+        while i < to && i < g.len()
+            invariant kept.len() == old(kept).len(),
+            decreases to - i,
+        {
+            let mut w: Vec<usize> = Vec::new();
+            let mut k: usize = 0;
+            while k < v.len()
+                invariant kept.len() == old(kept).len(),
+                decreases v.len() - k,
+            {
+                let n: usize = v[k];
+                if n < d.nodes.len() {
+                    let end: usize = if g[i].down {
+                        d.next(n)
+                    } else {
+                        n + 1
+                    };
+                    let mut y: usize = n;
+                    while y < end && y < d.nodes.len()
+                        invariant kept.len() == old(kept).len(),
+                        decreases end - y,
+                    {
+                        if d.kind(y) >= 5 {
+                            let mut s: usize = g[i].from;
+                            while s < g[i].to && s < q.selectors.len()
+                                invariant kept.len() == old(kept).len(),
+                                decreases q.selectors.len() - s,
+                            {
+                                pick(q, d, t, y, s, limit, kept, &mut w);
+                                s = s + 1;
+                            }
+                        }
+                        y = y + 1;
+                    }
+                }
+                k = k + 1;
+            }
+            v = w;
+            i = i + 1;
+        }
+        v
+    }
+
+    #[summary("The values that the whole query gives")]
+    #[effects(alloc)]
+    #[uses(json_path_parse::sound)]
+    fn whole(q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8], kept: &mut Vec<Vec<bool>>) -> Vec<usize>
+        requires std::json::of_text(d, t), d.nodes.len() > 0, json_path_parse::sound(q),
+        ensures kept.len() == old(kept).len(),
+    {
+        walk(q, q.path.as_slice(), d, t, 0, 0, q.path.len(), q.asks.len(), kept)
+    }
+}

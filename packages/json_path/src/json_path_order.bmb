@@ -1,0 +1,253 @@
+#[summary("How a filter compares values, and its functions (RFC 9535 §2.3.5.2.2, §2.4)")]
+mod json_path_order {
+    #[summary("What a comparison or a function looks at: nothing, a value of the text, a literal of the query, or a count")]
+    enum Got { Nothing, Node(usize), Word(usize), Number(usize) }
+
+    #[summary("0 when a comes before b, 1 when they are the same, 2 when it comes behind")]
+    #[effects(pure)]
+    fn bytes(a: &[u8], b: &[u8]) -> u8 {
+        let mut i: usize = 0;
+        while i < a.len() && i < b.len()
+            decreases a.len() - i,
+        {
+            if a[i] != b[i] {
+                return if a[i] < b[i] { 0 } else { 2 };
+            }
+            i = i + 1;
+        }
+        if a.len() == b.len() {
+            1
+        } else if a.len() < b.len() {
+            0
+        } else {
+            2
+        }
+    }
+
+    #[effects(pure)]
+    fn characters(s: &[u8]) -> usize {
+        let mut n: usize = 0;
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant n <= i,
+            decreases s.len() - i,
+        {
+            if s[i] < 128 || s[i] >= 192 {
+                n = n + 1;
+            }
+            i = i + 1;
+        }
+        n
+    }
+
+    #[summary("Whether a and b stand to one another as the operator o of `json_path_parse::Ask` says")]
+    #[effects(alloc)]
+    fn compares(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], o: u8, a: &Got, b: &Got) -> bool
+        requires std::json::of_text(d, t), std::json::of_text(f, u),
+    {
+        let r: u8 = order(d, t, f, u, a, b);
+        if o == 0 {
+            r == 1
+        } else if o == 1 {
+            r != 1
+        } else if o == 2 {
+            r == 0
+        } else if o == 3 {
+            r <= 1
+        } else if o == 4 {
+            r == 2
+        } else {
+            r == 1 || r == 2
+        }
+    }
+
+    #[summary("RFC 9535 §2.4.6, §2.4.7: whether the pattern b (RFC 9485) is found in the text a, with `whole` as all of it")]
+    #[effects(alloc)]
+    fn fits(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], a: &Got, b: &Got, whole: bool) -> bool
+        requires std::json::of_text(d, t), std::json::of_text(f, u),
+    {
+        match text(d, t, f, u, a) {
+            None => false,
+            Some(s) => match text(d, t, f, u, b) { None => false, Some(p) => { let w: Vec<u8> = pattern(p.as_bytes(), whole); if w.len() >= 4294967296 || s.len() >= 4294967296 { return false; } match regex_lite::new(w.as_slice()) { Ok(r) => regex_lite::is_match(&r, s.as_bytes()), Err(e) => false, } }, },
+        }
+    }
+
+    #[summary("The values that x holds; the names of an object stand before them")]
+    #[effects(alloc)]
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn inner(d: &std::json::Doc, x: usize) -> Vec<usize>
+        requires x < d.nodes.len(),
+    {
+        let mut v: Vec<usize> = Vec::new();
+        let e: usize = d.next(x);
+        let by: usize = if d.kind(x) == 6 {
+            1
+        } else {
+            0
+        };
+        let mut c: usize = x + 1;
+        while c < e && e - c > by
+            invariant x < c, c <= d.nodes.len(), e <= d.nodes.len(), by <= 1,
+            decreases e - c,
+        {
+            v.push(c + by);
+            c = d.next(c + by);
+        }
+        v
+    }
+
+    #[summary("As `std::json::Doc::kind`; 9 of nothing")]
+    #[effects(pure)]
+    fn kind(d: &std::json::Doc, f: &std::json::Doc, g: &Got) -> u8 {
+        match g {
+            Got::Nothing => 9,
+            Got::Node(x) => if *x < d.nodes.len() { d.kind(*x) } else { 9 },
+            Got::Word(x) => if *x < f.nodes.len() { f.kind(*x) } else { 9 },
+            Got::Number(n) => 3,
+        }
+    }
+
+    #[summary("RFC 9535 §2.4.4: of a text its characters, of an array or an object its members")]
+    #[effects(alloc)]
+    fn length(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], g: &Got) -> Got
+        requires std::json::of_text(d, t), std::json::of_text(f, u),
+    {
+        let k: u8 = kind(d, f, g);
+        if k == 4 {
+            return match text(d, t, f, u, g) { None => Got::Nothing, Some(s) => Got::Number(characters(s.as_bytes())), };
+        }
+        if k != 5 && k != 6 {
+            return Got::Nothing;
+        }
+        match g {
+            Got::Nothing => Got::Nothing,
+            Got::Node(x) => if *x < d.nodes.len() { let v: Vec<usize> = inner(d, *x); Got::Number(v.len()) } else { Got::Nothing },
+            Got::Word(x) => Got::Nothing,
+            Got::Number(n) => Got::Nothing,
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(std::json::doc_sound, std::json::nodes_in, std::json::span_end, std::json::span_start)]
+    fn number(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], g: &Got) -> Option<json_patch_same::Number>
+        requires std::json::of_text(d, t), std::json::of_text(f, u),
+    {
+        if t.len() > 1152921504606846975 || u.len() > 1152921504606846975 {
+            return None;
+        }
+        match g {
+            Got::Nothing => None,
+            Got::Node(x) => if *x < d.nodes.len() { json_patch_same::number(t, d.start(*x), d.end(*x)) } else { None },
+            Got::Word(x) => if *x < f.nodes.len() { json_patch_same::number(u, f.start(*x), f.end(*x)) } else { None },
+            Got::Number(n) => { let mut v: String = String::new(); std::num::push_u64(&mut v, *n as u64); if v.len() > 100 { return None; } json_patch_same::number(v.as_bytes(), 0, v.len()) },
+        }
+    }
+
+    #[summary("As `bytes`, by the value")]
+    #[effects(pure)]
+    fn numbers(a: &json_patch_same::Number, b: &json_patch_same::Number) -> u8 {
+        let n: usize = a.digits.len();
+        let m: usize = b.digits.len();
+        if n == 0 && m == 0 {
+            return 1;
+        }
+        if n == 0 {
+            return if b.minus { 2 } else { 0 };
+        }
+        if m == 0 {
+            return if a.minus { 0 } else { 2 };
+        }
+        if a.minus != b.minus {
+            return if a.minus { 0 } else { 2 };
+        }
+        if n > 1152921504606846975 || m > 1152921504606846975 || a.power > 4000000000000000000 || b.power > 4000000000000000000 || a.power < 0 - 4000000000000000000 || b.power < 0 - 4000000000000000000 {
+            return 3;
+        }
+        let x: i64 = a.power + n as i64;
+        let y: i64 = b.power + m as i64;
+        let o: u8 = if x < y {
+            0
+        } else if x > y {
+            2
+        } else {
+            bytes(a.digits.as_slice(), b.digits.as_slice())
+        };
+        if a.minus && o <= 2 {
+            2 - o
+        } else {
+            o
+        }
+    }
+
+    #[summary("As `bytes`; 3 when neither comes before the other and they are not the same")]
+    #[effects(alloc)]
+    fn order(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], a: &Got, b: &Got) -> u8
+        requires std::json::of_text(d, t), std::json::of_text(f, u),
+    {
+        let k: u8 = kind(d, f, a);
+        if k != kind(d, f, b) {
+            return 3;
+        }
+        if k == 3 {
+            return match number(d, t, f, u, a) { None => 3, Some(m) => match number(d, t, f, u, b) { None => 3, Some(n) => numbers(&m, &n), }, };
+        }
+        if k == 4 {
+            return match text(d, t, f, u, a) { None => 3, Some(v) => match text(d, t, f, u, b) { None => 3, Some(w) => bytes(v.as_bytes(), w.as_bytes()), }, };
+        }
+        if k < 3 || k == 9 {
+            return 1;
+        }
+        match a {
+            Got::Nothing => 3,
+            Got::Node(x) => match b { Got::Nothing => 3, Got::Node(y) => if *x < d.nodes.len() && *y < d.nodes.len() && json_patch_same::same(d, t, *x, d, t, *y) { 1 } else { 3 }, Got::Word(y) => 3, Got::Number(c) => 3, },
+            Got::Word(x) => 3,
+            Got::Number(c) => 3,
+        }
+    }
+
+    #[summary("The pattern p for `regex_lite`, where `.` is also a carriage return")]
+    #[effects(alloc)]
+    fn pattern(p: &[u8], whole: bool) -> Vec<u8> {
+        let mut w: Vec<u8> = Vec::new();
+        if whole {
+            w.extend_from_slice(b"^(?:");
+        }
+        let mut inside: bool = false;
+        let mut i: usize = 0;
+        while i < p.len()
+            decreases p.len() - i,
+        {
+            let c: u8 = p[i];
+            if c == b'.' && !inside {
+                w.extend_from_slice(b"[^\\n\\r]");
+            } else {
+                w.push(c);
+                if c == b'\\' && p.len() - i > 1 {
+                    i = i + 1;
+                    w.push(p[i]);
+                } else if c == b'[' {
+                    inside = true;
+                } else if c == b']' {
+                    inside = false;
+                }
+            }
+            i = i + 1;
+        }
+        if whole {
+            w.extend_from_slice(b")$");
+        }
+        w
+    }
+
+    #[effects(alloc)]
+    fn text(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], g: &Got) -> Option<String>
+        requires std::json::of_text(d, t), std::json::of_text(f, u),
+    {
+        match g {
+            Got::Nothing => None,
+            Got::Node(x) => if *x < d.nodes.len() { d.string_value(t, *x) } else { None },
+            Got::Word(x) => if *x < f.nodes.len() { f.string_value(u, *x) } else { None },
+            Got::Number(n) => None,
+        }
+    }
+}

@@ -1,0 +1,114 @@
+#[summary("What stands above each node of a JSON text, and as the how-many-th of it")]
+mod json_path_tree {
+    #[summary("What holds x, how many nodes stand there before it, and how many in all")]
+    struct Seat { above: usize, place: usize, many: usize }
+
+    #[summary("For each node the one that holds it, how many that one holds before it, and how many nodes it holds itself: the names of an object count too")]
+    struct Tree { up: Vec<usize>, rank: Vec<usize>, size: Vec<usize> }
+
+    #[summary("The array or object that node x stands in; 0 of the first node")]
+    spec fn above(d: &std::json::Doc, x: usize) -> usize {
+        if x == 0 {
+            0
+        } else {
+            holder(d, x - 1, x)
+        }
+    }
+
+    #[summary("How many of the nodes 1..x stand in p")]
+    spec fn held(d: &std::json::Doc, p: usize, x: usize) -> usize
+        decreases x,
+    {
+        if x <= 1 {
+            0
+        } else if above(d, x - 1) == p {
+            held(d, p, x - 1) + 1
+        } else {
+            held(d, p, x - 1)
+        }
+    }
+
+    #[summary("The first of p, what holds p, what holds that.. whose end is behind x")]
+    spec fn holder(d: &std::json::Doc, p: usize, x: usize) -> usize
+        decreases p,
+    {
+        if p == 0 || p >= d.nodes.len() || d.nodes[p].next > x {
+            p
+        } else if holder(d, p - 1, p) < p {
+            holder(d, holder(d, p - 1, p), x)
+        } else {
+            0
+        }
+    }
+
+    spec fn is_tree(r: &Tree, d: &std::json::Doc) -> bool {
+        r.up.len() == d.nodes.len() && r.rank.len() == d.nodes.len() && r.size.len() == d.nodes.len() && ups(r.up.as_slice(), d, d.nodes.len()) && ranks(r.rank.as_slice(), d, d.nodes.len()) && sizes(r.size.as_slice(), d, d.nodes.len()) && (forall|i: usize| i < d.nodes.len() ==> #[trigger] r.size[i] <= d.nodes.len()) && (forall|i: usize| i < d.nodes.len() ==> #[trigger] r.rank[i] <= d.nodes.len())
+    }
+
+    #[effects(alloc)]
+    #[uses(above, held, holder, is_tree, ranks, sizes, ups)]
+    fn of(d: &std::json::Doc) -> (r: Tree)
+        requires d.nodes.len() > 0,
+        ensures is_tree(&r, d),
+    {
+        let n: usize = d.nodes.len();
+        let mut up: Vec<usize> = Vec::new();
+        let mut rank: Vec<usize> = Vec::new();
+        let mut size: Vec<usize> = Vec::new();
+        while size.len() < n
+            invariant size.len() <= n, forall|i: usize| i < size.len() ==> #[trigger] size[i] == 0,
+            decreases n - size.len(),
+        {
+            size.push(0);
+        }
+        up.push(0);
+        rank.push(0);
+        let mut x: usize = 1;
+        while x < n
+            invariant 1 <= x, x <= n, n == d.nodes.len(), up.len() == x, rank.len() == x, size.len() == n, ups(up.as_slice(), d, x), ranks(rank.as_slice(), d, x), sizes(size.as_slice(), d, x), forall|i: usize| i < n ==> #[trigger] size[i] < x, forall|i: usize| i < x ==> #[trigger] rank[i] < n,
+            decreases n - x,
+        {
+            let mut p: usize = x - 1;
+            while p > 0 && d.nodes[p].next <= x
+                invariant p < x, x < n, n == d.nodes.len(), up.len() == x, ups(up.as_slice(), d, x), holder(d, p, x) == holder(d, x - 1, x),
+                decreases p,
+            {
+                p = if up[p] < p {
+                    up[p]
+                } else {
+                    0
+                };
+            }
+            up.push(p);
+            rank.push(size[p]);
+            size[p] = size[p] + 1;
+            x = x + 1;
+        }
+        Tree { up: up, rank: rank, size: size }
+    }
+
+    spec fn ranks(v: &[usize], d: &std::json::Doc, n: usize) -> bool {
+        forall|i: usize| i < n ==> #[trigger] v[i] == held(d, above(d, i), i)
+    }
+
+    #[effects(pure)]
+    #[uses(is_tree, ranks, sizes, ups)]
+    fn seat(r: &Tree, d: &std::json::Doc, x: usize) -> (s: Seat)
+        requires is_tree(r, d), x < d.nodes.len(),
+        ensures s.above == above(d, x), s.above < d.nodes.len() ==> s.place == held(d, above(d, x), x) && s.many == held(d, above(d, x), d.nodes.len()) && s.many <= d.nodes.len() && s.place <= d.nodes.len(),
+    {
+        let p: usize = r.up[x];
+        if p >= r.size.len() {
+            return Seat { above: p, place: 0, many: 0 };
+        }
+        Seat { above: p, place: r.rank[x], many: r.size[p] }
+    }
+
+    spec fn sizes(v: &[usize], d: &std::json::Doc, x: usize) -> bool {
+        forall|i: usize| i < d.nodes.len() ==> #[trigger] v[i] == held(d, i, x)
+    }
+
+    spec fn ups(v: &[usize], d: &std::json::Doc, n: usize) -> bool {
+        forall|i: usize| i < n ==> #[trigger] v[i] == above(d, i)
+    }
+}

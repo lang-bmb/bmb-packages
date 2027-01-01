@@ -1,0 +1,176 @@
+#[summary("JSONPath (RFC 9535): all values of a JSON text that a query selects, and none beside them")]
+mod json_path {
+    #[summary("The nodes that are selected, whether each node of the text is, and the answers of the filters: what the one of selector s says of node x stands in kept[s][x]")]
+    struct Found { nodes: Vec<usize>, marked: Vec<bool>, kept: Vec<Vec<bool>> }
+
+    #[summary("For each filter a place for each node, without an answer")]
+    #[effects(alloc)]
+    fn answers(ss: &[json_path_query::Selector], n: usize) -> (r: Vec<Vec<bool>>)
+        ensures r.len() == ss.len(),
+    {
+        let mut v: Vec<Vec<bool>> = Vec::new();
+        while v.len() < ss.len()
+            invariant v.len() <= ss.len(),
+            decreases ss.len() - v.len(),
+        {
+            let mut w: Vec<bool> = Vec::new();
+            if is_filter(&ss[v.len()]) {
+                while w.len() < n
+                    decreases n - w.len(),
+                {
+                    w.push(false);
+                }
+            }
+            v.push(w);
+        }
+        v
+    }
+
+    #[summary("The values of the text t, which d is, that the query selects: in the order of RFC 9535, one as often as it is selected")]
+    #[effects(alloc)]
+    #[uses(is_found, json_path_marks::marks, json_path_marks::ready, json_path_parse::sound, selects)]
+    fn find(q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8]) -> (r: Found)
+        requires json_path_parse::sound(q), std::json::of_text(d, t), d.nodes.len() > 0, d.nodes.len() <= 1152921504606846975,
+        ensures is_found(&r, q, d, t),
+    {
+        let mut kept: Vec<Vec<bool>> = answers(q.selectors.as_slice(), d.nodes.len());
+        let v: Vec<usize> = json_path_walk::whole(q, d, t, &mut kept);
+        let m: Vec<bool> = json_path_marks::of(q.path.as_slice(), q.selectors.as_slice(), kept.as_slice(), d, t);
+        let w: Vec<usize> = json_path_marks::settled(v, m.as_slice());
+        Found { nodes: w, marked: m, kept: kept }
+    }
+
+    #[effects(pure)]
+    fn is_filter(s: &json_path_query::Selector) -> bool {
+        match s {
+            json_path_query::Selector::All => false,
+            json_path_query::Selector::Name(n) => false,
+            json_path_query::Selector::At(i) => false,
+            json_path_query::Selector::Cut(c) => false,
+            json_path_query::Selector::Filter(f) => true,
+        }
+    }
+
+    #[summary("r has every node that the query selects and no other")]
+    spec fn is_found(r: &Found, q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8]) -> bool {
+        r.kept.len() == q.selectors.len() && r.marked.len() == d.nodes.len() && (forall|x: usize| x < d.nodes.len() ==> #[trigger] r.marked[x] == selects(q, r.kept.as_slice(), d, t, x)) && json_path_marks::is_all(r.nodes.as_slice(), r.marked.as_slice())
+    }
+
+    #[effects(alloc)]
+    fn path(r: &json_path_tree::Tree, d: &std::json::Doc, t: &[u8], of: usize) -> String
+        requires std::json::of_text(d, t), json_path_tree::is_tree(r, d),
+    {
+        let mut up: Vec<usize> = Vec::new();
+        let mut x: usize = of;
+        while x > 0 && x < d.nodes.len()
+            decreases x,
+        {
+            let s: json_path_tree::Seat = json_path_tree::seat(r, d, x);
+            up.push(x);
+            x = if s.above < x {
+                s.above
+            } else {
+                0
+            };
+        }
+        let mut w: String = String::new();
+        w.push('$');
+        while up.len() > 0
+            decreases up.len(),
+        {
+            match up.pop() {
+                None => {},
+                Some(y) => { step(r, d, t, y, &mut w); },
+            }
+        }
+        w
+    }
+
+    #[summary("Where each of the nodes v stands, as a normalized path (RFC 9535 §2.7)")]
+    #[effects(alloc)]
+    fn paths(d: &std::json::Doc, t: &[u8], v: &[usize]) -> Vec<String>
+        requires std::json::of_text(d, t), d.nodes.len() > 0,
+    {
+        let r: json_path_tree::Tree = json_path_tree::of(d);
+        let mut w: Vec<String> = Vec::new();
+        let mut i: usize = 0;
+        while i < v.len()
+            decreases v.len() - i,
+        {
+            w.push(path(&r, d, t, v[i]));
+            i = i + 1;
+        }
+        w
+    }
+
+    #[effects(alloc)]
+    fn quote(k: &[u8], w: &mut String) -> () {
+        let mut v: Vec<u8> = Vec::new();
+        v.push(39);
+        let mut i: usize = 0;
+        while i < k.len()
+            decreases k.len() - i,
+        {
+            let c: u8 = k[i];
+            if c == 39 || c == b'\\' {
+                v.push(b'\\');
+                v.push(c);
+            } else if c >= 32 {
+                v.push(c);
+            } else {
+                v.push(b'\\');
+                if c == 8 {
+                    v.push(b'b');
+                } else if c == 9 {
+                    v.push(b't');
+                } else if c == 10 {
+                    v.push(b'n');
+                } else if c == 12 {
+                    v.push(b'f');
+                } else if c == 13 {
+                    v.push(b'r');
+                } else {
+                    v.extend_from_slice(b"u00");
+                    v.push(if c >= 16 { b'1' } else { b'0' });
+                    let l: u8 = c % 16;
+                    v.push(if l < 10 { b'0' + l } else { b'a' + (l - 10) });
+                }
+            }
+            i = i + 1;
+        }
+        v.push(39);
+        match String::from_utf8(v) {
+            Ok(s) => { w.push_str(s.as_str()); },
+            Err(e) => {},
+        }
+    }
+
+    #[summary("Whether the query selects node x")]
+    spec fn selects(q: &json_path_parse::Query, kept: &[Vec<bool>], d: &std::json::Doc, t: &[u8], x: usize) -> bool {
+        json_path_marks::reach(q.path.as_slice(), q.selectors.as_slice(), kept, d, t, q.path.len(), x, 0)
+    }
+
+    #[summary("Puts the name or the number of x in brackets behind w")]
+    #[effects(alloc)]
+    fn step(r: &json_path_tree::Tree, d: &std::json::Doc, t: &[u8], x: usize, w: &mut String) -> ()
+        requires std::json::of_text(d, t), json_path_tree::is_tree(r, d),
+    {
+        if x == 0 || x >= d.nodes.len() {
+            return;
+        }
+        let s: json_path_tree::Seat = json_path_tree::seat(r, d, x);
+        if s.above >= d.nodes.len() {
+            return;
+        }
+        w.push('[');
+        if d.kind(s.above) == 6 {
+            match d.string_value(t, x - 1) {
+                None => {},
+                Some(k) => { quote(k.as_bytes(), w); },
+            }
+        } else {
+            std::num::push_u64(w, s.place as u64);
+        }
+        w.push(']');
+    }
+}
