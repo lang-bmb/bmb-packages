@@ -7,6 +7,12 @@
    ]
   ],
   [
+   "punycode::decode",
+   [
+    "text"
+   ]
+  ],
+  [
    "punycode::encode_str",
    [
     "text"

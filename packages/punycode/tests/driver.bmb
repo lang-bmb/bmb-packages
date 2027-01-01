@@ -18,6 +18,10 @@ mod driver {
             ask_punycode_decode_to_string(q, o);
             return;
         }
+        if f == "punycode::decode" {
+            ask_punycode_decode(q, o);
+            return;
+        }
         if f == "punycode::encode_str" {
             ask_punycode_encode_str(q, o);
             return;
@@ -26,11 +30,23 @@ mod driver {
     }
 
     #[effects(alloc)]
+    fn ask_punycode_decode(q: &[u8], o: &mut Vec<u8>) -> () {
+        let a1: String = text(q, 1);
+        if a1.len() >= 2147483648 {
+            return;
+        }
+        match punycode::decode(a1.as_bytes()) {
+            Ok(v) => { o.push(b'S'); o.push(b'['); natural(o, v.len() as u64); for iv1 in 0..v.len() { number(o, u32::from(v[iv1]) as i64); } },
+            Err(e) => { o.push(b'N'); },
+        }
+    }
+
+    #[effects(alloc)]
     fn ask_punycode_decode_to_string(q: &[u8], o: &mut Vec<u8>) -> () {
         let a1: String = text(q, 1);
         match punycode::decode_to_string(a1.as_str()) {
-            Ok(v1) => { o.push(b'S'); put(o, v1.as_bytes()); },
-            Err(e1) => { o.push(b'N'); },
+            Ok(v) => { o.push(b'S'); put(o, v.as_bytes()); },
+            Err(e) => { o.push(b'N'); },
         }
     }
 

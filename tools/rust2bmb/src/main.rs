@@ -221,7 +221,10 @@ fn reference(args: Vec<String>) -> ExitCode {
         .filter_map(|p| std::fs::read_to_string(p).ok())
         .collect();
     let texts: Vec<&str> = sources.iter().map(String::as_str).collect();
-    let r = rust2bmb::reference::reference(&found, &texts, name, version, &args[2]);
+    // The port, when it is there already.
+    let port =
+        std::fs::read_to_string(format!("{}/src/{}.bmb", args[0], args[2])).unwrap_or_default();
+    let r = rust2bmb::reference::reference(&found, &texts, name, version, &args[2], &port);
     let dir = std::path::Path::new(&args[0]).join("tests");
     for (file, text) in [
         ("reference/Cargo.toml", &r.cargo_toml),

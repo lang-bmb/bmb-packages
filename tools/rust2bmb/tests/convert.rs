@@ -515,7 +515,7 @@ fn reference_serves_what_it_can_read_and_write() {
     let test = "#[test] fn t() { assert_eq!(count(\"ab\", 1), want![b\"cd\", \"ab\"]); }";
     let files = [("c/src/a.rs", src), ("c/tests/t.rs", test)];
     let found = rust2bmb::extract::extract(&files).unwrap();
-    let r = rust2bmb::reference::reference(&found, &[src, test], "some-crate", "1.2.3", "port");
+    let r = rust2bmb::reference::reference(&found, &[src, test], "some-crate", "1.2.3", "port", "");
     assert_eq!(r.served, 4);
     let left = [
         "a::many: fn many(a: &[char]) -> bool",
@@ -536,4 +536,23 @@ fn reference_serves_what_it_can_read_and_write() {
     assert!(r
         .functions_json
         .contains("\"seeds\": [\n    \"ab\",\n    \"cd\"\n  ]"));
+}
+
+#[test]
+fn reference_calls_the_port_as_it_is_declared() {
+    let src = "pub fn decode(s: &str) -> Option<Vec<char>> { None }\n\
+               pub fn text(s: &str) -> Option<String> { None }\n\
+               pub fn gone(s: &str) -> bool { true }\n";
+    let port = "mod p {\n    fn decode(s: &[u8]) -> (r: Result<Vec<char>, usize>)\n        ensures true,\n    {\n    }\n\n    fn text(s: &str) -> Option<String> {\n    }\n}\n";
+    let found = rust2bmb::extract::extract(&[("c/src/a.rs", src)]).unwrap();
+    let r = rust2bmb::reference::reference(&found, &[src], "c", "1.0.0", "p", port);
+    assert_eq!(
+        (r.served, r.left),
+        (2, vec!["a::gone: not in the port".into()])
+    );
+    let decode = "match p::decode(a1.as_bytes()) { Ok(v) => { o.push(b'S'); o.push(b'[');";
+    assert!(r.driver_bmb.contains(decode), "{}", r.driver_bmb);
+    assert!(r.driver_bmb.contains("Err(e) => { o.push(b'N'); }"));
+    let text = "match p::text(a1.as_str()) { None => { o.push(b'N'); }, Some(";
+    assert!(r.driver_bmb.contains(text));
 }

@@ -242,7 +242,7 @@ fn bmb_value(k: &Kind, x: &str, call: bool, n: &mut usize) -> String {
         Kind::Unit => String::new(),
         Kind::Text => format!("put(o, {x}.as_bytes());"),
         Kind::Bytes => format!("put(o, {x}.as_slice());"),
-        Kind::Char => format!("number(o, i64::from(u32::from({x})));"),
+        Kind::Char => format!("number(o, u32::from({x}) as i64);"),
         Kind::Bool => format!("if {x} {{ o.push(b'T'); }} else {{ o.push(b'F'); }}"),
         Kind::Int(t) if t == "u64" || t == "usize" => format!("natural(o, {x} as u64);"),
         Kind::Int(_) => format!("number(o, {x} as i64);"),
@@ -446,8 +446,23 @@ fn strings(source: &str) -> Vec<String> {
     v
 }
 
+/// The parameter types and the result type of `name` in the text of the port,
+/// which is in normal form: a declaration is one line.
+fn port_fn<'a>(port: &'a str, name: &str) -> Option<(Vec<&'a str>, &'a str)> {
+    let head = format!("    fn {name}(");
+    let line = port.lines().find_map(|l| l.strip_prefix(head.as_str()))?;
+    let (params, ret) = line.split_once(") -> ")?;
+    let types = params
+        .split(", ")
+        .filter_map(|p| Some(p.split_once(": ")?.1))
+        .collect();
+    Some((types, ret.strip_prefix("(r: ").unwrap_or(ret)))
+}
+
 /// Writes the files for the crate `name` in version `version`; the port's
-/// functions are looked for in the unit `unit`.
+/// functions are looked for in the unit `unit`. With the text of the port, a
+/// function that it does not have is left out, and the calls are written for
+/// the declarations it has: `&[u8]` for `&str`, `Result` for `Option`.
 /// A file below `tests/` declares nothing public; its texts seed the questions.
 pub fn reference(
     found: &Extract,
@@ -455,6 +470,7 @@ pub fn reference(
     name: &str,
     version: &str,
     unit: &str,
+    port: &str,
 ) -> Reference {
     let own = self::names(sources);
     let krate = name.replace('-', "_");
@@ -483,6 +499,12 @@ pub fn reference(
             r.left.push(format!("{path}: {}", f.signature));
             continue;
         };
+        let declared = port_fn(port, &f.name);
+        if declared.is_none() && !port.is_empty() {
+            r.left.push(format!("{path}: not in the port"));
+            continue;
+        }
+        let (types, gives) = declared.unwrap_or_default();
         let (mut given, mut lets, mut passed) = (Vec::new(), String::new(), Vec::new());
         for (i, p) in ps.iter().enumerate() {
             let k = i + 1;
@@ -505,7 +527,9 @@ pub fn reference(
                 Kind::Text => (
                     "String".to_string(),
                     format!("text(q, {k})"),
-                    if p.by_ref {
+                    if p.by_ref && types.get(i) == Some(&"&[u8]") {
+                        format!("a{k}.as_bytes()")
+                    } else if p.by_ref {
                         format!("a{k}.as_str()")
                     } else {
                         format!("a{k}")
@@ -551,7 +575,7 @@ pub fn reference(
             "        \"{path}\" => {{\n            {}\n        }}",
             rust_value(&ret, &call, &mut 0)
         );
-        let port = format!("{unit}::{}({})", f.name, passed.join(", "));
+        let asked = format!("{unit}::{}({})", f.name, passed.join(", "));
         let own_name = format!("ask_{}", path.replace("::", "_").to_lowercase());
         let _ = writeln!(
             asks,
@@ -560,7 +584,14 @@ pub fn reference(
         let _ = writeln!(
             fns,
             "    #[effects(alloc)]\n    fn {own_name}(q: &[u8], o: &mut Vec<u8>) -> () {{\n        {lets}{}\n    }}\n",
-            bmb_value(&ret, &port, true, &mut 0)
+            match &ret {
+                // The port says why there is no value; the question is whether.
+                Kind::Option(k) if gives.starts_with("Result<") => format!(
+                    "match {asked} {{ Ok(v) => {{ o.push(b'S'); {} }}, Err(e) => {{ o.push(b'N'); }}, }}",
+                    bmb_value(k, "v", false, &mut 0)
+                ),
+                _ => bmb_value(&ret, &asked, true, &mut 0),
+            }
         );
         let kinds: Vec<String> = ps
             .iter()
