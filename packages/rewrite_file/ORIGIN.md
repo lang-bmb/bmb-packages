@@ -14,7 +14,7 @@ It was a unit of the package `sd` and became a package when a second program, `j
 | `change(path, ending, old, new)` | puts `new` in the file, which holds `old`, and keeps a copy of `old` beside it while it works |
 | `keep(path, ending, t)` | writes `t` to a file beside this one that stays |
 
-**`change`** copies the old bytes to the name with `ending` behind it, reads the copy back, writes the file in place, reads that back too, and takes the copy away. The origin renames instead; the standard library can neither read nor set the mode of a file, and a file written in place keeps its mode, its owner and the links to it. At each step the old bytes stand whole in the file or in the copy, and when a copy is left the message names it. A file that has the copy's name already is not written over, and the change is refused: it may be what an earlier run that was cut off has left.
+**`change`** copies the old bytes to the name with `ending` behind it, reads the copy back, writes the file in place, reads that back too, and takes the copy away. The origin renames instead; the standard library can neither read nor set the mode of a file, and a file written in place keeps its mode, its owner and the links to it. At each step the old bytes stand whole in the file or in the copy. The answer says which of three things came of it: the file is changed; it is changed but this copy could not be taken away; it is not changed (`Failed`), and then `whole` says whether the file holds its old bytes, and if not the message names the copy that does. A file that has the copy's name already is not written over, and the change is refused: it may be what an earlier run that was cut off has left.
 
 **`keep`** writes under the name with `.new` behind it first and renames that, so that an older copy stands whole until the new one does.
 
@@ -22,7 +22,7 @@ It was a unit of the package `sd` and became a package when a second program, `j
 
 ## Contracts
 
-None of the functions has a contract with an `ensures`, for the language has no model of the disk: `rewrite_file::back`, `rewrite_file::beside`, `rewrite_file::change`, `rewrite_file::holds`, `rewrite_file::keep`, `rewrite_file::named`, `rewrite_file::said`, `rewrite_file::undone`. What is proved is that they end and do not fail on any input. What they are meant to keep is tested.
+None of the functions has a contract with an `ensures`, for the language has no model of the disk: `rewrite_file::back`, `rewrite_file::beside`, `rewrite_file::change`, `rewrite_file::holds`, `rewrite_file::keep`, `rewrite_file::left`, `rewrite_file::named`, `rewrite_file::refused`, `rewrite_file::said`, `rewrite_file::undone`. What is proved is that they end and do not fail on any input. What they are meant to keep is tested.
 
 ## Tests
 

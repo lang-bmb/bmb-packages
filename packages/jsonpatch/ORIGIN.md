@@ -29,7 +29,7 @@ The program ends with 0; with 1 when two documents differ or a pointer names not
 
 These functions have a contract without an `ensures`, for they read the command line, or read and write files: `jsonpatch_args::fits`, `jsonpatch_args::long`, `jsonpatch_args::read`, `jsonpatch_args::short`, `main::ask`, `main::at`, `main::change`, `main::compare`, `main::fail`, `main::numbered`, `main::point`, `main::stopped`, `main::text`, `main::whole`.
 
-COST
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 24 definitions, 70 obligations, total rlimit 876,468, the largest single query 227,727.
 
 ## What was changed, and why
 

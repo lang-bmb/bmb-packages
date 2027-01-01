@@ -23,7 +23,7 @@
 
 That the rows are those of Unicode is not a thing to prove but to compare, see below. These functions have a contract without an `ensures`: `unicode_category::abbreviation`, `unicode_category::named`.
 
-COST
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 9 definitions, 73 obligations, total rlimit 7,247,021, the largest single query 746,116.
 
 **How the table stays out of the proofs.** A table of 4,099 rows is in every question to the solver that opens its definition, and a loop over it was not proved within the limit. The functions that read it say `is_kind(r, i)` and not `r == KINDS[i]`: what opens that name finds another name, and the table is opened only where a proof asks for it. The loop of `ranges` then costs 284,844.
 
