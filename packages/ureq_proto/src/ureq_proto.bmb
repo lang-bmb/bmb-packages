@@ -18,6 +18,9 @@ mod ureq_proto {
     #[summary("What becomes of the method")]
     enum Turn { Keep, Get, Stop }
 
+    #[summary("The target and the fields of a request that cannot be written")]
+    struct Unsent { target: Vec<u8>, fields: Vec<http1_write::Field> }
+
     #[effects(alloc)]
     #[uses(passed, picked)]
     fn add(out: &mut Vec<http1_write::Field>, fs: &[http1_write::Field], n: usize, p: &Pass) -> ()
@@ -574,21 +577,21 @@ mod ureq_proto {
         }
     }
 
-    #[summary("The bytes of the request (Rust: `Call<SendRequest>::write`); None when a part of it cannot stand in one (`http1_ask::can_ask`), or for CONNECT, whose target is no path")]
+    #[summary("The bytes of the request (Rust: `Call<SendRequest>::write`); Err with the target and the fields that it would have when they or the method cannot stand in one (`http1_ask::can_ask`), and for CONNECT, whose target is no path")]
     #[effects(alloc)]
     #[uses(fluent_uri::ordered)]
-    fn write(c: &Call, p: &fluent_uri::Parts) -> (r: Option<Sent>)
+    fn write(c: &Call, p: &fluent_uri::Parts) -> (r: Result<Sent, Unsent>)
         requires fluent_uri::ordered(c.uri.as_slice(), p),
-        ensures match r { None => true, Some(s) => !std::bytes::same(c.method.as_slice(), b"CONNECT") && aimed(c.uri.as_slice(), p, s.target.as_slice()) && headed(c.uri.as_slice(), p, c.fields.as_slice(), s.fields.as_slice()) && http1_ask::can_ask(c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()) && http1_ask::gives_bare(&s.ask, c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()), },
+        ensures match r { Ok(s) => !std::bytes::same(c.method.as_slice(), b"CONNECT") && aimed(c.uri.as_slice(), p, s.target.as_slice()) && headed(c.uri.as_slice(), p, c.fields.as_slice(), s.fields.as_slice()) && http1_ask::can_ask(c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()) && http1_ask::gives_bare(&s.ask, c.method.as_slice(), s.target.as_slice(), s.fields.as_slice()), Err(u) => aimed(c.uri.as_slice(), p, u.target.as_slice()) && headed(c.uri.as_slice(), p, c.fields.as_slice(), u.fields.as_slice()) && (std::bytes::same(c.method.as_slice(), b"CONNECT") || !http1_ask::can_ask(c.method.as_slice(), u.target.as_slice(), u.fields.as_slice())), },
     {
-        if is_text(c.method.as_slice(), b"CONNECT") {
-            return None;
-        }
         let target: Vec<u8> = aim(c.uri.as_slice(), p);
         let fields: Vec<http1_write::Field> = head(c.uri.as_slice(), p, c.fields.as_slice());
+        if is_text(c.method.as_slice(), b"CONNECT") {
+            return Err(Unsent { target: target, fields: fields });
+        }
         match http1_ask::ask(c.method.as_slice(), target.as_slice(), fields.as_slice()) {
-            None => None,
-            Some(a) => Some(Sent { ask: a, target: target, fields: fields }),
+            None => Err(Unsent { target: target, fields: fields }),
+            Some(a) => Ok(Sent { ask: a, target: target, fields: fields }),
         }
     }
 }

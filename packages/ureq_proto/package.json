@@ -1,6 +1,6 @@
 {
   "name": "ureq_proto",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "The request that follows a redirect (RFC 9110, section 15.4): a secret of the old request is proved to go nowhere but where it was given for",
   "licence": "MIT",
   "units": ["ureq_proto"],

@@ -24,11 +24,11 @@ A client asks `http1_reply::read` for the response, takes its field Location, an
 - **A secret goes nowhere else** (`no_leak`). When a field Authorization stands in the next request, the caller allowed it, and the new address has the host and the port of the old one and goes the same way or by https (`trusted`). A field Cookie never goes on: the caller asks the jar again for the new address.
 - `follow` says what the next request is made of (`follows`): the method (`turns`), the address that the place has against the old one (`fluent_uri_resolve::resolved`), and exactly the fields that may go on, in their order, with the bytes that they had (`passed`, `stays`). The fields about a body go when the method changes, and Host goes when the host or the port does.
 - `mend` gives the place without its fragment, with the bytes that servers write though no address has them (a blank, `"`, `<`, `>`, a back quote, letters that are not ASCII) as `%` and two digits, a blank of the query as `+`, and every other byte as it is.
-- `write` gives bytes that are read back as the method, the path and the query of the address, and the fields, behind a field Host when none was there (`aimed`, `headed`, `http1_ask::gives_bare`).
+- `write` gives bytes that are read back as the method, the path and the query of the address, and the fields, behind a field Host when none was there (`aimed`, `headed`, `http1_ask::gives_bare`); when they cannot be written, it gives the target and the fields that are refused, and the contract says that they are.
 
 Every function has a contract with an `ensures`.
 
-**Proof cost** (the compiler of 2026-12-31, Z3 4.15.4): 32 definitions, 245 obligations, total rlimit 2,128,805, the largest single query 77,280.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 32 definitions, 245 obligations, total rlimit 2,133,266, the largest single query 77,280.
 
 **What the proof refuses.** 172 programs were made from the functions by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed). The proof refuses all 172. Built without the proof and run on the cases, 136 of them give other answers, 24 stop with a trap, and 12 answer as before.
 

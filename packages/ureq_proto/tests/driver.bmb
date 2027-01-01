@@ -80,7 +80,7 @@ mod driver {
             return;
         }
         match ureq_proto::follow(&c, code, &s[p0..p1], k0 < k1) {
-            ureq_proto::Next::Go(g) => match ureq_proto::write(&g.call, &g.to) { None => out.extend_from_slice(b"unsent"), Some(w) => { out.extend_from_slice(g.call.uri.as_slice()); out.push(10); out.extend_from_slice(w.ask.bytes.as_slice()); }, },
+            ureq_proto::Next::Go(g) => match ureq_proto::write(&g.call, &g.to) { Ok(w) => { out.extend_from_slice(g.call.uri.as_slice()); out.push(10); out.extend_from_slice(w.ask.bytes.as_slice()); }, Err(u) => out.extend_from_slice(b"unsent"), },
             ureq_proto::Next::Stop => out.extend_from_slice(b"stop"),
             ureq_proto::Next::Bad => out.extend_from_slice(b"bad"),
         }
