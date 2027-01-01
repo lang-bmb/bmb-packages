@@ -7,11 +7,11 @@ mod ripgrep_args {
     enum Mode { Lines, Count, CountMatches, With, Without, Quiet, Files }
 
     #[summary("What was asked for. `named` and `numbered` are as said on the command line, if they were")]
-    struct Options { patterns: Vec<String>, paths: Vec<String>, globs: Vec<String>, mode: Mode, case: Case, fixed: bool, word: bool, whole: bool, invert: bool, only: bool, text: bool, hidden: bool, help: bool, named: Option<bool>, numbered: bool, limit: usize, before: Option<usize>, after: Option<usize>, around: usize }
+    struct Options { patterns: Vec<String>, paths: Vec<String>, globs: Vec<String>, mode: Mode, case: Case, fixed: bool, word: bool, whole: bool, invert: bool, only: bool, text: bool, hidden: bool, help: bool, named: Option<bool>, numbered: bool, limit: usize, before: Option<usize>, after: Option<usize>, around: usize, by: Option<String> }
 
     #[effects(alloc)]
     fn bare() -> Options {
-        Options { patterns: Vec::new(), paths: Vec::new(), globs: Vec::new(), mode: Mode::Lines, case: Case::Sensitive, fixed: false, word: false, whole: false, invert: false, only: false, text: false, hidden: false, help: false, named: None, numbered: false, limit: 18446744073709551615, before: None, after: None, around: 0 }
+        Options { patterns: Vec::new(), paths: Vec::new(), globs: Vec::new(), mode: Mode::Lines, case: Case::Sensitive, fixed: false, word: false, whole: false, invert: false, only: false, text: false, hidden: false, help: false, named: None, numbered: false, limit: 18446744073709551615, before: None, after: None, around: 0, by: None }
     }
 
     #[summary("The letter of an option, its own or that of its long name; `0` for a value, and a blank for what is not known")]
@@ -38,6 +38,9 @@ mod ripgrep_args {
     fn long(n: &str) -> char {
         if n == "regexp" {
             return 'e';
+        }
+        if n == "replace" {
+            return 'r';
         }
         if n == "fixed-strings" {
             return 'F';
@@ -289,6 +292,10 @@ mod ripgrep_args {
             o.globs.push(v);
             return None;
         }
+        if c == 'r' {
+            o.by = Some(v);
+            return None;
+        }
         let n: usize = match std::num::parse_u64(v.as_str()) {
             None => { let mut e: String = String::from("not a number: "); e.push_str(v.as_str()); return Some(e); },
             Some(x) => x as usize,
@@ -310,6 +317,6 @@ mod ripgrep_args {
 
     #[effects(pure)]
     fn valued(c: char) -> bool {
-        c == 'e' || c == 'g' || c == 'm' || c == 'A' || c == 'B' || c == 'C'
+        c == 'e' || c == 'g' || c == 'r' || c == 'm' || c == 'A' || c == 'B' || c == 'C'
     }
 }

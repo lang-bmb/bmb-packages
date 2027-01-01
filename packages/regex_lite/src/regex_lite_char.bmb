@@ -66,6 +66,13 @@ mod regex_lite_char {
         0 <= i && i < s.len() && 128 <= s[i] && s[i] < 192
     }
 
+    #[summary("An ASCII character is the byte it is written as")]
+    #[uses(code, hop, inside, wide)]
+    proof fn plain(s: &[u8], i: usize)
+        requires i < s.len(), code(s, i) < 128,
+        ensures s[i] == code(s, i), hop(s, i) == i + 1,
+    {}
+
     #[effects(pure)]
     #[uses(code, code_or, inside, wide)]
     fn read(s: &[u8], i: usize) -> (r: u32)
@@ -94,13 +101,13 @@ mod regex_lite_char {
         262144 * (a - 240) + 4096 * b + 64 * c + (s[i + 3] as u32 - 128)
     }
 
-    #[summary("How many bytes the character at i takes")]
+    #[summary("How many bytes the character at i takes. Only what UTF-8 allows is one: not a longer form of a character, half of a pair, or what is past the last character")]
     spec fn wide(s: &[u8], i: usize) -> usize {
-        if 192 <= s[i] && s[i] < 224 && inside(s, i + 1) {
+        if 194 <= s[i] && s[i] < 224 && inside(s, i + 1) {
             2
-        } else if 224 <= s[i] && s[i] < 240 && inside(s, i + 1) && inside(s, i + 2) {
+        } else if 224 <= s[i] && s[i] < 240 && inside(s, i + 1) && inside(s, i + 2) && (s[i] != 224 || s[i + 1] >= 160) && (s[i] != 237 || s[i + 1] < 160) {
             3
-        } else if 240 <= s[i] && inside(s, i + 1) && inside(s, i + 2) && inside(s, i + 3) {
+        } else if 240 <= s[i] && s[i] < 245 && inside(s, i + 1) && inside(s, i + 2) && inside(s, i + 3) && (s[i] != 240 || s[i + 1] >= 144) && (s[i] != 244 || s[i + 1] < 144) {
             4
         } else {
             1
@@ -108,29 +115,28 @@ mod regex_lite_char {
     }
 
     #[effects(pure)]
-    #[uses(wide)]
+    #[uses(inside, wide)]
     fn width(s: &[u8], i: usize) -> (r: usize)
         requires i < s.len(), s.len() < 4294967296,
         ensures r == wide(s, i), 1 <= r && r <= 4,
     {
-        if s[i] < 192 {
-            1
-        } else if s[i] < 224 {
-            if goes_on(s, i + 1) {
-                2
-            } else {
-                1
-            }
-        } else if s[i] < 240 {
-            if goes_on(s, i + 1) && goes_on(s, i + 2) {
-                3
-            } else {
-                1
-            }
-        } else if goes_on(s, i + 1) && goes_on(s, i + 2) && goes_on(s, i + 3) {
-            4
-        } else {
-            1
+        let a: u8 = s[i];
+        if a < 194 || a > 244 || !goes_on(s, i + 1) {
+            return 1;
         }
+        if a < 224 {
+            return 2;
+        }
+        let b: u8 = s[i + 1];
+        if !goes_on(s, i + 2) {
+            return 1;
+        }
+        if a < 240 {
+            return if a == 224 && b < 160 || a == 237 && b >= 160 { 1 } else { 3 };
+        }
+        if !goes_on(s, i + 3) || a == 240 && b < 144 || a == 244 && b >= 144 {
+            return 1;
+        }
+        4
     }
 }

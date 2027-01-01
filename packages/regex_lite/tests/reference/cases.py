@@ -51,6 +51,18 @@ def spans(matches):
         yield m[0] if isinstance(m[0], list) else m
 
 
+def groups(matches):
+    """A line for each match with its groups; none when the test does not say what the groups are."""
+    out = ""
+    for m in matches:
+        if isinstance(m, dict):
+            m = m.get("spans", [])
+        if not m or not isinstance(m[0], list):
+            return ""
+        out += " ".join(f"{g[0]}-{g[1]}" if g else "_" for g in m) + "\\n"
+    return out
+
+
 def chosen(name, t, pattern, hay):
     if isinstance(t["regex"], list) and len(t["regex"]) != 1:
         return False
@@ -72,7 +84,7 @@ def chosen(name, t, pattern, hay):
 
 def main():
     root = pathlib.Path(sys.argv[1])
-    print("# The tests of the origin, written by tests/reference/cases.py: a pattern, \\x01, a text | the places of the matches")
+    print("# The tests of the origin, written by tests/reference/cases.py: a pattern, \\x01, a text | the places of the matches, and with groups those of the groups of each")
     for name in NAMES:
         for t in tomllib.loads((root / f"{name}.toml").read_text())["test"]:
             pattern = t["regex"][0] if isinstance(t["regex"], list) and t["regex"] else t["regex"]
@@ -84,6 +96,8 @@ def main():
             want = "".join(f"{a}-{b}\\n" for a, b in spans(t["matches"]))
             print(f"# {name}/{t['name']}")
             print(f"find|{esc(pattern.encode() + bytes([1]) + hay)}|{want}")
+            if groups(t["matches"]):
+                print(f"groups|{esc(pattern.encode() + bytes([1]) + hay)}|{groups(t['matches'])}")
 
 
 main()

@@ -2045,3 +2045,533 @@ run|-w\x02-n\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
 run|-F\x02--count-matches\x02-m2\x02-e\x02[0-9]\x01a\n|exit 1\n
 run|-n\x02-H\x02-m2\x02-e\x02\\ba\x01a|<stdin>:1:a\nexit 0\n
 run|-F\x02--count-matches\x02-m1\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-r\x02-\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b-r\nfoo b-r\nB-z_1 --b\nexit 0\n
+run|-r\x02-\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f-\nf- bar\nexit 0\n
+run|-r\x02-\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|--r\nfoo --r\nB-z_1 ---\nexit 0\n
+run|-r\x02-\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|--r\nfoo --r\nB-z_1 ---\n-1 2027-01-01\nexit 0\n
+run|-r\x02-\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|-\n- bar\nexit 0\n
+run|-r\x02-\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 --01\nexit 0\n
+run|-r\x02-\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b-r\nfoo b-r\nB-z_1 --b\nexit 0\n
+run|-r\x02-\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|-oo\n-ar\n-oo bar\n-az_1 a-b\n-1 2027-01-01\n-OO\nexit 0\n
+run|-r\x02-\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|-\n- bar\n-\nexit 0\n
+run|-r\x02-\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|---\n---\n-------\n---------\n-------------\n---\nexit 0\n
+run|-r\x02\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nf bar\nexit 0\n
+run|-r\x02\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\nexit 0\n
+run|-r\x02\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\n1 2027-01-01\nexit 0\n
+run|-r\x02\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\nexit 0\n
+run|-r\x02\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 -01\nexit 0\n
+run|-r\x02\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|oo\nar\noo bar\naz_1 a-b\n1 2027-01-01\nOO\nexit 0\n
+run|-r\x02\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\n\nexit 0\n
+run|-r\x02\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n\n\n\n\n\nexit 0\n
+run|-r\x02<$0>\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b<a>r\nfoo b<a>r\nB<a>z_1 <a>-b\nexit 0\n
+run|-r\x02<$0>\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f<oo>\nf<oo> bar\nexit 0\n
+run|-r\x02<$0>\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<b><a>r\nfoo <b><a>r\nB<a>z_1 <a>-<b>\nexit 0\n
+run|-r\x02<$0>\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<b><a>r\nfoo <b><a>r\nB<a>z_1 <a>-<b>\n<x>1 2027-01-01\nexit 0\n
+run|-r\x02<$0>\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<foo>\n<foo> bar\nexit 0\n
+run|-r\x02<$0>\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 <2027-01>-01\nexit 0\n
+run|-r\x02<$0>\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b<a>r\nfoo b<a>r\nB<a>z_1 <a>-b\nexit 0\n
+run|-r\x02<$0>\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<f>oo\n<b>ar\n<f>oo bar\n<B>az_1 a-b\n<x>1 2027-01-01\n<F>OO\nexit 0\n
+run|-r\x02<$0>\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<foo>\n<foo> bar\n<FOO>\nexit 0\n
+run|-r\x02<$0>\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<f><o><o>\n<b><a><r>\n<f><o><o>< ><b><a><r>\n<B><a><z><_><1>< ><a><-><b>\n<x><1>< ><2><0><2><7><-><0><1><-><0><1>\n<F><O><O>\nexit 0\n
+run|-r\x02$1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$1\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|fo\nfo bar\nexit 0\n
+run|-r\x02$1\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-r\x02$1\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\nx1 2027-01-01\nexit 0\n
+run|-r\x02$1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\nexit 0\n
+run|-r\x02$1\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 01-01\nexit 0\n
+run|-r\x02$1\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$1\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nbar\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\nexit 0\n
+run|-r\x02$1\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nf bar\nF\nexit 0\n
+run|-r\x02$1\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n\n\n\n\n\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b[\x7c]r\nfoo b[\x7c]r\nB[\x7c]z_1 [\x7c]-b\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f[o\x7co]\nf[o\x7co] bar\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[\x7cb][\x7ca]r\nfoo [\x7cb][\x7ca]r\nB[\x7ca]z_1 [\x7ca]-[\x7cb]\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[\x7c][a\x7c]r\nfoo [\x7c][a\x7c]r\nB[a\x7c]z_1 [a\x7c]-[\x7c]\n[\x7cx]1 2027-01-01\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[\x7c]\n[\x7c] bar\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 [\x7c01]-01\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b[\x7c]r\nfoo b[\x7c]r\nB[\x7c]z_1 [\x7c]-b\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[\x7cf]oo\n[\x7cb]ar\n[\x7cf]oo bar\n[\x7cB]az_1 a-b\n[\x7cx]1 2027-01-01\n[\x7cF]OO\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[\x7cf]\n[\x7cf] bar\n[\x7cF]\nexit 0\n
+run|-r\x02[$2\x7c$1]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[\x7c][\x7c][\x7c]\n[\x7c][\x7c][\x7c]\n[\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c]\n[\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c]\n[\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c][\x7c]\n[\x7c][\x7c][\x7c]\nexit 0\n
+run|-r\x02${1}x\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bxr\nfoo bxr\nBxz_1 x-b\nexit 0\n
+run|-r\x02${1}x\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|fox\nfox bar\nexit 0\n
+run|-r\x02${1}x\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bxaxr\nfoo bxaxr\nBaxz_1 ax-bx\nexit 0\n
+run|-r\x02${1}x\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|xxr\nfoo xxr\nBxz_1 x-x\nxx1 2027-01-01\nexit 0\n
+run|-r\x02${1}x\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x\nx bar\nexit 0\n
+run|-r\x02${1}x\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 01x-01\nexit 0\n
+run|-r\x02${1}x\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bxr\nfoo bxr\nBxz_1 x-b\nexit 0\n
+run|-r\x02${1}x\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|fxoo\nbxar\nfxoo bar\nBxaz_1 a-b\nxx1 2027-01-01\nFxOO\nexit 0\n
+run|-r\x02${1}x\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|fx\nfx bar\nFx\nexit 0\n
+run|-r\x02${1}x\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|xxx\nxxx\nxxxxxxx\nxxxxxxxxx\nxxxxxxxxxxxxx\nxxx\nexit 0\n
+run|-r\x02$n\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$n\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nf bar\nexit 0\n
+run|-r\x02$n\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-r\x02$n\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|ar\nfoo ar\nBaz_1 a-\n1 2027-01-01\nexit 0\n
+run|-r\x02$n\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\nexit 0\n
+run|-r\x02$n\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 -01\nexit 0\n
+run|-r\x02$n\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$n\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|oo\nar\noo bar\naz_1 a-b\n1 2027-01-01\nOO\nexit 0\n
+run|-r\x02$n\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\n\nexit 0\n
+run|-r\x02$n\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n\n\n\n\n\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$r\nfoo b$r\nB$z_1 $-b\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f$\nf$ bar\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$a$r\nfoo b$a$r\nBa$z_1 a$-b$\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$a$r\nfoo $a$r\nBa$z_1 a$-$\n$1 2027-01-01\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\n$ bar\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 $-01\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$r\nfoo b$r\nB$z_1 $-b\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$oo\n$ar\n$oo bar\n$az_1 a-b\n$1 2027-01-01\n$OO\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\n$ bar\n$\nexit 0\n
+run|-r\x02${n}$$\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$$$\n$$$\n$$$$$$$\n$$$$$$$$$\n$$$$$$$$$$$$$\n$$$\nexit 0\n
+run|-r\x02$1x\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$1x\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nf bar\nexit 0\n
+run|-r\x02$1x\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\nexit 0\n
+run|-r\x02$1x\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\n1 2027-01-01\nexit 0\n
+run|-r\x02$1x\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\nexit 0\n
+run|-r\x02$1x\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 -01\nexit 0\n
+run|-r\x02$1x\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$1x\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|oo\nar\noo bar\naz_1 a-b\n1 2027-01-01\nOO\nexit 0\n
+run|-r\x02$1x\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\n\nexit 0\n
+run|-r\x02$1x\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n\n\n\n\n\nexit 0\n
+run|-r\x02$\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$r\nfoo b$r\nB$z_1 $-b\nexit 0\n
+run|-r\x02$\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f$\nf$ bar\nexit 0\n
+run|-r\x02$\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$$r\nfoo $$r\nB$z_1 $-$\nexit 0\n
+run|-r\x02$\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$$r\nfoo $$r\nB$z_1 $-$\n$1 2027-01-01\nexit 0\n
+run|-r\x02$\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\n$ bar\nexit 0\n
+run|-r\x02$\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 $-01\nexit 0\n
+run|-r\x02$\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$r\nfoo b$r\nB$z_1 $-b\nexit 0\n
+run|-r\x02$\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$oo\n$ar\n$oo bar\n$az_1 a-b\n$1 2027-01-01\n$OO\nexit 0\n
+run|-r\x02$\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\n$ bar\n$\nexit 0\n
+run|-r\x02$\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$$$\n$$$\n$$$$$$$\n$$$$$$$$$\n$$$$$$$$$$$$$\n$$$\nexit 0\n
+run|-r\x02${\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b${r\nfoo b${r\nB${z_1 ${-b\nexit 0\n
+run|-r\x02${\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f${\nf${ bar\nexit 0\n
+run|-r\x02${\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${${r\nfoo ${${r\nB${z_1 ${-${\nexit 0\n
+run|-r\x02${\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${${r\nfoo ${${r\nB${z_1 ${-${\n${1 2027-01-01\nexit 0\n
+run|-r\x02${\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${\n${ bar\nexit 0\n
+run|-r\x02${\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 ${-01\nexit 0\n
+run|-r\x02${\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b${r\nfoo b${r\nB${z_1 ${-b\nexit 0\n
+run|-r\x02${\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${oo\n${ar\n${oo bar\n${az_1 a-b\n${1 2027-01-01\n${OO\nexit 0\n
+run|-r\x02${\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${\n${ bar\n${\nexit 0\n
+run|-r\x02${\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${${${\n${${${\n${${${${${${${\n${${${${${${${${${\n${${${${${${${${${${${${${\n${${${\nexit 0\n
+run|-r\x02${1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b${1r\nfoo b${1r\nB${1z_1 ${1-b\nexit 0\n
+run|-r\x02${1\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f${1\nf${1 bar\nexit 0\n
+run|-r\x02${1\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1${1r\nfoo ${1${1r\nB${1z_1 ${1-${1\nexit 0\n
+run|-r\x02${1\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1${1r\nfoo ${1${1r\nB${1z_1 ${1-${1\n${11 2027-01-01\nexit 0\n
+run|-r\x02${1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1\n${1 bar\nexit 0\n
+run|-r\x02${1\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 ${1-01\nexit 0\n
+run|-r\x02${1\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b${1r\nfoo b${1r\nB${1z_1 ${1-b\nexit 0\n
+run|-r\x02${1\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1oo\n${1ar\n${1oo bar\n${1az_1 a-b\n${11 2027-01-01\n${1OO\nexit 0\n
+run|-r\x02${1\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1\n${1 bar\n${1\nexit 0\n
+run|-r\x02${1\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1${1${1\n${1${1${1\n${1${1${1${1${1${1${1\n${1${1${1${1${1${1${1${1${1\n${1${1${1${1${1${1${1${1${1${1${1${1${1\n${1${1${1\nexit 0\n
+run|-r\x02$3$9\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$3$9\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nf bar\nexit 0\n
+run|-r\x02$3$9\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\nexit 0\n
+run|-r\x02$3$9\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\n1 2027-01-01\nexit 0\n
+run|-r\x02$3$9\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\nexit 0\n
+run|-r\x02$3$9\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 -01\nexit 0\n
+run|-r\x02$3$9\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$3$9\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|oo\nar\noo bar\naz_1 a-b\n1 2027-01-01\nOO\nexit 0\n
+run|-r\x02$3$9\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\n\nexit 0\n
+run|-r\x02$3$9\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n\n\n\n\n\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b\xc3\xa9r\nfoo b\xc3\xa9r\nB\xc3\xa9z_1 \xc3\xa9-b\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\xc3\xa9\nf\xc3\xa9 bar\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\xc3\xa9\xc3\xa9r\nfoo \xc3\xa9\xc3\xa9r\nB\xc3\xa9z_1 \xc3\xa9-\xc3\xa9\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\xc3\xa9\xc3\xa9r\nfoo \xc3\xa9\xc3\xa9r\nB\xc3\xa9z_1 \xc3\xa9-\xc3\xa9\n\xc3\xa91 2027-01-01\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\xc3\xa9\n\xc3\xa9 bar\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 \xc3\xa9-01\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b\xc3\xa9r\nfoo b\xc3\xa9r\nB\xc3\xa9z_1 \xc3\xa9-b\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\xc3\xa9oo\n\xc3\xa9ar\n\xc3\xa9oo bar\n\xc3\xa9az_1 a-b\n\xc3\xa91 2027-01-01\n\xc3\xa9OO\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\xc3\xa9\n\xc3\xa9 bar\n\xc3\xa9\nexit 0\n
+run|-r\x02\xc3\xa9\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\xc3\xa9\xc3\xa9\xc3\xa9\n\xc3\xa9\xc3\xa9\xc3\xa9\n\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\n\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\n\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\n\xc3\xa9\xc3\xa9\xc3\xa9\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$\xc3\xa9r\nfoo b$\xc3\xa9r\nB$\xc3\xa9z_1 $\xc3\xa9-b\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f$\xc3\xa9\nf$\xc3\xa9 bar\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\xc3\xa9$\xc3\xa9r\nfoo $\xc3\xa9$\xc3\xa9r\nB$\xc3\xa9z_1 $\xc3\xa9-$\xc3\xa9\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\xc3\xa9$\xc3\xa9r\nfoo $\xc3\xa9$\xc3\xa9r\nB$\xc3\xa9z_1 $\xc3\xa9-$\xc3\xa9\n$\xc3\xa91 2027-01-01\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\xc3\xa9\n$\xc3\xa9 bar\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 $\xc3\xa9-01\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$\xc3\xa9r\nfoo b$\xc3\xa9r\nB$\xc3\xa9z_1 $\xc3\xa9-b\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\xc3\xa9oo\n$\xc3\xa9ar\n$\xc3\xa9oo bar\n$\xc3\xa9az_1 a-b\n$\xc3\xa91 2027-01-01\n$\xc3\xa9OO\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\xc3\xa9\n$\xc3\xa9 bar\n$\xc3\xa9\nexit 0\n
+run|-r\x02$\xc3\xa9\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$\xc3\xa9$\xc3\xa9$\xc3\xa9\n$\xc3\xa9$\xc3\xa9$\xc3\xa9\n$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9\n$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9\n$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9$\xc3\xa9\n$\xc3\xa9$\xc3\xa9$\xc3\xa9\nexit 0\n
+run|-r\x02${1-}\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b${1-}r\nfoo b${1-}r\nB${1-}z_1 ${1-}-b\nexit 0\n
+run|-r\x02${1-}\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f${1-}\nf${1-} bar\nexit 0\n
+run|-r\x02${1-}\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1-}${1-}r\nfoo ${1-}${1-}r\nB${1-}z_1 ${1-}-${1-}\nexit 0\n
+run|-r\x02${1-}\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1-}${1-}r\nfoo ${1-}${1-}r\nB${1-}z_1 ${1-}-${1-}\n${1-}1 2027-01-01\nexit 0\n
+run|-r\x02${1-}\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1-}\n${1-} bar\nexit 0\n
+run|-r\x02${1-}\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 ${1-}-01\nexit 0\n
+run|-r\x02${1-}\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b${1-}r\nfoo b${1-}r\nB${1-}z_1 ${1-}-b\nexit 0\n
+run|-r\x02${1-}\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1-}oo\n${1-}ar\n${1-}oo bar\n${1-}az_1 a-b\n${1-}1 2027-01-01\n${1-}OO\nexit 0\n
+run|-r\x02${1-}\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1-}\n${1-} bar\n${1-}\nexit 0\n
+run|-r\x02${1-}\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|${1-}${1-}${1-}\n${1-}${1-}${1-}\n${1-}${1-}${1-}${1-}${1-}${1-}${1-}\n${1-}${1-}${1-}${1-}${1-}${1-}${1-}${1-}${1-}\n${1-}${1-}${1-}${1-}${1-}${1-}${1-}${1-}${1-}${1-}${1-}${1-}${1-}\n${1-}${1-}${1-}\nexit 0\n
+run|-r\x02$00\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-r\x02$00\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nfoo bar\nexit 0\n
+run|-r\x02$00\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-r\x02$00\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-r\x02$00\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nfoo bar\nexit 0\n
+run|-r\x02$00\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 2027-01-01\nexit 0\n
+run|-r\x02$00\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-r\x02$00\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nbar\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\nexit 0\n
+run|-r\x02$00\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nfoo bar\nFOO\nexit 0\n
+run|-r\x02$00\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nbar\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\nexit 0\n
+run|-r\x02${01}\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02${01}\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|fo\nfo bar\nexit 0\n
+run|-r\x02${01}\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-r\x02${01}\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\nx1 2027-01-01\nexit 0\n
+run|-r\x02${01}\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\nexit 0\n
+run|-r\x02${01}\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 01-01\nexit 0\n
+run|-r\x02${01}\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02${01}\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nbar\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\nexit 0\n
+run|-r\x02${01}\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nf bar\nF\nexit 0\n
+run|-r\x02${01}\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n\n\n\n\n\nexit 0\n
+run|-r\x02$_\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$_\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nf bar\nexit 0\n
+run|-r\x02$_\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\nexit 0\n
+run|-r\x02$_\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\n1 2027-01-01\nexit 0\n
+run|-r\x02$_\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\nexit 0\n
+run|-r\x02$_\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 -01\nexit 0\n
+run|-r\x02$_\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$_\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|oo\nar\noo bar\naz_1 a-b\n1 2027-01-01\nOO\nexit 0\n
+run|-r\x02$_\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\n\nexit 0\n
+run|-r\x02$_\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n\n\n\n\n\nexit 0\n
+run|-r\x02$$1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$1r\nfoo b$1r\nB$1z_1 $1-b\nexit 0\n
+run|-r\x02$$1\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f$1\nf$1 bar\nexit 0\n
+run|-r\x02$$1\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$1$1r\nfoo $1$1r\nB$1z_1 $1-$1\nexit 0\n
+run|-r\x02$$1\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$1$1r\nfoo $1$1r\nB$1z_1 $1-$1\n$11 2027-01-01\nexit 0\n
+run|-r\x02$$1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$1\n$1 bar\nexit 0\n
+run|-r\x02$$1\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 $1-01\nexit 0\n
+run|-r\x02$$1\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b$1r\nfoo b$1r\nB$1z_1 $1-b\nexit 0\n
+run|-r\x02$$1\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$1oo\n$1ar\n$1oo bar\n$1az_1 a-b\n$11 2027-01-01\n$1OO\nexit 0\n
+run|-r\x02$$1\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$1\n$1 bar\n$1\nexit 0\n
+run|-r\x02$$1\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|$1$1$1\n$1$1$1\n$1$1$1$1$1$1$1\n$1$1$1$1$1$1$1$1$1\n$1$1$1$1$1$1$1$1$1$1$1$1$1\n$1$1$1\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nf bar\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|r\nfoo r\nBz_1 -\n1 2027-01-01\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 -01\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|br\nfoo br\nBz_1 -b\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|oo\nar\noo bar\naz_1 a-b\n1 2027-01-01\nOO\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n bar\n\nexit 0\n
+run|-r\x02$99999999999999999999\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\n\n\n\n\n\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\n[]\n[]\n[]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[o]\n[o]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[bb]\n[aa]\n[bb]\n[aa]\n[aa]\n[aa]\n[bb]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\n[a]\n[]\n[a]\n[a]\n[a]\n[]\n[x]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\n[]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[01]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\n[]\n[]\n[]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]\n[b]\n[f]\n[B]\n[x]\n[F]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]\n[f]\n[F]\nexit 0\n
+run|-o\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\n[]\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\n\nx1 2027-01-01\nFOO\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\n\nBaz_1 a-b\nx1 2027-01-01\nFOO\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\n\nx1 2027-01-01\nFOO\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\n\nFOO\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\n\nBaz_1 a-b\nx1 2027-01-01\nFOO\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nFOO\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\n\nx1 2027-01-01\nFOO\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bar\n\nBaz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-v\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|3\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|2\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|3\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|4\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|2\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|1\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|3\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|6\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|3\nexit 0\n
+run|-c\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|6\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-l\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|2:b[]r\n4:foo b[]r\n5:B[]z_1 []-b\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|1:f[o]\n4:f[o] bar\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|2:[bb][aa]r\n4:foo [bb][aa]r\n5:B[aa]z_1 [aa]-[bb]\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|2:[][a]r\n4:foo [][a]r\n5:B[a]z_1 [a]-[]\n6:[x]1 2027-01-01\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|1:[]\n4:[] bar\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|6:x1 [01]-01\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|2:b[]r\n4:foo b[]r\n5:B[]z_1 []-b\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|1:[f]oo\n2:[b]ar\n4:[f]oo bar\n5:[B]az_1 a-b\n6:[x]1 2027-01-01\n7:[F]OO\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|1:[f]\n4:[f] bar\n7:[F]\nexit 0\n
+run|-n\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|1:[][][]\n2:[][][]\n4:[][][][][][][]\n5:[][][][][][][][][]\n6:[][][][][][][][][][][][][]\n7:[][][]\nexit 0\n
+run|-w\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|Baz_1 []-b\nexit 0\n
+run|-w\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-w\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|Baz_1 [aa]-[bb]\nexit 0\n
+run|-w\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|Baz_1 [a]-[]\nexit 0\n
+run|-w\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\n[] bar\nexit 0\n
+run|-w\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 [01]-01\nexit 0\n
+run|-w\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|Baz_1 []-b\nexit 0\n
+run|-w\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-w\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]\n[f] bar\n[F]\nexit 0\n
+run|-w\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|Baz_1 []-[]\nexit 0\n
+run|-x\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-x\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-x\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-x\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-x\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\nexit 0\n
+run|-x\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-x\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-x\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-x\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]\n[F]\nexit 0\n
+run|-x\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 1\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nb[]r\n\nfoo b[]r\nB[]z_1 []-b\nx1 2027-01-01\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f[o]\nbar\n\nf[o] bar\nBaz_1 a-b\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\n[bb][aa]r\n\nfoo [bb][aa]r\nB[aa]z_1 [aa]-[bb]\nx1 2027-01-01\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\n[][a]r\n\nfoo [][a]r\nB[a]z_1 [a]-[]\n[x]1 2027-01-01\nFOO\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\nbar\n\n[] bar\nBaz_1 a-b\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|Baz_1 a-b\nx1 [01]-01\nFOO\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nb[]r\n\nfoo b[]r\nB[]z_1 []-b\nx1 2027-01-01\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]oo\n[b]ar\n\n[f]oo bar\n[B]az_1 a-b\n[x]1 2027-01-01\n[F]OO\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]\nbar\n\n[f] bar\nBaz_1 a-b\nx1 2027-01-01\n[F]\nexit 0\n
+run|-C1\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[][][]\n[][][]\n\n[][][][][][][]\n[][][][][][][][][]\n[][][][][][][][][][][][][]\n[][][]\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b[]r\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f[o]\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[bb][aa]r\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[][a]r\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 [01]-01\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b[]r\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]oo\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]\nexit 0\n
+run|-m1\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[][][]\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b[]r\nfoo b[]r\nB[]z_1 []-b\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f[o]\nf[o] bar\nF[O]\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[bb][aa]r\nfoo [bb][aa]r\n[BB][aa]z_1 [aa]-[bb]\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[][a]r\nfoo [][a]r\n[][a]z_1 [a]-[]\n[x]1 2027-01-01\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[]\n[] bar\n[]\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|x1 [01]-01\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b[]r\nfoo b[]r\nB[]z_1 []-b\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]oo\n[b]ar\n[f]oo bar\n[B]az_1 a-b\n[x]1 2027-01-01\n[F]OO\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[f]\n[f] bar\n[F]\nexit 0\n
+run|-S\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[][][]\n[][][]\n[][][][][][][]\n[][][][][][][][][]\n[][][][][][][][][][][][][]\n[][][]\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:b[]r\n<stdin>:foo b[]r\n<stdin>:B[]z_1 []-b\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:f[o]\n<stdin>:f[o] bar\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:[bb][aa]r\n<stdin>:foo [bb][aa]r\n<stdin>:B[aa]z_1 [aa]-[bb]\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02(x)\x7c(?<n>a)\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:[][a]r\n<stdin>:foo [][a]r\n<stdin>:B[a]z_1 [a]-[]\n<stdin>:[x]1 2027-01-01\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:[]\n<stdin>:[] bar\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02[0-9]+-([0-9]+)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:x1 [01]-01\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02(?:a)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:b[]r\n<stdin>:foo b[]r\n<stdin>:B[]z_1 []-b\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02^(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:[f]oo\n<stdin>:[b]ar\n<stdin>:[f]oo bar\n<stdin>:[B]az_1 a-b\n<stdin>:[x]1 2027-01-01\n<stdin>:[F]OO\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02(?i)(F)oo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:[f]\n<stdin>:[f] bar\n<stdin>:[F]\nexit 0\n
+run|-H\x02--replace=[$1$n]\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|<stdin>:[][][]\n<stdin>:[][][]\n<stdin>:[][][][][][][]\n<stdin>:[][][][][][][][][]\n<stdin>:[][][][][][][][][][][][][]\n<stdin>:[][][]\nexit 0\n
+run|--replace=-\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|-\xed\x95\x9c b\nexit 0\n
+run|--replace=-\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f--\n-r\nf-- -r\nB-z_1 --b\nexit 0\n
+run|--replace=\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xed\x95\x9c b\nexit 0\n
+run|--replace=\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nr\nf r\nBz_1 -b\nexit 0\n
+run|--replace=<$0>\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|<a>\xed\x95\x9c b\nexit 0\n
+run|--replace=<$0>\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f<o><o>\n<ba>r\nf<o><o> <ba>r\nB<a>z_1 <a>-b\nexit 0\n
+run|--replace=$1\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xed\x95\x9c b\nexit 0\n
+run|--replace=$1\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nr\nfoo r\nBz_1 -b\nexit 0\n
+run|--replace=[$2\x7c$1]\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|[\x7c]\xed\x95\x9c b\nexit 0\n
+run|--replace=[$2\x7c$1]\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f[\x7co][\x7co]\n[\x7c]r\nf[\x7co][\x7co] [\x7c]r\nB[a\x7c]z_1 [a\x7c]-b\nexit 0\n
+run|--replace=${1}x\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|x\xed\x95\x9c b\nexit 0\n
+run|--replace=${1}x\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foxox\nxr\nfoxox xr\nBxz_1 x-b\nexit 0\n
+run|--replace=$n\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xed\x95\x9c b\nexit 0\n
+run|--replace=$n\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nr\nf r\nBaz_1 a-b\nexit 0\n
+run|--replace=${n}$$\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|$\xed\x95\x9c b\nexit 0\n
+run|--replace=${n}$$\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f$$\n$r\nf$$ $r\nBa$z_1 a$-b\nexit 0\n
+run|--replace=$1x\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xed\x95\x9c b\nexit 0\n
+run|--replace=$1x\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nr\nf r\nBz_1 -b\nexit 0\n
+run|--replace=$\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|$\xed\x95\x9c b\nexit 0\n
+run|--replace=$\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f$$\n$r\nf$$ $r\nB$z_1 $-b\nexit 0\n
+run|--replace=${\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|${\xed\x95\x9c b\nexit 0\n
+run|--replace=${\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f${${\n${r\nf${${ ${r\nB${z_1 ${-b\nexit 0\n
+run|--replace=${1\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|${1\xed\x95\x9c b\nexit 0\n
+run|--replace=${1\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f${1${1\n${1r\nf${1${1 ${1r\nB${1z_1 ${1-b\nexit 0\n
+run|--replace=$3$9\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xed\x95\x9c b\nexit 0\n
+run|--replace=$3$9\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nbr\nf br\nBz_1 -b\nexit 0\n
+run|--replace=\xc3\xa9\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xc3\xa9\xed\x95\x9c b\nexit 0\n
+run|--replace=\xc3\xa9\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\xc3\xa9\xc3\xa9\n\xc3\xa9r\nf\xc3\xa9\xc3\xa9 \xc3\xa9r\nB\xc3\xa9z_1 \xc3\xa9-b\nexit 0\n
+run|--replace=$\xc3\xa9\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|$\xc3\xa9\xed\x95\x9c b\nexit 0\n
+run|--replace=$\xc3\xa9\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f$\xc3\xa9$\xc3\xa9\n$\xc3\xa9r\nf$\xc3\xa9$\xc3\xa9 $\xc3\xa9r\nB$\xc3\xa9z_1 $\xc3\xa9-b\nexit 0\n
+run|--replace=${1-}\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|${1-}\xed\x95\x9c b\nexit 0\n
+run|--replace=${1-}\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f${1-}${1-}\n${1-}r\nf${1-}${1-} ${1-}r\nB${1-}z_1 ${1-}-b\nexit 0\n
+run|--replace=$00\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|a\xed\x95\x9c b\nexit 0\n
+run|--replace=$00\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nbar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|--replace=${01}\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xed\x95\x9c b\nexit 0\n
+run|--replace=${01}\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|foo\nr\nfoo r\nBz_1 -b\nexit 0\n
+run|--replace=$_\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xed\x95\x9c b\nexit 0\n
+run|--replace=$_\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nr\nf r\nBz_1 -b\nexit 0\n
+run|--replace=$$1\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|$1\xed\x95\x9c b\nexit 0\n
+run|--replace=$$1\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f$1$1\n$1r\nf$1$1 $1r\nB$1z_1 $1-b\nexit 0\n
+run|--replace=$99999999999999999999\x02-F\x02-e\x02a\x01a\xed\x95\x9c b\n|\xed\x95\x9c b\nexit 0\n
+run|--replace=$99999999999999999999\x02-e\x02(o)\x02-e\x02(?P<n>a)\x02-e\x02(b)(.)\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f\nr\nf r\nBz_1 -b\nexit 0\n
+run|-r\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 2\n
+run|-r\x02b\x02-r\x02c\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|bcr\nfoo bcr\nBcz_1 c-b\nexit 0\n
+run|-S\x02-n\x02-e\x02(?P<N>a)\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|1:a\n2:A\n10:A2\n11:a2\n12:aA\nexit 0\n
+run|-S\x02-n\x02-e\x02(?P<N>A)\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|2:A\n10:A2\n12:aA\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x41\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|2:A\n10:A2\n12:aA\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x61\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|1:a\n2:A\n10:A2\n11:a2\n12:aA\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x{41}\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|2:A\n10:A2\n12:aA\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x{4a}\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|4:J\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x4A\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|4:J\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x5A\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|7:Z\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x5B\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|9:[\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x{4B}\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|6:K\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x4B\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|6:K\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x6A\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|3:j\n4:J\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x6a\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|3:j\n4:J\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x412\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|10:A2\nexit 0\n
+run|-S\x02-n\x02-e\x02\\x61A\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|12:aA\nexit 0\n
+run|-S\x02-n\x02-e\x02[(?A]\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|2:A\n10:A2\n12:aA\n13:(\nexit 0\n
+run|-S\x02-n\x02-e\x02(?U)a\x01a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n|1:a\n2:A\n10:A2\n11:a2\n12:aA\nexit 0\n
+run|-r\x02$1 \x7c$n \x7c${ }\x7c$ 1\x7c${1 }\x02-e\x02(?P<n>a)(b)?\x01ab\n|a \x7ca \x7c${ }\x7c$ 1\x7c${1 }\nexit 0\n
+run|-r\x02$1!\x7c$n!\x7c${!}\x7c$!1\x7c${1!}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a!\x7ca!\x7c${!}\x7c$!1\x7c${1!}\nexit 0\n
+run|-r\x02$1"\x7c$n"\x7c${"}\x7c$"1\x7c${1"}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a"\x7ca"\x7c${"}\x7c$"1\x7c${1"}\nexit 0\n
+run|-r\x02$1#\x7c$n#\x7c${#}\x7c$#1\x7c${1#}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a#\x7ca#\x7c${#}\x7c$#1\x7c${1#}\nexit 0\n
+run|-r\x02$1$\x7c$n$\x7c${$}\x7c$$1\x7c${1$}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a$\x7ca$\x7c${$}\x7c$1\x7c${1$}\nexit 0\n
+run|-r\x02$1%\x7c$n%\x7c${%}\x7c$%1\x7c${1%}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a%\x7ca%\x7c${%}\x7c$%1\x7c${1%}\nexit 0\n
+run|-r\x02$1&\x7c$n&\x7c${&}\x7c$&1\x7c${1&}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a&\x7ca&\x7c${&}\x7c$&1\x7c${1&}\nexit 0\n
+run|-r\x02$1'\x7c$n'\x7c${'}\x7c$'1\x7c${1'}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a'\x7ca'\x7c${'}\x7c$'1\x7c${1'}\nexit 0\n
+run|-r\x02$1(\x7c$n(\x7c${(}\x7c$(1\x7c${1(}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a(\x7ca(\x7c${(}\x7c$(1\x7c${1(}\nexit 0\n
+run|-r\x02$1)\x7c$n)\x7c${)}\x7c$)1\x7c${1)}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a)\x7ca)\x7c${)}\x7c$)1\x7c${1)}\nexit 0\n
+run|-r\x02$1*\x7c$n*\x7c${*}\x7c$*1\x7c${1*}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a*\x7ca*\x7c${*}\x7c$*1\x7c${1*}\nexit 0\n
+run|-r\x02$1+\x7c$n+\x7c${+}\x7c$+1\x7c${1+}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a+\x7ca+\x7c${+}\x7c$+1\x7c${1+}\nexit 0\n
+run|-r\x02$1,\x7c$n,\x7c${,}\x7c$,1\x7c${1,}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a,\x7ca,\x7c${,}\x7c$,1\x7c${1,}\nexit 0\n
+run|-r\x02$1-\x7c$n-\x7c${-}\x7c$-1\x7c${1-}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a-\x7ca-\x7c${-}\x7c$-1\x7c${1-}\nexit 0\n
+run|-r\x02$1.\x7c$n.\x7c${.}\x7c$.1\x7c${1.}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a.\x7ca.\x7c${.}\x7c$.1\x7c${1.}\nexit 0\n
+run|-r\x02$1/\x7c$n/\x7c${/}\x7c$/1\x7c${1/}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a/\x7ca/\x7c${/}\x7c$/1\x7c${1/}\nexit 0\n
+run|-r\x02$10\x7c$00\x7c${0}\x7c$01\x7c${10}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7cab\x7cab\x7ca\x7c\nexit 0\n
+run|-r\x02$11\x7c$11\x7c${1}\x7c$11\x7c${11}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$12\x7c$22\x7c${2}\x7c$21\x7c${12}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7cb\x7c\x7c\nexit 0\n
+run|-r\x02$13\x7c$33\x7c${3}\x7c$31\x7c${13}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7c\x7c\x7c\nexit 0\n
+run|-r\x02$14\x7c$44\x7c${4}\x7c$41\x7c${14}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7c\x7c\x7c\nexit 0\n
+run|-r\x02$15\x7c$55\x7c${5}\x7c$51\x7c${15}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7c\x7c\x7c\nexit 0\n
+run|-r\x02$16\x7c$66\x7c${6}\x7c$61\x7c${16}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7c\x7c\x7c\nexit 0\n
+run|-r\x02$17\x7c$77\x7c${7}\x7c$71\x7c${17}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7c\x7c\x7c\nexit 0\n
+run|-r\x02$18\x7c$88\x7c${8}\x7c$81\x7c${18}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7c\x7c\x7c\nexit 0\n
+run|-r\x02$19\x7c$99\x7c${9}\x7c$91\x7c${19}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7c\x7c\x7c\nexit 0\n
+run|-r\x02$1:\x7c$n:\x7c${:}\x7c$:1\x7c${1:}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a:\x7ca:\x7c${:}\x7c$:1\x7c${1:}\nexit 0\n
+run|-r\x02$1;\x7c$n;\x7c${;}\x7c$;1\x7c${1;}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a;\x7ca;\x7c${;}\x7c$;1\x7c${1;}\nexit 0\n
+run|-r\x02$1<\x7c$n<\x7c${<}\x7c$<1\x7c${1<}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a<\x7ca<\x7c${<}\x7c$<1\x7c${1<}\nexit 0\n
+run|-r\x02$1=\x7c$n=\x7c${=}\x7c$=1\x7c${1=}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a=\x7ca=\x7c${=}\x7c$=1\x7c${1=}\nexit 0\n
+run|-r\x02$1>\x7c$n>\x7c${>}\x7c$>1\x7c${1>}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a>\x7ca>\x7c${>}\x7c$>1\x7c${1>}\nexit 0\n
+run|-r\x02$1?\x7c$n?\x7c${?}\x7c$?1\x7c${1?}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a?\x7ca?\x7c${?}\x7c$?1\x7c${1?}\nexit 0\n
+run|-r\x02$1@\x7c$n@\x7c${@}\x7c$@1\x7c${1@}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a@\x7ca@\x7c${@}\x7c$@1\x7c${1@}\nexit 0\n
+run|-r\x02$1A\x7c$AA\x7c${A}\x7c$A1\x7c${1A}\x02-e\x02(?P<A>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1B\x7c$BB\x7c${B}\x7c$B1\x7c${1B}\x02-e\x02(?P<B>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1C\x7c$CC\x7c${C}\x7c$C1\x7c${1C}\x02-e\x02(?P<C>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1D\x7c$DD\x7c${D}\x7c$D1\x7c${1D}\x02-e\x02(?P<D>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1E\x7c$EE\x7c${E}\x7c$E1\x7c${1E}\x02-e\x02(?P<E>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1F\x7c$FF\x7c${F}\x7c$F1\x7c${1F}\x02-e\x02(?P<F>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1G\x7c$GG\x7c${G}\x7c$G1\x7c${1G}\x02-e\x02(?P<G>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1H\x7c$HH\x7c${H}\x7c$H1\x7c${1H}\x02-e\x02(?P<H>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1I\x7c$II\x7c${I}\x7c$I1\x7c${1I}\x02-e\x02(?P<I>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1J\x7c$JJ\x7c${J}\x7c$J1\x7c${1J}\x02-e\x02(?P<J>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1K\x7c$KK\x7c${K}\x7c$K1\x7c${1K}\x02-e\x02(?P<K>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1L\x7c$LL\x7c${L}\x7c$L1\x7c${1L}\x02-e\x02(?P<L>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1M\x7c$MM\x7c${M}\x7c$M1\x7c${1M}\x02-e\x02(?P<M>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1N\x7c$NN\x7c${N}\x7c$N1\x7c${1N}\x02-e\x02(?P<N>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1O\x7c$OO\x7c${O}\x7c$O1\x7c${1O}\x02-e\x02(?P<O>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1P\x7c$PP\x7c${P}\x7c$P1\x7c${1P}\x02-e\x02(?P<P>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1Q\x7c$QQ\x7c${Q}\x7c$Q1\x7c${1Q}\x02-e\x02(?P<Q>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1R\x7c$RR\x7c${R}\x7c$R1\x7c${1R}\x02-e\x02(?P<R>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1S\x7c$SS\x7c${S}\x7c$S1\x7c${1S}\x02-e\x02(?P<S>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1T\x7c$TT\x7c${T}\x7c$T1\x7c${1T}\x02-e\x02(?P<T>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1U\x7c$UU\x7c${U}\x7c$U1\x7c${1U}\x02-e\x02(?P<U>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1V\x7c$VV\x7c${V}\x7c$V1\x7c${1V}\x02-e\x02(?P<V>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1W\x7c$WW\x7c${W}\x7c$W1\x7c${1W}\x02-e\x02(?P<W>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1X\x7c$XX\x7c${X}\x7c$X1\x7c${1X}\x02-e\x02(?P<X>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1Y\x7c$YY\x7c${Y}\x7c$Y1\x7c${1Y}\x02-e\x02(?P<Y>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1Z\x7c$ZZ\x7c${Z}\x7c$Z1\x7c${1Z}\x02-e\x02(?P<Z>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1[\x7c$n[\x7c${[}\x7c$[1\x7c${1[}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a[\x7ca[\x7c${[}\x7c$[1\x7c${1[}\nexit 0\n
+run|-r\x02$1\\\x7c$n\\\x7c${\\}\x7c$\\1\x7c${1\\}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a\\\x7ca\\\x7c${\\}\x7c$\\1\x7c${1\\}\nexit 0\n
+run|-r\x02$1]\x7c$n]\x7c${]}\x7c$]1\x7c${1]}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a]\x7ca]\x7c${]}\x7c$]1\x7c${1]}\nexit 0\n
+run|-r\x02$1^\x7c$n^\x7c${^}\x7c$^1\x7c${1^}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a^\x7ca^\x7c${^}\x7c$^1\x7c${1^}\nexit 0\n
+run|-r\x02$1_\x7c$__\x7c${_}\x7c$_1\x7c${1_}\x02-e\x02(?P<_>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1`\x7c$n`\x7c${`}\x7c$`1\x7c${1`}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a`\x7ca`\x7c${`}\x7c$`1\x7c${1`}\nexit 0\n
+run|-r\x02$1a\x7c$aa\x7c${a}\x7c$a1\x7c${1a}\x02-e\x02(?P<a>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1b\x7c$bb\x7c${b}\x7c$b1\x7c${1b}\x02-e\x02(?P<b>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1c\x7c$cc\x7c${c}\x7c$c1\x7c${1c}\x02-e\x02(?P<c>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1d\x7c$dd\x7c${d}\x7c$d1\x7c${1d}\x02-e\x02(?P<d>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1e\x7c$ee\x7c${e}\x7c$e1\x7c${1e}\x02-e\x02(?P<e>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1f\x7c$ff\x7c${f}\x7c$f1\x7c${1f}\x02-e\x02(?P<f>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1g\x7c$gg\x7c${g}\x7c$g1\x7c${1g}\x02-e\x02(?P<g>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1h\x7c$hh\x7c${h}\x7c$h1\x7c${1h}\x02-e\x02(?P<h>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1i\x7c$ii\x7c${i}\x7c$i1\x7c${1i}\x02-e\x02(?P<i>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1j\x7c$jj\x7c${j}\x7c$j1\x7c${1j}\x02-e\x02(?P<j>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1k\x7c$kk\x7c${k}\x7c$k1\x7c${1k}\x02-e\x02(?P<k>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1l\x7c$ll\x7c${l}\x7c$l1\x7c${1l}\x02-e\x02(?P<l>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1m\x7c$mm\x7c${m}\x7c$m1\x7c${1m}\x02-e\x02(?P<m>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1n\x7c$nn\x7c${n}\x7c$n1\x7c${1n}\x02-e\x02(?P<n>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1o\x7c$oo\x7c${o}\x7c$o1\x7c${1o}\x02-e\x02(?P<o>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1p\x7c$pp\x7c${p}\x7c$p1\x7c${1p}\x02-e\x02(?P<p>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1q\x7c$qq\x7c${q}\x7c$q1\x7c${1q}\x02-e\x02(?P<q>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1r\x7c$rr\x7c${r}\x7c$r1\x7c${1r}\x02-e\x02(?P<r>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1s\x7c$ss\x7c${s}\x7c$s1\x7c${1s}\x02-e\x02(?P<s>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1t\x7c$tt\x7c${t}\x7c$t1\x7c${1t}\x02-e\x02(?P<t>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1u\x7c$uu\x7c${u}\x7c$u1\x7c${1u}\x02-e\x02(?P<u>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1v\x7c$vv\x7c${v}\x7c$v1\x7c${1v}\x02-e\x02(?P<v>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1w\x7c$ww\x7c${w}\x7c$w1\x7c${1w}\x02-e\x02(?P<w>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1x\x7c$xx\x7c${x}\x7c$x1\x7c${1x}\x02-e\x02(?P<x>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1y\x7c$yy\x7c${y}\x7c$y1\x7c${1y}\x02-e\x02(?P<y>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1z\x7c$zz\x7c${z}\x7c$z1\x7c${1z}\x02-e\x02(?P<z>a)(b)?\x01ab\n|\x7c\x7ca\x7c\x7c\nexit 0\n
+run|-r\x02$1{\x7c$n{\x7c${{}\x7c${1\x7c${1{}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a{\x7ca{\x7c${{}\x7c${1\x7c${1{}\nexit 0\n
+run|-r\x02$1\x7c\x7c$n\x7c\x7c${\x7c}\x7c$\x7c1\x7c${1\x7c}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a\x7c\x7ca\x7c\x7c${\x7c}\x7c$\x7c1\x7c${1\x7c}\nexit 0\n
+run|-r\x02$1}\x7c$n}\x7c${}}\x7c$}1\x7c${1}}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a}\x7ca}\x7c${}}\x7c$}1\x7ca}\nexit 0\n
+run|-r\x02$1~\x7c$n~\x7c${~}\x7c$~1\x7c${1~}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a~\x7ca~\x7c${~}\x7c$~1\x7c${1~}\nexit 0\n
+run|-r\x02$1\x7f\x7c$n\x7f\x7c${\x7f}\x7c$\x7f1\x7c${1\x7f}\x02-e\x02(?P<n>a)(b)?\x01ab\n|a\x7f\x7ca\x7f\x7c${\x7f}\x7c$\x7f1\x7c${1\x7f}\nexit 0\n
+run|-e\x02(?P<n>a)\x02-e\x02(?P<n>b)\x02-r\x02[$n$m$2]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 2\n
+run|-e\x02(?P<n>a)\x02-e\x02(?P<n>a)\x02-r\x02[$n$m$2]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b[a]r\nfoo b[a]r\nB[a]z_1 [a]-b\nexit 0\n
+run|-e\x02(?P<n>a)\x02-e\x02(?P<m>b)\x02-r\x02[$n$m$2]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[bb][a]r\nfoo [bb][a]r\nB[a]z_1 [a]-[bb]\nexit 0\n
+run|-e\x02a\x02-e\x02(?<n>o)\x02-e\x02(?P<n>b)\x02-r\x02[$n$m$2]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|exit 2\n
+run|-e\x02(a)\x02-e\x02(a)\x02-e\x02(?P<m>b)\x02-r\x02[$n$m$2]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|[bb][]r\nfoo [bb][]r\nB[]z_1 []-[bb]\nexit 0\n
+run|-c\x02-e\x02A\x01\xc1\x81\n|exit 1\n
+run|-o\x02-e\x02A\x01\xc1\x81\n|exit 1\n
+run|-rX\x02-e\x02A\x01\xc1\x81\n|exit 1\n
+run|-c\x02-e\x02^A\x01\xc1\x81\n|exit 1\n
+run|-o\x02-e\x02^A\x01\xc1\x81\n|exit 1\n
+run|-rX\x02-e\x02^A\x01\xc1\x81\n|exit 1\n
+run|-c\x02-e\x02a\x01\xc1\x81\n|exit 1\n
+run|-o\x02-e\x02a\x01\xc1\x81\n|exit 1\n
+run|-rX\x02-e\x02a\x01\xc1\x81\n|exit 1\n
+run|-c\x02-e\x02[A-Z]\x01\xc1\x81\n|exit 1\n
+run|-o\x02-e\x02[A-Z]\x01\xc1\x81\n|exit 1\n
+run|-rX\x02-e\x02[A-Z]\x01\xc1\x81\n|exit 1\n
+run|-c\x02-e\x02A\x01x\xed\xa0\x80\n|exit 1\n
+run|-o\x02-e\x02A\x01x\xed\xa0\x80\n|exit 1\n
+run|-rX\x02-e\x02A\x01x\xed\xa0\x80\n|exit 1\n
+run|-c\x02-e\x02^A\x01x\xed\xa0\x80\n|exit 1\n
+run|-o\x02-e\x02^A\x01x\xed\xa0\x80\n|exit 1\n
+run|-rX\x02-e\x02^A\x01x\xed\xa0\x80\n|exit 1\n
+run|-c\x02-e\x02a\x01x\xed\xa0\x80\n|exit 1\n
+run|-o\x02-e\x02a\x01x\xed\xa0\x80\n|exit 1\n
+run|-rX\x02-e\x02a\x01x\xed\xa0\x80\n|exit 1\n
+run|-c\x02-e\x02[A-Z]\x01x\xed\xa0\x80\n|exit 1\n
+run|-o\x02-e\x02[A-Z]\x01x\xed\xa0\x80\n|exit 1\n
+run|-rX\x02-e\x02[A-Z]\x01x\xed\xa0\x80\n|exit 1\n
+run|-c\x02-e\x02A\x01\xf4\x90\x80\x80A\n|1\nexit 0\n
+run|-o\x02-e\x02A\x01\xf4\x90\x80\x80A\n|A\nexit 0\n
+run|-rX\x02-e\x02A\x01\xf4\x90\x80\x80A\n|\xf4\x90\x80\x80X\nexit 0\n
+run|-c\x02-e\x02^A\x01\xf4\x90\x80\x80A\n|exit 1\n
+run|-o\x02-e\x02^A\x01\xf4\x90\x80\x80A\n|exit 1\n
+run|-rX\x02-e\x02^A\x01\xf4\x90\x80\x80A\n|exit 1\n
+run|-c\x02-e\x02a\x01\xf4\x90\x80\x80A\n|exit 1\n
+run|-o\x02-e\x02a\x01\xf4\x90\x80\x80A\n|exit 1\n
+run|-rX\x02-e\x02a\x01\xf4\x90\x80\x80A\n|exit 1\n
+run|-c\x02-e\x02[A-Z]\x01\xf4\x90\x80\x80A\n|1\nexit 0\n
+run|-o\x02-e\x02[A-Z]\x01\xf4\x90\x80\x80A\n|A\nexit 0\n
+run|-rX\x02-e\x02[A-Z]\x01\xf4\x90\x80\x80A\n|\xf4\x90\x80\x80X\nexit 0\n
+run|-c\x02-e\x02A\x01a\xff\nA\xfe\n|1\nexit 0\n
+run|-o\x02-e\x02A\x01a\xff\nA\xfe\n|A\nexit 0\n
+run|-rX\x02-e\x02A\x01a\xff\nA\xfe\n|X\xfe\nexit 0\n
+run|-c\x02-e\x02^A\x01a\xff\nA\xfe\n|1\nexit 0\n
+run|-o\x02-e\x02^A\x01a\xff\nA\xfe\n|A\nexit 0\n
+run|-rX\x02-e\x02^A\x01a\xff\nA\xfe\n|X\xfe\nexit 0\n
+run|-c\x02-e\x02a\x01a\xff\nA\xfe\n|1\nexit 0\n
+run|-o\x02-e\x02a\x01a\xff\nA\xfe\n|a\nexit 0\n
+run|-rX\x02-e\x02a\x01a\xff\nA\xfe\n|X\xff\nexit 0\n
+run|-c\x02-e\x02[A-Z]\x01a\xff\nA\xfe\n|1\nexit 0\n
+run|-o\x02-e\x02[A-Z]\x01a\xff\nA\xfe\n|A\nexit 0\n
+run|-rX\x02-e\x02[A-Z]\x01a\xff\nA\xfe\n|X\xfe\nexit 0\n

@@ -207,7 +207,7 @@ mod main {
     fn usage() -> () {
         print_str("usage: rg [OPTIONS] PATTERN [PATH ...]\n       rg [OPTIONS] -e PATTERN ... [PATH ...]\n       rg --files [PATH ...]\nPATH: a file, a directory, or - for standard input, which is read when there is none\n");
         print_str("  -e, --regexp P        a pattern; several are looked for together\n  -F, --fixed-strings   the pattern is a text, not a regular expression\n  -i, --ignore-case     -s, --case-sensitive   -S, --smart-case\n  -w, --word-regexp     -x, --line-regexp      -v, --invert-match\n");
-        print_str("  -c, --count           --count-matches        -o, --only-matching\n  -l, --files-with-matches   --files-without-match   -q, --quiet\n  -n, --line-number     -N, --no-line-number\n  -H, --with-filename   -I, --no-filename\n  -m, --max-count N     -A, --after-context N  -B, --before-context N  -C, --context N\n");
+        print_str("  -c, --count           --count-matches        -o, --only-matching\n  -r, --replace T       each match is written as T: $1, $name, ${1} and ${name} are its groups, $$ is $\n  -l, --files-with-matches   --files-without-match   -q, --quiet\n  -n, --line-number     -N, --no-line-number\n  -H, --with-filename   -I, --no-filename\n  -m, --max-count N     -A, --after-context N  -B, --before-context N  -C, --context N\n");
         print_str("  -a, --text            a file with a zero byte is text too\n  -., --hidden          names that begin with a dot too\n  -g, --glob G          only files that G matches; !G: none of those\n");
     }
 

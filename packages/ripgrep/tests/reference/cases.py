@@ -24,10 +24,10 @@ def esc(b, bar=True):
 
 def case(args, text):
     a = [v.replace('\\b', '(?-u:\\b)') for v in args]
-    r = subprocess.run([RG, '-j1', '--no-config', *a, *([] if args[-1:] in (['-e'], ['-']) else ['-'])], input=text.encode(), capture_output=True)
+    r = subprocess.run([RG, '-j1', '--no-config', *a, *([] if args[-1:] in (['-e'], ['-']) else ['-'])], input=text if isinstance(text, bytes) else text.encode(), capture_output=True)
     code = r.returncode
     out = b'' if code == 2 else r.stdout
-    print('run|' + esc('\x02'.join(args).encode() + b'\x01' + text.encode()) + '|' + esc(out + b'exit %d\n' % code))
+    print('run|' + esc('\x02'.join(args).encode() + b'\x01' + (text if isinstance(text, bytes) else text.encode())) + '|' + esc(out + b'exit %d\n' % code))
 
 
 print('# Written by tests/reference/cases.py: arguments with \\x02 between them, \\x01, a text | what ripgrep 16.0.0 prints, and how it ends')
@@ -89,3 +89,29 @@ while n < 700:
         continue
     case(a, t)
     n += 1
+BY = ['-', '', '<$0>', '$1', '[$2|$1]', '${1}x', '$n', '${n}$$', '$1x', '$', '${', '${1', '$3$9', 'é', '$é', '${1-}', '$00', '${01}', '$_', '$$1', '$99999999999999999999']
+WITH = ['a', '(o)(o)?', '(?P<n>[ab])', '(x)|(?<n>a)|b', 'foo', '[0-9]+-([0-9]+)', '(?:a)', '^(.)', '(?i)(F)oo', '.']
+TEXT = 'foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n'
+for b in BY:
+    for p in WITH:
+        case(['-r', b, '-e', p], TEXT)
+for o in ('-o', '-v', '-c', '-l', '-n', '-w', '-x', '-C1', '-m1', '-S', '-H'):
+    for p in WITH:
+        case([o, '--replace=[$1$n]', '-e', p], TEXT)
+for b in BY:
+    case(['--replace=' + b, '-F', '-e', 'a'], 'a한 b\n')
+    case(['--replace=' + b, '-e', '(o)', '-e', '(?P<n>a)', '-e', '(b)(.)'], TEXT)
+case(['-r'], TEXT)
+case(['-r', 'b', '-r', 'c', '-e', 'a'], TEXT)
+for p in ('(?P<N>a)', '(?P<N>A)', '\\x41', '\\x61', '\\x{41}', '\\x{4a}', '\\x4A', '\\x5A', '\\x5B', '\\x{4B}', '\\x4B', '\\x6A', '\\x6a', '\\x412', '\\x61A', '[(?A]', '(?U)a'):
+    case(['-S', '-n', '-e', p], 'a\nA\nj\nJ\nk\nK\nZ\nz\n[\nA2\na2\naA\n(\n')
+for c in range(32, 128):
+    c = chr(c)
+    w = c if c.isalnum() or c == '_' else 'n'
+    case(['-r', f'$1{c}|${w}{c}|${{{c}}}|${c}1|${{1{c}}}', '-e', f'(?P<{w if not w.isdigit() else "n"}>a)(b)?'], 'ab\n')
+for a in (['(?P<n>a)', '(?P<n>b)'], ['(?P<n>a)', '(?P<n>a)'], ['(?P<n>a)', '(?P<m>b)'], ['a', '(?<n>o)', '(?P<n>b)'], ['(a)', '(a)', '(?P<m>b)']):
+    case([v for p in a for v in ('-e', p)] + ['-r', '[$n$m$2]'], TEXT)
+for t in (b'\xc1\x81\n', b'x\xed\xa0\x80\n', b'\xf4\x90\x80\x80A\n', b'a\xff\nA\xfe\n'):
+    for p in ('A', '^A', 'a', '[A-Z]'):
+        for o in ('-c', '-o', '-rX'):
+            case([o, '-e', p], t)

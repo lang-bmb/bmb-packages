@@ -1,4 +1,4 @@
-# The tests of the origin, written by tests/reference/cases.py: a pattern, \x01, a text | the places of the matches
+# The tests of the origin, written by tests/reference/cases.py: a pattern, \x01, a text | the places of the matches, and with groups those of the groups of each
 # crazy/ranges
 find|(?-u)\\b(?:[0-9]\x7c[1-9][0-9]\x7c1[0-9][0-9]\x7c2[0-4][0-9]\x7c25[0-5])\\b\x01num: 255|5-8\n
 # crazy/ranges-not
@@ -125,6 +125,7 @@ find|(?mR)$\x01\x0a\x0a\x0a|0-0\n1-1\n2-2\n3-3\n
 find|(?R).\x01\x0d\x0a\x0d\x0a\x0d\x0a|
 # crlf/onepass-wrong-crlf-with-capture
 find|(?Rm:().$)\x01ZZ\x0d|1-2\n
+groups|(?Rm:().$)\x01ZZ\x0d|1-2 1-1\n
 # empty/100
 find|\x7cb\x01abc|0-0\n1-1\n2-2\n3-3\n
 # empty/110
@@ -541,6 +542,7 @@ find|(?i)[^x]\x01X|
 find|[[:word:]]\x01_|0-1\n
 # regression/captures-repeat
 find|([a-f]){2}(?P<foo>[x-z])\x01abx|0-3\n
+groups|([a-f]){2}(?P<foo>[x-z])\x01abx|0-3 1-2 2-3\n
 # regression/alt-in-alt-100
 find|ab?\x7c$\x01az|0-1\n2-2\n
 # regression/alt-in-alt-200
@@ -571,18 +573,23 @@ find|a$\x7cz\x01ayyyyy|
 find|(?:ABC\x7cCDA\x7cBC)X\x01CDAX|0-4\n
 # regression/lits-unambiguous-200
 find|((IMG\x7cCAM\x7cMG\x7cMB2)_\x7c(DSCN\x7cCIMG))(?P<n>[0-9]+)$\x01CIMG2341|0-8\n
+groups|((IMG\x7cCAM\x7cMG\x7cMB2)_\x7c(DSCN\x7cCIMG))(?P<n>[0-9]+)$\x01CIMG2341|0-8 0-4 _ 0-4 4-8\n
 # regression/strange-anchor-non-complete-prefix
 find|a^{2}\x01|
 # regression/strange-anchor-non-complete-suffix
 find|${2}a\x01|
 # regression/captures-after-dfa-premature-end-100
 find|a(b*(X\x7c$))?\x01abcbX|0-1\n
+groups|a(b*(X\x7c$))?\x01abcbX|0-1 _ _\n
 # regression/captures-after-dfa-premature-end-200
 find|a(bc*(X\x7c$))?\x01abcbX|0-1\n
+groups|a(bc*(X\x7c$))?\x01abcbX|0-1 _ _\n
 # regression/captures-after-dfa-premature-end-300
 find|(aa$)?\x01aaz|0-0\n1-1\n2-2\n3-3\n
+groups|(aa$)?\x01aaz|0-0 _\n1-1 _\n2-2 _\n3-3 _\n
 # regression/captures-after-dfa-premature-end-400
 find|(a)\\d*\\.?\\d+\\b\x01a0.0c|0-2\n
+groups|(a)\\d*\\.?\\d+\\b\x01a0.0c|0-2 0-1\n
 # regression/literal-panic
 find|typename type\\-parameter\\-[0-9]+\\-[0-9]+::.+\x01test|
 # regression/empty-flag-expr
@@ -631,18 +638,22 @@ find|samwise\x7csam\x7ca\x7cb\x7cc\x7cd\x7ce\x7cf\x7cg\x7ch\x7ci\x7cj\x7ck\x7cl\
 find|(a$)b$\x01ab|
 # regression/fowler-basic154-unanchored
 find|a([bc]*)c*\x01abc|0-3\n
+groups|a([bc]*)c*\x01abc|0-3 1-3\n
 # regression/word-boundary-interact-poorly-with-literal-optimizations
 find|(?i:(?:\\b\x7c_)win(?:32\x7c64\x7cdows)?(?:\\b\x7c_))\x01ubi-Darwin-x86_64.tar.gz|
 # regression/impossible-branch
 find|.*[^\\s\\S]A\x7cB\x01B|0-1\n
 # regression/captures-wrong-order
 find|(a){0}(a)\x01a|0-1\n
+groups|(a){0}(a)\x01a|0-1 _ 0-1\n
 # regression/missed-match
 find|e..+e.ee>\x01Zeee.eZZZZZZZZeee>eeeeeee>|1-26\n
 # regression/reverse-inner-plus-shorter-than-expected
 find|(?:(\\d+)[:.])?(\\d{1,2})[:.](\\d{2})\x01102:12:39|0-9\n
+groups|(?:(\\d+)[:.])?(\\d{1,2})[:.](\\d{2})\x01102:12:39|0-9 0-3 4-6 7-9\n
 # regression/reverse-inner-short
 find|(?:([0-9][0-9][0-9]):)?([0-9][0-9]):([0-9][0-9])\x01102:12:39|0-9\n
+groups|(?:([0-9][0-9][0-9]):)?([0-9][0-9]):([0-9][0-9])\x01102:12:39|0-9 0-3 4-6 7-9\n
 # regression/reverse-inner-start-of-match-failure-010
 find|(?:..acbb\x7cb)a(?:c\x7cd)\x01xzbacbbac|1-9\n
 # regression/reverse-inner-start-of-match-failure-011
@@ -661,6 +672,7 @@ find|\\s[A-Za-z]{0,12}ing\\s\x01 xingabcing |0-12\n
 find|^[[:alnum:]./-]+$\x01a-b|0-3\n
 # regression/improper-reverse-suffix-optimization
 find|(\\\\N\\{[^}]+})\x7c([{}])\x01hiya \\N{snowman} bye|5-16\n
+groups|(\\\\N\\{[^}]+})\x7c([{}])\x01hiya \\N{snowman} bye|5-16 5-16 _\n
 # regression/lift-common-prefix-greedy-repetition
 find|ab*b\x7cab*c\x01abbc|0-3\n
 # regression/lift-common-prefix-lazy-repetition

@@ -1,7 +1,7 @@
 #[summary("What a pattern means: the parts of a text that it matches")]
 mod regex_lite_re {
     #[summary("A pattern: nothing, one character of ranges[a..b], a look at the place, one after the other, either (the first is preferred), one or more times (as many as can be when true), or any number of times")]
-    enum Re { Empty, Set(usize, usize), Look(u8), Cat(Box<Re>, Box<Re>), Alt(Box<Re>, Box<Re>), Plus(bool, Box<Re>), Star(bool, Box<Re>) }
+    enum Re { Empty, Set(usize, usize), Look(u32), Cat(Box<Re>, Box<Re>), Alt(Box<Re>, Box<Re>), Plus(bool, Box<Re>), Star(bool, Box<Re>) }
 
     #[uses(deep, m, pinned, regex_lite_vm::looks)]
     proof fn at_start(g: &[regex_lite_vm::Range], e: &Re, s: &[u8], i: usize, j: usize)
@@ -20,15 +20,21 @@ mod regex_lite_re {
         }
     }
 
-    #[uses(cats)]
+    #[uses(cats, m, narrow)]
     proof fn at_start_cat(g: &[regex_lite_vm::Range], q: &Re, r: &Re, s: &[u8], i: usize, k: usize, j: usize)
-        requires pinned(q), 0 <= i, j < 4294967296, cats(g, q, r, s, i, k, j),
+        requires pinned(q) || narrow(q) && pinned(r), 0 <= i, j < 4294967296, cats(g, q, r, s, i, k, j),
         ensures i == 0,
-        decreases deep(q) * 8589934592 + (j - k) + 1,
+        decreases (deep(q) + deep(r)) * 8589934592 + (j - k) + 1,
     {
         deep_is(q);
-        if m(g, q, s, i, k) {
-            at_start(g, q, s, i, k);
+        deep_is(r);
+        if m(g, q, s, i, k) && m(g, r, s, k, j) {
+            if pinned(q) {
+                at_start(g, q, s, i, k);
+            } else {
+                narrows(g, q, s, i, k);
+                at_start(g, r, s, k, j);
+            }
         } else {
             at_start_cat(g, q, r, s, i, k + 1, j);
         }
@@ -46,6 +52,11 @@ mod regex_lite_re {
         } else {
             at_start_round(g, r, s, i, k + 1, j);
         }
+    }
+
+    #[summary("u and v are group k: a look that marks its beginning, then its pattern and a look that marks its end")]
+    spec fn bracket(u: &Re, v: &Re, k: usize) -> bool {
+        marks(u, 16 + 2 * k) && (match v { Re::Empty => false, Re::Set(a, b) => false, Re::Look(c) => false, Re::Cat(x, y) => marks(&**y, 17 + 2 * k), Re::Alt(x, y) => false, Re::Plus(w, x) => false, Re::Star(w, x) => false, })
     }
 
     #[uses(cats)]
@@ -97,6 +108,37 @@ mod regex_lite_re {
         }
     }
 
+    #[summary("Group k of the pattern, one of its copies when it is repeated by a count, matches s[i..j]")]
+    spec fn group_at(g: &[regex_lite_vm::Range], e: &Re, k: usize, s: &[u8], i: usize, j: usize) -> bool
+        decreases e,
+    {
+        match e {
+            Re::Empty => false,
+            Re::Set(a, b) => false,
+            Re::Look(c) => false,
+            Re::Cat(u, v) => bracket(&**u, &**v, k) && m(g, &**v, s, i, j) || group_at(g, &**u, k, s, i, j) || group_at(g, &**v, k, s, i, j),
+            Re::Alt(u, v) => group_at(g, &**u, k, s, i, j) || group_at(g, &**v, k, s, i, j),
+            Re::Plus(w, r) => group_at(g, &**r, k, s, i, j),
+            Re::Star(w, r) => group_at(g, &**r, k, s, i, j),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(narrow)]
+    fn is_narrow(e: &Re) -> (y: bool)
+        ensures y == narrow(e),
+    {
+        match e {
+            Re::Empty => false,
+            Re::Set(a, b) => false,
+            Re::Look(k) => true,
+            Re::Cat(q, r) => false,
+            Re::Alt(q, r) => false,
+            Re::Plus(w, r) => false,
+            Re::Star(w, r) => false,
+        }
+    }
+
     #[effects(pure)]
     #[uses(pinned)]
     fn is_pinned(e: &Re) -> (y: bool)
@@ -107,7 +149,7 @@ mod regex_lite_re {
             Re::Empty => false,
             Re::Set(a, b) => false,
             Re::Look(k) => *k == 0,
-            Re::Cat(q, r) => is_pinned(&**q),
+            Re::Cat(q, r) => is_pinned(&**q) || is_narrow(&**q) && is_pinned(&**r),
             Re::Alt(q, r) => is_pinned(&**q) && is_pinned(&**r),
             Re::Plus(w, r) => is_pinned(&**r),
             Re::Star(w, r) => false,
@@ -121,6 +163,47 @@ mod regex_lite_re {
         0 <= i && i <= j && j <= s.len() && s.len() < 4294967296 && (match e { Re::Empty => i == j, Re::Set(a, b) => i < s.len() && regex_lite_vm::in_set(g, *a, *b, regex_lite_char::code(s, i)) && j == regex_lite_char::hop(s, i), Re::Look(k) => i == j && regex_lite_vm::looks(s, i, *k), Re::Cat(q, r) => deep(e) == 1 + deep(&**q) + deep(&**r) && deep(&**q) > 0 && deep(&**r) > 0 && cats(g, &**q, &**r, s, i, i, j), Re::Alt(q, r) => deep(e) == 1 + deep(&**q) + deep(&**r) && deep(&**q) > 0 && deep(&**r) > 0 && (m(g, &**q, s, i, j) || m(g, &**r, s, i, j)), Re::Plus(w, r) => deep(e) == 1 + deep(&**r) && deep(&**r) > 0 && rounds(g, &**r, s, i, i, j), Re::Star(w, r) => i == j || deep(e) == 1 + deep(&**r) && deep(&**r) > 0 && rounds(g, &**r, s, i, i, j), })
     }
 
+    spec fn marks(e: &Re, c: usize) -> bool {
+        match e {
+            Re::Empty => false,
+            Re::Set(a, b) => false,
+            Re::Look(k) => *k == c && c < 4294967296,
+            Re::Cat(u, v) => false,
+            Re::Alt(u, v) => false,
+            Re::Plus(w, r) => false,
+            Re::Star(w, r) => false,
+        }
+    }
+
+    #[summary("The pattern is one look, so that it takes no character")]
+    spec fn narrow(e: &Re) -> bool {
+        match e {
+            Re::Empty => false,
+            Re::Set(a, b) => false,
+            Re::Look(k) => true,
+            Re::Cat(q, r) => false,
+            Re::Alt(q, r) => false,
+            Re::Plus(w, r) => false,
+            Re::Star(w, r) => false,
+        }
+    }
+
+    #[uses(m, narrow)]
+    proof fn narrows(g: &[regex_lite_vm::Range], e: &Re, s: &[u8], i: usize, j: usize)
+        requires narrow(e), m(g, e, s, i, j),
+        ensures i == j,
+    {
+        match e {
+            Re::Empty => {},
+            Re::Set(a, b) => {},
+            Re::Look(k) => {},
+            Re::Cat(q, r) => {},
+            Re::Alt(q, r) => {},
+            Re::Plus(w, r) => {},
+            Re::Star(w, r) => {},
+        }
+    }
+
     #[summary("The pattern matches at the start of a text only, as its text says")]
     spec fn pinned(e: &Re) -> bool
         decreases e,
@@ -129,7 +212,7 @@ mod regex_lite_re {
             Re::Empty => false,
             Re::Set(a, b) => false,
             Re::Look(k) => *k == 0,
-            Re::Cat(q, r) => pinned(&**q),
+            Re::Cat(q, r) => pinned(&**q) || narrow(&**q) && pinned(&**r),
             Re::Alt(q, r) => pinned(&**q) && pinned(&**r),
             Re::Plus(w, r) => pinned(&**r),
             Re::Star(w, r) => false,

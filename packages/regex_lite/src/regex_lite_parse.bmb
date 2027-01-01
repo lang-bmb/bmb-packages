@@ -9,14 +9,14 @@ mod regex_lite_parse {
     #[summary("A pattern read so far: the nesting as the text has it, the height of its tree, how many instructions it takes, and whether it matches the empty text")]
     struct Item { re: regex_lite_re::Re, high: usize, tall: usize, size: usize, null: bool }
 
-    #[summary("The name of a group, and the one before it in its chain, counted from 1; 0 ends the chain")]
-    struct Name { from: usize, to: usize, before: usize }
+    #[summary("The name of a group and the number of the group, and the name before it in its chain, counted from 1; 0 ends the chain")]
+    struct Name { from: usize, to: usize, before: usize, group: usize }
 
-    #[summary("A pattern and the ranges it names")]
-    struct Read { re: regex_lite_re::Re, ranges: Vec<regex_lite_vm::Range> }
+    #[summary("A pattern and the ranges it names, how many groups it has, and the names of those that have one")]
+    struct Read { re: regex_lite_re::Re, ranges: Vec<regex_lite_vm::Range>, groups: usize, names: Vec<Name> }
 
     #[summary("The reader: where it is in the text, the flags, the ranges so far, and the names of groups so far, in chains by their hash; heads is empty before the first name")]
-    struct Reader { pos: usize, flags: Flags, ranges: Vec<regex_lite_vm::Range>, names: Vec<Name>, heads: Vec<usize> }
+    struct Reader { pos: usize, flags: Flags, ranges: Vec<regex_lite_vm::Range>, names: Vec<Name>, heads: Vec<usize>, groups: u32 }
 
     #[summary("A count that may be open above")]
     struct Times { min: u32, max: Option<u32> }
@@ -323,6 +323,17 @@ mod regex_lite_parse {
             regex_lite_re::Re::Plus(w, a) => regex_lite_re::Re::Plus(*w, Box::new(copy(&**a))),
             regex_lite_re::Re::Star(w, a) => regex_lite_re::Re::Star(*w, Box::new(copy(&**a))),
         }
+    }
+
+    #[effects(pure)]
+    fn count_group(r: &mut Reader) -> (y: Result<bool, Why>)
+        ensures r.pos == old(r).pos,
+    {
+        if r.groups >= 1073741824 {
+            return Err(Why::TooManyCaptures);
+        }
+        r.groups = r.groups + 1;
+        Ok(true)
     }
 
     #[summary("{n}, {n,} or {n,m} behind x")]
@@ -642,6 +653,7 @@ mod regex_lite_parse {
             if !bump_if(r, t, b"?P<") {
                 bump_if(r, t, b"?<");
             }
+            count_group(r)?;
             group_name(r, t)?;
         } else if bump_if(r, t, b"?") {
             if done(r, t) {
@@ -658,10 +670,12 @@ mod regex_lite_parse {
             bump(r, t);
             let x: Item = alternatives(r, t, depth + 1)?;
             return Ok(Some(x));
+        } else {
+            count_group(r)?;
         }
-        let mut z: Item = alternatives(r, t, depth + 1)?;
-        z.high = z.high.saturating_add(1);
-        Ok(Some(z))
+        let k: u32 = r.groups;
+        let z: Item = alternatives(r, t, depth + 1)?;
+        Ok(Some(marked(z, k)))
     }
 
     #[summary("The name of a group and the > behind it")]
@@ -726,7 +740,7 @@ mod regex_lite_parse {
                 };
             }
             let before: usize = r.heads[slot];
-            r.names.push(Name { from: from, to: to, before: before });
+            r.names.push(Name { from: from, to: to, before: before, group: r.groups as usize });
             r.heads[slot] = r.names.len();
         }
         Ok(true)
@@ -857,7 +871,7 @@ mod regex_lite_parse {
         match a {
             Atom::One(c) => { add(&mut r.ranges, c, c); },
             Atom::Many(v) => { join(&mut r.ranges, v.as_slice()); },
-            Atom::At(k) => { return Item { re: regex_lite_re::Re::Look(k), high: 0, tall: 1, size: 1, null: true }; },
+            Atom::At(k) => { return Item { re: regex_lite_re::Re::Look(k as u32), high: 0, tall: 1, size: 1, null: true }; },
         }
         Item { re: regex_lite_re::Re::Set(from, r.ranges.len()), high: 0, tall: 1, size: 1, null: false }
     }
@@ -933,6 +947,18 @@ mod regex_lite_parse {
             Ok(r) => regex_lite_build::fits(&r.re, r.ranges.len()) && regex_lite_build::size(&r.re) <= 262144,
             Err(w) => true,
         }
+    }
+
+    #[summary("x as group k: between the looks that mark where the group begins and ends")]
+    #[effects(alloc)]
+    fn marked(x: Item, k: u32) -> Item {
+        let w: u32 = if k > 1073741824 {
+            1073741824
+        } else {
+            k
+        };
+        let shut: regex_lite_re::Re = regex_lite_re::Re::Cat(Box::new(x.re), Box::new(regex_lite_re::Re::Look(17 + 2 * w)));
+        Item { re: regex_lite_re::Re::Cat(Box::new(regex_lite_re::Re::Look(16 + 2 * w)), Box::new(shut)), high: x.high.saturating_add(1), tall: x.tall.saturating_add(2), size: x.size.saturating_add(2), null: x.null }
     }
 
     #[summary("x or nothing; x is preferred when greedy")]
@@ -1082,15 +1108,16 @@ mod regex_lite_parse {
         requires t.len() < 4294967296,
         ensures made(&y),
     {
-        let mut r: Reader = Reader { pos: 0, flags: Flags { fold: false, lines: false, dot_all: false, swap: false, crlf: false, loose: false }, ranges: Vec::new(), names: Vec::new(), heads: Vec::new() };
+        let mut r: Reader = Reader { pos: 0, flags: Flags { fold: false, lines: false, dot_all: false, swap: false, crlf: false, loose: false }, ranges: Vec::new(), names: Vec::new(), heads: Vec::new(), groups: 0 };
         let x: Item = alternatives(&mut r, t, 0)?;
         if x.high > 50 {
             return Err(Why::TooMuchNesting);
         }
         let g: Vec<regex_lite_vm::Range> = r.ranges;
+        let names: Vec<Name> = r.names;
         match weigh(&x.re, 262144) {
             None => Err(Why::TooBig),
-            Some(n) => { if !in_table(&x.re, g.len()) { return Err(Why::TooBig); } Ok(Read { re: x.re, ranges: g }) },
+            Some(n) => { if !in_table(&x.re, g.len()) { return Err(Why::TooBig); } Ok(Read { re: x.re, ranges: g, groups: r.groups as usize, names: names }) },
         }
     }
 

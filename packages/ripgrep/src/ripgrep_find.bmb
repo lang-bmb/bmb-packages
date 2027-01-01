@@ -3,6 +3,19 @@ mod ripgrep_find {
     #[summary("One `-g`: a name that it matches is left out (`out`) or taken. `apart`: it has no `/`, and the last part of the name is what it speaks of")]
     struct Filter { pattern: glob::Pattern, out: bool, apart: bool }
 
+    #[summary("Whether pattern k is one of those before it, letter by letter")]
+    #[effects(pure)]
+    fn again(p: &Vec<String>, k: usize) -> bool
+        requires k < p.len(),
+    {
+        for i in 0..k {
+            if p[i].as_str() == p[k].as_str() {
+                return true;
+            }
+        }
+        false
+    }
+
     #[effects(alloc)]
     fn around(t: &[u8], o: &ripgrep_args::Options, fold: bool, down: bool) -> Vec<u8> {
         let mut v: Vec<u8> = Vec::new();
@@ -49,6 +62,44 @@ mod ripgrep_find {
             }
         }
         false
+    }
+
+    #[summary("The character that `x` and the digits after it name, in braces or two without; `k` goes from the `x` to the last of them")]
+    #[effects(pure)]
+    fn code(t: &[u8], k: &mut usize) -> u32
+        requires *k < t.len(),
+        ensures *old(k) <= *k, *k < t.len(),
+    {
+        let mut i: usize = *k;
+        let wide: bool = i + 1 < t.len() && t[i + 1] == b'{';
+        if wide {
+            i = i + 1;
+        }
+        let a: usize = i;
+        let mut c: u32 = 0;
+        while i + 1 < t.len() && (wide || i < a + 2) && digit(t[i + 1]) < 16
+            invariant *old(k) <= a, a <= i, i < t.len(),
+            decreases t.len() - i,
+        {
+            i = i + 1;
+            c = c.saturating_mul(16).saturating_add(digit(t[i]));
+        }
+        *k = i;
+        c
+    }
+
+    #[summary("What a digit of base 16 stands for, or 16")]
+    #[effects(pure)]
+    fn digit(c: u8) -> u32 {
+        if b'0' <= c && c <= b'9' {
+            (c - b'0') as u32
+        } else if b'a' <= c && c <= b'f' {
+            (c - b'a') as u32 + 10
+        } else if b'A' <= c && c <= b'F' {
+            (c - b'A') as u32 + 10
+        } else {
+            16
+        }
     }
 
     #[summary("A filter, or none when what it says is not taken: a name that ends in `/`, and `{a,b}`")]
@@ -179,20 +230,40 @@ mod ripgrep_find {
         }
     }
 
-    #[summary("2: the pattern has a capital; 1: another character that stands for itself; 0: none")]
+    #[summary("2: the pattern has a capital, other than in the name or the flags of a group; 1: another character that stands for itself; 0: none")]
     #[effects(pure)]
     fn most(t: &[u8], fixed: bool) -> u8 {
         let mut any: u8 = 0;
+        let mut set: bool = false;
         let mut k: usize = 0;
         while k < t.len()
             decreases t.len() - k,
         {
             if t[k] == b'\\' && !fixed {
                 k = k + 1;
-                if k < t.len() && !(b'a' <= t[k] && t[k] <= b'z') && !(b'A' <= t[k] && t[k] <= b'Z') {
+                if k < t.len() && t[k] == b'x' {
+                    let c: u32 = code(t, &mut k);
+                    if 65 <= c && c <= 90 {
+                        return 2;
+                    }
+                    any = 1;
+                } else if k < t.len() && !(b'a' <= t[k] && t[k] <= b'z') && !(b'A' <= t[k] && t[k] <= b'Z') {
                     any = 1;
                 }
+            } else if !fixed && !set && t[k] == b'(' && k + 1 < t.len() && t[k + 1] == b'?' {
+                let a: usize = k;
+                while k < t.len() && t[k] != b':' && t[k] != b')' && t[k] != b'>'
+                    invariant a <= k,
+                    decreases t.len() - k,
+                {
+                    k = k + 1;
+                }
             } else {
+                if t[k] == b'[' {
+                    set = true;
+                } else if t[k] == b']' {
+                    set = false;
+                }
                 if b'A' <= t[k] && t[k] <= b'Z' {
                     return 2;
                 }
@@ -277,7 +348,13 @@ mod ripgrep_find {
         for k in 0..o.patterns.len()
             invariant ripgrep::ready(v.as_slice()),
         {
+            if again(&o.patterns, k) {
+                continue;
+            }
             let x: regex_lite::Regex = ready(o, o.patterns[k].as_bytes(), fold)?;
+            if twice(v.as_slice(), &x) {
+                return Err(String::from("duplicate capture group name"));
+            }
             v.push(x);
         }
         Ok(v)
@@ -288,6 +365,20 @@ mod ripgrep_find {
         let mut v: Vec<u8> = Vec::new();
         v.extend_from_slice(t);
         v
+    }
+
+    #[summary("Whether a group of x has the name of one of the patterns before it")]
+    #[effects(pure)]
+    fn twice(v: &[regex_lite::Regex], x: &regex_lite::Regex) -> bool {
+        for k in 0..v.len() {
+            for i in 0..x.names.len() {
+                match regex_lite::group_named(&v[k], x.names[i].text.as_slice()) {
+                    None => {},
+                    Some(n) => { return true; },
+                }
+            }
+        }
+        false
     }
 
     #[effects(alloc)]

@@ -1,0 +1,20 @@
+# Texts that are not UTF-8, which the origin does not take: what begins no character (a longer form of one, half of a pair, a number past U+10FFFF, one cut short) is a character of its own for each byte, and is no letter. Pattern, \x01, text | the places of the matches
+find|A\x01\xc1\x81|
+find|A\x01\xc1\x81A|2-3\n
+find|A\x01\xe0\x81\x81|
+find|A\x01\xf0\x80\x81\x81|
+find|[^a]\x01\xc1\x81|0-1\n1-2\n
+find|[^a]\x01\xed\xa0\x80|0-1\n1-2\n2-3\n
+find|[^a]\x01\xed\x9f\xbf|0-3\n
+find|[^a]\x01\xee\x80\x80|0-3\n
+find|[^a]\x01\xf4\x90\x80\x80|0-1\n1-2\n2-3\n3-4\n
+find|[^a]\x01\xf4\x8f\xbf\xbf|0-4\n
+find|[^a]\x01\xf0\x90\x80\x80|0-4\n
+find|[^a]\x01\xf0\x8f\xbf\xbf|0-1\n1-2\n2-3\n3-4\n
+find|[^a]\x01\xe2\x82|0-1\n1-2\n
+find|[^a]\x01\x80b|0-1\n1-2\n
+find|.\x01\xff.|0-1\n1-2\n
+find|[^a]\x01\xc2\x80|0-2\n
+find|[^a]\x01\xe0\xa0\x80|0-3\n
+find|[^a]\x01\xe0\x9f\xbf|0-1\n1-2\n2-3\n
+find|/\x01\xc0\xaf|

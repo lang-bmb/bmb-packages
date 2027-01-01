@@ -1,9 +1,9 @@
 {
   "name": "regex_lite",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Regular expressions in time proportional to the text, proved to give the leftmost match of what the pattern means, or none only when there is none",
   "licence": "MIT",
-  "units": ["regex_lite", "regex_lite_build", "regex_lite_char", "regex_lite_parse", "regex_lite_re", "regex_lite_vm"],
+  "units": ["regex_lite", "regex_lite_build", "regex_lite_char", "regex_lite_mark", "regex_lite_need", "regex_lite_parse", "regex_lite_re", "regex_lite_swap", "regex_lite_vm"],
   "deps": { "std": ["slice"], "packages": {} },
   "origin": {
     "crate": "regex-lite",
@@ -13,6 +13,6 @@
     "licence": "MIT OR Apache-2.0"
   },
   "tests": [
-    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+    { "units": ["driver"], "cases": ["bytes.txt", "cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
   ]
 }

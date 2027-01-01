@@ -15,7 +15,7 @@ mod regex_lite_build {
     spec fn aims(x: regex_lite_vm::Inst, n: usize, g: usize) -> bool {
         match x {
             regex_lite_vm::Inst::Set(a, b, t) => 0 <= a && a <= b && b <= g && 0 <= t && t < n,
-            regex_lite_vm::Inst::Look(k, t) => 0 <= k && k < 256 && 0 <= t && t < n,
+            regex_lite_vm::Inst::Look(k, t) => 0 <= k && k < 4294967296 && 0 <= t && t < n,
             regex_lite_vm::Inst::Split(u, v) => 0 <= u && u < n && 0 <= v && v < n,
             regex_lite_vm::Inst::Fail => true,
             regex_lite_vm::Inst::Match => true,
@@ -24,6 +24,22 @@ mod regex_lite_build {
 
     spec fn all_aim(t: &[regex_lite_vm::Inst], g: usize) -> bool {
         forall|k: usize| k < t.len() ==> aims(#[trigger] t[k], t.len(), g)
+    }
+
+    #[uses(laid, marked, regex_lite_re::marks)]
+    proof fn begins_at(t: &[regex_lite_vm::Inst], u: &regex_lite_re::Re, a: usize, b: usize, w: usize, c: usize)
+        requires regex_lite_re::marks(u, w), laid(t, u, a, b), marked(t, a, w, c),
+        ensures c == b, w < 4294967296,
+    {
+        match u {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(gu, hu) => {},
+            regex_lite_re::Re::Look(lu) => { assert(w == *lu); assert(t[a] == regex_lite_vm::Inst::Look(*lu, b)); },
+            regex_lite_re::Re::Cat(cu, du) => {},
+            regex_lite_re::Re::Alt(cu, du) => {},
+            regex_lite_re::Re::Plus(wu, du) => {},
+            regex_lite_re::Re::Star(wu, du) => {},
+        }
     }
 
     spec fn both(e: &regex_lite_re::Re, q: &regex_lite_re::Re, r: &regex_lite_re::Re) -> bool {
@@ -39,17 +55,28 @@ mod regex_lite_build {
     }
 
     #[uses(both, regex_lite_re::deep, regex_lite_re::m, thru)]
-    proof fn cat_thru(p: &regex_lite_vm::Prog, s: &[u8], e: &regex_lite_re::Re, q: &regex_lite_re::Re, r: &regex_lite_re::Re, b: usize, i: usize, k: usize, c: usize, x: usize, j: usize, n: usize)
-        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), both(e, q, r), i <= k, k <= c, regex_lite_re::m(p.ranges.as_slice(), q, s, i, k), thru(p, s, r, b, k, c, x, j, n),
-        ensures thru(p, s, e, b, i, i, x, j, n),
+    proof fn cat_thru(p: &regex_lite_vm::Prog, s: &[u8], z: usize, e: &regex_lite_re::Re, q: &regex_lite_re::Re, r: &regex_lite_re::Re, b: usize, i: usize, k: usize, c: usize, x: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), both(e, q, r), i <= k, k <= c, regex_lite_re::m(p.ranges.as_slice(), q, s, i, k), thru(p, s, z, r, b, k, c, x, j, n),
+        ensures thru(p, s, z, e, b, i, i, x, j, n),
         decreases j - c,
     {
-        if regex_lite_re::m(p.ranges.as_slice(), r, s, k, c) && regex_lite_vm::reach(p, s, b, c, x, j, n) {
+        if regex_lite_re::m(p.ranges.as_slice(), r, s, k, c) && regex_lite_vm::reach(p, s, z, b, c, x, j, n) {
             regex_lite_re::cat_in(p.ranges.as_slice(), q, r, s, i, i, k, c);
-            thru_in(p, s, e, b, i, i, c, x, j, n);
+            thru_in(p, s, z, e, b, i, i, c, x, j, n);
         } else {
-            cat_thru(p, s, e, q, r, b, i, k, c + 1, x, j, n);
+            cat_thru(p, s, z, e, q, r, b, i, k, c + 1, x, j, n);
         }
+    }
+
+    #[uses(both, regex_lite_re::m)]
+    proof fn closed(p: &regex_lite_vm::Prog, s: &[u8], v: &regex_lite_re::Re, x: &regex_lite_re::Re, y: &regex_lite_re::Re, c: usize, i: usize, j: usize)
+        requires both(v, x, y), regex_lite_re::m(p.ranges.as_slice(), x, s, i, j), 17 <= c, regex_lite_re::marks(y, c),
+        ensures regex_lite_re::m(p.ranges.as_slice(), v, s, i, j),
+    {
+        regex_lite_re::deep_is(x);
+        regex_lite_re::deep_is(y);
+        mark_here(p.ranges.as_slice(), y, s, c, j);
+        regex_lite_re::cat_in(p.ranges.as_slice(), x, y, s, i, i, j, j);
     }
 
     #[summary("How many steps a pattern of z instructions takes at most over l characters")]
@@ -111,8 +138,15 @@ mod regex_lite_build {
         }
     }
 
-    spec fn ends(p: &regex_lite_vm::Prog, x: usize) -> bool {
-        0 <= x && x < p.insts.len() && regex_lite_vm::matches_at(p, x)
+    #[summary("The end of the group is the instruction a, and what begins the group goes on to its pattern")]
+    #[uses(entry, laid, size)]
+    proof fn ends_at(t: &[regex_lite_vm::Inst], u: &regex_lite_re::Re, v: &regex_lite_re::Re, x: &regex_lite_re::Re, y: &regex_lite_re::Re, a: usize, b: usize, k: usize, c: usize)
+        requires 0 <= a, 0 <= b && b < t.len(), 0 <= k && k < 4294967296, *v == regex_lite_re::Re::Cat(Box::new(*x), Box::new(*y)), regex_lite_re::marks(y, 17 + 2 * k), regex_lite_re::marks(u, 16 + 2 * k), laid(t, v, a, b), laid(t, u, a + size(v), entry(v, a, b)), marked(t, a + size(v), 16 + 2 * k, c),
+        ensures size(y) == 1, entry(y, a, b) == a, laid(t, x, a + 1, a), c == entry(x, a + 1, a), size(v) == size(x) + 1,
+    {
+        entry_in(t, v, a, b);
+        mark_size(y, 17 + 2 * k, a, b);
+        begins_at(t, u, a + size(v), entry(v, a, b), 16 + 2 * k, c);
     }
 
     #[summary("Where the pattern laid at a begins, when b is where it goes on")]
@@ -154,7 +188,7 @@ mod regex_lite_build {
         match e {
             regex_lite_re::Re::Empty => true,
             regex_lite_re::Re::Set(x, y) => 0 <= *x && *x <= *y && *y <= g,
-            regex_lite_re::Re::Look(k) => 0 <= *k && *k < 256,
+            regex_lite_re::Re::Look(k) => 0 <= *k && *k < 4294967296,
             regex_lite_re::Re::Cat(q, r) => fits(&**q, g) && fits(&**r, g),
             regex_lite_re::Re::Alt(q, r) => fits(&**q, g) && fits(&**r, g),
             regex_lite_re::Re::Plus(w, r) => fits(&**r, g),
@@ -172,21 +206,81 @@ mod regex_lite_build {
     }
 
     #[uses(regex_lite_vm::names, regex_lite_vm::reach)]
-    proof fn forth(p: &regex_lite_vm::Prog, s: &[u8], a: usize, i: usize, b: usize, j: usize, n: usize)
-        requires regex_lite_vm::formed(p), 0 <= a && a < p.insts.len(), i <= s.len(), s.len() < 4294967296, regex_lite_vm::reach(p, s, a, i, b, j, n),
+    proof fn forth(p: &regex_lite_vm::Prog, s: &[u8], z: usize, a: usize, i: usize, b: usize, j: usize, n: usize)
+        requires regex_lite_vm::formed(p), 0 <= a && a < p.insts.len(), i <= s.len(), s.len() < 4294967296, regex_lite_vm::reach(p, s, z, a, i, b, j, n),
         ensures i <= j,
         decreases n,
     {
         if i != j {
             regex_lite_vm::names_at(p, a);
             match p.insts[a] {
-                regex_lite_vm::Inst::Set(x, y, t) => { regex_lite_char::hops(s, i); forth(p, s, t, regex_lite_char::hop(s, i), b, j, n - 1); },
-                regex_lite_vm::Inst::Look(k, t) => { forth(p, s, t, i, b, j, n - 1); },
-                regex_lite_vm::Inst::Split(u, v) => { if regex_lite_vm::reach(p, s, u, i, b, j, n - 1) { forth(p, s, u, i, b, j, n - 1); } else { forth(p, s, v, i, b, j, n - 1); } },
+                regex_lite_vm::Inst::Set(x, y, t) => { regex_lite_char::hops(s, i); forth(p, s, z, t, regex_lite_char::hop(s, i), b, j, n - 1); },
+                regex_lite_vm::Inst::Look(k, t) => { forth(p, s, z, t, i, b, j, n - 1); },
+                regex_lite_vm::Inst::Split(u, v) => { if regex_lite_vm::reach(p, s, z, u, i, b, j, n - 1) { forth(p, s, z, u, i, b, j, n - 1); } else { forth(p, s, z, v, i, b, j, n - 1); } },
                 regex_lite_vm::Inst::Fail => {},
                 regex_lite_vm::Inst::Match => {},
             }
         }
+    }
+
+    #[summary("Who goes from behind the beginning of group k to its end, and stops there, has matched the group")]
+    #[uses(homed, laid, size)]
+    proof fn grouped(p: &regex_lite_vm::Prog, s: &[u8], e: &regex_lite_re::Re, a: usize, b: usize, k: usize, o: usize, q: usize, c: usize, i: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), 0 <= k && k < 4294967296, laid(p.insts.as_slice(), e, a, b), homed(e, a, k, o, q), marked(p.insts.as_slice(), o, 16 + 2 * k, c), regex_lite_vm::reach(p, s, q, c, i, q, j, n),
+        ensures regex_lite_re::group_at(p.ranges.as_slice(), e, k, s, i, j),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(g, h) => {},
+            regex_lite_re::Re::Look(l) => {},
+            regex_lite_re::Re::Cat(u, v) => { size_is(&**u); size_is(&**v); entry_in(p.insts.as_slice(), &**v, a, b); if homed(&**v, a, k, o, q) { grouped(p, s, &**v, a, b, k, o, q, c, i, j, n); } else if homed(&**u, a + size(&**v), k, o, q) { grouped(p, s, &**u, a + size(&**v), entry(&**v, a, b), k, o, q, c, i, j, n); } else { grouped_here(p, s, &**u, &**v, a, b, k, c, i, j, n); } },
+            regex_lite_re::Re::Alt(u, v) => { size_is(&**u); size_is(&**v); if homed(&**v, a, k, o, q) { grouped(p, s, &**v, a, b, k, o, q, c, i, j, n); } else { grouped(p, s, &**u, a + size(&**v), b, k, o, q, c, i, j, n); } },
+            regex_lite_re::Re::Plus(w, r) => { size_is(&**r); grouped(p, s, &**r, a + 1, a, k, o, q, c, i, j, n); },
+            regex_lite_re::Re::Star(w, r) => { size_is(&**r); grouped(p, s, &**r, a + 1, a, k, o, q, c, i, j, n); },
+        }
+    }
+
+    #[uses(both, regex_lite_re::bracket)]
+    proof fn grouped_here(p: &regex_lite_vm::Prog, s: &[u8], u: &regex_lite_re::Re, v: &regex_lite_re::Re, a: usize, b: usize, k: usize, c: usize, i: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), 0 <= k && k < 4294967296, regex_lite_re::bracket(u, v, k), laid(p.insts.as_slice(), v, a, b), laid(p.insts.as_slice(), u, a + size(v), entry(v, a, b)), marked(p.insts.as_slice(), a + size(v), 16 + 2 * k, c), regex_lite_vm::reach(p, s, a, c, i, a, j, n),
+        ensures regex_lite_re::m(p.ranges.as_slice(), v, s, i, j),
+    {
+        match v {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(g, h) => {},
+            regex_lite_re::Re::Look(l) => {},
+            regex_lite_re::Re::Cat(x, y) => { size_is(&**x); ends_at(p.insts.as_slice(), u, v, &**x, &**y, a, b, k, c); entry_in(p.insts.as_slice(), &**x, a + 1, a); inside(p, s, &**x, a, i, j, n); okay_on(p, s, i, j, n, i, n); closed(p, s, v, &**x, &**y, 17 + 2 * k, i, j); },
+            regex_lite_re::Re::Alt(x, y) => {},
+            regex_lite_re::Re::Plus(w, r) => {},
+            regex_lite_re::Re::Star(w, r) => {},
+        }
+    }
+
+    #[summary("Group k of the pattern laid at a begins with the instruction o and ends with q")]
+    spec fn homed(e: &regex_lite_re::Re, a: usize, k: usize, o: usize, q: usize) -> bool
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(g, h) => false,
+            regex_lite_re::Re::Look(l) => false,
+            regex_lite_re::Re::Cat(u, v) => regex_lite_re::bracket(&**u, &**v, k) && o == a + size(&**v) && q == a || homed(&**v, a, k, o, q) || homed(&**u, a + size(&**v), k, o, q),
+            regex_lite_re::Re::Alt(u, v) => homed(&**v, a, k, o, q) || homed(&**u, a + size(&**v), k, o, q),
+            regex_lite_re::Re::Plus(w, r) => homed(&**r, a + 1, k, o, q),
+            regex_lite_re::Re::Star(w, r) => homed(&**r, a + 1, k, o, q),
+        }
+    }
+
+    #[uses(off)]
+    proof fn inside(p: &regex_lite_vm::Prog, s: &[u8], x: &regex_lite_re::Re, a: usize, i: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= i, 0 <= a && a < p.insts.len(), laid(p.insts.as_slice(), x, a + 1, a), regex_lite_vm::reach(p, s, a, entry(x, a + 1, a), i, a, j, n),
+        ensures regex_lite_re::m(p.ranges.as_slice(), x, s, i, j),
+    {
+        size_is(x);
+        okay_on(p, s, i, j, n, i, n);
+        sound(p, s, a, x, a + 1, a, i, a, j, n);
+        stops(p, s, x, a, i, i, j, n);
     }
 
     #[summary("The instructions from a on are those of the pattern, going on at b")]
@@ -215,35 +309,35 @@ mod regex_lite_build {
     }
 
     #[summary("For some place from k to j one or more rounds of r lead up to it, and from there the instruction b leads to x at j")]
-    spec fn laps(p: &regex_lite_vm::Prog, s: &[u8], r: &regex_lite_re::Re, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize) -> bool
+    spec fn laps(p: &regex_lite_vm::Prog, s: &[u8], z: usize, r: &regex_lite_re::Re, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize) -> bool
         decreases j - k,
     {
-        k <= j && (regex_lite_re::rounds(p.ranges.as_slice(), r, s, i, i, k) && regex_lite_vm::reach(p, s, b, k, x, j, n) || k < j && laps(p, s, r, b, i, k + 1, x, j, n))
+        k <= j && (regex_lite_re::rounds(p.ranges.as_slice(), r, s, i, i, k) && regex_lite_vm::reach(p, s, z, b, k, x, j, n) || k < j && laps(p, s, z, r, b, i, k + 1, x, j, n))
     }
 
     #[uses(laps)]
-    proof fn laps_in(p: &regex_lite_vm::Prog, s: &[u8], r: &regex_lite_re::Re, b: usize, i: usize, a: usize, k: usize, x: usize, j: usize, n: usize)
-        requires a <= k, k <= j, regex_lite_re::rounds(p.ranges.as_slice(), r, s, i, i, k), regex_lite_vm::reach(p, s, b, k, x, j, n),
-        ensures laps(p, s, r, b, i, a, x, j, n),
+    proof fn laps_in(p: &regex_lite_vm::Prog, s: &[u8], z: usize, r: &regex_lite_re::Re, b: usize, i: usize, a: usize, k: usize, x: usize, j: usize, n: usize)
+        requires a <= k, k <= j, regex_lite_re::rounds(p.ranges.as_slice(), r, s, i, i, k), regex_lite_vm::reach(p, s, z, b, k, x, j, n),
+        ensures laps(p, s, z, r, b, i, a, x, j, n),
         decreases k - a,
     {
         if a < k {
-            laps_in(p, s, r, b, i, a + 1, k, x, j, n);
+            laps_in(p, s, z, r, b, i, a + 1, k, x, j, n);
         }
     }
 
     #[uses(again, laps, regex_lite_re::deep, regex_lite_re::m)]
-    proof fn laps_thru(p: &regex_lite_vm::Prog, s: &[u8], e: &regex_lite_re::Re, r: &regex_lite_re::Re, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize)
-        requires okay(p, s, i, j, n), 0 <= i, i <= k, again(e, r), laps(p, s, r, b, i, k, x, j, n),
-        ensures thru(p, s, e, b, i, i, x, j, n),
+    proof fn laps_thru(p: &regex_lite_vm::Prog, s: &[u8], z: usize, e: &regex_lite_re::Re, r: &regex_lite_re::Re, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= i, i <= k, again(e, r), laps(p, s, z, r, b, i, k, x, j, n),
+        ensures thru(p, s, z, e, b, i, i, x, j, n),
         decreases j - k,
     {
         okay_on(p, s, i, j, n, i, n);
         regex_lite_re::deep_is(r);
-        if regex_lite_re::rounds(p.ranges.as_slice(), r, s, i, i, k) && regex_lite_vm::reach(p, s, b, k, x, j, n) {
-            thru_in(p, s, e, b, i, i, k, x, j, n);
+        if regex_lite_re::rounds(p.ranges.as_slice(), r, s, i, i, k) && regex_lite_vm::reach(p, s, z, b, k, x, j, n) {
+            thru_in(p, s, z, e, b, i, i, k, x, j, n);
         } else {
-            laps_thru(p, s, e, r, b, i, k + 1, x, j, n);
+            laps_thru(p, s, z, e, r, b, i, k + 1, x, j, n);
         }
     }
 
@@ -366,6 +460,83 @@ mod regex_lite_build {
         }
     }
 
+    #[summary("A mark matches the empty text anywhere")]
+    #[uses(regex_lite_re::m, regex_lite_re::marks, regex_lite_vm::looks)]
+    proof fn mark_here(g: &[regex_lite_vm::Range], y: &regex_lite_re::Re, s: &[u8], c: usize, j: usize)
+        requires 17 <= c, regex_lite_re::marks(y, c), 0 <= j && j <= s.len() && s.len() < 4294967296,
+        ensures regex_lite_re::m(g, y, s, j, j),
+    {
+        match y {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(gy, hy) => {},
+            regex_lite_re::Re::Look(ly) => { assert(*ly == c); assert(regex_lite_vm::looks(s, j, *ly)); },
+            regex_lite_re::Re::Cat(cy, dy) => {},
+            regex_lite_re::Re::Alt(cy, dy) => {},
+            regex_lite_re::Re::Plus(wy, dy) => {},
+            regex_lite_re::Re::Star(wy, dy) => {},
+        }
+    }
+
+    #[uses(entry, regex_lite_re::marks, size)]
+    proof fn mark_size(y: &regex_lite_re::Re, c: usize, a: usize, b: usize)
+        requires regex_lite_re::marks(y, c),
+        ensures size(y) == 1, entry(y, a, b) == a, c < 4294967296,
+    {
+        match y {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(g, h) => {},
+            regex_lite_re::Re::Look(l) => {},
+            regex_lite_re::Re::Cat(q, r) => {},
+            regex_lite_re::Re::Alt(q, r) => {},
+            regex_lite_re::Re::Plus(w, r) => {},
+            regex_lite_re::Re::Star(w, r) => {},
+        }
+    }
+
+    #[summary("The instruction o is the mark w, and goes on to c")]
+    spec fn marked(q: &[regex_lite_vm::Inst], o: usize, w: usize, c: usize) -> bool {
+        match q[o] {
+            regex_lite_vm::Inst::Set(a, b, t) => false,
+            regex_lite_vm::Inst::Look(l, t) => l == w && t == c,
+            regex_lite_vm::Inst::Split(t, u) => false,
+            regex_lite_vm::Inst::Fail => false,
+            regex_lite_vm::Inst::Match => false,
+        }
+    }
+
+    #[summary("None of the instructions of a pattern is the one that matches")]
+    #[uses(laid, regex_lite_vm::matches_at, ring, size, turn)]
+    proof fn no_match(p: &regex_lite_vm::Prog, e: &regex_lite_re::Re, a: usize, b: usize, x: usize)
+        requires laid(p.insts.as_slice(), e, a, b), a <= x, x < a + size(e), 0 <= b && b < p.insts.len(),
+        ensures !regex_lite_vm::matches_at(p, x),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(u, v) => { assert(x == a); assert(!regex_lite_vm::matches_at(p, x)); },
+            regex_lite_re::Re::Look(k) => { assert(x == a); assert(!regex_lite_vm::matches_at(p, x)); },
+            regex_lite_re::Re::Cat(q, r) => { entry_in(p.insts.as_slice(), &**r, a, b); size_is(&**q); size_is(&**r); if x < a + size(&**r) { no_match(p, &**r, a, b, x); } else { no_match(p, &**q, a + size(&**r), entry(&**r, a, b), x); } },
+            regex_lite_re::Re::Alt(q, r) => { size_is(&**q); size_is(&**r); if x < a + size(&**r) { no_match(p, &**r, a, b, x); } else if x < a + size(&**r) + size(&**q) { no_match(p, &**q, a + size(&**r), b, x); } else { assert(!regex_lite_vm::matches_at(p, x)); } },
+            regex_lite_re::Re::Plus(w, r) => { size_is(&**r); entry_in(p.insts.as_slice(), &**r, a + 1, a); if x > a { no_match(p, &**r, a + 1, a, x); } else { assert(x == a); assert(ring(p.insts.as_slice(), &**r, a, b)); assert(!regex_lite_vm::matches_at(p, x)); } },
+            regex_lite_re::Re::Star(w, r) => { size_is(&**r); entry_in(p.insts.as_slice(), &**r, a + 1, a); if x > a { no_match(p, &**r, a + 1, a, x); } else { assert(x == a); assert(ring(p.insts.as_slice(), &**r, a, b)); assert(!regex_lite_vm::matches_at(p, x)); } },
+        }
+    }
+
+    #[uses(off)]
+    proof fn no_match_off(p: &regex_lite_vm::Prog, e: &regex_lite_re::Re, a: usize, b: usize, x: usize)
+        requires laid(p.insts.as_slice(), e, a, b), 0 <= b && b < p.insts.len(), 0 <= x, x < p.insts.len(), regex_lite_vm::matches_at(p, x),
+        ensures off(p, x, a, size(e)),
+    {
+        if a <= x && x < a + size(e) {
+            no_match(p, e, a, b, x);
+        }
+    }
+
+    #[summary("x is an instruction, and none of the n from a on")]
+    spec fn off(p: &regex_lite_vm::Prog, x: usize, a: usize, n: usize) -> bool {
+        0 <= x && x < p.insts.len() && (x < a || a + n <= x)
+    }
+
     spec fn okay(p: &regex_lite_vm::Prog, s: &[u8], i: usize, j: usize, n: usize) -> bool {
         regex_lite_vm::formed(p) && s.len() < 4294967296 && i <= j && j <= s.len() && 0 <= n && n < 9223372036854775808
     }
@@ -391,20 +562,20 @@ mod regex_lite_build {
     }
 
     #[uses(laps)]
-    proof fn round_laps(p: &regex_lite_vm::Prog, s: &[u8], r: &regex_lite_re::Re, b: usize, i: usize, k: usize, c: usize, x: usize, j: usize, n: usize)
-        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), n > 0, i <= k, k <= c, regex_lite_re::m(p.ranges.as_slice(), r, s, i, k), laps(p, s, r, b, k, c, x, j, n - 1),
-        ensures laps(p, s, r, b, i, i, x, j, n),
+    proof fn round_laps(p: &regex_lite_vm::Prog, s: &[u8], z: usize, r: &regex_lite_re::Re, b: usize, i: usize, k: usize, c: usize, x: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), n > 0, i <= k, k <= c, regex_lite_re::m(p.ranges.as_slice(), r, s, i, k), laps(p, s, z, r, b, k, c, x, j, n - 1),
+        ensures laps(p, s, z, r, b, i, i, x, j, n),
         decreases j - c,
     {
         okay_on(p, s, i, j, n, i, n);
-        if regex_lite_re::rounds(p.ranges.as_slice(), r, s, k, k, c) && regex_lite_vm::reach(p, s, b, c, x, j, n - 1) {
-            regex_lite_vm::reach_more(p, s, b, c, x, j, n - 1, n);
+        if regex_lite_re::rounds(p.ranges.as_slice(), r, s, k, k, c) && regex_lite_vm::reach(p, s, z, b, c, x, j, n - 1) {
+            regex_lite_vm::reach_more(p, s, z, b, c, x, j, n - 1, n);
             if i < k {
                 regex_lite_re::round_in(p.ranges.as_slice(), r, s, i, i, k, c);
             }
-            laps_in(p, s, r, b, i, i, c, x, j, n);
+            laps_in(p, s, z, r, b, i, i, c, x, j, n);
         } else {
-            round_laps(p, s, r, b, i, k, c + 1, x, j, n);
+            round_laps(p, s, z, r, b, i, k, c + 1, x, j, n);
         }
     }
 
@@ -485,97 +656,109 @@ mod regex_lite_build {
     }
 
     #[summary("What the instructions of e reach at a match, e matches the first part of")]
-    #[uses(ends, entry, laid, regex_lite_re::deep, regex_lite_re::m, regex_lite_vm::matches_at, regex_lite_vm::reach, ring, size, turn)]
-    proof fn sound(p: &regex_lite_vm::Prog, s: &[u8], e: &regex_lite_re::Re, a: usize, b: usize, i: usize, x: usize, j: usize, n: usize)
-        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), ends(p, x), laid(p.insts.as_slice(), e, a, b), regex_lite_vm::reach(p, s, entry(e, a, b), i, x, j, n),
-        ensures thru(p, s, e, b, i, i, x, j, n),
+    #[uses(entry, laid, off, regex_lite_re::deep, regex_lite_re::m, regex_lite_vm::reach, ring, size, turn)]
+    proof fn sound(p: &regex_lite_vm::Prog, s: &[u8], z: usize, e: &regex_lite_re::Re, a: usize, b: usize, i: usize, x: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), off(p, x, a, size(e)), laid(p.insts.as_slice(), e, a, b), regex_lite_vm::reach(p, s, z, entry(e, a, b), i, x, j, n),
+        ensures thru(p, s, z, e, b, i, i, x, j, n),
         decreases regex_lite_re::deep(e) * 18446744073709551616 + n * 8589934592 + 8589934591,
     {
         okay_on(p, s, i, j, n, i, n);
         match e {
-            regex_lite_re::Re::Empty => { thru_in(p, s, e, b, i, i, i, x, j, n); },
-            regex_lite_re::Re::Set(u, v) => { regex_lite_vm::names_at(p, a); regex_lite_char::hops(s, i); forth(p, s, b, regex_lite_char::hop(s, i), x, j, n - 1); regex_lite_vm::reach_more(p, s, b, regex_lite_char::hop(s, i), x, j, n - 1, n); thru_in(p, s, e, b, i, i, regex_lite_char::hop(s, i), x, j, n); },
-            regex_lite_re::Re::Look(k) => { regex_lite_vm::reach_more(p, s, b, i, x, j, n - 1, n); thru_in(p, s, e, b, i, i, i, x, j, n); },
-            regex_lite_re::Re::Cat(q, r) => { regex_lite_re::deep_is(&**q); regex_lite_re::deep_is(&**r); entry_in(p.insts.as_slice(), &**r, a, b); sound(p, s, &**q, a + size(&**r), entry(&**r, a, b), i, x, j, n); sound_cat(p, s, e, &**q, &**r, a, b, entry(&**r, a, b), i, i, x, j, n); },
-            regex_lite_re::Re::Alt(q, r) => { regex_lite_re::deep_is(&**q); regex_lite_re::deep_is(&**r); entry_in(p.insts.as_slice(), &**r, a, b); entry_in(p.insts.as_slice(), &**q, a + size(&**r), b); if regex_lite_vm::reach(p, s, entry(&**q, a + size(&**r), b), i, x, j, n - 1) { okay_on(p, s, i, j, n, i, n - 1); sound(p, s, &**q, a + size(&**r), b, i, x, j, n - 1); thru_or(p, s, e, &**q, b, i, i, x, j, n); } else { okay_on(p, s, i, j, n, i, n - 1); sound(p, s, &**r, a, b, i, x, j, n - 1); thru_or(p, s, e, &**r, b, i, i, x, j, n); } },
-            regex_lite_re::Re::Plus(w, r) => { regex_lite_re::deep_is(&**r); entry_in(p.insts.as_slice(), &**r, a + 1, a); sound(p, s, &**r, a + 1, a, i, x, j, n); sound_ring(p, s, &**r, a, b, i, i, x, j, n); laps_thru(p, s, e, &**r, b, i, i, x, j, n); },
-            regex_lite_re::Re::Star(w, r) => { regex_lite_re::deep_is(&**r); entry_in(p.insts.as_slice(), &**r, a + 1, a); if regex_lite_vm::reach(p, s, b, i, x, j, n - 1) { regex_lite_vm::reach_more(p, s, b, i, x, j, n - 1, n); thru_in(p, s, e, b, i, i, i, x, j, n); } else { regex_lite_vm::reach_more(p, s, entry(&**r, a + 1, a), i, x, j, n - 1, n); sound(p, s, &**r, a + 1, a, i, x, j, n); sound_ring(p, s, &**r, a, b, i, i, x, j, n); laps_thru(p, s, e, &**r, b, i, i, x, j, n); } },
+            regex_lite_re::Re::Empty => { thru_in(p, s, z, e, b, i, i, i, x, j, n); },
+            regex_lite_re::Re::Set(u, v) => { regex_lite_vm::names_at(p, a); regex_lite_char::hops(s, i); forth(p, s, z, b, regex_lite_char::hop(s, i), x, j, n - 1); regex_lite_vm::reach_more(p, s, z, b, regex_lite_char::hop(s, i), x, j, n - 1, n); thru_in(p, s, z, e, b, i, i, regex_lite_char::hop(s, i), x, j, n); },
+            regex_lite_re::Re::Look(k) => { regex_lite_vm::reach_more(p, s, z, b, i, x, j, n - 1, n); thru_in(p, s, z, e, b, i, i, i, x, j, n); },
+            regex_lite_re::Re::Cat(q, r) => { regex_lite_re::deep_is(&**q); regex_lite_re::deep_is(&**r); entry_in(p.insts.as_slice(), &**r, a, b); sound(p, s, z, &**q, a + size(&**r), entry(&**r, a, b), i, x, j, n); sound_cat(p, s, z, e, &**q, &**r, a, b, entry(&**r, a, b), i, i, x, j, n); },
+            regex_lite_re::Re::Alt(q, r) => { regex_lite_re::deep_is(&**q); regex_lite_re::deep_is(&**r); entry_in(p.insts.as_slice(), &**r, a, b); entry_in(p.insts.as_slice(), &**q, a + size(&**r), b); if regex_lite_vm::reach(p, s, z, entry(&**q, a + size(&**r), b), i, x, j, n - 1) { okay_on(p, s, i, j, n, i, n - 1); sound(p, s, z, &**q, a + size(&**r), b, i, x, j, n - 1); thru_or(p, s, z, e, &**q, b, i, i, x, j, n); } else { okay_on(p, s, i, j, n, i, n - 1); sound(p, s, z, &**r, a, b, i, x, j, n - 1); thru_or(p, s, z, e, &**r, b, i, i, x, j, n); } },
+            regex_lite_re::Re::Plus(w, r) => { regex_lite_re::deep_is(&**r); entry_in(p.insts.as_slice(), &**r, a + 1, a); sound(p, s, z, &**r, a + 1, a, i, x, j, n); sound_ring(p, s, z, &**r, a, b, i, i, x, j, n); laps_thru(p, s, z, e, &**r, b, i, i, x, j, n); },
+            regex_lite_re::Re::Star(w, r) => { regex_lite_re::deep_is(&**r); entry_in(p.insts.as_slice(), &**r, a + 1, a); if regex_lite_vm::reach(p, s, z, b, i, x, j, n - 1) { regex_lite_vm::reach_more(p, s, z, b, i, x, j, n - 1, n); thru_in(p, s, z, e, b, i, i, i, x, j, n); } else { regex_lite_vm::reach_more(p, s, z, entry(&**r, a + 1, a), i, x, j, n - 1, n); sound(p, s, z, &**r, a + 1, a, i, x, j, n); sound_ring(p, s, z, &**r, a, b, i, i, x, j, n); laps_thru(p, s, z, e, &**r, b, i, i, x, j, n); } },
         }
     }
 
     #[uses(thru)]
-    proof fn sound_cat(p: &regex_lite_vm::Prog, s: &[u8], e: &regex_lite_re::Re, q: &regex_lite_re::Re, r: &regex_lite_re::Re, a: usize, b: usize, c: usize, i: usize, k: usize, x: usize, j: usize, n: usize)
-        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), ends(p, x), both(e, q, r), i <= k, laid(p.insts.as_slice(), r, a, b), c == entry(r, a, b), thru(p, s, q, c, i, k, x, j, n),
-        ensures thru(p, s, e, b, i, i, x, j, n),
+    proof fn sound_cat(p: &regex_lite_vm::Prog, s: &[u8], z: usize, e: &regex_lite_re::Re, q: &regex_lite_re::Re, r: &regex_lite_re::Re, a: usize, b: usize, c: usize, i: usize, k: usize, x: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), off(p, x, a, size(r)), both(e, q, r), i <= k, laid(p.insts.as_slice(), r, a, b), c == entry(r, a, b), thru(p, s, z, q, c, i, k, x, j, n),
+        ensures thru(p, s, z, e, b, i, i, x, j, n),
         decreases (regex_lite_re::deep(q) + regex_lite_re::deep(r)) * 18446744073709551616 + n * 8589934592 + (j - k),
     {
         regex_lite_re::deep_is(q);
         regex_lite_re::deep_is(r);
         okay_on(p, s, i, j, n, i, n);
-        if regex_lite_re::m(p.ranges.as_slice(), q, s, i, k) && regex_lite_vm::reach(p, s, c, k, x, j, n) {
+        if regex_lite_re::m(p.ranges.as_slice(), q, s, i, k) && regex_lite_vm::reach(p, s, z, c, k, x, j, n) {
             okay_on(p, s, i, j, n, k, n);
-            sound(p, s, r, a, b, k, x, j, n);
-            cat_thru(p, s, e, q, r, b, i, k, k, x, j, n);
+            sound(p, s, z, r, a, b, k, x, j, n);
+            cat_thru(p, s, z, e, q, r, b, i, k, k, x, j, n);
         } else {
-            sound_cat(p, s, e, q, r, a, b, c, i, k + 1, x, j, n);
+            sound_cat(p, s, z, e, q, r, a, b, c, i, k + 1, x, j, n);
         }
     }
 
-    #[uses(ends, regex_lite_vm::matches_at, regex_lite_vm::reach, ring, thru, turn)]
-    proof fn sound_ring(p: &regex_lite_vm::Prog, s: &[u8], r: &regex_lite_re::Re, a: usize, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize)
-        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), ends(p, x), i <= k, ring(p.insts.as_slice(), r, a, b), thru(p, s, r, a, i, k, x, j, n),
-        ensures laps(p, s, r, b, i, i, x, j, n),
+    #[uses(off, regex_lite_vm::matches_at, regex_lite_vm::reach, ring, thru, turn)]
+    proof fn sound_ring(p: &regex_lite_vm::Prog, s: &[u8], z: usize, r: &regex_lite_re::Re, a: usize, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), off(p, x, a, size(r) + 1), i <= k, ring(p.insts.as_slice(), r, a, b), thru(p, s, z, r, a, i, k, x, j, n),
+        ensures laps(p, s, z, r, b, i, i, x, j, n),
         decreases regex_lite_re::deep(r) * 18446744073709551616 + n * 8589934592 + (j - k),
     {
         regex_lite_re::deep_is(r);
         entry_in(p.insts.as_slice(), r, a + 1, a);
         okay_on(p, s, i, j, n, i, n);
-        if regex_lite_re::m(p.ranges.as_slice(), r, s, i, k) && regex_lite_vm::reach(p, s, a, k, x, j, n) {
-            if regex_lite_vm::reach(p, s, b, k, x, j, n - 1) {
+        if regex_lite_re::m(p.ranges.as_slice(), r, s, i, k) && regex_lite_vm::reach(p, s, z, a, k, x, j, n) {
+            if regex_lite_vm::reach(p, s, z, b, k, x, j, n - 1) {
                 regex_lite_re::round_in(p.ranges.as_slice(), r, s, i, i, k, k);
-                regex_lite_vm::reach_more(p, s, b, k, x, j, n - 1, n);
-                laps_in(p, s, r, b, i, i, k, x, j, n);
+                regex_lite_vm::reach_more(p, s, z, b, k, x, j, n - 1, n);
+                laps_in(p, s, z, r, b, i, i, k, x, j, n);
             } else {
-                assert(regex_lite_vm::reach(p, s, entry(r, a + 1, a), k, x, j, n - 1));
+                assert(regex_lite_vm::reach(p, s, z, entry(r, a + 1, a), k, x, j, n - 1));
                 okay_on(p, s, i, j, n, k, n - 1);
-                sound(p, s, r, a + 1, a, k, x, j, n - 1);
-                sound_ring(p, s, r, a, b, k, k, x, j, n - 1);
-                round_laps(p, s, r, b, i, k, k, x, j, n);
+                sound(p, s, z, r, a + 1, a, k, x, j, n - 1);
+                sound_ring(p, s, z, r, a, b, k, k, x, j, n - 1);
+                round_laps(p, s, z, r, b, i, k, k, x, j, n);
             }
         } else {
-            sound_ring(p, s, r, a, b, i, k + 1, x, j, n);
+            sound_ring(p, s, z, r, a, b, i, k + 1, x, j, n);
+        }
+    }
+
+    #[summary("Who ends where it stops has got there at once")]
+    #[uses(regex_lite_vm::ends, regex_lite_vm::reach, thru)]
+    proof fn stops(p: &regex_lite_vm::Prog, s: &[u8], x: &regex_lite_re::Re, q: usize, i: usize, k: usize, j: usize, n: usize)
+        requires i <= k, k <= j, thru(p, s, q, x, q, i, k, q, j, n),
+        ensures regex_lite_re::m(p.ranges.as_slice(), x, s, i, j),
+        decreases j - k,
+    {
+        if k < j {
+            stops(p, s, x, q, i, k + 1, j, n);
         }
     }
 
     #[summary("For some place from k to j the pattern matches up to it, and from there the instruction b leads to x at j")]
-    spec fn thru(p: &regex_lite_vm::Prog, s: &[u8], e: &regex_lite_re::Re, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize) -> bool
+    spec fn thru(p: &regex_lite_vm::Prog, s: &[u8], z: usize, e: &regex_lite_re::Re, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize) -> bool
         decreases j - k,
     {
-        k <= j && (regex_lite_re::m(p.ranges.as_slice(), e, s, i, k) && regex_lite_vm::reach(p, s, b, k, x, j, n) || k < j && thru(p, s, e, b, i, k + 1, x, j, n))
+        k <= j && (regex_lite_re::m(p.ranges.as_slice(), e, s, i, k) && regex_lite_vm::reach(p, s, z, b, k, x, j, n) || k < j && thru(p, s, z, e, b, i, k + 1, x, j, n))
     }
 
     #[uses(thru)]
-    proof fn thru_in(p: &regex_lite_vm::Prog, s: &[u8], e: &regex_lite_re::Re, b: usize, i: usize, a: usize, k: usize, x: usize, j: usize, n: usize)
-        requires a <= k, k <= j, regex_lite_re::m(p.ranges.as_slice(), e, s, i, k), regex_lite_vm::reach(p, s, b, k, x, j, n),
-        ensures thru(p, s, e, b, i, a, x, j, n),
+    proof fn thru_in(p: &regex_lite_vm::Prog, s: &[u8], z: usize, e: &regex_lite_re::Re, b: usize, i: usize, a: usize, k: usize, x: usize, j: usize, n: usize)
+        requires a <= k, k <= j, regex_lite_re::m(p.ranges.as_slice(), e, s, i, k), regex_lite_vm::reach(p, s, z, b, k, x, j, n),
+        ensures thru(p, s, z, e, b, i, a, x, j, n),
         decreases k - a,
     {
         if a < k {
-            thru_in(p, s, e, b, i, a + 1, k, x, j, n);
+            thru_in(p, s, z, e, b, i, a + 1, k, x, j, n);
         }
     }
 
     #[uses(either, regex_lite_re::deep, regex_lite_re::m, thru)]
-    proof fn thru_or(p: &regex_lite_vm::Prog, s: &[u8], e: &regex_lite_re::Re, q: &regex_lite_re::Re, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize)
-        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), i <= k, either(e, q), thru(p, s, q, b, i, k, x, j, n - 1), n > 0,
-        ensures thru(p, s, e, b, i, k, x, j, n),
+    proof fn thru_or(p: &regex_lite_vm::Prog, s: &[u8], z: usize, e: &regex_lite_re::Re, q: &regex_lite_re::Re, b: usize, i: usize, k: usize, x: usize, j: usize, n: usize)
+        requires okay(p, s, i, j, n), 0 <= b && b < p.insts.len(), i <= k, either(e, q), thru(p, s, z, q, b, i, k, x, j, n - 1), n > 0,
+        ensures thru(p, s, z, e, b, i, k, x, j, n),
         decreases j - k,
     {
-        if regex_lite_re::m(p.ranges.as_slice(), q, s, i, k) && regex_lite_vm::reach(p, s, b, k, x, j, n - 1) {
-            regex_lite_vm::reach_more(p, s, b, k, x, j, n - 1, n);
+        if regex_lite_re::m(p.ranges.as_slice(), q, s, i, k) && regex_lite_vm::reach(p, s, z, b, k, x, j, n - 1) {
+            regex_lite_vm::reach_more(p, s, z, b, k, x, j, n - 1, n);
             match e {
                 regex_lite_re::Re::Empty => {},
-                regex_lite_re::Re::Set(y, z) => {},
+                regex_lite_re::Re::Set(y, y2) => {},
                 regex_lite_re::Re::Look(c) => {},
                 regex_lite_re::Re::Cat(u, v) => {},
                 regex_lite_re::Re::Alt(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); },
@@ -583,7 +766,7 @@ mod regex_lite_build {
                 regex_lite_re::Re::Star(w, r) => {},
             }
         } else {
-            thru_or(p, s, e, q, b, i, k + 1, x, j, n);
+            thru_or(p, s, z, e, q, b, i, k + 1, x, j, n);
         }
     }
 

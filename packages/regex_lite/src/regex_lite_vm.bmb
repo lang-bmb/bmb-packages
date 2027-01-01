@@ -4,7 +4,7 @@ mod regex_lite_vm {
     struct Found { from: usize, to: usize, at: usize, steps: usize }
 
     #[summary("One instruction: take a character that lies in ranges[a..b] and go on, look at the place and go on, try both (the first is preferred), stop, or match")]
-    enum Inst { Set(usize, usize, usize), Look(u8, usize), Split(usize, usize), Fail, Match }
+    enum Inst { Set(usize, usize, usize), Look(u32, usize), Split(usize, usize), Fail, Match }
 
     struct Prog { insts: Vec<Inst>, ranges: Vec<Range>, start: usize }
 
@@ -55,7 +55,7 @@ mod regex_lite_vm {
 
     #[summary("Each entry is reached at i within n steps by the attempt it is of")]
     spec fn came(p: &Prog, s: &[u8], i: usize, t: &Set, n: usize) -> bool {
-        forall|k: usize| k < t.ids.len() ==> reach(p, s, p.start, t.from[k], #[trigger] t.ids[k], i, n)
+        forall|k: usize| k < t.ids.len() ==> reach(p, s, p.insts.len(), p.start, t.from[k], #[trigger] t.ids[k], i, n)
     }
 
     #[uses(came)]
@@ -69,7 +69,7 @@ mod regex_lite_vm {
         requires formed(p), p.start < p.insts.len(), n < 18446744073709551615, s.len() < 4294967296, came(p, s, i, t, n), tidy(t, p.insts.len()), late(t, f),
         ensures came(p, s, i, t, n + 1),
     {
-        slacks(p, s, p.start, i, n);
+        slacks(p, s, p.insts.len(), p.start, i, n);
     }
 
     #[uses(grown, has, keeps, late, met, moved, on, popped, tidy)]
@@ -84,7 +84,7 @@ mod regex_lite_vm {
 
     #[summary("Each instruction on the stack is reached at i within n steps by the attempt f")]
     spec fn come(p: &Prog, s: &[u8], i: usize, st: &[usize], f: usize, n: usize) -> bool {
-        forall|q: usize| q < st.len() ==> reach(p, s, p.start, f, #[trigger] st[q], i, n)
+        forall|q: usize| q < st.len() ==> reach(p, s, p.insts.len(), p.start, f, #[trigger] st[q], i, n)
     }
 
     #[uses(come, named, slack)]
@@ -92,7 +92,7 @@ mod regex_lite_vm {
         requires formed(p), p.start < p.insts.len(), n < 18446744073709551615, s.len() < 4294967296, come(p, s, i, st, f, n),
         ensures come(p, s, i, st, f, n + 1),
     {
-        slacks(p, s, p.start, i, n);
+        slacks(p, s, p.insts.len(), p.start, i, n);
     }
 
     #[summary("How many of the first m instructions were visited")]
@@ -155,8 +155,8 @@ mod regex_lite_vm {
     }
 
     #[summary("b at j leads to c at h in one step")]
-    spec fn edge(p: &Prog, s: &[u8], b: usize, j: usize, c: usize, h: usize) -> bool {
-        b < p.insts.len() && (match p.insts[b] { Inst::Set(x, y, t) => j < s.len() && in_set(p.ranges.as_slice(), x, y, regex_lite_char::code(s, j)) && c == t && h == regex_lite_char::hop(s, j), Inst::Look(k, t) => looks(s, j, k) && c == t && h == j, Inst::Split(u, v) => (c == u || c == v) && h == j, Inst::Fail => false, Inst::Match => false, })
+    spec fn edge(p: &Prog, s: &[u8], z: usize, b: usize, j: usize, c: usize, h: usize) -> bool {
+        !ends(p, z, b) && b < p.insts.len() && (match p.insts[b] { Inst::Set(x, y, t) => j < s.len() && in_set(p.ranges.as_slice(), x, y, regex_lite_char::code(s, j)) && c == t && h == regex_lite_char::hop(s, j), Inst::Look(k, t) => looks(s, j, k) && c == t && h == j, Inst::Split(u, v) => (c == u || c == v) && h == j, Inst::Fail => false, Inst::Match => false, })
     }
 
     #[effects(alloc)]
@@ -167,6 +167,11 @@ mod regex_lite_vm {
         let mut at: Vec<usize> = Vec::new();
         at.resize(n, 0);
         Set { ids: Vec::new(), from: Vec::new(), at: at }
+    }
+
+    #[summary("A path that stops at z ends where it comes to the instruction b: at z itself, or, when z is one more than there are instructions, at any mark of a group")]
+    spec fn ends(p: &Prog, z: usize, b: usize) -> bool {
+        b == z || z > p.insts.len() && (match p.insts[b] { Inst::Set(x, y, t) => false, Inst::Look(k, t) => k >= 12, Inst::Split(u, v) => false, Inst::Fail => false, Inst::Match => false, })
     }
 
     #[summary("Puts y at the end of the list")]
@@ -212,15 +217,15 @@ mod regex_lite_vm {
 
     #[summary("Puts what the last entry leads to on the stack")]
     #[effects(alloc)]
-    #[uses(come, edge, formed, led, longer, met, named, names, on, slight)]
+    #[uses(come, edge, ends, formed, led, longer, met, named, names, on, slight)]
     fn follow(p: &Prog, s: &[u8], i: usize, t: &Set, st: &mut Vec<usize>, f: usize, c: usize) -> ()
-        requires slight(p, s, i, f, 0), c > 0, c < 18446744073709551615, come(p, s, i, st.as_slice(), f, c), reach(p, s, p.start, f, t.ids[t.ids.len() - 1], i, c - 1), formed(p), t.ids.len() > 0, t.from.len() == t.ids.len(), t.ids[t.ids.len() - 1] < p.insts.len(), t.from[t.ids.len() - 1] == f, named(st.as_slice(), p.insts.len()),
+        requires slight(p, s, i, f, 0), c > 0, c < 18446744073709551615, come(p, s, i, st.as_slice(), f, c), reach(p, s, p.insts.len(), p.start, f, t.ids[t.ids.len() - 1], i, c - 1), formed(p), t.ids.len() > 0, t.from.len() == t.ids.len(), t.ids[t.ids.len() - 1] < p.insts.len(), t.from[t.ids.len() - 1] == f, named(st.as_slice(), p.insts.len()),
         ensures come(p, s, i, st.as_slice(), f, c), named(st.as_slice(), p.insts.len()), led(p, s, i, t, st.as_slice(), t.ids.len() - 1, f), st.len() >= old(st).len(), st.len() <= old(st).len() + 2, longer(old(st).as_slice(), st.as_slice()),
     {
         match p.insts[t.ids[t.ids.len() - 1]] {
             Inst::Set(a, b, u) => {},
-            Inst::Look(w, u) => { if look(s, i, w) { proof { reach_on(p, s, p.start, f, t.ids[t.ids.len() - 1], i, u, i, c - 1); } st.push(u); } },
-            Inst::Split(u, v) => { proof { reach_on(p, s, p.start, f, t.ids[t.ids.len() - 1], i, u, i, c - 1); reach_on(p, s, p.start, f, t.ids[t.ids.len() - 1], i, v, i, c - 1); } st.push(v); st.push(u); },
+            Inst::Look(w, u) => { if look(s, i, w) { proof { reach_on(p, s, p.insts.len(), p.start, f, t.ids[t.ids.len() - 1], i, u, i, c - 1); } st.push(u); } },
+            Inst::Split(u, v) => { proof { reach_on(p, s, p.insts.len(), p.start, f, t.ids[t.ids.len() - 1], i, u, i, c - 1); reach_on(p, s, p.insts.len(), p.start, f, t.ids[t.ids.len() - 1], i, v, i, c - 1); } st.push(v); st.push(u); },
             Inst::Fail => {},
             Inst::Match => {},
         }
@@ -323,7 +328,7 @@ mod regex_lite_vm {
 
     #[uses(reach)]
     proof fn itself(p: &Prog, s: &[u8], a: usize, i: usize, n: usize)
-        ensures reach(p, s, a, i, a, i, n),
+        ensures reach(p, s, p.insts.len(), a, i, a, i, n),
     {}
 
     #[summary("What was visited in t was so in u")]
@@ -342,7 +347,7 @@ mod regex_lite_vm {
     {}
 
     spec fn leads(p: &Prog, s: &[u8], i: usize, x: usize, y: usize) -> bool {
-        edge(p, s, x, i, y, regex_lite_char::hop(s, i))
+        edge(p, s, p.insts.len(), x, i, y, regex_lite_char::hop(s, i))
     }
 
     #[summary("Instruction x takes a character or matches")]
@@ -391,7 +396,7 @@ mod regex_lite_vm {
 
     #[effects(pure)]
     #[uses(looks)]
-    fn look(s: &[u8], i: usize, k: u8) -> (y: bool)
+    fn look(s: &[u8], i: usize, k: u32) -> (y: bool)
         requires i <= s.len(),
         ensures y == looks(s, i, k),
     {
@@ -417,13 +422,15 @@ mod regex_lite_vm {
             is_word_before(s, i) && !is_word_after(s, i)
         } else if k == 10 {
             !is_word_before(s, i)
-        } else {
+        } else if k == 11 {
             !is_word_after(s, i)
+        } else {
+            true
         }
     }
 
-    #[summary("What a look of kind k asks of the place i. 0: the start of the text. 1: its end. 2, 3: the start, the end of a line. 4, 5: the same when \\r ends a line too. 6, 7: the edge of a word, no edge. 8, 9: the start, the end of a word. 10, 11: no word before, no word after")]
-    spec fn looks(s: &[u8], i: usize, k: u8) -> bool {
+    #[summary("What a look of kind k asks of the place i. 0: the start of the text. 1: its end. 2, 3: the start, the end of a line. 4, 5: the same when \\r ends a line too. 6, 7: the edge of a word, no edge. 8, 9: the start, the end of a word. 10, 11: no word before, no word after. From 12 on every place will do: such a look only marks where a group begins or ends")]
+    spec fn looks(s: &[u8], i: usize, k: u32) -> bool {
         if k == 0 {
             i == 0
         } else if k == 1 {
@@ -446,8 +453,10 @@ mod regex_lite_vm {
             word_before(s, i) && !word_after(s, i)
         } else if k == 10 {
             !word_before(s, i)
-        } else {
+        } else if k == 11 {
             !word_after(s, i)
+        } else {
+            true
         }
     }
 
@@ -494,7 +503,7 @@ mod regex_lite_vm {
     spec fn names(p: &Prog, x: Inst) -> bool {
         match x {
             Inst::Set(a, b, t) => 0 <= a && a <= b && b <= p.ranges.len() && 0 <= t && t < p.insts.len(),
-            Inst::Look(k, t) => 0 <= k && k < 256 && 0 <= t && t < p.insts.len(),
+            Inst::Look(k, t) => 0 <= k && k < 4294967296 && 0 <= t && t < p.insts.len(),
             Inst::Split(u, v) => 0 <= u && u < p.insts.len() && 0 <= v && v < p.insts.len(),
             Inst::Fail => true,
             Inst::Match => true,
@@ -526,9 +535,9 @@ mod regex_lite_vm {
     {
         proof {
             regex_lite_char::hops(s, i);
-            assert(reach(p, s, p.start, t.from[k], t.ids[k], i, c + t.ids.len()));
-            reach_on(p, s, p.start, t.from[k], t.ids[k], i, y, h, c + t.ids.len());
-            reach_more(p, s, p.start, t.from[k], y, h, c + t.ids.len() + 1, d + u.ids.len());
+            assert(reach(p, s, p.insts.len(), p.start, t.from[k], t.ids[k], i, c + t.ids.len()));
+            reach_on(p, s, p.insts.len(), p.start, t.from[k], t.ids[k], i, y, h, c + t.ids.len());
+            reach_more(p, s, p.insts.len(), p.start, t.from[k], y, h, c + t.ids.len() + 1, d + u.ids.len());
         }
         take(p, s, h, u, y, t.from[k], top, lo, d);
         proof {
@@ -554,7 +563,7 @@ mod regex_lite_vm {
 
     #[summary("Follows the entries of t that take the character at i into u, up to the first that matches: its index, or the length of t")]
     #[effects(alloc)]
-    #[uses(edge, formed, late, leads, names, over, passed, regex_lite_char::code_or, rising, since, slight, tidy)]
+    #[uses(edge, ends, formed, late, leads, names, over, passed, regex_lite_char::code_or, rising, since, slight, tidy)]
     fn pass(p: &Prog, s: &[u8], i: usize, q: u32, h: usize, t: &Set, u: &mut Set, top: usize, lo: usize, c: usize, d: usize) -> (z: usize)
         requires q == regex_lite_char::code_or(s, i), i < h, h <= s.len() + 1, i < s.len() ==> h == regex_lite_char::hop(s, i), top <= i, slight(p, s, i, i, c), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), i <= s.len(), s.len() < 4294967296, tidy(t, p.insts.len()), rising(t), late(t, top), tidy(u, p.insts.len()), u.ids.len() == 0, count(u, u.at.len()) == 0,
         ensures came(p, s, h, u, d + u.ids.len()), since(u, lo), z <= t.ids.len(), z < t.ids.len() ==> matches_at(p, t.ids[z]), passed(p, s, i, t, z, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, top), full(p, s, h, u, top), i == s.len() ==> u.ids.len() == 0, z < t.ids.len() ==> late(u, t.from[z]),
@@ -674,24 +683,24 @@ mod regex_lite_vm {
     }
 
     #[summary("Within n steps the program goes from instruction a at the place i to instruction b at the place j")]
-    spec fn reach(p: &Prog, s: &[u8], a: usize, i: usize, b: usize, j: usize, n: usize) -> bool
+    spec fn reach(p: &Prog, s: &[u8], z: usize, a: usize, i: usize, b: usize, j: usize, n: usize) -> bool
         decreases n,
     {
-        a == b && i == j || n > 0 && a < p.insts.len() && (match p.insts[a] { Inst::Set(x, y, t) => i < s.len() && in_set(p.ranges.as_slice(), x, y, regex_lite_char::code(s, i)) && reach(p, s, t, regex_lite_char::hop(s, i), b, j, n - 1), Inst::Look(k, t) => looks(s, i, k) && reach(p, s, t, i, b, j, n - 1), Inst::Split(u, v) => reach(p, s, u, i, b, j, n - 1) || reach(p, s, v, i, b, j, n - 1), Inst::Fail => false, Inst::Match => false, })
+        a == b && i == j || n > 0 && !ends(p, z, a) && a < p.insts.len() && (match p.insts[a] { Inst::Set(x, y, t) => i < s.len() && in_set(p.ranges.as_slice(), x, y, regex_lite_char::code(s, i)) && reach(p, s, z, t, regex_lite_char::hop(s, i), b, j, n - 1), Inst::Look(k, t) => looks(s, i, k) && reach(p, s, z, t, i, b, j, n - 1), Inst::Split(u, v) => reach(p, s, z, u, i, b, j, n - 1) || reach(p, s, z, v, i, b, j, n - 1), Inst::Fail => false, Inst::Match => false, })
     }
 
     #[uses(names, reach)]
-    proof fn reach_more(p: &Prog, s: &[u8], a: usize, i: usize, b: usize, j: usize, m: usize, n: usize)
-        requires formed(p), a < p.insts.len(), i <= s.len(), reach(p, s, a, i, b, j, m), m <= n,
-        ensures reach(p, s, a, i, b, j, n),
+    proof fn reach_more(p: &Prog, s: &[u8], z: usize, a: usize, i: usize, b: usize, j: usize, m: usize, n: usize)
+        requires formed(p), a < p.insts.len(), i <= s.len(), reach(p, s, z, a, i, b, j, m), m <= n,
+        ensures reach(p, s, z, a, i, b, j, n),
         decreases m,
     {
         names_at(p, a);
         if !(a == b && i == j) {
             match p.insts[a] {
-                Inst::Set(x, y, t) => { regex_lite_char::hops(s, i); reach_more(p, s, t, regex_lite_char::hop(s, i), b, j, m - 1, n - 1); },
-                Inst::Look(k, t) => { reach_more(p, s, t, i, b, j, m - 1, n - 1); },
-                Inst::Split(u, v) => { if reach(p, s, u, i, b, j, m - 1) { reach_more(p, s, u, i, b, j, m - 1, n - 1); } else { reach_more(p, s, v, i, b, j, m - 1, n - 1); } },
+                Inst::Set(x, y, t) => { regex_lite_char::hops(s, i); reach_more(p, s, z, t, regex_lite_char::hop(s, i), b, j, m - 1, n - 1); },
+                Inst::Look(k, t) => { reach_more(p, s, z, t, i, b, j, m - 1, n - 1); },
+                Inst::Split(u, v) => { if reach(p, s, z, u, i, b, j, m - 1) { reach_more(p, s, z, u, i, b, j, m - 1, n - 1); } else { reach_more(p, s, z, v, i, b, j, m - 1, n - 1); } },
                 Inst::Fail => {},
                 Inst::Match => {},
             }
@@ -699,17 +708,17 @@ mod regex_lite_vm {
     }
 
     #[uses(edge, names, reach)]
-    proof fn reach_on(p: &Prog, s: &[u8], a: usize, i: usize, b: usize, j: usize, c: usize, h: usize, n: usize)
-        requires formed(p), a < p.insts.len(), i <= s.len(), reach(p, s, a, i, b, j, n), edge(p, s, b, j, c, h), n < 18446744073709551615,
-        ensures reach(p, s, a, i, c, h, n + 1),
+    proof fn reach_on(p: &Prog, s: &[u8], z: usize, a: usize, i: usize, b: usize, j: usize, c: usize, h: usize, n: usize)
+        requires formed(p), a < p.insts.len(), i <= s.len(), reach(p, s, z, a, i, b, j, n), edge(p, s, z, b, j, c, h), n < 18446744073709551615,
+        ensures reach(p, s, z, a, i, c, h, n + 1),
         decreases n,
     {
         names_at(p, a);
         if !(a == b && i == j) {
             match p.insts[a] {
-                Inst::Set(x, y, t) => { regex_lite_char::hops(s, i); reach_on(p, s, t, regex_lite_char::hop(s, i), b, j, c, h, n - 1); },
-                Inst::Look(k, t) => { reach_on(p, s, t, i, b, j, c, h, n - 1); },
-                Inst::Split(u, v) => { if reach(p, s, u, i, b, j, n - 1) { reach_on(p, s, u, i, b, j, c, h, n - 1); } else { reach_on(p, s, v, i, b, j, c, h, n - 1); } },
+                Inst::Set(x, y, t) => { regex_lite_char::hops(s, i); reach_on(p, s, z, t, regex_lite_char::hop(s, i), b, j, c, h, n - 1); },
+                Inst::Look(k, t) => { reach_on(p, s, z, t, i, b, j, c, h, n - 1); },
+                Inst::Split(u, v) => { if reach(p, s, z, u, i, b, j, n - 1) { reach_on(p, s, z, u, i, b, j, c, h, n - 1); } else { reach_on(p, s, z, v, i, b, j, c, h, n - 1); } },
                 Inst::Fail => {},
                 Inst::Match => {},
             }
@@ -962,22 +971,22 @@ mod regex_lite_vm {
     {}
 
     #[summary("Who is reached within n steps is so within n + 1")]
-    spec fn slack(p: &Prog, s: &[u8], a: usize, j: usize, n: usize) -> bool {
-        forall|i: usize, b: usize| reach(p, s, a, i, b, j, n) ==> #[trigger] reach(p, s, a, i, b, j, n + 1)
+    spec fn slack(p: &Prog, s: &[u8], z: usize, a: usize, j: usize, n: usize) -> bool {
+        forall|i: usize, b: usize| reach(p, s, z, a, i, b, j, n) ==> #[trigger] reach(p, s, z, a, i, b, j, n + 1)
     }
 
     #[uses(names, reach, regex_lite_char::hop, regex_lite_char::inside, regex_lite_char::wide, slack)]
-    proof fn slacks(p: &Prog, s: &[u8], a: usize, j: usize, n: usize)
+    proof fn slacks(p: &Prog, s: &[u8], z: usize, a: usize, j: usize, n: usize)
         requires formed(p), a < p.insts.len(), n < 18446744073709551615, s.len() < 4294967296,
-        ensures slack(p, s, a, j, n),
+        ensures slack(p, s, z, a, j, n),
         decreases n,
     {
         if n > 0 {
             names_at(p, a);
             match p.insts[a] {
-                Inst::Set(x, y, t) => { slacks(p, s, t, j, n - 1); },
-                Inst::Look(k, t) => { slacks(p, s, t, j, n - 1); },
-                Inst::Split(u, v) => { slacks(p, s, u, j, n - 1); slacks(p, s, v, j, n - 1); },
+                Inst::Set(x, y, t) => { slacks(p, s, z, t, j, n - 1); },
+                Inst::Look(k, t) => { slacks(p, s, z, t, j, n - 1); },
+                Inst::Split(u, v) => { slacks(p, s, z, u, j, n - 1); slacks(p, s, z, v, j, n - 1); },
                 Inst::Fail => {},
                 Inst::Match => {},
             }
@@ -1018,10 +1027,10 @@ mod regex_lite_vm {
         }
         proof {
             assert(old(st)[st.len()] == y);
-            assert(reach(p, s, p.start, f, y, i, c + old(t).ids.len()));
+            assert(reach(p, s, p.insts.len(), p.start, f, y, i, c + old(t).ids.len()));
             came_up(p, s, i, old(t), c + old(t).ids.len(), f);
             come_up(p, s, i, st.as_slice(), f, c + old(t).ids.len());
-            reach_more(p, s, p.start, f, y, i, c + old(t).ids.len(), c + t.ids.len());
+            reach_more(p, s, p.insts.len(), p.start, f, y, i, c + old(t).ids.len(), c + t.ids.len());
         }
         follow(p, s, i, t, st, f, c + t.ids.len());
         proof {
@@ -1049,7 +1058,7 @@ mod regex_lite_vm {
     #[effects(alloc)]
     #[uses(late)]
     fn take(p: &Prog, s: &[u8], i: usize, u: &mut Set, y: usize, f: usize, top: usize, lo: usize, c: usize) -> ()
-        requires slight(p, s, i, f, c), came(p, s, i, u, c + u.ids.len()), reach(p, s, p.start, f, y, i, c + u.ids.len()), formed(p), since(u, lo), lo <= f, tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), f <= top, full(p, s, i, u, top), y < p.insts.len(),
+        requires slight(p, s, i, f, c), came(p, s, i, u, c + u.ids.len()), reach(p, s, p.insts.len(), p.start, f, y, i, c + u.ids.len()), formed(p), since(u, lo), lo <= f, tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), f <= top, full(p, s, i, u, top), y < p.insts.len(),
         ensures came(p, s, i, u, c + u.ids.len()), since(u, lo), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), full(p, s, i, u, top), stays(old(u), u), has(u, y, f),
     {
         proof {
@@ -1074,7 +1083,7 @@ mod regex_lite_vm {
     #[effects(alloc)]
     #[uses(come, fresh, grown, met, moved, named, on)]
     fn visit(p: &Prog, s: &[u8], i: usize, t: &mut Set, x: usize, f: usize, c: usize) -> ()
-        requires slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), reach(p, s, p.start, f, x, i, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), x < p.insts.len(), full(p, s, i, t, f),
+        requires slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), reach(p, s, p.insts.len(), p.start, f, x, i, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), x < p.insts.len(), full(p, s, i, t, f),
         ensures came(p, s, i, t, c + t.ids.len()), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), full(p, s, i, t, f), grown(old(t), t), fresh(t, old(t).ids.len(), f), has(t, x, f),
     {
         let z: usize = t.ids.len();
@@ -1110,7 +1119,7 @@ mod regex_lite_vm {
 
     #[summary("The attempt that began at b reached an instruction that matches, x at e")]
     spec fn won(p: &Prog, s: &[u8], b: usize, e: usize, x: usize, n: usize) -> bool {
-        x < p.insts.len() && matches_at(p, x) && reach(p, s, p.start, b, x, e, n)
+        x < p.insts.len() && matches_at(p, x) && reach(p, s, p.insts.len(), p.start, b, x, e, n)
     }
 
     spec fn word_after(s: &[u8], i: usize) -> bool {

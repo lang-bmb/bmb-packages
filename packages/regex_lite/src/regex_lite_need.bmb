@@ -1,0 +1,315 @@
+#[summary("Letters that every match of a pattern must have, so that a text without them need not be searched")]
+mod regex_lite_need {
+    #[uses(long, reads, regex_lite_re::m, regex_lite_vm::in_set, stands)]
+    proof fn exact(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], a: usize, s: &[u8], i: usize, j: usize)
+        requires 0 <= a, a <= w.len(), reads(g, e, w, a), regex_lite_re::m(g, e, s, i, j),
+        ensures j == i + long(e), stands(s, i, w, a, long(e)),
+        decreases regex_lite_re::deep(e) * 8589934592,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => { letter(g, *x, w[a], s, i); },
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); exact_cat(g, &**u, &**v, w, a, s, i, i, j); },
+            regex_lite_re::Re::Alt(u, v) => {},
+            regex_lite_re::Re::Plus(x2, r) => {},
+            regex_lite_re::Re::Star(x2, r) => {},
+        }
+    }
+
+    #[uses(long, regex_lite_re::cats, stands)]
+    proof fn exact_cat(g: &[regex_lite_vm::Range], u: &regex_lite_re::Re, v: &regex_lite_re::Re, w: &[u8], a: usize, s: &[u8], i: usize, k: usize, j: usize)
+        requires 0 <= a, a <= w.len(), reads(g, u, w, a), reads(g, v, w, a + long(u)), j < 4294967296, 0 <= i, regex_lite_re::cats(g, u, v, s, i, k, j),
+        ensures j == i + long(u) + long(v), stands(s, i, w, a, long(u) + long(v)),
+        decreases (regex_lite_re::deep(u) + regex_lite_re::deep(v)) * 8589934592 + (j - k) + 1,
+    {
+        long_is(u);
+        long_is(v);
+        if regex_lite_re::m(g, u, s, i, k) && regex_lite_re::m(g, v, s, k, j) {
+            exact(g, u, w, a, s, i, k);
+            exact(g, v, w, a + long(u), s, k, j);
+        } else {
+            exact_cat(g, u, v, w, a, s, i, k + 1, j);
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(needs, told)]
+    fn find(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re) -> (w: Option<Vec<u8>>)
+        ensures told(g, e, &w),
+        decreases e,
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let z: regex_lite_re::Re = regex_lite_re::Re::Empty;
+        proof {
+            nil(g, &z, v.as_slice());
+        }
+        if spell(g, e, &mut v, &z, 0) && v.len() > 0 {
+            return Some(v);
+        }
+        match e {
+            regex_lite_re::Re::Empty => None,
+            regex_lite_re::Re::Set(x, y) => None,
+            regex_lite_re::Re::Look(k) => None,
+            regex_lite_re::Re::Cat(a, b) => { let p: Option<Vec<u8>> = find(g, &**a); let q: Option<Vec<u8>> = find(g, &**b); if size(&p) >= size(&q) { p } else { q } },
+            regex_lite_re::Re::Alt(a, b) => None,
+            regex_lite_re::Re::Plus(x2, r) => find(g, &**r),
+            regex_lite_re::Re::Star(x2, r) => None,
+        }
+    }
+
+    #[summary("w stands somewhere in s[i..j]")]
+    spec fn has(s: &[u8], i: usize, j: usize, w: &[u8]) -> bool {
+        exists|k: usize| i <= k && k + w.len() <= j && #[trigger] stands(s, k, w, 0, w.len())
+    }
+
+    #[summary("A match of a pattern that needs w has it")]
+    #[uses(has, needs, regex_lite_re::m)]
+    proof fn kept(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], s: &[u8], i: usize, j: usize)
+        requires needs(g, e, w), regex_lite_re::m(g, e, s, i, j),
+        ensures has(s, i, j, w),
+        decreases regex_lite_re::deep(e) * 8589934592,
+    {
+        if reads(g, e, w, 0) && long(e) == w.len() {
+            exact(g, e, w, 0, s, i, j);
+            assert(stands(s, i, w, 0, w.len()));
+        } else {
+            match e {
+                regex_lite_re::Re::Empty => {},
+                regex_lite_re::Re::Set(x, y) => {},
+                regex_lite_re::Re::Look(k) => {},
+                regex_lite_re::Re::Cat(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); kept_cat(g, &**u, &**v, w, s, i, i, j); },
+                regex_lite_re::Re::Alt(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); if regex_lite_re::m(g, &**u, s, i, j) { kept(g, &**u, w, s, i, j); } else { kept(g, &**v, w, s, i, j); } },
+                regex_lite_re::Re::Plus(x2, r) => { regex_lite_re::deep_is(&**r); kept_round(g, &**r, w, s, i, i, j); },
+                regex_lite_re::Re::Star(x2, r) => {},
+            }
+        }
+    }
+
+    #[uses(regex_lite_re::cats, regex_lite_re::m)]
+    proof fn kept_cat(g: &[regex_lite_vm::Range], u: &regex_lite_re::Re, v: &regex_lite_re::Re, w: &[u8], s: &[u8], i: usize, k: usize, j: usize)
+        requires needs(g, u, w) || needs(g, v, w), 0 <= i, j < 4294967296, regex_lite_re::cats(g, u, v, s, i, k, j),
+        ensures has(s, i, j, w),
+        decreases (regex_lite_re::deep(u) + regex_lite_re::deep(v)) * 8589934592 + (j - k) + 1,
+    {
+        regex_lite_re::deep_is(u);
+        regex_lite_re::deep_is(v);
+        if regex_lite_re::m(g, u, s, i, k) && regex_lite_re::m(g, v, s, k, j) {
+            if needs(g, u, w) {
+                kept(g, u, w, s, i, k);
+                wider(s, i, k, i, j, w);
+            } else {
+                kept(g, v, w, s, k, j);
+                wider(s, k, j, i, j, w);
+            }
+        } else {
+            kept_cat(g, u, v, w, s, i, k + 1, j);
+        }
+    }
+
+    #[uses(regex_lite_re::rounds)]
+    proof fn kept_round(g: &[regex_lite_vm::Range], r: &regex_lite_re::Re, w: &[u8], s: &[u8], i: usize, k: usize, j: usize)
+        requires needs(g, r, w), 0 <= i, j < 4294967296, regex_lite_re::rounds(g, r, s, i, k, j),
+        ensures has(s, i, j, w),
+        decreases regex_lite_re::deep(r) * 8589934592 + (j - k) + 1,
+    {
+        regex_lite_re::deep_is(r);
+        if regex_lite_re::m(g, r, s, i, k) && (k == j || i < k && regex_lite_re::rounds(g, r, s, k, k, j)) {
+            kept(g, r, w, s, i, k);
+            wider(s, i, k, i, j, w);
+        } else {
+            kept_round(g, r, w, s, i, k + 1, j);
+        }
+    }
+
+    #[uses(regex_lite_vm::in_set)]
+    proof fn letter(g: &[regex_lite_vm::Range], x: usize, c: u8, s: &[u8], i: usize)
+        requires 0 <= i, i < s.len(), c < 128, 0 <= x, x < g.len(), g[x].lo == c, g[x].hi == c, regex_lite_vm::in_set(g, x, x + 1, regex_lite_char::code(s, i)),
+        ensures s[i] == c, regex_lite_char::hop(s, i) == i + 1,
+    {
+        regex_lite_char::plain(s, i);
+    }
+
+    #[summary("How many characters e reads when it reads only letters")]
+    spec fn long(e: &regex_lite_re::Re) -> usize
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => 0,
+            regex_lite_re::Re::Set(a, b) => 1,
+            regex_lite_re::Re::Look(k) => 0,
+            regex_lite_re::Re::Cat(u, v) => long(&**u) + long(&**v),
+            regex_lite_re::Re::Alt(u, v) => 0,
+            regex_lite_re::Re::Plus(w, r) => 0,
+            regex_lite_re::Re::Star(w, r) => 0,
+        }
+    }
+
+    #[uses(long)]
+    proof fn long_is(e: &regex_lite_re::Re)
+        ensures 0 <= long(e),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(a, b) => {},
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(u, v) => { long_is(&**u); long_is(&**v); },
+            regex_lite_re::Re::Alt(u, v) => {},
+            regex_lite_re::Re::Plus(w, r) => {},
+            regex_lite_re::Re::Star(w, r) => {},
+        }
+    }
+
+    spec fn longer(v: &[u8], w: &[u8]) -> bool {
+        v.len() <= w.len() && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k])
+    }
+
+    #[summary("Everything the pattern matches has the text w in it")]
+    spec fn needed(r: &regex_lite::Regex, w: &Option<Vec<u8>>) -> bool {
+        match w {
+            None => true,
+            Some(v) => v.len() > 0 && needs(r.prog.ranges.as_slice(), &r.re, v.as_slice()),
+        }
+    }
+
+    #[summary("Letters that stand in everything the pattern matches: the longest run found, none when there is none to tell")]
+    #[effects(alloc)]
+    fn needle(r: &regex_lite::Regex) -> (w: Option<Vec<u8>>)
+        ensures needed(r, &w),
+    {
+        find(r.prog.ranges.as_slice(), &r.re)
+    }
+
+    #[summary("Whatever e matches has w in it")]
+    spec fn needs(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8]) -> bool
+        decreases e,
+    {
+        reads(g, e, w, 0) && long(e) == w.len() || (match e { regex_lite_re::Re::Empty => false, regex_lite_re::Re::Set(x, y) => false, regex_lite_re::Re::Look(k) => false, regex_lite_re::Re::Cat(u, v) => needs(g, &**u, w) || needs(g, &**v, w), regex_lite_re::Re::Alt(u, v) => needs(g, &**u, w) && needs(g, &**v, w), regex_lite_re::Re::Plus(x2, r) => needs(g, &**r, w), regex_lite_re::Re::Star(x2, r) => false, })
+    }
+
+    #[uses(long, reads)]
+    proof fn nil(g: &[regex_lite_vm::Range], z: &regex_lite_re::Re, w: &[u8])
+        requires *z == regex_lite_re::Re::Empty,
+        ensures reads(g, z, w, 0), long(z) == 0,
+    {}
+
+    #[uses(regex_lite::free)]
+    proof fn no_begin(r: &regex_lite::Regex, w: &[u8], s: &[u8], m: usize)
+        requires needs(r.prog.ranges.as_slice(), &r.re, w), s.len() < 4294967296, !has(s, 0, s.len(), w), m <= s.len() + 1,
+        ensures regex_lite::free(r, s, 0, m),
+        decreases m,
+    {
+        if m > 0 {
+            no_begin(r, w, s, m - 1);
+            no_match(r, w, s, m - 1, m - 1);
+        }
+    }
+
+    #[uses(regex_lite::begins, regex_lite::matches)]
+    proof fn no_match(r: &regex_lite::Regex, w: &[u8], s: &[u8], i: usize, k: usize)
+        requires needs(r.prog.ranges.as_slice(), &r.re, w), s.len() < 4294967296, !has(s, 0, s.len(), w), i <= k, k <= s.len(),
+        ensures !regex_lite::begins(r, s, i, k),
+        decreases s.len() - k,
+    {
+        if k < s.len() {
+            no_match(r, w, s, i, k + 1);
+        }
+        if regex_lite::matches(r, s, i, k) {
+            kept(r.prog.ranges.as_slice(), &r.re, w, s, i, k);
+            wider(s, i, k, 0, s.len(), w);
+        }
+    }
+
+    #[summary("Nothing of a pattern that needs w matches in a text without it")]
+    #[uses(has)]
+    proof fn nothing(r: &regex_lite::Regex, w: &[u8], s: &[u8])
+        requires needs(r.prog.ranges.as_slice(), &r.re, w), s.len() < 4294967296, !has(s, 0, s.len(), w),
+        ensures regex_lite::free(r, s, 0, s.len() + 1),
+    {
+        no_begin(r, w, s, s.len() + 1);
+    }
+
+    #[summary("All that e matches is the ASCII text w from a on, as long as e is")]
+    spec fn reads(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], a: usize) -> bool
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y) => 0 <= a && a < w.len() && 0 <= *x && *y == *x + 1 && *y <= g.len() && g[*x].lo == w[a] && g[*x].hi == w[a] && w[a] < 128,
+            regex_lite_re::Re::Look(k) => true,
+            regex_lite_re::Re::Cat(u, v) => reads(g, &**u, w, a) && reads(g, &**v, w, a + long(&**u)),
+            regex_lite_re::Re::Alt(u, v) => false,
+            regex_lite_re::Re::Plus(x2, r) => false,
+            regex_lite_re::Re::Star(x2, r) => false,
+        }
+    }
+
+    #[effects(pure)]
+    fn size(w: &Option<Vec<u8>>) -> usize {
+        match w {
+            None => 0,
+            Some(v) => v.len(),
+        }
+    }
+
+    #[summary("Writes behind w the letters that e is, when it is nothing else. What h is from n on stays there")]
+    #[effects(alloc)]
+    #[uses(long, longer, reads)]
+    fn spell(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &mut Vec<u8>, h: &regex_lite_re::Re, n: usize) -> (y: bool)
+        requires reads(g, h, w.as_slice(), n), n + long(h) <= w.len(),
+        ensures longer(old(w).as_slice(), w.as_slice()), reads(g, h, w.as_slice(), n), y ==> reads(g, e, w.as_slice(), old(w).len()) && w.len() == old(w).len() + long(e),
+        decreases e,
+    {
+        let m: usize = w.len();
+        let mut r: bool = false;
+        match e {
+            regex_lite_re::Re::Empty => { r = true; },
+            regex_lite_re::Re::Set(x, y2) => { if *x < g.len() && *y2 == *x + 1 && g[*x].lo == g[*x].hi && g[*x].lo < 128 { w.push(g[*x].lo as u8); r = true; } },
+            regex_lite_re::Re::Look(k) => { r = true; },
+            regex_lite_re::Re::Cat(a, b) => { if spell(g, &**a, w, h, n) { r = spell(g, &**b, w, &**a, m); } },
+            regex_lite_re::Re::Alt(a, b) => {},
+            regex_lite_re::Re::Plus(x2, r2) => {},
+            regex_lite_re::Re::Star(x2, r2) => {},
+        }
+        proof {
+            stays(g, h, old(w).as_slice(), w.as_slice(), n);
+        }
+        r
+    }
+
+    #[summary("w from a on stands in s at i, n bytes of it")]
+    spec fn stands(s: &[u8], i: usize, w: &[u8], a: usize, n: usize) -> bool {
+        0 <= i && 0 <= a && i + n <= s.len() && a + n <= w.len() && (forall|k: usize| a <= k && k < a + n ==> #[trigger] w[k] == s[i + k - a])
+    }
+
+    #[uses(long, longer, reads)]
+    proof fn stays(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], w: &[u8], n: usize)
+        requires 0 <= n, n + long(e) <= v.len(), reads(g, e, v, n), longer(v, w),
+        ensures reads(g, e, w, n),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => {},
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(a, b) => { long_is(&**a); long_is(&**b); stays(g, &**a, v, w, n); stays(g, &**b, v, w, n + long(&**a)); },
+            regex_lite_re::Re::Alt(a, b) => {},
+            regex_lite_re::Re::Plus(x2, r) => {},
+            regex_lite_re::Re::Star(x2, r) => {},
+        }
+    }
+
+    spec fn told(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &Option<Vec<u8>>) -> bool {
+        match w {
+            None => true,
+            Some(v) => v.len() > 0 && needs(g, e, v.as_slice()),
+        }
+    }
+
+    #[uses(has)]
+    proof fn wider(s: &[u8], a: usize, b: usize, i: usize, j: usize, w: &[u8])
+        requires has(s, a, b, w), i <= a, b <= j,
+        ensures has(s, i, j, w),
+    {}
+}

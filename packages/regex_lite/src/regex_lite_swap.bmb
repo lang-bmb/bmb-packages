@@ -1,0 +1,136 @@
+#[summary("Filling in a replacement: $1, $name, ${1} and ${name} stand for what a group matched")]
+mod regex_lite_swap {
+    #[summary("What a $ refers to: bytes from..to of the replacement, and where it goes on")]
+    struct Ref { from: usize, to: usize, end: usize }
+
+    #[summary("Puts s[a..b] behind out; what is past the end of s is left out")]
+    #[effects(alloc)]
+    fn copy(s: &[u8], a: usize, b: usize, out: &mut Vec<u8>) -> () {
+        for k in a..b {
+            if k < s.len() {
+                out.push(s[k]);
+            }
+        }
+    }
+
+    #[summary("Puts t behind out, with each $ reference replaced by what its group matched in s")]
+    #[effects(alloc)]
+    #[uses(onward)]
+    fn expand(r: &regex_lite::Regex, s: &[u8], g: &Vec<Option<regex_lite::Span>>, t: &[u8], out: &mut Vec<u8>) -> () {
+        let mut i: usize = 0;
+        while i < t.len()
+            decreases t.len() - i,
+        {
+            if t[i] != b'$' {
+                out.push(t[i]);
+                i = i + 1;
+            } else if i + 1 < t.len() && t[i + 1] == b'$' {
+                out.push(b'$');
+                i = i + 2;
+            } else {
+                match reference(t, i) {
+                    None => { out.push(b'$'); i = i + 1; },
+                    Some(x) => { group(r, s, g, t, &x, out); i = x.end; },
+                }
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn group(r: &regex_lite::Regex, s: &[u8], g: &Vec<Option<regex_lite::Span>>, t: &[u8], x: &Ref, out: &mut Vec<u8>) -> () {
+        let n: Option<usize> = match number(t, x.from, x.to) {
+            None => named(r, t, x),
+            Some(k) => Some(k),
+        };
+        match n {
+            None => {},
+            Some(j) => { if j < g.len() { match g[j] { None => {}, Some(p) => { copy(s, p.from, p.to, out); }, } } },
+        }
+    }
+
+    #[effects(alloc)]
+    fn named(r: &regex_lite::Regex, t: &[u8], x: &Ref) -> Option<usize> {
+        let mut w: Vec<u8> = Vec::new();
+        copy(t, x.from, x.to, &mut w);
+        regex_lite::group_named(r, w.as_slice())
+    }
+
+    #[summary("The number that t[a..b] is, none when it is none or too big")]
+    #[effects(pure)]
+    fn number(t: &[u8], a: usize, b: usize) -> Option<usize> {
+        let from: usize = if a < b && a < t.len() && t[a] == b'+' {
+            a + 1
+        } else {
+            a
+        };
+        if from >= b {
+            return None;
+        }
+        let mut n: usize = 0;
+        for k in from..b {
+            if k >= t.len() || t[k] < 48 || t[k] > 57 {
+                return None;
+            }
+            let d: usize = (t[k] - 48) as usize;
+            if n > (18446744073709551615 - d) / 10 {
+                return None;
+            }
+            n = n * 10 + d;
+        }
+        Some(n)
+    }
+
+    spec fn onward(x: &Option<Ref>, i: usize) -> bool {
+        match x {
+            None => true,
+            Some(y) => y.end > i,
+        }
+    }
+
+    #[summary("There is no $ in t")]
+    #[effects(pure)]
+    fn plain(t: &[u8]) -> bool {
+        for k in 0..t.len() {
+            if t[k] == b'$' {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The reference that begins with the $ at i, none when that $ is only a $")]
+    #[effects(pure)]
+    #[uses(onward)]
+    fn reference(t: &[u8], i: usize) -> (x: Option<Ref>)
+        requires i < t.len(),
+        ensures onward(&x, i),
+    {
+        if i + 1 >= t.len() {
+            return None;
+        }
+        if t[i + 1] == b'{' {
+            for k in i + 2..t.len() {
+                if t[k] == b'}' {
+                    return Some(Ref { from: i + 2, to: k, end: k + 1 });
+                }
+            }
+            return None;
+        }
+        let mut k2: usize = i + 1;
+        while k2 < t.len() && word(t[k2])
+            invariant k2 > i,
+            decreases t.len() - k2,
+        {
+            k2 = k2 + 1;
+        }
+        if k2 == i + 1 {
+            return None;
+        }
+        Some(Ref { from: i + 1, to: k2, end: k2 })
+    }
+
+    #[effects(pure)]
+    fn word(c: u8) -> bool {
+        48 <= c && c <= 57 || 65 <= c && c <= 90 || c == 95 || 97 <= c && c <= 122
+    }
+}

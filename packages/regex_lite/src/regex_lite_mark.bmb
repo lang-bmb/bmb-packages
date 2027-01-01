@@ -1,0 +1,736 @@
+#[summary("Where the groups of a match begin and end: a second walk over the match that writes down the marks it passes")]
+mod regex_lite_mark {
+    #[summary("A mark that was passed: its instruction, the place, the mark passed before it, counted from 1 (0 when it is the first), and how many steps were taken from the start")]
+    struct Mark { inst: usize, at: usize, before: usize, steps: usize }
+
+    #[summary("For the instruction that begins a group: the one that ends it, and the number of the group. shut is 0 for every other instruction")]
+    struct Pair { shut: usize, group: usize }
+
+    #[summary("An instruction that waits to be visited: the last mark passed on the way there, and how many steps were taken")]
+    struct Todo { inst: usize, mark: usize, steps: usize }
+
+    spec fn all_fine(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], lo: usize, hi: usize, c: usize) -> bool {
+        forall|m: usize| m < v.len() ==> #[trigger] fine(p, s, v, m, lo, hi, c)
+    }
+
+    #[summary("Who goes from x to the mark q with no mark between goes there without having come to it before")]
+    #[uses(is_mark, regex_lite_vm::ends, regex_lite_vm::names, regex_lite_vm::reach)]
+    proof fn alone(p: &regex_lite_vm::Prog, s: &[u8], q: usize, x: usize, i: usize, b: usize, n: usize)
+        requires regex_lite_vm::formed(p), x < p.insts.len(), q < p.insts.len(), i <= s.len(), is_mark(p, q), regex_lite_vm::reach(p, s, p.insts.len() + 1, x, i, q, b, n),
+        ensures regex_lite_vm::reach(p, s, q, x, i, q, b, n),
+        decreases n,
+    {
+        regex_lite_vm::names_at(p, x);
+        if !(x == q && i == b) {
+            match p.insts[x] {
+                regex_lite_vm::Inst::Set(l, h, t) => { regex_lite_char::hops(s, i); alone(p, s, q, t, regex_lite_char::hop(s, i), b, n - 1); },
+                regex_lite_vm::Inst::Look(w, t2) => { alone(p, s, q, t2, i, b, n - 1); },
+                regex_lite_vm::Inst::Split(u, v) => { if regex_lite_vm::reach(p, s, p.insts.len() + 1, u, i, q, b, n - 1) { alone(p, s, q, u, i, b, n - 1); } else { alone(p, s, q, v, i, b, n - 1); } },
+                regex_lite_vm::Inst::Fail => {},
+                regex_lite_vm::Inst::Match => {},
+            }
+        }
+    }
+
+    #[uses(regex_lite_vm::reach)]
+    proof fn at_once(p: &regex_lite_vm::Prog, s: &[u8], z: usize, x: usize, i: usize)
+        ensures regex_lite_vm::reach(p, s, z, x, i, x, i, 0),
+    {}
+
+    #[summary("From the mark of index z, which ends group k, back to the one that began it")]
+    #[effects(pure)]
+    #[uses(all_fine, fine, found, way)]
+    fn back_to(p: &regex_lite_vm::Prog, e: &regex_lite_re::Re, w: &Vec<Pair>, s: &[u8], v: &Vec<Mark>, z: usize, k: usize, lo: usize, hi: usize) -> (r: Option<regex_lite::Span>)
+        requires regex_lite_vm::formed(p), lo <= hi, hi <= s.len(), s.len() < 4294967296, regex_lite_build::laid(p.insts.as_slice(), e, 1, 0), paired(e, 1, w.as_slice()), w.len() == p.insts.len(), all_fine(p, s, v.as_slice(), lo, hi, 576460752303423488), k < 1073741825, z < v.len(),
+        ensures found(&r, p, e, k, s, lo, hi),
+    {
+        proof {
+            assert(fine(p, s, v.as_slice(), z, lo, hi, 576460752303423488));
+            first_way(p, s, v.as_slice(), z, lo, hi);
+        }
+        let q: usize = v[z].inst;
+        let mut g: usize = v[z].before;
+        while g > 0
+            invariant g <= z, z < v.len(), q == v[z].inst, q < p.insts.len(), is_mark(p, q), v[z].at <= hi, regex_lite_vm::formed(p), lo <= hi, hi <= s.len(), s.len() < 4294967296, regex_lite_build::laid(p.insts.as_slice(), e, 1, 0), paired(e, 1, w.as_slice()), w.len() == p.insts.len(), all_fine(p, s, v.as_slice(), lo, hi, 576460752303423488), k < 1073741825, way(p, s, v.as_slice(), g, z),
+            decreases g,
+        {
+            proof {
+                assert(fine(p, s, v.as_slice(), g - 1, lo, hi, 576460752303423488));
+            }
+            let o: usize = v[g - 1].inst;
+            if kind(p, o) == 16 + 2 * k {
+                if w[o].shut == q && q > 0 && w[o].group == k && v[g - 1].at <= v[z].at {
+                    proof {
+                        proved(p, e, w.as_slice(), s, v.as_slice(), g, z, k);
+                    }
+                    return Some(regex_lite::Span { from: v[g - 1].at, to: v[z].at });
+                }
+                return None;
+            }
+            if o == q {
+                return None;
+            }
+            proof {
+                more_way(p, s, v.as_slice(), g, z, lo, hi);
+            }
+            g = v[g - 1].before;
+        }
+        None
+    }
+
+    #[summary("The instruction that the mark o goes on to")]
+    spec fn behind(p: &regex_lite_vm::Prog, o: usize) -> usize {
+        match p.insts[o] {
+            regex_lite_vm::Inst::Set(a, b, t) => 0,
+            regex_lite_vm::Inst::Look(k, t) => t,
+            regex_lite_vm::Inst::Split(t, u) => 0,
+            regex_lite_vm::Inst::Fail => 0,
+            regex_lite_vm::Inst::Match => 0,
+        }
+    }
+
+    #[uses(part, regex_lite_build::homed, within)]
+    proof fn down(e: &regex_lite_re::Re, a: usize, c: &regex_lite_re::Re, b: usize)
+        requires part(e, a, c, b),
+        ensures within(e, a, c, b),
+    {}
+
+    #[summary("If u and v are a group, it is one of g, and begins behind the m instructions of v")]
+    spec fn ends_here(g: &regex_lite_re::Re, u: &regex_lite_re::Re, v: &regex_lite_re::Re, a: usize, m: usize) -> bool {
+        forall|k: usize| k < 2147483648 && #[trigger] regex_lite_re::bracket(u, v, k) ==> regex_lite_build::homed(g, 1, k, a + m, a)
+    }
+
+    #[summary("Puts y at the end of the row")]
+    #[effects(alloc)]
+    #[uses(regex_lite_vm::grown, row)]
+    fn enter(p: &regex_lite_vm::Prog, s: &[u8], i: usize, v: &Vec<Mark>, t: &mut regex_lite_vm::Set, n: &mut Vec<usize>, y: usize, m: usize, d: usize, c: usize) -> ()
+        requires regex_lite_vm::tidy(t, t.at.len()), y < t.at.len(), t.at[y] >= t.ids.len() || t.ids[t.at[y]] != y, regex_lite_vm::count(t, t.at.len()) == t.ids.len(), d <= c, good(p, s, v.as_slice(), m, y, i, d), row(p, s, v.as_slice(), t, n.as_slice(), i, c),
+        ensures regex_lite_vm::tidy(t, old(t).at.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), t.ids.len() == old(t).ids.len() + 1, row(p, s, v.as_slice(), t, n.as_slice(), i, c),
+    {
+        regex_lite_vm::enter(t, y, m);
+        n.push(d);
+    }
+
+    #[summary("The mark of index m was passed, and the one before it was passed before")]
+    spec fn fine(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], m: usize, lo: usize, hi: usize, c: usize) -> bool {
+        0 <= v[m].inst && v[m].inst < p.insts.len() && is_mark(p, v[m].inst) && lo <= v[m].at && v[m].at <= hi && 0 <= v[m].before && v[m].before <= m && 0 < v[m].steps && v[m].steps <= c && good(p, s, v, v[m].before, v[m].inst, v[m].at, v[m].steps - 1)
+    }
+
+    #[uses(all_fine, fine, good, longer)]
+    proof fn fine_on(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], w: &[Mark], lo: usize, hi: usize, c: usize, d: usize)
+        requires longer(v, w), all_fine(p, s, v, lo, hi, c), c <= d, w.len() == v.len() || w.len() == v.len() + 1 && fine(p, s, w, v.len(), lo, hi, d),
+        ensures all_fine(p, s, w, lo, hi, d),
+    {}
+
+    #[uses(all_fine, behind, fine, good, is_mark, regex_lite_vm::names, way)]
+    proof fn first_way(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], z: usize, lo: usize, hi: usize)
+        requires regex_lite_vm::formed(p), hi <= s.len(), 0 <= lo, all_fine(p, s, v, lo, hi, 576460752303423488), z < v.len(),
+        ensures way(p, s, v, v[z].before, z),
+    {
+        assert(fine(p, s, v, z, lo, hi, 576460752303423488));
+        if v[z].before > 0 {
+            assert(fine(p, s, v, v[z].before - 1, lo, hi, 576460752303423488));
+            regex_lite_vm::names_at(p, v[v[z].before - 1].inst);
+            alone(p, s, v[z].inst, behind(p, v[v[z].before - 1].inst), v[v[z].before - 1].at, v[z].at, v[z].steps - 1 - v[v[z].before - 1].steps);
+        }
+    }
+
+    spec fn found(r: &Option<regex_lite::Span>, p: &regex_lite_vm::Prog, e: &regex_lite_re::Re, k: usize, s: &[u8], lo: usize, hi: usize) -> bool {
+        match r {
+            None => true,
+            Some(t) => lo <= t.from && t.from <= t.to && t.to <= hi && regex_lite_re::group_at(p.ranges.as_slice(), e, k, s, t.from, t.to),
+        }
+    }
+
+    #[summary("x at the place i is reached from the mark m, within c steps from the start, with no mark between")]
+    spec fn good(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], m: usize, x: usize, i: usize, c: usize) -> bool {
+        m <= v.len() && (m == 0 || v[m - 1].steps <= c && regex_lite_vm::reach(p, s, p.insts.len() + 1, behind(p, v[m - 1].inst), v[m - 1].at, x, i, c - v[m - 1].steps))
+    }
+
+    #[uses(good, longer)]
+    proof fn good_on(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], w: &[Mark], m: usize, x: usize, i: usize, c: usize)
+        requires longer(v, w), 0 <= m, good(p, s, v, m, x, i, c),
+        ensures good(p, s, w, m, x, i, c),
+    {}
+
+    #[summary("y was reached, and leads to u at h without being a mark: u is reached from the same mark")]
+    #[uses(all_fine, behind, fine, good, is_mark, regex_lite_vm::names)]
+    proof fn good_step(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], m: usize, y: usize, i: usize, d: usize, u: usize, h: usize, lo: usize, hi: usize, c: usize)
+        requires regex_lite_vm::formed(p), hi <= s.len(), 0 <= lo, c < 9223372036854775808, 0 <= d && d <= c, 0 <= m, all_fine(p, s, v, lo, hi, c), good(p, s, v, m, y, i, d), regex_lite_vm::edge(p, s, p.insts.len() + 1, y, i, u, h),
+        ensures good(p, s, v, m, u, h, d + 1),
+    {
+        if m > 0 {
+            assert(fine(p, s, v, m - 1, lo, hi, c));
+            regex_lite_vm::names_at(p, v[m - 1].inst);
+            regex_lite_vm::reach_on(p, s, p.insts.len() + 1, behind(p, v[m - 1].inst), v[m - 1].at, y, i, u, h, d - v[m - 1].steps);
+        }
+    }
+
+    spec fn group_in(e: &regex_lite_re::Re, a: usize, u: &regex_lite_re::Re, v: &regex_lite_re::Re) -> bool {
+        forall|k: usize| k < 2147483648 && #[trigger] regex_lite_re::bracket(u, v, k) ==> regex_lite_build::homed(e, a, k, a + regex_lite_build::size(v), a)
+    }
+
+    #[summary("The number of the group that u and v are, when they are one")]
+    #[effects(pure)]
+    #[uses(mark_told, regex_lite_re::bracket, told)]
+    fn group_of(u: &regex_lite_re::Re, v: &regex_lite_re::Re) -> (k: Option<usize>)
+        ensures told(&k, u, v),
+    {
+        let w: usize = mark_of(u)?;
+        if w < 16 || w % 2 == 1 {
+            return None;
+        }
+        let n: usize = (w - 16) / 2;
+        match v {
+            regex_lite_re::Re::Empty => None,
+            regex_lite_re::Re::Set(a, b) => None,
+            regex_lite_re::Re::Look(l) => None,
+            regex_lite_re::Re::Cat(x, y) => if is_look(&**y, 17 + 2 * n) { Some(n) } else { None },
+            regex_lite_re::Re::Alt(x, y) => None,
+            regex_lite_re::Re::Plus(g, r) => None,
+            regex_lite_re::Re::Star(g, r) => None,
+        }
+    }
+
+    #[summary("What is in e is in the whole when e is")]
+    spec fn held(g: &regex_lite_re::Re, e: &regex_lite_re::Re, a: usize) -> bool {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y) => true,
+            regex_lite_re::Re::Look(l) => true,
+            regex_lite_re::Re::Cat(u, v) => within(g, 1, &**v, a) && within(g, 1, &**u, a + regex_lite_build::size(&**v)) && ends_here(g, &**u, &**v, a, regex_lite_build::size(&**v)),
+            regex_lite_re::Re::Alt(u, v) => within(g, 1, &**v, a) && within(g, 1, &**u, a + regex_lite_build::size(&**v)),
+            regex_lite_re::Re::Plus(x2, r) => within(g, 1, &**r, a + 1),
+            regex_lite_re::Re::Star(x2, r) => within(g, 1, &**r, a + 1),
+        }
+    }
+
+    #[uses(ends_here, group_in, within)]
+    proof fn here(g: &regex_lite_re::Re, e: &regex_lite_re::Re, a: usize, u: &regex_lite_re::Re, v: &regex_lite_re::Re)
+        requires within(g, 1, e, a), group_in(e, a, u, v), 0 < a, 0 <= regex_lite_build::size(v), a + regex_lite_build::size(v) <= 16777216,
+        ensures ends_here(g, u, v, a, regex_lite_build::size(v)),
+    {}
+
+    #[effects(pure)]
+    #[uses(mark_told)]
+    fn is_look(e: &regex_lite_re::Re, c: usize) -> (y: bool)
+        ensures y ==> regex_lite_re::marks(e, c),
+    {
+        match mark_of(e) {
+            None => false,
+            Some(w) => w == c,
+        }
+    }
+
+    spec fn is_mark(p: &regex_lite_vm::Prog, o: usize) -> bool {
+        match p.insts[o] {
+            regex_lite_vm::Inst::Set(a, b, t) => false,
+            regex_lite_vm::Inst::Look(k, t) => k >= 12,
+            regex_lite_vm::Inst::Split(t, u) => false,
+            regex_lite_vm::Inst::Fail => false,
+            regex_lite_vm::Inst::Match => false,
+        }
+    }
+
+    #[summary("Who goes from x to the mark y with no mark between, and behind y to the mark q, goes to q without having come to it before")]
+    #[uses(behind, is_mark, regex_lite_vm::ends, regex_lite_vm::looks, regex_lite_vm::names, regex_lite_vm::reach)]
+    proof fn joined(p: &regex_lite_vm::Prog, s: &[u8], q: usize, x: usize, i: usize, y: usize, j: usize, b: usize, n: usize, k: usize)
+        requires regex_lite_vm::formed(p), x < p.insts.len(), y < p.insts.len(), q < p.insts.len(), i <= s.len(), is_mark(p, q), is_mark(p, y), y != q, 0 <= k, n + k + 1 < 18446744073709551615, regex_lite_vm::reach(p, s, p.insts.len() + 1, x, i, y, j, n), regex_lite_vm::reach(p, s, q, behind(p, y), j, q, b, k),
+        ensures regex_lite_vm::reach(p, s, q, x, i, q, b, n + k + 1),
+        decreases n,
+    {
+        regex_lite_vm::names_at(p, x);
+        if x == y && i == j {
+            regex_lite_vm::names_at(p, y);
+            regex_lite_vm::reach_more(p, s, q, behind(p, y), j, q, b, k, n + k);
+        } else {
+            match p.insts[x] {
+                regex_lite_vm::Inst::Set(l, h, t) => { regex_lite_char::hops(s, i); joined(p, s, q, t, regex_lite_char::hop(s, i), y, j, b, n - 1, k); },
+                regex_lite_vm::Inst::Look(w, t2) => { joined(p, s, q, t2, i, y, j, b, n - 1, k); },
+                regex_lite_vm::Inst::Split(u, v) => { if regex_lite_vm::reach(p, s, p.insts.len() + 1, u, i, y, j, n - 1) { joined(p, s, q, u, i, y, j, b, n - 1, k); } else { joined(p, s, q, v, i, y, j, b, n - 1, k); } },
+                regex_lite_vm::Inst::Fail => {},
+                regex_lite_vm::Inst::Match => {},
+            }
+        }
+    }
+
+    #[uses(good)]
+    proof fn just_passed(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], i: usize)
+        requires v.len() > 0, v[v.len() - 1].at == i, 0 <= v[v.len() - 1].steps, v[v.len() - 1].steps <= 9223372036854775808, 0 <= behind(p, v[v.len() - 1].inst) && behind(p, v[v.len() - 1].inst) < p.insts.len(), p.insts.len() <= 16777216,
+        ensures good(p, s, v, v.len(), behind(p, v[v.len() - 1].inst), i, v[v.len() - 1].steps),
+    {
+        at_once(p, s, p.insts.len() + 1, behind(p, v[v.len() - 1].inst), i);
+    }
+
+    #[effects(pure)]
+    #[uses(kind_of)]
+    fn kind(p: &regex_lite_vm::Prog, o: usize) -> (k: usize)
+        requires o < p.insts.len(),
+        ensures k == kind_of(p, o),
+    {
+        match p.insts[o] {
+            regex_lite_vm::Inst::Set(a, b, t) => 0,
+            regex_lite_vm::Inst::Look(w, t) => w as usize,
+            regex_lite_vm::Inst::Split(t, u) => 0,
+            regex_lite_vm::Inst::Fail => 0,
+            regex_lite_vm::Inst::Match => 0,
+        }
+    }
+
+    #[summary("The kind of the look at o, 0 when it is none")]
+    spec fn kind_of(p: &regex_lite_vm::Prog, o: usize) -> usize {
+        match p.insts[o] {
+            regex_lite_vm::Inst::Set(a, b, t) => 0,
+            regex_lite_vm::Inst::Look(k, t) => k,
+            regex_lite_vm::Inst::Split(t, u) => 0,
+            regex_lite_vm::Inst::Fail => 0,
+            regex_lite_vm::Inst::Match => 0,
+        }
+    }
+
+    #[summary("The mark of the first entry that matches, 0 when none does")]
+    #[effects(pure)]
+    #[uses(good, regex_lite_vm::tidy, row)]
+    fn last(p: &regex_lite_vm::Prog, s: &[u8], v: &Vec<Mark>, t: &regex_lite_vm::Set, n: &Vec<usize>, i: usize, c: usize) -> (m: usize)
+        requires regex_lite_vm::tidy(t, p.insts.len()), row(p, s, v.as_slice(), t, n.as_slice(), i, c),
+        ensures m <= v.len(),
+    {
+        for k in 0..t.ids.len() {
+            match p.insts[t.ids[k]] {
+                regex_lite_vm::Inst::Set(a, b, y) => {},
+                regex_lite_vm::Inst::Look(l, y2) => {},
+                regex_lite_vm::Inst::Split(y3, y4) => {},
+                regex_lite_vm::Inst::Fail => {},
+                regex_lite_vm::Inst::Match => { return t.from[k]; },
+            }
+        }
+        0
+    }
+
+    #[summary("v goes on as w")]
+    spec fn longer(v: &[Mark], w: &[Mark]) -> bool {
+        v.len() <= w.len() && (forall|m: usize| m < v.len() ==> #[trigger] w[m] == v[m])
+    }
+
+    #[uses(within)]
+    proof fn lower(g: &regex_lite_re::Re, e: &regex_lite_re::Re, a: usize, c: &regex_lite_re::Re, b: usize)
+        requires within(g, 1, e, a), within(e, a, c, b),
+        ensures within(g, 1, c, b),
+    {}
+
+    #[effects(pure)]
+    #[uses(mark_told, regex_lite_re::marks)]
+    fn mark_of(e: &regex_lite_re::Re) -> (k: Option<usize>)
+        ensures mark_told(&k, e),
+    {
+        match e {
+            regex_lite_re::Re::Empty => None,
+            regex_lite_re::Re::Set(a, b) => None,
+            regex_lite_re::Re::Look(l) => Some(*l as usize),
+            regex_lite_re::Re::Cat(x, y) => None,
+            regex_lite_re::Re::Alt(x, y) => None,
+            regex_lite_re::Re::Plus(g, r) => None,
+            regex_lite_re::Re::Star(g, r) => None,
+        }
+    }
+
+    spec fn mark_told(k: &Option<usize>, e: &regex_lite_re::Re) -> bool {
+        match k {
+            None => true,
+            Some(n) => *n < 4294967296 && regex_lite_re::marks(e, *n),
+        }
+    }
+
+    #[uses(all_fine, behind, fine, good, is_mark, regex_lite_vm::names, way)]
+    proof fn more_way(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], g: usize, z: usize, lo: usize, hi: usize)
+        requires regex_lite_vm::formed(p), hi <= s.len(), 0 <= lo, all_fine(p, s, v, lo, hi, 576460752303423488), 0 < g, g <= z, z < v.len(), v[g - 1].inst != v[z].inst, way(p, s, v, g, z),
+        ensures way(p, s, v, v[g - 1].before, z),
+    {
+        assert(fine(p, s, v, z, lo, hi, 576460752303423488));
+        assert(fine(p, s, v, g - 1, lo, hi, 576460752303423488));
+        let b: usize = v[g - 1].before;
+        if b > 0 {
+            assert(fine(p, s, v, b - 1, lo, hi, 576460752303423488));
+            regex_lite_vm::names_at(p, v[b - 1].inst);
+            joined(p, s, v[z].inst, behind(p, v[b - 1].inst), v[b - 1].at, v[g - 1].inst, v[g - 1].at, v[z].at, v[g - 1].steps - 1 - v[b - 1].steps, v[z].steps - 1 - v[g - 1].steps);
+        }
+    }
+
+    spec fn none_yet(w: &[Pair]) -> bool {
+        forall|o: usize| o < w.len() ==> #[trigger] w[o].shut == 0
+    }
+
+    #[uses(group_in, regex_lite_build::both, regex_lite_build::homed)]
+    proof fn opens_here(e: &regex_lite_re::Re, a: usize, u: &regex_lite_re::Re, v: &regex_lite_re::Re)
+        requires regex_lite_build::both(e, u, v), 0 < a, 0 <= regex_lite_build::size(v), a + regex_lite_build::size(v) <= 16777216,
+        ensures group_in(e, a, u, v),
+    {}
+
+    #[summary("Writes down the groups of e, which is laid at a and is a part of the pattern g")]
+    #[effects(pure)]
+    #[uses(held, regex_lite_build::size)]
+    fn pair_up(g: &regex_lite_re::Re, e: &regex_lite_re::Re, a: usize, w: &mut Vec<Pair>) -> (n: usize)
+        requires 0 < a, a + regex_lite_build::size(e) <= w.len(), w.len() <= 16777216, within(g, 1, e, a), paired(g, 1, w.as_slice()),
+        ensures n == regex_lite_build::size(e), w.len() == old(w).len(), paired(g, 1, w.as_slice()),
+        decreases e,
+    {
+        proof {
+            regex_lite_build::size_is(e);
+            parts(g, e, a);
+        }
+        match e {
+            regex_lite_re::Re::Empty => 0,
+            regex_lite_re::Re::Set(x, y) => 1,
+            regex_lite_re::Re::Look(l) => 1,
+            regex_lite_re::Re::Cat(u, v) => { proof { regex_lite_build::size_is(&**u); regex_lite_build::size_is(&**v); } let m: usize = pair_up(g, &**v, a, w); let k: usize = pair_up(g, &**u, a + m, w); put(g, &**u, &**v, a, m, w); m + k },
+            regex_lite_re::Re::Alt(u, v) => { proof { regex_lite_build::size_is(&**u); regex_lite_build::size_is(&**v); } let m2: usize = pair_up(g, &**v, a, w); let k2: usize = pair_up(g, &**u, a + m2, w); m2 + k2 + 1 },
+            regex_lite_re::Re::Plus(x2, r) => pair_up(g, &**r, a + 1, w) + 1,
+            regex_lite_re::Re::Star(x2, r) => pair_up(g, &**r, a + 1, w) + 1,
+        }
+    }
+
+    #[summary("Every pair names the two ends of a group of the pattern e laid at a")]
+    spec fn paired(e: &regex_lite_re::Re, a: usize, w: &[Pair]) -> bool {
+        forall|o: usize| o < w.len() && 0 < w[o].shut ==> #[trigger] w[o].shut < w.len() && 0 <= w[o].group && w[o].group < 2147483648 && regex_lite_build::homed(e, a, w[o].group, o, w[o].shut)
+    }
+
+    #[summary("For each group of the pattern, by the instruction that begins it: the one that ends it")]
+    #[effects(alloc)]
+    #[uses(none_yet, paired, within)]
+    fn pairs(e: &regex_lite_re::Re, n: usize) -> (w: Vec<Pair>)
+        requires 1 + regex_lite_build::size(e) <= n, n <= 16777216,
+        ensures paired(e, 1, w.as_slice()), w.len() == n,
+    {
+        let mut v: Vec<Pair> = Vec::new();
+        for k in 0..n
+            invariant v.len() == k, none_yet(v.as_slice()),
+        {
+            v.push(Pair { shut: 0, group: 0 });
+        }
+        pair_up(e, e, 1, &mut v);
+        v
+    }
+
+    #[summary("c at b is a part of e at a")]
+    spec fn part(e: &regex_lite_re::Re, a: usize, c: &regex_lite_re::Re, b: usize) -> bool {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(x, y) => false,
+            regex_lite_re::Re::Look(l) => false,
+            regex_lite_re::Re::Cat(u, v) => **v == *c && b == a || **u == *c && b == a + regex_lite_build::size(&**v),
+            regex_lite_re::Re::Alt(u, v) => **v == *c && b == a || **u == *c && b == a + regex_lite_build::size(&**v),
+            regex_lite_re::Re::Plus(x2, r) => **r == *c && b == a + 1,
+            regex_lite_re::Re::Star(x2, r) => **r == *c && b == a + 1,
+        }
+    }
+
+    #[uses(held, part, regex_lite_build::both, regex_lite_build::size)]
+    proof fn parts(g: &regex_lite_re::Re, e: &regex_lite_re::Re, a: usize)
+        requires within(g, 1, e, a), 0 < a, a + regex_lite_build::size(e) <= 16777216,
+        ensures held(g, e, a),
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => {},
+            regex_lite_re::Re::Look(l) => {},
+            regex_lite_re::Re::Cat(u, v) => { regex_lite_build::size_is(&**u); regex_lite_build::size_is(&**v); down(e, a, &**v, a); lower(g, e, a, &**v, a); down(e, a, &**u, a + regex_lite_build::size(&**v)); lower(g, e, a, &**u, a + regex_lite_build::size(&**v)); opens_here(e, a, &**u, &**v); here(g, e, a, &**u, &**v); },
+            regex_lite_re::Re::Alt(u, v) => { regex_lite_build::size_is(&**u); regex_lite_build::size_is(&**v); down(e, a, &**v, a); lower(g, e, a, &**v, a); down(e, a, &**u, a + regex_lite_build::size(&**v)); lower(g, e, a, &**u, a + regex_lite_build::size(&**v)); },
+            regex_lite_re::Re::Plus(x2, r) => { regex_lite_build::size_is(&**r); down(e, a, &**r, a + 1); lower(g, e, a, &**r, a + 1); },
+            regex_lite_re::Re::Star(x2, r) => { regex_lite_build::size_is(&**r); down(e, a, &**r, a + 1); lower(g, e, a, &**r, a + 1); },
+        }
+    }
+
+    #[summary("Follows the entries of t that take the character q at i into u, up to the first that matches")]
+    #[effects(alloc)]
+    #[uses(regex_lite_vm::edge, regex_lite_vm::ends, regex_lite_vm::names, row)]
+    fn pass(p: &regex_lite_vm::Prog, s: &[u8], i: usize, q: u32, h: usize, v: &mut Vec<Mark>, t: &regex_lite_vm::Set, n: &Vec<usize>, u: &mut regex_lite_vm::Set, w: &mut Vec<usize>, lo: usize, hi: usize, c: usize) -> (e: usize)
+        requires regex_lite_vm::formed(p), i < s.len(), q == regex_lite_char::code(s, i), h == regex_lite_char::hop(s, i), lo <= i, i < h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 2305843009213693952, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), u.ids.len() == 0, all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), row(p, s, v.as_slice(), u, w.as_slice(), h, c),
+        ensures e >= c, e - c <= 83886080, regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), u, w.as_slice(), h, e),
+    {
+        let mut g: usize = c;
+        for k in 0..t.ids.len()
+            invariant regex_lite_vm::formed(p), i < s.len(), q == regex_lite_char::code(s, i), h == regex_lite_char::hop(s, i), lo <= i, i < h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 2305843009213693952, g >= c, g - c <= 3 * u.ids.len() + 2 * k, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, g), row(p, s, v.as_slice(), t, n.as_slice(), i, g), row(p, s, v.as_slice(), u, w.as_slice(), h, g),
+        {
+            proof {
+                regex_lite_vm::names_at(p, t.ids[k]);
+                small(p, t, u);
+            }
+            match p.insts[t.ids[k]] {
+                regex_lite_vm::Inst::Set(a, b, y) => { if regex_lite_vm::find_range(p.ranges.as_slice(), a, b, q) { g = take(p, s, i, h, v, t, n, k, u, w, y, lo, hi, g); } },
+                regex_lite_vm::Inst::Look(l, y2) => {},
+                regex_lite_vm::Inst::Split(y3, y4) => {},
+                regex_lite_vm::Inst::Fail => {},
+                regex_lite_vm::Inst::Match => { return g; },
+            }
+        }
+        proof {
+            small(p, t, u);
+        }
+        g
+    }
+
+    #[summary("Writes down that the mark y is passed at i; u waits behind it")]
+    #[effects(alloc)]
+    #[uses(behind, fine, good, is_mark, longer, wait, waits)]
+    fn pass_mark(p: &regex_lite_vm::Prog, s: &[u8], i: usize, v: &mut Vec<Mark>, t: &regex_lite_vm::Set, n: &Vec<usize>, st: &mut Vec<Todo>, y: usize, m: usize, d: usize, u: usize, lo: usize, hi: usize, c: usize) -> ()
+        requires p.insts.len() <= 16777216, lo <= i, i <= hi, c < 9223372036854775808, d <= c, y < p.insts.len(), u < p.insts.len(), is_mark(p, y), u == behind(p, y), all_fine(p, s, v.as_slice(), lo, hi, c), good(p, s, v.as_slice(), m, y, i, d), row(p, s, v.as_slice(), t, n.as_slice(), i, c + 1), waits(p, s, v.as_slice(), st.as_slice(), i, c + 1),
+        ensures longer(old(v).as_slice(), v.as_slice()), st.len() == old(st).len() + 1, all_fine(p, s, v.as_slice(), lo, hi, c + 1), row(p, s, v.as_slice(), t, n.as_slice(), i, c + 1), waits(p, s, v.as_slice(), st.as_slice(), i, c + 1),
+    {
+        v.push(Mark { inst: y, at: i, before: m, steps: d + 1 });
+        proof {
+            good_on(p, s, old(v).as_slice(), v.as_slice(), m, y, i, d);
+            fine_on(p, s, old(v).as_slice(), v.as_slice(), lo, hi, c, c + 1);
+            row_on(p, s, old(v).as_slice(), v.as_slice(), t, n.as_slice(), i, c + 1, c + 1);
+            waits_on(p, s, old(v).as_slice(), v.as_slice(), st.as_slice(), i, c + 1, c + 1);
+        }
+        proof {
+            just_passed(p, s, v.as_slice(), i);
+        }
+        st.push(Todo { inst: u, mark: v.len(), steps: d + 1 });
+    }
+
+    #[summary("Where group k last matched on the way to the mark m, none when it did not")]
+    #[effects(pure)]
+    #[uses(all_fine, fine, found)]
+    fn place(p: &regex_lite_vm::Prog, e: &regex_lite_re::Re, w: &Vec<Pair>, s: &[u8], v: &Vec<Mark>, m: usize, k: usize, lo: usize, hi: usize) -> (r: Option<regex_lite::Span>)
+        requires regex_lite_vm::formed(p), lo <= hi, hi <= s.len(), s.len() < 4294967296, regex_lite_build::laid(p.insts.as_slice(), e, 1, 0), paired(e, 1, w.as_slice()), w.len() == p.insts.len(), all_fine(p, s, v.as_slice(), lo, hi, 576460752303423488), k < 1073741825, m <= v.len(),
+        ensures found(&r, p, e, k, s, lo, hi),
+    {
+        let mut g: usize = m;
+        while g > 0
+            invariant g <= v.len(), regex_lite_vm::formed(p), lo <= hi, hi <= s.len(), s.len() < 4294967296, regex_lite_build::laid(p.insts.as_slice(), e, 1, 0), paired(e, 1, w.as_slice()), w.len() == p.insts.len(), all_fine(p, s, v.as_slice(), lo, hi, 576460752303423488), k < 1073741825,
+            decreases g,
+        {
+            proof {
+                assert(fine(p, s, v.as_slice(), g - 1, lo, hi, 576460752303423488));
+            }
+            if kind(p, v[g - 1].inst) == 17 + 2 * k {
+                return back_to(p, e, w, s, v, g - 1, k, lo, hi);
+            }
+            g = v[g - 1].before;
+        }
+        None
+    }
+
+    #[uses(behind, kind_of, paired, regex_lite_build::marked, regex_lite_build::okay, regex_lite_vm::names, way)]
+    proof fn proved(p: &regex_lite_vm::Prog, e: &regex_lite_re::Re, w: &[Pair], s: &[u8], v: &[Mark], g: usize, z: usize, k: usize)
+        requires regex_lite_vm::formed(p), s.len() < 4294967296, regex_lite_build::laid(p.insts.as_slice(), e, 1, 0), paired(e, 1, w), w.len() == p.insts.len(), 0 <= k && k < 1073741825, 0 < g, g <= v.len(), z < v.len(), 0 <= v[g - 1].inst, v[g - 1].inst < p.insts.len(), kind_of(p, v[g - 1].inst) == 16 + 2 * k, w[v[g - 1].inst].shut == v[z].inst, v[z].inst > 0, w[v[g - 1].inst].group == k, 0 <= v[g - 1].at, v[g - 1].at <= v[z].at, v[z].at <= s.len(), 0 <= v[g - 1].steps, v[z].steps < 9223372036854775808, way(p, s, v, g, z),
+        ensures regex_lite_re::group_at(p.ranges.as_slice(), e, k, s, v[g - 1].at, v[z].at),
+    {
+        regex_lite_vm::names_at(p, v[g - 1].inst);
+        regex_lite_build::grouped(p, s, e, 1, 0, k, v[g - 1].inst, v[z].inst, behind(p, v[g - 1].inst), v[g - 1].at, v[z].at, v[z].steps - 1 - v[g - 1].steps);
+    }
+
+    #[summary("y is visited, and u waits")]
+    #[effects(alloc)]
+    #[uses(good, wait, waits)]
+    fn push(p: &regex_lite_vm::Prog, s: &[u8], i: usize, v: &Vec<Mark>, st: &mut Vec<Todo>, y: usize, m: usize, d: usize, u: usize, lo: usize, hi: usize, c: usize) -> ()
+        requires regex_lite_vm::formed(p), hi <= s.len(), c < 9223372036854775808, d <= c, u < p.insts.len(), all_fine(p, s, v.as_slice(), lo, hi, c), good(p, s, v.as_slice(), m, y, i, d), regex_lite_vm::edge(p, s, p.insts.len() + 1, y, i, u, i), waits(p, s, v.as_slice(), st.as_slice(), i, c + 1),
+        ensures st.len() == old(st).len() + 1, waits(p, s, v.as_slice(), st.as_slice(), i, c + 1),
+    {
+        proof {
+            good_step(p, s, v.as_slice(), m, y, i, d, u, i, lo, hi, c);
+        }
+        st.push(Todo { inst: u, mark: m, steps: d + 1 });
+    }
+
+    #[summary("When u and v are a group, writes it down")]
+    #[effects(pure)]
+    #[uses(ends_here, paired, told)]
+    fn put(g: &regex_lite_re::Re, u: &regex_lite_re::Re, v: &regex_lite_re::Re, a: usize, m: usize, w: &mut Vec<Pair>) -> ()
+        requires 0 < a, a <= 16777216, m <= 16777216, paired(g, 1, w.as_slice()), ends_here(g, u, v, a, m),
+        ensures w.len() == old(w).len(), paired(g, 1, w.as_slice()),
+    {
+        match group_of(u, v) {
+            None => {},
+            Some(k) => { if a + m < w.len() { w[a + m] = Pair { shut: a, group: k }; } },
+        }
+    }
+
+    #[summary("Each instruction visited at i is reached there from its mark")]
+    spec fn row(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], t: &regex_lite_vm::Set, n: &[usize], i: usize, c: usize) -> bool {
+        n.len() == t.ids.len() && (forall|k: usize| k < t.ids.len() ==> 0 <= #[trigger] n[k] && n[k] <= c && 0 <= t.from[k] && good(p, s, v, t.from[k], t.ids[k], i, n[k]))
+    }
+
+    #[uses(good, longer, row)]
+    proof fn row_on(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], w: &[Mark], t: &regex_lite_vm::Set, n: &[usize], i: usize, c: usize, d: usize)
+        requires longer(v, w), row(p, s, v, t, n, i, c), c <= d,
+        ensures row(p, s, w, t, n, i, d),
+    {}
+
+    #[uses(regex_lite_vm::formed, regex_lite_vm::tidy)]
+    proof fn small(p: &regex_lite_vm::Prog, t: &regex_lite_vm::Set, u: &regex_lite_vm::Set)
+        requires regex_lite_vm::formed(p), regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::tidy(u, p.insts.len()),
+        ensures t.ids.len() <= 16777216, u.ids.len() <= 16777216,
+    {}
+
+    #[summary("What waits with the marks v waits with w too")]
+    spec fn stay(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], w: &[Mark], i: usize, c: usize, d: usize) -> bool {
+        forall|x: usize, m: usize, n: usize| wait(p, s, v, x, m, n, i, c) ==> #[trigger] wait(p, s, w, x, m, n, i, d)
+    }
+
+    #[uses(good, longer, stay, wait)]
+    proof fn stays(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], w: &[Mark], i: usize, c: usize, d: usize)
+        requires longer(v, w), c <= d,
+        ensures stay(p, s, v, w, i, c, d),
+    {}
+
+    #[summary("Takes one instruction from the stack and visits it")]
+    #[effects(alloc)]
+    #[uses(all_fine, behind, fine, good, is_mark, longer, regex_lite_vm::edge, regex_lite_vm::ends, regex_lite_vm::formed, regex_lite_vm::names, regex_lite_vm::seen, row, wait, waits)]
+    fn step(p: &regex_lite_vm::Prog, s: &[u8], i: usize, v: &mut Vec<Mark>, t: &mut regex_lite_vm::Set, n: &mut Vec<usize>, st: &mut Vec<Todo>, lo: usize, hi: usize, c: usize) -> ()
+        requires regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c < 9223372036854775808, st.len() > 0, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), waits(p, s, v.as_slice(), st.as_slice(), i, c),
+        ensures regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), longer(old(v).as_slice(), v.as_slice()), all_fine(p, s, v.as_slice(), lo, hi, c + 1), row(p, s, v.as_slice(), t, n.as_slice(), i, c + 1), waits(p, s, v.as_slice(), st.as_slice(), i, c + 1), t.ids.len() == old(t).ids.len() && st.len() < old(st).len() || t.ids.len() == old(t).ids.len() + 1 && st.len() <= old(st).len() + 1,
+    {
+        let z: usize = st.len() - 1;
+        let y: usize = st[z].inst;
+        let m: usize = st[z].mark;
+        let d: usize = st[z].steps;
+        st.truncate(z);
+        proof {
+            fine_on(p, s, v.as_slice(), v.as_slice(), lo, hi, c, c + 1);
+            row_on(p, s, v.as_slice(), v.as_slice(), t, n.as_slice(), i, c, c + 1);
+            waits_on(p, s, v.as_slice(), v.as_slice(), st.as_slice(), i, c, c + 1);
+        }
+        let k: usize = t.at[y];
+        if k < t.ids.len() && t.ids[k] == y {
+            return;
+        }
+        enter(p, s, i, v, t, n, y, m, d, c + 1);
+        proof {
+            regex_lite_vm::names_at(p, y);
+        }
+        match p.insts[y] {
+            regex_lite_vm::Inst::Set(a, b, u) => {},
+            regex_lite_vm::Inst::Look(w, u) => { if regex_lite_vm::look(s, i, w) { if w >= 12 { pass_mark(p, s, i, v, t, n, st, y, m, d, u, lo, hi, c); } else { push(p, s, i, v, st, y, m, d, u, lo, hi, c); } } },
+            regex_lite_vm::Inst::Split(a2, b2) => { push(p, s, i, v, st, y, m, d, b2, lo, hi, c); push(p, s, i, v, st, y, m, d, a2, lo, hi, c); },
+            regex_lite_vm::Inst::Fail => {},
+            regex_lite_vm::Inst::Match => {},
+        }
+    }
+
+    #[summary("Entry k of t takes the character at i and goes on to y at h")]
+    #[effects(alloc)]
+    #[uses(row)]
+    fn take(p: &regex_lite_vm::Prog, s: &[u8], i: usize, h: usize, v: &mut Vec<Mark>, t: &regex_lite_vm::Set, n: &Vec<usize>, k: usize, u: &mut regex_lite_vm::Set, w: &mut Vec<usize>, y: usize, lo: usize, hi: usize, c: usize) -> (e: usize)
+        requires regex_lite_vm::formed(p), lo <= h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 4611686018427387903, k < t.ids.len(), k < t.from.len(), y < p.insts.len(), regex_lite_vm::edge(p, s, p.insts.len() + 1, t.ids[k], i, y, h), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), row(p, s, v.as_slice(), u, w.as_slice(), h, c),
+        ensures e > c, e - c <= 3 * (u.ids.len() - old(u).ids.len()) + 2, regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), t, n.as_slice(), i, e), row(p, s, v.as_slice(), u, w.as_slice(), h, e),
+    {
+        let m: usize = t.from[k];
+        let d: usize = n[k];
+        proof {
+            good_step(p, s, v.as_slice(), m, t.ids[k], i, d, y, h, lo, hi, c);
+            fine_on(p, s, v.as_slice(), v.as_slice(), lo, hi, c, c + 1);
+            row_on(p, s, v.as_slice(), v.as_slice(), u, w.as_slice(), h, c, c + 1);
+        }
+        let e1: usize = visit(p, s, h, v, u, w, y, m, d + 1, lo, hi, c + 1);
+        proof {
+            row_on(p, s, old(v).as_slice(), v.as_slice(), t, n.as_slice(), i, c, e1);
+        }
+        e1
+    }
+
+    spec fn told(k: &Option<usize>, u: &regex_lite_re::Re, v: &regex_lite_re::Re) -> bool {
+        match k {
+            None => true,
+            Some(n) => *n < 2147483648 && regex_lite_re::bracket(u, v, *n),
+        }
+    }
+
+    #[summary("Walks over the match s[lo..hi] as the search did: v gets the marks passed, and the answer is the last one on the way to the match")]
+    #[effects(alloc)]
+    #[uses(all_fine, good)]
+    fn trace(p: &regex_lite_vm::Prog, s: &[u8], lo: usize, hi: usize, v: &mut Vec<Mark>) -> (m: usize)
+        requires regex_lite_vm::formed(p), lo <= hi, hi <= s.len(), s.len() < 4294967296, v.len() == 0,
+        ensures m <= v.len(), all_fine(p, s, v.as_slice(), lo, hi, 576460752303423488),
+    {
+        let mut t: regex_lite_vm::Set = regex_lite_vm::empty(p.insts.len());
+        let mut u: regex_lite_vm::Set = regex_lite_vm::empty(p.insts.len());
+        let mut n: Vec<usize> = Vec::new();
+        let mut w: Vec<usize> = Vec::new();
+        wipe(p, s, v, &mut t, &mut n, lo, 0);
+        proof {
+            regex_lite_vm::starts(p);
+        }
+        let mut c: usize = visit(p, s, lo, v, &mut t, &mut n, p.start, 0, 0, lo, hi, 0);
+        proof {
+            small(p, &t, &t);
+        }
+        let mut i: usize = lo;
+        while i < hi
+            invariant regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c <= 83886080 * (i - lo) + 50331649, regex_lite_vm::tidy(&t, p.insts.len()), regex_lite_vm::count(&t, t.at.len()) == t.ids.len(), regex_lite_vm::tidy(&u, p.insts.len()), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), &t, n.as_slice(), i, c),
+            decreases hi - i,
+        {
+            let h: usize = regex_lite_char::after(s, i);
+            wipe(p, s, v, &mut u, &mut w, h, c);
+            if h > hi {
+                break;
+            }
+            c = pass(p, s, i, regex_lite_char::read(s, i), h, v, &t, &n, &mut u, &mut w, lo, hi, c);
+            std::mem::swap(&mut t, &mut u);
+            std::mem::swap(&mut n, &mut w);
+            i = h;
+        }
+        proof {
+            fine_on(p, s, v.as_slice(), v.as_slice(), lo, hi, c, 576460752303423488);
+        }
+        last(p, s, v, &t, &n, i, c)
+    }
+
+    #[summary("Visits what x leads to at i without taking a character")]
+    #[effects(alloc)]
+    #[uses(longer, wait, waits)]
+    fn visit(p: &regex_lite_vm::Prog, s: &[u8], i: usize, v: &mut Vec<Mark>, t: &mut regex_lite_vm::Set, n: &mut Vec<usize>, x: usize, m: usize, d: usize, lo: usize, hi: usize, c: usize) -> (e: usize)
+        requires regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c < 4611686018427387904, d <= c, x < p.insts.len(), regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), good(p, s, v.as_slice(), m, x, i, d),
+        ensures e >= c, e - c <= 3 * (t.ids.len() - old(t).ids.len()) + 1, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), longer(old(v).as_slice(), v.as_slice()), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), t, n.as_slice(), i, e),
+    {
+        let mut st: Vec<Todo> = Vec::new();
+        st.push(Todo { inst: x, mark: m, steps: d });
+        let mut g: usize = c;
+        while st.len() > 0
+            invariant regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c < 4611686018427387904, g >= c, t.ids.len() >= old(t).ids.len(), g - c + st.len() <= 3 * (t.ids.len() - old(t).ids.len()) + 1, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), longer(old(v).as_slice(), v.as_slice()), all_fine(p, s, v.as_slice(), lo, hi, g), row(p, s, v.as_slice(), t, n.as_slice(), i, g), waits(p, s, v.as_slice(), st.as_slice(), i, g),
+            decreases 3 * (p.insts.len() - t.ids.len()) + st.len(),
+        {
+            step(p, s, i, v, t, n, &mut st, lo, hi, g);
+            g = g + 1;
+        }
+        g
+    }
+
+    spec fn wait(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], x: usize, m: usize, n: usize, i: usize, c: usize) -> bool {
+        0 <= x && x < p.insts.len() && 0 <= m && m <= v.len() && 0 <= n && n <= c && good(p, s, v, m, x, i, n)
+    }
+
+    #[summary("Each instruction that waits is reached at i from its mark")]
+    spec fn waits(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], st: &[Todo], i: usize, c: usize) -> bool {
+        forall|q: usize| q < st.len() ==> 0 <= #[trigger] st[q].inst && st[q].inst < p.insts.len() && 0 <= st[q].mark && st[q].mark <= v.len() && 0 <= st[q].steps && st[q].steps <= c && wait(p, s, v, st[q].inst, st[q].mark, st[q].steps, i, c)
+    }
+
+    #[uses(stay, wait, waits)]
+    proof fn waits_on(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], w: &[Mark], st: &[Todo], i: usize, c: usize, d: usize)
+        requires longer(v, w), waits(p, s, v, st, i, c), c <= d,
+        ensures waits(p, s, w, st, i, d),
+    {
+        stays(p, s, v, w, i, c, d);
+    }
+
+    #[summary("From behind the mark g, counted from 1, to the one of index z without having come to that instruction before")]
+    spec fn way(p: &regex_lite_vm::Prog, s: &[u8], v: &[Mark], g: usize, z: usize) -> bool {
+        g == 0 || v[g - 1].steps < v[z].steps && regex_lite_vm::reach(p, s, v[z].inst, behind(p, v[g - 1].inst), v[g - 1].at, v[z].inst, v[z].at, v[z].steps - 1 - v[g - 1].steps)
+    }
+
+    #[effects(pure)]
+    #[uses(row)]
+    fn wipe(p: &regex_lite_vm::Prog, s: &[u8], v: &Vec<Mark>, t: &mut regex_lite_vm::Set, n: &mut Vec<usize>, i: usize, c: usize) -> ()
+        requires regex_lite_vm::tidy(t, p.insts.len()),
+        ensures t.ids.len() == 0, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), row(p, s, v.as_slice(), t, n.as_slice(), i, c),
+    {
+        regex_lite_vm::wipe(t, p, s, i, 0, 0);
+        n.truncate(0);
+    }
+
+    #[summary("Every group of e laid at a is one of the pattern g laid at b")]
+    spec fn within(g: &regex_lite_re::Re, b: usize, e: &regex_lite_re::Re, a: usize) -> bool {
+        forall|k: usize, o: usize, q: usize| #[trigger] regex_lite_build::homed(e, a, k, o, q) ==> regex_lite_build::homed(g, b, k, o, q)
+    }
+}

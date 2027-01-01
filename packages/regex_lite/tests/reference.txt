@@ -2230,3 +2230,1237 @@ escape|\x01a.b|a\\.b
 escape|\x01\\.+*?()\x7c[]{}^$#&-~|\\\\\\.\\+\\*\\?\\(\\)\\\x7c\\[\\]\\{\\}\\^\\$\\#\\&\\-\\~
 escape|\x01\xed\x95\x9c \xea\xb8\x80 \xc3\xa9|\xed\x95\x9c \xea\xb8\x80 \xc3\xa9
 escape|\x010aZ_<>\n|0aZ_<>\n
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$0|aab ab a b\naab ab a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$1|aa a a b\naa a a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$2|b b  b\nb b a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$3|   b\n  a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$+1|$+1 $+1 $+1 b\n$+1 $+1 a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01${+1}|aa a a b\naa a a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01${1}|aa a a b\naa a a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01${1|${1 ${1 ${1 b\n${1 ${1 a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$|$ $ $ b\n$ $ a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$$|$ $ $ b\n$ $ a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$$1|$1 $1 $1 b\n$1 $1 a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$1a|   b\n  a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01${1}a|aaa aa aa b\naaa aa a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$x|aa a a b\naa a a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01${x}y|aay ay ay b\naay ay a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$xy|   b\n  a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01${}|   b\n  a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$\xc3\xa9|$\xc3\xa9 $\xc3\xa9 $\xc3\xa9 b\n$\xc3\xa9 $\xc3\xa9 a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$01|aa a a b\naa a a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01${99999999999999999999}|   b\n  a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$1$2$1|aabaa aba aa b\naabaa aba a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01<$y>|<> <> <> b\n<> <> a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01|   b\n  a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01-|- - - b\n- - a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$_|   b\n  a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01${ x}|   b\n  a b
+groups|(?<x>a+)(b)?\x01aab ab a b|0-3 0-2 2-3\n4-6 4-5 5-6\n7-8 7-8 _\n
+replace|(?<x>a+)(b)?\x01aab ab a b\x01$-|$- $- $- b\n$- $- a b
+groups|(a){0}(b)\x01abcd aac b\xc3\xa9|1-2 _ 1-2\n9-10 _ 9-10\n
+replace|(a){0}(b)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|a[\x7cb\x7c\x7c]cd aac [\x7cb\x7c\x7c]\xc3\xa9\na[\x7cb\x7c\x7c]cd aac [\x7cb\x7c\x7c]\xc3\xa9
+groups|(?<x>a){0}(b)\x01abcd aac b\xc3\xa9|1-2 _ 1-2\n9-10 _ 9-10\n
+replace|(?<x>a){0}(b)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|a[\x7cb\x7c\x7c]cd aac [\x7cb\x7c\x7c]\xc3\xa9\na[\x7cb\x7c\x7c]cd aac [\x7cb\x7c\x7c]\xc3\xa9
+groups|((a){0}b)\x01abcd aac b\xc3\xa9|1-2 1-2\n9-10 9-10\n
+replace|((a){0}b)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|a[b\x7c\x7c\x7c]cd aac [b\x7c\x7c\x7c]\xc3\xa9\na[b\x7c\x7c\x7c]cd aac [b\x7c\x7c\x7c]\xc3\xa9
+groups|((a)\x7cb)*\x01abcd aac b\xc3\xa9|0-2 1-2 0-1\n3-3 _ _\n4-4 _ _\n5-7 6-7 6-7\n8-8 _ _\n9-10 9-10 _\n12-12 _ _\n
+replace|((a)\x7cb)*\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[b\x7ca\x7c\x7c]c[\x7c\x7c\x7c]d[\x7c\x7c\x7c] [a\x7ca\x7c\x7c]c[\x7c\x7c\x7c] [b\x7c\x7c\x7c]\xc3\xa9[\x7c\x7c\x7c]\n[b\x7ca\x7c\x7c]c[\x7c\x7c\x7c]d aac b\xc3\xa9
+groups|(a*)*\x01abcd aac b\xc3\xa9|0-1 0-1\n2-2 2-2\n3-3 3-3\n4-4 4-4\n5-7 5-7\n8-8 8-8\n9-9 9-9\n10-10 10-10\n12-12 12-12\n
+replace|(a*)*\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7c\x7c\x7c]b[\x7c\x7c\x7c]c[\x7c\x7c\x7c]d[\x7c\x7c\x7c] [aa\x7c\x7c\x7c]c[\x7c\x7c\x7c] [\x7c\x7c\x7c]b[\x7c\x7c\x7c]\xc3\xa9[\x7c\x7c\x7c]\n[a\x7c\x7c\x7c]b[\x7c\x7c\x7c]cd aac b\xc3\xa9
+groups|(a*)+\x01abcd aac b\xc3\xa9|0-1 0-1\n2-2 2-2\n3-3 3-3\n4-4 4-4\n5-7 5-7\n8-8 8-8\n9-9 9-9\n10-10 10-10\n12-12 12-12\n
+replace|(a*)+\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7c\x7c\x7c]b[\x7c\x7c\x7c]c[\x7c\x7c\x7c]d[\x7c\x7c\x7c] [aa\x7c\x7c\x7c]c[\x7c\x7c\x7c] [\x7c\x7c\x7c]b[\x7c\x7c\x7c]\xc3\xa9[\x7c\x7c\x7c]\n[a\x7c\x7c\x7c]b[\x7c\x7c\x7c]cd aac b\xc3\xa9
+groups|(?:(a)\x7c(b)\x7c(c))+\x01abcd aac b\xc3\xa9|0-3 0-1 1-2 2-3\n5-8 6-7 _ 7-8\n9-10 _ 9-10 _\n
+replace|(?:(a)\x7c(b)\x7c(c))+\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7cb\x7cc\x7c]d [a\x7c\x7cc\x7c] [\x7cb\x7c\x7c]\xc3\xa9\n[a\x7cb\x7cc\x7c]d [a\x7c\x7cc\x7c] b\xc3\xa9
+groups|(?i:(A))(b)\x01abcd aac b\xc3\xa9|0-2 0-1 1-2\n
+replace|(?i:(A))(b)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7cb\x7c\x7c]cd aac b\xc3\xa9\n[a\x7cb\x7c\x7c]cd aac b\xc3\xa9
+groups|(^a)\x01abcd aac b\xc3\xa9|0-1 0-1\n
+replace|(^a)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7c\x7c\x7c]bcd aac b\xc3\xa9\n[a\x7c\x7c\x7c]bcd aac b\xc3\xa9
+groups|(^(a)\x7c^b)c\x01abcd aac b\xc3\xa9|
+replace|(^(a)\x7c^b)c\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|abcd aac b\xc3\xa9\nabcd aac b\xc3\xa9
+groups|((^))\x01abcd aac b\xc3\xa9|0-0 0-0 0-0\n
+replace|((^))\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[\x7c\x7c\x7c]abcd aac b\xc3\xa9\n[\x7c\x7c\x7c]abcd aac b\xc3\xa9
+groups|(a)(?:b)((c))\x01abcd aac b\xc3\xa9|0-3 0-1 2-3 2-3\n
+replace|(a)(?:b)((c))\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7cc\x7cc\x7c]d aac b\xc3\xa9\n[a\x7cc\x7cc\x7c]d aac b\xc3\xa9
+groups|(?x) ( a ) b\x01abcd aac b\xc3\xa9|0-2 0-1\n
+replace|(?x) ( a ) b\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7c\x7c\x7c]cd aac b\xc3\xa9\n[a\x7c\x7c\x7c]cd aac b\xc3\xa9
+groups|(a\x7cab)(c\x7cbcd)(d*)\x01abcd aac b\xc3\xa9|0-4 0-1 1-4 4-4\n6-8 6-7 7-8 8-8\n
+replace|(a\x7cab)(c\x7cbcd)(d*)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7cbcd\x7c\x7c] a[a\x7cc\x7c\x7c] b\xc3\xa9\n[a\x7cbcd\x7c\x7c] a[a\x7cc\x7c\x7c] b\xc3\xa9
+groups|(a??)(a*)\x01abcd aac b\xc3\xa9|0-1 0-0 0-1\n2-2 2-2 2-2\n3-3 3-3 3-3\n4-4 4-4 4-4\n5-7 5-5 5-7\n8-8 8-8 8-8\n9-9 9-9 9-9\n10-10 10-10 10-10\n12-12 12-12 12-12\n
+replace|(a??)(a*)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[\x7ca\x7c\x7c]b[\x7c\x7c\x7c]c[\x7c\x7c\x7c]d[\x7c\x7c\x7c] [\x7caa\x7c\x7c]c[\x7c\x7c\x7c] [\x7c\x7c\x7c]b[\x7c\x7c\x7c]\xc3\xa9[\x7c\x7c\x7c]\n[\x7ca\x7c\x7c]b[\x7c\x7c\x7c]cd aac b\xc3\xa9
+groups|(a+?)(a*)\x01abcd aac b\xc3\xa9|0-1 0-1 1-1\n5-7 5-6 6-7\n
+replace|(a+?)(a*)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[a\x7c\x7c\x7c]bcd [a\x7ca\x7c\x7c]c b\xc3\xa9\n[a\x7c\x7c\x7c]bcd [a\x7ca\x7c\x7c]c b\xc3\xa9
+groups|(\xc3\xa9)(.)\x01abcd aac b\xc3\xa9|
+replace|(\xc3\xa9)(.)\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|abcd aac b\xc3\xa9\nabcd aac b\xc3\xa9
+groups|(a(b(c)))\x01abcd aac b\xc3\xa9|0-3 0-3 1-3 2-3\n
+replace|(a(b(c)))\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[abc\x7cbc\x7cc\x7c]d aac b\xc3\xa9\n[abc\x7cbc\x7cc\x7c]d aac b\xc3\xa9
+groups|((a)(b)?)+\x01abcd aac b\xc3\xa9|0-2 0-2 0-1 1-2\n5-7 6-7 6-7 _\n
+replace|((a)(b)?)+\x01abcd aac b\xc3\xa9\x01[$1\x7c$2\x7c$3\x7c$x]|[ab\x7ca\x7cb\x7c]cd [a\x7ca\x7c\x7c]c b\xc3\xa9\n[ab\x7ca\x7cb\x7c]cd [a\x7ca\x7c\x7c]c b\xc3\xa9
+groups|$\x01a|1-1\n
+replace|$\x01a\x01${x}$$${_z}|a$\na$
+groups|(((b\x7cc?\\b)\x7cab.)[ab]\x7c\\b)\x01ab\xc3\xa9 \xc3\xa9abb|0-1 0-1 0-0 0-0\n2-2 2-2 _ _\n7-8 7-8 7-7 7-7\n8-10 8-10 8-9 8-9\n
+replace|(((b\x7cc?\\b)\x7cab.)[ab]\x7c\\b)\x01ab\xc3\xa9 \xc3\xa9abb\x01$1|ab\xc3\xa9 \xc3\xa9abb\nab\xc3\xa9 \xc3\xa9abb
+groups|((\\b\x7c^)(a\x7c\\b)\x7ca)((.b){0})?(\\b[ab])+?\x01\xc3\xa9cb\xc3\xa9ba\xc3\xa9|6-7 6-6 6-6 6-6 6-6 _ 6-7\n
+replace|((\\b\x7c^)(a\x7c\\b)\x7ca)((.b){0})?(\\b[ab])+?\x01\xc3\xa9cb\xc3\xa9ba\xc3\xa9\x01${x}$$${_z}|\xc3\xa9cb\xc3\xa9$a\xc3\xa9\n\xc3\xa9cb\xc3\xa9$a\xc3\xa9
+groups|(\\b){0,1}(.a($)?(\\b$\x7c([ab]\x7c[ab])))*\x01 |0-0 _ _ _ _ _\n1-1 _ _ _ _ _\n
+replace|(\\b){0,1}(.a($)?(\\b$\x7c([ab]\x7c[ab])))*\x01 \x01${x}$$${_z}|$ $\n$ $
+groups|(?<_z>((a\x7ca)\x7cc?))\x01bba  c|0-0 0-0 0-0 _\n1-1 1-1 1-1 _\n2-3 2-3 2-3 2-3\n4-4 4-4 4-4 _\n5-6 5-6 5-6 _\n
+replace|(?<_z>((a\x7ca)\x7cc?))\x01bba  c\x01[$1\x7c$2]|[\x7c]b[\x7c]b[a\x7ca] [\x7c] [c\x7cc]\n[\x7c]b[\x7c]ba  c
+groups|(?<_z>(((c?)?\x7c)\x7cb(\xc3\xa9){1,2}(b)+))\x01\xc3\xa9bc |0-0 0-0 0-0 0-0 0-0 _ _\n2-2 2-2 2-2 2-2 2-2 _ _\n3-4 3-4 3-4 3-4 3-4 _ _\n5-5 5-5 5-5 5-5 5-5 _ _\n
+replace|(?<_z>(((c?)?\x7c)\x7cb(\xc3\xa9){1,2}(b)+))\x01\xc3\xa9bc \x01[$1\x7c$2]|[\x7c]\xc3\xa9[\x7c]b[c\x7cc] [\x7c]\n[\x7c]\xc3\xa9[\x7c]bc 
+groups|.\x01baccaaabb|0-1\n1-2\n2-3\n3-4\n4-5\n5-6\n6-7\n7-8\n8-9\n
+replace|.\x01baccaaabb\x01<$0>|<b><a><c><c><a><a><a><b><b>\n<b><a>ccaaabb
+groups|((c?\x7c(){1,2})\x7c((^){0,2}?){0,2}?)\x01bbcaab\xc3\xa9|0-0 0-0 0-0 _ _ _\n1-1 1-1 1-1 _ _ _\n2-3 2-3 2-3 _ _ _\n4-4 4-4 4-4 _ _ _\n5-5 5-5 5-5 _ _ _\n6-6 6-6 6-6 _ _ _\n8-8 8-8 8-8 _ _ _\n
+replace|((c?\x7c(){1,2})\x7c((^){0,2}?){0,2}?)\x01bbcaab\xc3\xa9\x01$1|bbcaab\xc3\xa9\nbbcaab\xc3\xa9
+groups|((c?(a\x7c..)){2,}?\x7c(^\x7c((b)+?){2}))\x01bc bb|0-4 0-4 2-4 2-4 _ _ _\n
+replace|((c?(a\x7c..)){2,}?\x7c(^\x7c((b)+?){2}))\x01bc bb\x01$9$x$3| bb\n bb
+groups|\\b\x01 ab|1-1\n3-3\n
+replace|\\b\x01 ab\x01[$1\x7c$2]| [\x7c]ab[\x7c]\n [\x7c]ab[\x7c]
+groups|[ab]\x01|
+replace|[ab]\x01\x01$1|\n
+groups|((.ab.){0,1}^\x7cc?)\x01|0-0 0-0 _\n
+replace|((.ab.){0,1}^\x7cc?)\x01\x01$x-$y1|-\n-
+groups|^\x01\xc3\xa9 a\xc3\xa9|0-0\n
+replace|^\x01\xc3\xa9 a\xc3\xa9\x01$x-$y1|-\xc3\xa9 a\xc3\xa9\n-\xc3\xa9 a\xc3\xa9
+groups|[ab][ab]\x01aa|0-2\n
+replace|[ab][ab]\x01aa\x01[$1\x7c$2]|[\x7c]\n[\x7c]
+groups|((a([ab]){ 1 , 2 })*?(?<_z>((c?\x7cc?))*)\x7c(?<y1>\xc3\xa9(.){2}(c?\x7cab)))\x01aba |0-0 0-0 _ _ 0-0 0-0 0-0 _ _ _\n1-1 1-1 _ _ 1-1 1-1 1-1 _ _ _\n2-2 2-2 _ _ 2-2 2-2 2-2 _ _ _\n3-3 3-3 _ _ 3-3 3-3 3-3 _ _ _\n4-4 4-4 _ _ 4-4 4-4 4-4 _ _ _\n
+replace|((a([ab]){ 1 , 2 })*?(?<_z>((c?\x7cc?))*)\x7c(?<y1>\xc3\xa9(.){2}(c?\x7cab)))\x01aba \x01-|-a-b-a- -\n-a-ba 
+groups|\\b\x01|
+replace|\\b\x01\x01<$0>|\n
+groups|(?<_z>(\\b(a\x7c\\b)($)?)*)\x01\xc3\xa9\xc3\xa9abac|0-0 0-0 _ _ _\n2-2 2-2 _ _ _\n4-5 4-5 4-5 4-5 _\n6-6 6-6 _ _ _\n7-7 7-7 _ _ _\n8-8 8-8 8-8 8-8 8-8\n
+replace|(?<_z>(\\b(a\x7c\\b)($)?)*)\x01\xc3\xa9\xc3\xa9abac\x01$x-$y1|-\xc3\xa9-\xc3\xa9-b-a-c-\n-\xc3\xa9-\xc3\xa9abac
+groups|(($\x7c(.){ 1 , 2 })(?<_z>))+?b\x01 ba|0-2 0-1 0-1 0-1 1-1\n
+replace|(($\x7c(.){ 1 , 2 })(?<_z>))+?b\x01 ba\x01<$0>|< b>a\n< b>a
+groups|^\x01|0-0\n
+replace|^\x01\x01${x}$$${_z}|$\n$
+groups|(\xc3\xa9\x7c(a){ 1 , 2 })\x01bca\xc3\xa9b\xc3\xa9|2-3 2-3 2-3\n3-5 3-5 _\n6-8 6-8 _\n
+replace|(\xc3\xa9\x7c(a){ 1 , 2 })\x01bca\xc3\xa9b\xc3\xa9\x01[$1\x7c$2]|bc[a\x7ca][\xc3\xa9\x7c]b[\xc3\xa9\x7c]\nbc[a\x7ca][\xc3\xa9\x7c]b\xc3\xa9
+groups|((([ab]){0,1})?)+(b)*?a\x01\xc3\xa9ab\xc3\xa9b a|2-3 2-2 2-2 _ _\n8-9 8-8 8-8 _ _\n
+replace|((([ab]){0,1})?)+(b)*?a\x01\xc3\xa9ab\xc3\xa9b a\x01$x-$y1|\xc3\xa9-b\xc3\xa9b -\n\xc3\xa9-b\xc3\xa9b -
+groups|a((\xc3\xa9){2,}?(.)??(?<_z>a)\\b\x7c(?<y1>c?))\x01bab a\xc3\xa9 |1-2 2-2 _ _ _ 2-2\n4-5 5-5 _ _ _ 5-5\n
+replace|a((\xc3\xa9){2,}?(.)??(?<_z>a)\\b\x7c(?<y1>c?))\x01bab a\xc3\xa9 \x01${1}a$2b|bab a\xc3\xa9 \nbab a\xc3\xa9 
+groups|\xc3\xa9\x01|
+replace|\xc3\xa9\x01\x01${x}$$${_z}|\n
+groups|(\x7cb)\x01\xc3\xa9ab\xc3\xa9cbcab|0-0 0-0\n2-2 2-2\n3-3 3-3\n4-4 4-4\n6-6 6-6\n7-7 7-7\n8-8 8-8\n9-9 9-9\n10-10 10-10\n11-11 11-11\n
+replace|(\x7cb)\x01\xc3\xa9ab\xc3\xa9cbcab\x01<$0>|<>\xc3\xa9<>a<>b<>\xc3\xa9<>c<>b<>c<>a<>b<>\n<>\xc3\xa9<>ab\xc3\xa9cbcab
+groups|\\b\x01b|0-0\n1-1\n
+replace|\\b\x01b\x01${x}$$${_z}|$b$\n$b$
+groups|(?<_z>((\\b){0}){1,})(ab\x7c((\xc3\xa9\x7cb))*?)(c?){0}a\x01a a\xc3\xa9\xc3\xa9b|0-1 0-0 0-0 _ 0-0 _ _\n2-3 2-2 2-2 _ 2-2 _ _\n
+replace|(?<_z>((\\b){0}){1,})(ab\x7c((\xc3\xa9\x7cb))*?)(c?){0}a\x01a a\xc3\xa9\xc3\xa9b\x01-|- -\xc3\xa9\xc3\xa9b\n- -\xc3\xa9\xc3\xa9b
+groups|(?<_z>((?<y1>a)\x7c(c?){2}))a(ab)*?\x01bab|1-2 1-1 1-1 _ 1-1 _\n
+replace|(?<_z>((?<y1>a)\x7c(c?){2}))a(ab)*?\x01bab\x01<$0>|b<a>b\nb<a>b
+groups|(?<_z>c?)(a)??\x01|0-0 0-0 _\n
+replace|(?<_z>c?)(a)??\x01\x01${1}a$2b|a\na
+groups|(((([ab]){ 1 , 2 }\x7c(b)??)\x7c[ab])\x7c$)$(((a\x7cb)\x7cb))?\x01a |2-2 2-2 2-2 2-2 _ _ _ _ _\n
+replace|(((([ab]){ 1 , 2 }\x7c(b)??)\x7c[ab])\x7c$)$(((a\x7cb)\x7cb))?\x01a \x01${x}$$${_z}|a $\na $
+groups|((?<_z>(([ab]\x7cc?)(.\x7cb)\x7c(\\b){0}))\x7c(\x7c(?<y1>\xc3\xa9)))\x01ac\xc3\xa9a a |0-2 0-2 0-2 0-2 0-1 1-2 _ _ _\n2-4 2-4 2-4 2-4 2-2 2-4 _ _ _\n4-6 4-6 4-6 4-6 4-5 5-6 _ _ _\n6-8 6-8 6-8 6-8 6-7 7-8 _ _ _\n
+replace|((?<_z>(([ab]\x7cc?)(.\x7cb)\x7c(\\b){0}))\x7c(\x7c(?<y1>\xc3\xa9)))\x01ac\xc3\xa9a a \x01$x-$y1|----\n--a a 
+groups|(((b\x7c(.)+?)ab){2}\x7c((((b\x7c.)){1,2})??\x7c(\\b(c?){0,2}?\x7c(a\x7c(.\x7cb)))))\x01\xc3\xa9aaa\xc3\xa9aaa|0-0 0-0 _ _ _ 0-0 _ _ _ _ _ _ _\n2-2 2-2 _ _ _ 2-2 _ _ _ _ _ _ _\n3-3 3-3 _ _ _ 3-3 _ _ _ _ _ _ _\n4-4 4-4 _ _ _ 4-4 _ _ _ _ _ _ _\n5-5 5-5 _ _ _ 5-5 _ _ _ _ _ _ _\n7-7 7-7 _ _ _ 7-7 _ _ _ _ _ _ _\n8-8 8-8 _ _ _ 8-8 _ _ _ _ _ _ _\n9-9 9-9 _ _ _ 9-9 _ _ _ _ _ _ _\n10-10 10-10 _ _ _ 10-10 _ _ _ _ _ _ _\n
+replace|(((b\x7c(.)+?)ab){2}\x7c((((b\x7c.)){1,2})??\x7c(\\b(c?){0,2}?\x7c(a\x7c(.\x7cb)))))\x01\xc3\xa9aaa\xc3\xa9aaa\x01<$0>|<>\xc3\xa9<>a<>a<>a<>\xc3\xa9<>a<>a<>a<>\n<>\xc3\xa9<>aaa\xc3\xa9aaa
+groups|c?\x01 aac|0-0\n1-1\n2-2\n3-4\n
+replace|c?\x01 aac\x01${x}$$${_z}|$ $a$a$\n$ $aac
+groups|((\xc3\xa9\x7cab)(c?\x7cab)c?(c?){1,2}\x7cc?)\x01a\xc3\xa9c c|0-0 0-0 _ _ _\n1-4 1-4 1-3 3-4 4-4\n5-6 5-6 _ _ _\n
+replace|((\xc3\xa9\x7cab)(c?\x7cab)c?(c?){1,2}\x7cc?)\x01a\xc3\xa9c c\x01${1}a$2b|aa\xc3\xa9ca ca\naa\xc3\xa9ca c
+groups|((?<_z>c?\\b)\x7c[ab])\x01b  a\xc3\xa9c b|0-0 0-0 0-0\n1-1 1-1 1-1\n3-3 3-3 3-3\n4-4 4-4 4-4\n6-7 6-7 6-7\n8-8 8-8 8-8\n9-9 9-9 9-9\n
+replace|((?<_z>c?\\b)\x7c[ab])\x01b  a\xc3\xa9c b\x01${1}a$2b|aba  aaa\xc3\xa9ca aba\naba  a\xc3\xa9c b
+groups|(.){2}a\x01|
+replace|(.){2}a\x01\x01[$1\x7c$2]|\n
+groups|c?\x01ba\xc3\xa9aaa|0-0\n1-1\n2-2\n4-4\n5-5\n6-6\n7-7\n
+replace|c?\x01ba\xc3\xa9aaa\x01${1}a$2b|abaaa\xc3\xa9aaaaaaa\nabaa\xc3\xa9aaa
+groups|((((a\x7c)(c?\x7c.)\x7c((?<_z>c?))*)\x7c(\xc3\xa9\x7c(ab[ab])*)))??\x01ab  \xc3\xa9b|0-0 _ _ _ _ _ _ _ _ _\n1-1 _ _ _ _ _ _ _ _ _\n2-2 _ _ _ _ _ _ _ _ _\n3-3 _ _ _ _ _ _ _ _ _\n4-4 _ _ _ _ _ _ _ _ _\n6-6 _ _ _ _ _ _ _ _ _\n7-7 _ _ _ _ _ _ _ _ _\n
+replace|((((a\x7c)(c?\x7c.)\x7c((?<_z>c?))*)\x7c(\xc3\xa9\x7c(ab[ab])*)))??\x01ab  \xc3\xa9b\x01$1|ab  \xc3\xa9b\nab  \xc3\xa9b
+groups|ab\xc3\xa9^.c?\x01ab|
+replace|ab\xc3\xa9^.c?\x01ab\x01${x}$$${_z}|ab\nab
+groups|($\x7c((ab(ab){2}){1,2}){2,}?)\x01\xc3\xa9   ca bb|10-10 10-10 _ _ _\n
+replace|($\x7c((ab(ab){2}){1,2}){2,}?)\x01\xc3\xa9   ca bb\x01$x-$y1|\xc3\xa9   ca bb-\n\xc3\xa9   ca bb-
+groups|(b){1,2}(((?<_z>a)){1,2}\x7cb)(a(ab){1,})*\x01cb|
+replace|(b){1,2}(((?<_z>a)){1,2}\x7cb)(a(ab){1,})*\x01cb\x01$9$x$3|cb\ncb
+groups|^\x01\xc3\xa9cbc\xc3\xa9|0-0\n
+replace|^\x01\xc3\xa9cbc\xc3\xa9\x01<$0>|<>\xc3\xa9cbc\xc3\xa9\n<>\xc3\xa9cbc\xc3\xa9
+groups|(?<_z>^)\x01ba \xc3\xa9bcc\xc3\xa9|0-0 0-0\n
+replace|(?<_z>^)\x01ba \xc3\xa9bcc\xc3\xa9\x01$9$x$3|ba \xc3\xa9bcc\xc3\xa9\nba \xc3\xa9bcc\xc3\xa9
+groups|((b\x7c((\\b)+\x7c($\x7ca))b)\x7c^b)\x01cc a\xc3\xa9ca\xc3\xa9|
+replace|((b\x7c((\\b)+\x7c($\x7ca))b)\x7c^b)\x01cc a\xc3\xa9ca\xc3\xa9\x01$9$x$3|cc a\xc3\xa9ca\xc3\xa9\ncc a\xc3\xa9ca\xc3\xa9
+groups|(b)+\x01baccca|0-1 0-1\n
+replace|(b)+\x01baccca\x01$9$x$3|accca\naccca
+groups|\\b(?<_z>a)\x01|
+replace|\\b(?<_z>a)\x01\x01<$0>|\n
+groups|^b\x01bbcb|0-1\n
+replace|^b\x01bbcb\x01-|-bcb\n-bcb
+groups|b\x01bac |0-1\n
+replace|b\x01bac \x01${x}$$${_z}|$ac \n$ac 
+groups|(((\\b)*(b)*?b\x7c((b){ 1 , 2 }.)+)\x7c((?<_z>[ab])){2})\x01b \xc3\xa9|0-1 0-1 0-1 0-0 _ _ _ _ _\n
+replace|(((\\b)*(b)*?b\x7c((b){ 1 , 2 }.)+)\x7c((?<_z>[ab])){2})\x01b \xc3\xa9\x01$1|b \xc3\xa9\nb \xc3\xa9
+groups|((?<_z>(\\b\x7c.)b)[ab])+?\x01\xc3\xa9 cb|
+replace|((?<_z>(\\b\x7c.)b)[ab])+?\x01\xc3\xa9 cb\x01[$1\x7c$2]|\xc3\xa9 cb\n\xc3\xa9 cb
+groups|((?<_z>(?<y1>.))){1,}ab((?<x>\\b)(^ab\x7c(a){2,}?)\x7c\\b)\x01c b|
+replace|((?<_z>(?<y1>.))){1,}ab((?<x>\\b)(^ab\x7c(a){2,}?)\x7c\\b)\x01c b\x01$1|c b\nc b
+groups|(\xc3\xa9){0,2}?\x01\xc3\xa9c\xc3\xa9bcab\xc3\xa9b|0-0 _\n2-2 _\n3-3 _\n5-5 _\n6-6 _\n7-7 _\n8-8 _\n9-9 _\n11-11 _\n12-12 _\n
+replace|(\xc3\xa9){0,2}?\x01\xc3\xa9c\xc3\xa9bcab\xc3\xa9b\x01${x}$$${_z}|$\xc3\xa9$c$\xc3\xa9$b$c$a$b$\xc3\xa9$b$\n$\xc3\xa9$c\xc3\xa9bcab\xc3\xa9b
+groups|(a.a^){1,}\x01 bbaabba|
+replace|(a.a^){1,}\x01 bbaabba\x01$9$x$3| bbaabba\n bbaabba
+groups|((?<_z>(?<y1>[ab].)))+?\x01ba bba|0-2 0-2 0-2 0-2\n3-5 3-5 3-5 3-5\n
+replace|((?<_z>(?<y1>[ab].)))+?\x01ba bba\x01[$1\x7c$2]|[ba\x7cba] [bb\x7cbb]a\n[ba\x7cba] [bb\x7cbb]a
+groups|(((){2}){ 1 , 2 }){0,2}?c?a\x01a|0-1 _ _ _\n
+replace|(((){2}){ 1 , 2 }){0,2}?c?a\x01a\x01$x-$y1|-\n-
+groups|\\b\x01ab c acb|0-0\n2-2\n3-3\n4-4\n5-5\n8-8\n
+replace|\\b\x01ab c acb\x01$9$x$3|ab c acb\nab c acb
+groups|(b)*^(?<_z>($){1,2})ab\xc3\xa9\x01\xc3\xa9a|
+replace|(b)*^(?<_z>($){1,2})ab\xc3\xa9\x01\xc3\xa9a\x01[$1\x7c$2]|\xc3\xa9a\n\xc3\xa9a
+groups|^\x01ccc|0-0\n
+replace|^\x01ccc\x01${x}$$${_z}|$ccc\n$ccc
+groups|((.){1,2}.^((a\x7c.)\x7cb)[ab])*?\x01\xc3\xa9b|0-0 _ _ _ _\n2-2 _ _ _ _\n3-3 _ _ _ _\n
+replace|((.){1,2}.^((a\x7c.)\x7cb)[ab])*?\x01\xc3\xa9b\x01-|-\xc3\xa9-b-\n-\xc3\xa9-b
+groups|(?<_z>a)\x01aabaa  ac|0-1 0-1\n1-2 1-2\n3-4 3-4\n4-5 4-5\n7-8 7-8\n
+replace|(?<_z>a)\x01aabaa  ac\x01$1|aabaa  ac\naabaa  ac
+groups|(((((b\x7cc?)){1,2}){0}\x7ca)){ 1 , 2 }\x01\xc3\xa9a|0-0 0-0 0-0\n2-2 2-2 2-2\n3-3 3-3 3-3\n
+replace|(((((b\x7cc?)){1,2}){0}\x7ca)){ 1 , 2 }\x01\xc3\xa9a\x01$x-$y1|-\xc3\xa9-a-\n-\xc3\xa9-a
+groups|(?<_z>(a)??)((?<y1>)\x7c(\xc3\xa9)+)ab((?<x>((b)+){0}))?\x01b|
+replace|(?<_z>(a)??)((?<y1>)\x7c(\xc3\xa9)+)ab((?<x>((b)+){0}))?\x01b\x01${x}$$${_z}|b\nb
+groups|.\x01\xc3\xa9 bcaa|0-2\n2-3\n3-4\n4-5\n5-6\n6-7\n
+replace|.\x01\xc3\xa9 bcaa\x01${x}$$${_z}|$$$$$$\n$$bcaa
+groups|(?<_z>a)b\xc3\xa9(((ab){2}\x7c(?<y1>.))\x7c(c?\x7ca))(a){0}\x01a|
+replace|(?<_z>a)b\xc3\xa9(((ab){2}\x7c(?<y1>.))\x7c(c?\x7ca))(a){0}\x01a\x01${1}a$2b|a\na
+groups|ab\x01acca|
+replace|ab\x01acca\x01[$1\x7c$2]|acca\nacca
+groups|((((\xc3\xa9)*)??){2,}?){0,1}\x01b|0-0 0-0 0-0 _ _\n1-1 1-1 1-1 _ _\n
+replace|((((\xc3\xa9)*)??){2,}?){0,1}\x01b\x01<$0>|<>b<>\n<>b<>
+groups|((((?<_z>[ab])\x7c\\b)){0,1}\x7c(((a){0,2}?\x7c(bb\x7c(.\x7c[ab]))))*?)\x01 a|0-0 0-0 _ _ _ _ _ _ _ _\n1-2 1-2 1-2 1-2 1-2 _ _ _ _ _\n
+replace|((((?<_z>[ab])\x7c\\b)){0,1}\x7c(((a){0,2}?\x7c(bb\x7c(.\x7c[ab]))))*?)\x01 a\x01$9$x$3| a\n a
+groups|a\x01|
+replace|a\x01\x01-|\n
+groups|((((?<_z>\\b)\x7c([ab]\x7c[ab]))(\xc3\xa9){ 1 , 2 }){2})??\x01ab bbb|0-0 _ _ _ _ _ _\n1-1 _ _ _ _ _ _\n2-2 _ _ _ _ _ _\n3-3 _ _ _ _ _ _\n4-4 _ _ _ _ _ _\n5-5 _ _ _ _ _ _\n6-6 _ _ _ _ _ _\n
+replace|((((?<_z>\\b)\x7c([ab]\x7c[ab]))(\xc3\xa9){ 1 , 2 }){2})??\x01ab bbb\x01$x-$y1|-a-b- -b-b-b-\n-a-b bbb
+groups|\\b\x01cca\xc3\xa9c\xc3\xa9bcc|0-0\n3-3\n5-5\n6-6\n8-8\n11-11\n
+replace|\\b\x01cca\xc3\xa9c\xc3\xa9bcc\x01${1}a$2b|accaa\xc3\xa9aca\xc3\xa9abcca\naccaa\xc3\xa9c\xc3\xa9bcc
+groups|\\bb\x01 |
+replace|\\bb\x01 \x01$1| \n 
+groups|a\x01  baabaa|3-4\n4-5\n6-7\n7-8\n
+replace|a\x01  baabaa\x01${x}$$${_z}|  b$$b$$\n  b$$baa
+groups|(?<_z>(((c?){1,})+?b){2})\x01aa\xc3\xa9b\xc3\xa9a b\xc3\xa9|
+replace|(?<_z>(((c?){1,})+?b){2})\x01aa\xc3\xa9b\xc3\xa9a b\xc3\xa9\x01-|aa\xc3\xa9b\xc3\xa9a b\xc3\xa9\naa\xc3\xa9b\xc3\xa9a b\xc3\xa9
+groups|((ba\x7c(b)*(?<_z>)[ab])){1,}\x01\xc3\xa9  abc\xc3\xa9ab|4-6 5-6 5-6 _ 5-5\n9-11 10-11 10-11 _ 10-10\n
+replace|((ba\x7c(b)*(?<_z>)[ab])){1,}\x01\xc3\xa9  abc\xc3\xa9ab\x01$9$x$3|\xc3\xa9  c\xc3\xa9\n\xc3\xa9  c\xc3\xa9
+groups|a\x01aaacab\xc3\xa9\xc3\xa9\xc3\xa9|0-1\n1-2\n2-3\n4-5\n
+replace|a\x01aaacab\xc3\xa9\xc3\xa9\xc3\xa9\x01${x}$$${_z}|$$$c$b\xc3\xa9\xc3\xa9\xc3\xa9\n$$acab\xc3\xa9\xc3\xa9\xc3\xa9
+groups|a\x01\xc3\xa9cacaa |3-4\n5-6\n6-7\n
+replace|a\x01\xc3\xa9cacaa \x01${x}$$${_z}|\xc3\xa9c$c$$ \n\xc3\xa9c$c$a 
+groups|c?\x01 b|0-0\n1-1\n2-2\n
+replace|c?\x01 b\x01<$0>|<> <>b<>\n<> <>b
+groups|(?<_z>[ab])\x01c\xc3\xa9|
+replace|(?<_z>[ab])\x01c\xc3\xa9\x01$x-$y1|c\xc3\xa9\nc\xc3\xa9
+groups|(((a)+?\x7ca)\x7cc?)\x01b\xc3\xa9c\xc3\xa9c\xc3\xa9|0-0 0-0 _ _\n1-1 1-1 _ _\n3-4 3-4 _ _\n6-7 6-7 _ _\n9-9 9-9 _ _\n
+replace|(((a)+?\x7ca)\x7cc?)\x01b\xc3\xa9c\xc3\xa9c\xc3\xa9\x01$9$x$3|b\xc3\xa9\xc3\xa9\xc3\xa9\nb\xc3\xa9c\xc3\xa9c\xc3\xa9
+groups|(?<_z>((?<y1>c?)\x7c(?<x>(a)*))(a){0})\x01c aac c\xc3\xa9c|0-1 0-1 0-1 0-1 _ _\n2-2 2-2 2-2 2-2 _ _\n3-3 3-3 3-3 3-3 _ _\n4-5 4-5 4-5 4-5 _ _\n6-7 6-7 6-7 6-7 _ _\n9-10 9-10 9-10 9-10 _ _\n
+replace|(?<_z>((?<y1>c?)\x7c(?<x>(a)*))(a){0})\x01c aac c\xc3\xa9c\x01<$0>|<c> <>a<>a<c> <c>\xc3\xa9<c>\n<c> <>aac c\xc3\xa9c
+groups|bab(.\x7c(b\x7cab))\x01bbc\xc3\xa9a |
+replace|bab(.\x7c(b\x7cab))\x01bbc\xc3\xa9a \x01${x}$$${_z}|bbc\xc3\xa9a \nbbc\xc3\xa9a 
+groups|.\x01aacaaaaa|0-1\n1-2\n2-3\n3-4\n4-5\n5-6\n6-7\n7-8\n
+replace|.\x01aacaaaaa\x01<$0>|<a><a><c><a><a><a><a><a>\n<a><a>caaaaa
+groups|(?<_z>((?<y1>(?<x>([ab])?))\x7cab))\x01b|0-1 0-1 0-1 0-1 0-1 0-1\n
+replace|(?<_z>((?<y1>(?<x>([ab])?))\x7cab))\x01b\x01$1|b\nb
+groups|(((ba\x7c(c?){0,1})\x7ca)(a){1,2}(?<_z>(?<y1>a))){ 1 , 2 }\x01  \xc3\xa9bc\xc3\xa9b a|
+replace|(((ba\x7c(c?){0,1})\x7ca)(a){1,2}(?<_z>(?<y1>a))){ 1 , 2 }\x01  \xc3\xa9bc\xc3\xa9b a\x01${x}$$${_z}|  \xc3\xa9bc\xc3\xa9b a\n  \xc3\xa9bc\xc3\xa9b a
+groups|((?<_z>\\b)\x7c\\b)\x01b\xc3\xa9cb\xc3\xa9ab|0-0 0-0 0-0\n1-1 1-1 1-1\n3-3 3-3 3-3\n5-5 5-5 5-5\n7-7 7-7 7-7\n9-9 9-9 9-9\n
+replace|((?<_z>\\b)\x7c\\b)\x01b\xc3\xa9cb\xc3\xa9ab\x01$9$x$3|b\xc3\xa9cb\xc3\xa9ab\nb\xc3\xa9cb\xc3\xa9ab
+groups|((\\b){0,2}?((?<_z>a)\x7c^))??\x01b b|0-0 _ _ _ _\n1-1 _ _ _ _\n2-2 _ _ _ _\n3-3 _ _ _ _\n
+replace|((\\b){0,2}?((?<_z>a)\x7c^))??\x01b b\x01$x-$y1|-b- -b-\n-b- b
+groups|((((\\b)??\x7cb)(\\b[ab]\x7c)\x7c(((\x7c^))*?)+?)\x7cb(?<_z>(^){0,2}?(?<y1>\\b)))\x01 a\xc3\xa9b\xc3\xa9  |0-0 0-0 0-0 0-0 _ 0-0 _ _ _ _ _ _\n1-2 1-2 1-2 1-1 _ 1-2 _ _ _ _ _ _\n4-5 4-5 4-5 4-4 _ 4-5 _ _ _ _ _ _\n7-7 7-7 7-7 7-7 _ 7-7 _ _ _ _ _ _\n8-8 8-8 8-8 8-8 _ 8-8 _ _ _ _ _ _\n9-9 9-9 9-9 9-9 _ 9-9 _ _ _ _ _ _\n
+replace|((((\\b)??\x7cb)(\\b[ab]\x7c)\x7c(((\x7c^))*?)+?)\x7cb(?<_z>(^){0,2}?(?<y1>\\b)))\x01 a\xc3\xa9b\xc3\xa9  \x01<$0>|<> <a>\xc3\xa9<b>\xc3\xa9<> <> <>\n<> <a>\xc3\xa9b\xc3\xa9  
+groups|(?<_z>((c?){1,}\x7c((?<y1>(^)?))*))\x01\xc3\xa9cbbba|0-0 0-0 0-0 0-0 _ _ _\n2-3 2-3 2-3 2-3 _ _ _\n4-4 4-4 4-4 4-4 _ _ _\n5-5 5-5 5-5 5-5 _ _ _\n6-6 6-6 6-6 6-6 _ _ _\n7-7 7-7 7-7 7-7 _ _ _\n
+replace|(?<_z>((c?){1,}\x7c((?<y1>(^)?))*))\x01\xc3\xa9cbbba\x01$1|\xc3\xa9cbbba\n\xc3\xa9cbbba
+groups|((\xc3\xa9\x7cb)(.\x7c\\b))+?\x01b|0-1 0-1 0-1 1-1\n
+replace|((\xc3\xa9\x7cb)(.\x7c\\b))+?\x01b\x01${1}a$2b|ba\nba
+groups|ab\x01aa|
+replace|ab\x01aa\x01-|aa\naa
+groups|[ab]\x01\xc3\xa9abbba\xc3\xa9|2-3\n3-4\n4-5\n5-6\n6-7\n
+replace|[ab]\x01\xc3\xa9abbba\xc3\xa9\x01$9$x$3|\xc3\xa9\xc3\xa9\n\xc3\xa9bba\xc3\xa9
+groups|ab\x01\xc3\xa9aaba|3-5\n
+replace|ab\x01\xc3\xa9aaba\x01${1}a$2b|\xc3\xa9aaa\n\xc3\xa9aaa
+groups|\xc3\xa9\x01|
+replace|\xc3\xa9\x01\x01<$0>|\n
+groups|\xc3\xa9\x01|
+replace|\xc3\xa9\x01\x01$x-$y1|\n
+groups|(ab\x7cab)\x01|
+replace|(ab\x7cab)\x01\x01$x-$y1|\n
+groups|$\x01a\xc3\xa9\xc3\xa9c |7-7\n
+replace|$\x01a\xc3\xa9\xc3\xa9c \x01$x-$y1|a\xc3\xa9\xc3\xa9c -\na\xc3\xa9\xc3\xa9c -
+groups|(((?<_z>(?<y1>^[ab]))\x7c(?<x>((b\x7c\\b)\x7c(b\x7c[ab]))))){0}\x01cca|0-0\n1-1\n2-2\n3-3\n
+replace|(((?<_z>(?<y1>^[ab]))\x7c(?<x>((b\x7c\\b)\x7c(b\x7c[ab]))))){0}\x01cca\x01-|-c-c-a-\n-c-ca
+groups|(){1,2}\x01 ab\xc3\xa9|0-0 0-0\n1-1 1-1\n2-2 2-2\n3-3 3-3\n5-5 5-5\n
+replace|(){1,2}\x01 ab\xc3\xa9\x01$9$x$3| ab\xc3\xa9\n ab\xc3\xa9
+groups|($){1,2}\x01aabb bb|7-7 7-7\n
+replace|($){1,2}\x01aabb bb\x01${1}a$2b|aabb bba\naabb bba
+groups|((((b\x7c(\\b\x7cc?))){ 1 , 2 })??)??\x01|0-0 _ _ _ _ _\n
+replace|((((b\x7c(\\b\x7cc?))){ 1 , 2 })??)??\x01\x01$9$x$3|\n
+groups|((?<_z>ab)(?<y1>(.a){0,1}))+\x01 bcab|3-5 3-5 3-5 5-5 _\n
+replace|((?<_z>ab)(?<y1>(.a){0,1}))+\x01 bcab\x01$9$x$3| bc\n bc
+groups|\\b((?<_z>(c?){2,}?a$))+\x01b\xc3\xa9\xc3\xa9 b\xc3\xa9ab|
+replace|\\b((?<_z>(c?){2,}?a$))+\x01b\xc3\xa9\xc3\xa9 b\xc3\xa9ab\x01${x}$$${_z}|b\xc3\xa9\xc3\xa9 b\xc3\xa9ab\nb\xc3\xa9\xc3\xa9 b\xc3\xa9ab
+groups|.\x01c\xc3\xa9|0-1\n1-3\n
+replace|.\x01c\xc3\xa9\x01[$1\x7c$2]|[\x7c][\x7c]\n[\x7c][\x7c]
+groups|\\b\x01|
+replace|\\b\x01\x01$1|\n
+groups|a(((a\x7cc?)\x7c[ab])){1,}\x01ba bc |1-2 2-2 2-2 2-2\n
+replace|a(((a\x7cc?)\x7c[ab])){1,}\x01ba bc \x01$x-$y1|b- bc \nb- bc 
+groups|((?<_z>.)\x7c(([ab]a\x7c.))*)\x01cbbbaa\xc3\xa9c|0-1 0-1 0-1 _ _\n1-2 1-2 1-2 _ _\n2-3 2-3 2-3 _ _\n3-4 3-4 3-4 _ _\n4-5 4-5 4-5 _ _\n5-6 5-6 5-6 _ _\n6-8 6-8 6-8 _ _\n8-9 8-9 8-9 _ _\n
+replace|((?<_z>.)\x7c(([ab]a\x7c.))*)\x01cbbbaa\xc3\xa9c\x01$1|cbbbaa\xc3\xa9c\ncbbbaa\xc3\xa9c
+groups|c?\x01 \xc3\xa9b\xc3\xa9c\xc3\xa9ba|0-0\n1-1\n3-3\n4-4\n6-7\n9-9\n10-10\n11-11\n
+replace|c?\x01 \xc3\xa9b\xc3\xa9c\xc3\xa9ba\x01$1| \xc3\xa9b\xc3\xa9\xc3\xa9ba\n \xc3\xa9b\xc3\xa9c\xc3\xa9ba
+groups|((\xc3\xa9\x7c(?<_z>a))\x7c.)\x01c\xc3\xa9|0-1 0-1 _ _\n1-3 1-3 1-3 _\n
+replace|((\xc3\xa9\x7c(?<_z>a))\x7c.)\x01c\xc3\xa9\x01${1}a$2b|ca\xc3\xa9a\nca\xc3\xa9a
+groups|a\x01a|0-1\n
+replace|a\x01a\x01$1|\n
+groups|($){0,2}?\x01bbabb |0-0 _\n1-1 _\n2-2 _\n3-3 _\n4-4 _\n5-5 _\n6-6 _\n
+replace|($){0,2}?\x01bbabb \x01${x}$$${_z}|$b$b$a$b$b$ $\n$b$babb 
+groups|(((?<_z>(?<y1>^))\x7c(b\x7ca)([ab]\x7cb))\\b\x7c((($\x7c.)\x7c))?((a\x7c\xc3\xa9)\x7c(\\b\x7c^)(?<x>[ab])))\x01b\xc3\xa9 |0-0 0-0 0-0 0-0 0-0 _ _ _ _ _ _ _ _ _\n1-3 1-3 _ _ _ _ _ 1-1 1-1 _ 1-3 1-3 _ _\n
+replace|(((?<_z>(?<y1>^))\x7c(b\x7ca)([ab]\x7cb))\\b\x7c((($\x7c.)\x7c))?((a\x7c\xc3\xa9)\x7c(\\b\x7c^)(?<x>[ab])))\x01b\xc3\xa9 \x01<$0>|<>b<\xc3\xa9> \n<>b<\xc3\xa9> 
+groups|((?<_z>((.)+?\x7c(^){0,2}?)(){0}(a\x7c^))\x7c(?<y1>(\\b){1,2})($ab(b\x7c\\b)\x7c(\\b\x7c\xc3\xa9a)))\x01aca\xc3\xa9\xc3\xa9a \xc3\xa9|0-3 0-3 0-3 0-2 1-2 _ _ 2-3 _ _ _ _ _\n3-8 3-8 3-8 3-7 5-7 _ _ 7-8 _ _ _ _ _\n
+replace|((?<_z>((.)+?\x7c(^){0,2}?)(){0}(a\x7c^))\x7c(?<y1>(\\b){1,2})($ab(b\x7c\\b)\x7c(\\b\x7c\xc3\xa9a)))\x01aca\xc3\xa9\xc3\xa9a \xc3\xa9\x01-|-- \xc3\xa9\n-- \xc3\xa9
+groups|(?<_z>((((a\x7cc?)\x7c(b){2}))*?\x7c(^){1,2}(.){2}[ab]))\x01abb\xc3\xa9|0-0 0-0 0-0 _ _ _ _ _ _\n1-1 1-1 1-1 _ _ _ _ _ _\n2-2 2-2 2-2 _ _ _ _ _ _\n3-3 3-3 3-3 _ _ _ _ _ _\n5-5 5-5 5-5 _ _ _ _ _ _\n
+replace|(?<_z>((((a\x7cc?)\x7c(b){2}))*?\x7c(^){1,2}(.){2}[ab]))\x01abb\xc3\xa9\x01$9$x$3|abb\xc3\xa9\nabb\xc3\xa9
+groups|(((.)?){0}){ 1 , 2 }\x01\xc3\xa9accbcc|0-0 0-0\n2-2 2-2\n3-3 3-3\n4-4 4-4\n5-5 5-5\n6-6 6-6\n7-7 7-7\n8-8 8-8\n
+replace|(((.)?){0}){ 1 , 2 }\x01\xc3\xa9accbcc\x01${1}a$2b|a\xc3\xa9aaacacabacaca\na\xc3\xa9aaccbcc
+groups|b\x01 ab\xc3\xa9cab|2-3\n7-8\n
+replace|b\x01 ab\xc3\xa9cab\x01$9$x$3| a\xc3\xa9ca\n a\xc3\xa9ca
+groups|(((((b){1,2})+?\x7c(a\x7cb)))*)?\x01cbbac\xc3\xa9b|0-0 0-0 _ _ _ _ _\n1-4 1-4 3-4 3-4 1-3 2-3 3-4\n5-5 5-5 _ _ _ _ _\n7-8 7-8 7-8 7-8 7-8 7-8 _\n
+replace|(((((b){1,2})+?\x7c(a\x7cb)))*)?\x01cbbac\xc3\xa9b\x01$1|cbbac\xc3\xa9b\ncbbac\xc3\xa9b
+groups|(?<_z>ab(?<y1>c?))\x01 \xc3\xa9|
+replace|(?<_z>ab(?<y1>c?))\x01 \xc3\xa9\x01$9$x$3| \xc3\xa9\n \xc3\xa9
+groups|((b\x7c\\b)\x7c(([ab]\x7cb(b\x7cab)))+?)\x01b\xc3\xa9aaacc|0-1 0-1 0-1 _ _ _\n3-3 3-3 3-3 _ _ _\n4-5 4-5 _ 4-5 4-5 _\n5-6 5-6 _ 5-6 5-6 _\n8-8 8-8 8-8 _ _ _\n
+replace|((b\x7c\\b)\x7c(([ab]\x7cb(b\x7cab)))+?)\x01b\xc3\xa9aaacc\x01-|-\xc3\xa9-a--cc-\n-\xc3\xa9-aaacc
+groups|(((b\x7c\xc3\xa9$)(.){0}\x7c([ab])??)\x7c(([ab]\x7cb)(?<_z>^)\x7ca)((?<y1>\\b)(.\x7cb)\x7cb(^)?))\x01 bcabb |0-0 0-0 0-0 _ _ _ _ _ _ _ _ _ _\n1-2 1-2 1-2 1-2 _ _ _ _ _ _ _ _ _\n3-3 3-3 3-3 _ _ _ _ _ _ _ _ _ _\n4-5 4-5 4-5 4-5 _ _ _ _ _ _ _ _ _\n5-6 5-6 5-6 5-6 _ _ _ _ _ _ _ _ _\n7-7 7-7 7-7 _ _ _ _ _ _ _ _ _ _\n
+replace|(((b\x7c\xc3\xa9$)(.){0}\x7c([ab])??)\x7c(([ab]\x7cb)(?<_z>^)\x7ca)((?<y1>\\b)(.\x7cb)\x7cb(^)?))\x01 bcabb \x01${x}$$${_z}|$ $c$a$$ $\n$ $cabb 
+groups|((a\x7c(?<_z>[ab]a)((?<y1>c?)\x7c$))\x7c.)\x01  \xc3\xa9aa|0-1 0-1 _ _ _ _\n1-2 1-2 _ _ _ _\n2-4 2-4 _ _ _ _\n4-5 4-5 4-5 _ _ _\n5-6 5-6 5-6 _ _ _\n
+replace|((a\x7c(?<_z>[ab]a)((?<y1>c?)\x7c$))\x7c.)\x01  \xc3\xa9aa\x01${1}a$2b| a a\xc3\xa9aaaaa\n a a\xc3\xa9aa
+groups|\x01 |0-0\n1-1\n
+replace|\x01 \x01${1}a$2b|a a\na a
+groups|((?<_z>\\b([ab]\x7c$)(\x7c(c?){0}))){2,}?\x01ab bab|6-6 6-6 6-6 6-6 6-6\n
+replace|((?<_z>\\b([ab]\x7c$)(\x7c(c?){0}))){2,}?\x01ab bab\x01${1}a$2b|ab baba\nab baba
+groups|(((^\x7c.))+?)+$((a\x7c(?<_z>bab))){2,}?\x01a\xc3\xa9ba|
+replace|(((^\x7c.))+?)+$((a\x7c(?<_z>bab))){2,}?\x01a\xc3\xa9ba\x01<$0>|a\xc3\xa9ba\na\xc3\xa9ba
+groups|(((?<_z>c?)\x7ca)(.\x7c\\b).a\x7c((?<y1>[ab]))??)\\b\x01 a aba |1-1 1-1 _ _ _ _ _\n2-2 2-2 _ _ _ _ _\n3-6 3-6 3-3 3-3 3-4 _ _\n
+replace|(((?<_z>c?)\x7ca)(.\x7c\\b).a\x7c((?<y1>[ab]))??)\\b\x01 a aba \x01-| -a- - \n -a- aba 
+groups|((a^\x7c(\\b\x7cc?))((a){2,}?\x7ca)\x7caba^)^((?<_z>([ab]\x7c)))*\x01b|
+replace|((a^\x7c(\\b\x7cc?))((a){2,}?\x7ca)\x7caba^)^((?<_z>([ab]\x7c)))*\x01b\x01${1}a$2b|b\nb
+groups|((?<_z>((\xc3\xa9\x7c(?<y1>\\b))){1,})\x7c(((b)+?){1,2}\x7c((?<x>.))?)(\xc3\xa9){0,2}?(ab\x7cc?[ab]))\x01\xc3\xa9 ca\xc3\xa9|0-2 0-2 0-2 0-2 0-2 _ _ _ _ _ _ _ _\n2-5 2-5 _ _ _ _ 2-3 _ _ 2-3 2-3 _ 3-5\n5-7 5-7 5-7 5-7 5-7 _ _ _ _ _ _ _ _\n
+replace|((?<_z>((\xc3\xa9\x7c(?<y1>\\b))){1,})\x7c(((b)+?){1,2}\x7c((?<x>.))?)(\xc3\xa9){0,2}?(ab\x7cc?[ab]))\x01\xc3\xa9 ca\xc3\xa9\x01${1}a$2b|\xc3\xa9a caa\xc3\xa9a\n\xc3\xa9a caa\xc3\xa9
+groups|((\\ba[ab]\x7c(?<_z>\xc3\xa9a^)))+\x01   a aa|5-7 5-7 5-7 _\n
+replace|((\\ba[ab]\x7c(?<_z>\xc3\xa9a^)))+\x01   a aa\x01-|   a -\n   a -
+groups|a\x01ab cb|0-1\n
+replace|a\x01ab cb\x01-|-b cb\n-b cb
+groups|b\x01\xc3\xa9 aabab|5-6\n7-8\n
+replace|b\x01\xc3\xa9 aabab\x01[$1\x7c$2]|\xc3\xa9 aa[\x7c]a[\x7c]\n\xc3\xa9 aa[\x7c]a[\x7c]
+groups|(?<_z>(((a)+){ 1 , 2 }\\b(\xc3\xa9\x7cc?)\x7ca))\x01bbcaa |3-5 3-5 3-5 3-5 4-5 5-5\n
+replace|(?<_z>(((a)+){ 1 , 2 }\\b(\xc3\xa9\x7cc?)\x7ca))\x01bbcaa \x01<$0>|bbc<aa> \nbbc<aa> 
+groups|(?<_z>((.\x7c(\x7c(\x7c.)))\x7cb))\x01a \xc3\xa9\xc3\xa9bcaa|0-1 0-1 0-1 0-1 _ _\n1-2 1-2 1-2 1-2 _ _\n2-4 2-4 2-4 2-4 _ _\n4-6 4-6 4-6 4-6 _ _\n6-7 6-7 6-7 6-7 _ _\n7-8 7-8 7-8 7-8 _ _\n8-9 8-9 8-9 8-9 _ _\n9-10 9-10 9-10 9-10 _ _\n
+replace|(?<_z>((.\x7c(\x7c(\x7c.)))\x7cb))\x01a \xc3\xa9\xc3\xa9bcaa\x01<$0>|<a>< ><\xc3\xa9><\xc3\xa9><b><c><a><a>\n<a>< >\xc3\xa9\xc3\xa9bcaa
+groups|.\x01abcbba|0-1\n1-2\n2-3\n3-4\n4-5\n5-6\n
+replace|.\x01abcbba\x01[$1\x7c$2]|[\x7c][\x7c][\x7c][\x7c][\x7c][\x7c]\n[\x7c][\x7c]cbba
+groups|((\xc3\xa9\x7c\xc3\xa9)\x7c(?<_z>\\b))\x01\xc3\xa9b\xc3\xa9 abbca|0-2 0-2 0-2 _\n3-5 3-5 3-5 _\n6-6 6-6 _ 6-6\n11-11 11-11 _ 11-11\n
+replace|((\xc3\xa9\x7c\xc3\xa9)\x7c(?<_z>\\b))\x01\xc3\xa9b\xc3\xa9 abbca\x01${x}$$${_z}|$b$ $abbca$\n$b$ abbca
+groups|\\b\x01aaaaaa\xc3\xa9a|0-0\n6-6\n8-8\n9-9\n
+replace|\\b\x01aaaaaa\xc3\xa9a\x01<$0>|<>aaaaaa<>\xc3\xa9<>a<>\n<>aaaaaa<>\xc3\xa9a
+groups|(?<_z>\\b)\x01 cb\xc3\xa9ba\xc3\xa9|1-1 1-1\n3-3 3-3\n5-5 5-5\n7-7 7-7\n
+replace|(?<_z>\\b)\x01 cb\xc3\xa9ba\xc3\xa9\x01$x-$y1| -cb-\xc3\xa9-ba-\xc3\xa9\n -cb-\xc3\xa9ba\xc3\xa9
+groups|(^\x7c(.\x7c(b){ 1 , 2 }aa))\x01cc\xc3\xa9b|0-0 0-0 _ _\n1-2 1-2 1-2 _\n2-4 2-4 2-4 _\n4-5 4-5 4-5 _\n
+replace|(^\x7c(.\x7c(b){ 1 , 2 }aa))\x01cc\xc3\xa9b\x01${1}a$2b|acca\xc3\xa9aba\nacca\xc3\xa9b
+groups|((ab(?<_z>b)\x7cc?)\x7ca(\\b\x7c(b\x7c$))(?<y1>))\x01cc\xc3\xa9ac c|0-1 0-1 0-1 _ _ _ _\n1-2 1-2 1-2 _ _ _ _\n4-4 4-4 4-4 _ _ _ _\n5-6 5-6 5-6 _ _ _ _\n7-8 7-8 7-8 _ _ _ _\n
+replace|((ab(?<_z>b)\x7cc?)\x7ca(\\b\x7c(b\x7c$))(?<y1>))\x01cc\xc3\xa9ac c\x01$9$x$3|\xc3\xa9a \n\xc3\xa9ac c
+groups|((ab)+\x7c(b\x7c(\x7cc?ab)))$(((c?\x7cb)\x7c(b){0})\x7ca)\x01aca ab\xc3\xa9ab|8-10 8-10 8-10 _ _ 10-10 10-10 10-10\n
+replace|((ab)+\x7c(b\x7c(\x7cc?ab)))$(((c?\x7cb)\x7c(b){0})\x7ca)\x01aca ab\xc3\xa9ab\x01$1|aca ab\xc3\xa9ab\naca ab\xc3\xa9ab
+groups|[ab]\x01c  |
+replace|[ab]\x01c  \x01$9$x$3|c  \nc  
+groups|(.\x7c(b\x7c((\\b\x7cc?))+[ab]($\x7ca)))\x01c |0-1 0-1 _ _ _ _\n1-2 1-2 _ _ _ _\n
+replace|(.\x7c(b\x7c((\\b\x7cc?))+[ab]($\x7ca)))\x01c \x01$9$x$3|\n
+groups|(?<_z>(\\b\x7c(c?\x7c(\\b\x7cc?)(b){2,}?)))\x01|0-0 0-0 0-0 0-0 _ _\n
+replace|(?<_z>(\\b\x7c(c?\x7c(\\b\x7cc?)(b){2,}?)))\x01\x01${x}$$${_z}|$\n$
+groups|a((^.)??\x7c((a\x7c\\b)\x7c(($){0})+))\x01bb|
+replace|a((^.)??\x7c((a\x7c\\b)\x7c(($){0})+))\x01bb\x01[$1\x7c$2]|bb\nbb
+groups|b\x01baabc|0-1\n3-4\n
+replace|b\x01baabc\x01$1|aac\naac
+groups|((.\x7c)\x7c(b\x7c((?<_z>(^)+))?))\x01 |0-1 0-1 0-1 _ _ _ _\n
+replace|((.\x7c)\x7c(b\x7c((?<_z>(^)+))?))\x01 \x01$1| \n 
+groups|(ab)*(\\b){1,}\x01caaaa\xc3\xa9\xc3\xa9|0-0 _ 0-0\n5-5 _ 5-5\n
+replace|(ab)*(\\b){1,}\x01caaaa\xc3\xa9\xc3\xa9\x01${x}$$${_z}|$caaaa$\xc3\xa9\xc3\xa9\n$caaaa$\xc3\xa9\xc3\xa9
+groups|^\x01bb\xc3\xa9ccca|0-0\n
+replace|^\x01bb\xc3\xa9ccca\x01$x-$y1|-bb\xc3\xa9ccca\n-bb\xc3\xa9ccca
+groups|((\\b\x7c))+?\x01aac\xc3\xa9\xc3\xa9baa |0-0 0-0 0-0\n1-1 1-1 1-1\n2-2 2-2 2-2\n3-3 3-3 3-3\n5-5 5-5 5-5\n7-7 7-7 7-7\n8-8 8-8 8-8\n9-9 9-9 9-9\n10-10 10-10 10-10\n11-11 11-11 11-11\n
+replace|((\\b\x7c))+?\x01aac\xc3\xa9\xc3\xa9baa \x01[$1\x7c$2]|[\x7c]a[\x7c]a[\x7c]c[\x7c]\xc3\xa9[\x7c]\xc3\xa9[\x7c]b[\x7c]a[\x7c]a[\x7c] [\x7c]\n[\x7c]a[\x7c]ac\xc3\xa9\xc3\xa9baa 
+groups|((?<_z>(a\x7ca.))\x7c(?<y1>(c?\x7c[ab])b(\\b)+))\x01bbb\xc3\xa9acc\xc3\xa9a|1-3 1-3 _ _ 1-3 1-2 3-3\n5-6 5-6 5-6 5-6 _ _ _\n10-11 10-11 10-11 10-11 _ _ _\n
+replace|((?<_z>(a\x7ca.))\x7c(?<y1>(c?\x7c[ab])b(\\b)+))\x01bbb\xc3\xa9acc\xc3\xa9a\x01$1|bbb\xc3\xa9acc\xc3\xa9a\nbbb\xc3\xa9acc\xc3\xa9a
+groups|\x01 a \xc3\xa9|0-0\n1-1\n2-2\n3-3\n5-5\n
+replace|\x01 a \xc3\xa9\x01-|- -a- -\xc3\xa9-\n- -a \xc3\xa9
+groups|.\x01 \xc3\xa9 bb|0-1\n1-3\n3-4\n4-5\n5-6\n
+replace|.\x01 \xc3\xa9 bb\x01-|-----\n-- bb
+groups|((?<_z>(((b)?)*?\x7c^))){0,1}\x01cbcb|0-0 0-0 0-0 0-0 _ _\n1-1 1-1 1-1 1-1 _ _\n2-2 2-2 2-2 2-2 _ _\n3-3 3-3 3-3 3-3 _ _\n4-4 4-4 4-4 4-4 _ _\n
+replace|((?<_z>(((b)?)*?\x7c^))){0,1}\x01cbcb\x01$9$x$3|cbcb\ncbcb
+groups|.\x01 ca aa|0-1\n1-2\n2-3\n3-4\n4-5\n5-6\n
+replace|.\x01 ca aa\x01$1|\na aa
+groups|\\b\x01|
+replace|\\b\x01\x01-|\n
+groups|(((ab)*?([ab]\x7c$))*?\x7c((b){2,}?(b\x7cc?)\x7c((c?){2}){2}))((([ab]){0,2}?\x7cb[ab])b){1,2}\x01ab aa\xc3\xa9|0-2 0-0 _ _ _ _ _ _ _ _ 0-2 0-1 0-1\n
+replace|(((ab)*?([ab]\x7c$))*?\x7c((b){2,}?(b\x7cc?)\x7c((c?){2}){2}))((([ab]){0,2}?\x7cb[ab])b){1,2}\x01ab aa\xc3\xa9\x01[$1\x7c$2]|[\x7c] aa\xc3\xa9\n[\x7c] aa\xc3\xa9
+groups|(((([ab][ab]\x7c(?<_z>\xc3\xa9))\x7c([ab]){0,2}?(b\x7c))\x7cb)){0,1}\x01|0-0 0-0 0-0 0-0 _ _ _ 0-0\n
+replace|(((([ab][ab]\x7c(?<_z>\xc3\xa9))\x7c([ab]){0,2}?(b\x7c))\x7cb)){0,1}\x01\x01-|-\n-
+groups|(.){0}\x01ba\xc3\xa9b |0-0\n1-1\n2-2\n4-4\n5-5\n6-6\n
+replace|(.){0}\x01ba\xc3\xa9b \x01[$1\x7c$2]|[\x7c]b[\x7c]a[\x7c]\xc3\xa9[\x7c]b[\x7c] [\x7c]\n[\x7c]b[\x7c]a\xc3\xa9b 
+groups|\\b\x01bc |0-0\n2-2\n
+replace|\\b\x01bc \x01${1}a$2b|abca \nabca 
+groups|a(((a\x7cb))+?\x7c((a\x7c$)\x7ca))\\b\x01\xc3\xa9babb ba|3-6 4-6 5-6 5-6 _ _\n8-9 9-9 _ _ 9-9 9-9\n
+replace|a(((a\x7cb))+?\x7c((a\x7c$)\x7ca))\\b\x01\xc3\xa9babb ba\x01[$1\x7c$2]|\xc3\xa9b[bb\x7cb] b[\x7c]\n\xc3\xa9b[bb\x7cb] b[\x7c]
+groups|(((aa\x7c(a){0,1})){1,}\x7cb((ab\x7c)\x7cc?))((?<_z>c?)(?<y1>.)a){0,2}?\x01bbaa\xc3\xa9\xc3\xa9b \xc3\xa9|0-0 0-0 0-0 0-0 _ _ _ _ _ _\n1-1 1-1 1-1 1-1 _ _ _ _ _ _\n2-4 2-4 2-4 2-4 _ _ _ _ _ _\n6-6 6-6 6-6 6-6 _ _ _ _ _ _\n8-8 8-8 8-8 8-8 _ _ _ _ _ _\n9-9 9-9 9-9 9-9 _ _ _ _ _ _\n10-10 10-10 10-10 10-10 _ _ _ _ _ _\n12-12 12-12 12-12 12-12 _ _ _ _ _ _\n
+replace|(((aa\x7c(a){0,1})){1,}\x7cb((ab\x7c)\x7cc?))((?<_z>c?)(?<y1>.)a){0,2}?\x01bbaa\xc3\xa9\xc3\xa9b \xc3\xa9\x01$x-$y1|-b-b-\xc3\xa9-\xc3\xa9-b- -\xc3\xa9-\n-b-baa\xc3\xa9\xc3\xa9b \xc3\xa9
+groups|.\x01c\xc3\xa9ababbbb|0-1\n1-3\n3-4\n4-5\n5-6\n6-7\n7-8\n8-9\n9-10\n
+replace|.\x01c\xc3\xa9ababbbb\x01$x-$y1|---------\n--ababbbb
+groups|((?<_z>ab)\x7cc?)\x01a\xc3\xa9a|0-0 0-0 _\n1-1 1-1 _\n3-3 3-3 _\n4-4 4-4 _\n
+replace|((?<_z>ab)\x7cc?)\x01a\xc3\xa9a\x01<$0>|<>a<>\xc3\xa9<>a<>\n<>a<>\xc3\xa9a
+groups|(b)?\x01|0-0 _\n
+replace|(b)?\x01\x01[$1\x7c$2]|[\x7c]\n[\x7c]
+groups|((a\x7c(((.\x7c\\b)){1,2}\x7c[ab])))??\x01abb aa|0-0 _ _ _ _ _\n1-1 _ _ _ _ _\n2-2 _ _ _ _ _\n3-3 _ _ _ _ _\n4-4 _ _ _ _ _\n5-5 _ _ _ _ _\n6-6 _ _ _ _ _\n
+replace|((a\x7c(((.\x7c\\b)){1,2}\x7c[ab])))??\x01abb aa\x01$9$x$3|abb aa\nabb aa
+groups|b\x01cba|1-2\n
+replace|b\x01cba\x01-|c-a\nc-a
+groups|((?<_z>(((c?\x7cc?)){1,})?)\x7c(((?<y1>b)(a)*\x7c([ab]){ 1 , 2 }))?)\x01aabc\xc3\xa9 b|0-0 0-0 0-0 0-0 0-0 0-0 _ _ _ _ _\n1-1 1-1 1-1 1-1 1-1 1-1 _ _ _ _ _\n2-2 2-2 2-2 2-2 2-2 2-2 _ _ _ _ _\n3-4 3-4 3-4 3-4 3-4 3-4 _ _ _ _ _\n6-6 6-6 6-6 6-6 6-6 6-6 _ _ _ _ _\n7-7 7-7 7-7 7-7 7-7 7-7 _ _ _ _ _\n8-8 8-8 8-8 8-8 8-8 8-8 _ _ _ _ _\n
+replace|((?<_z>(((c?\x7cc?)){1,})?)\x7c(((?<y1>b)(a)*\x7c([ab]){ 1 , 2 }))?)\x01aabc\xc3\xa9 b\x01-|-a-a-b-\xc3\xa9- -b-\n-a-abc\xc3\xa9 b
+groups|$\x01ac bb |6-6\n
+replace|$\x01ac bb \x01-|ac bb -\nac bb -
+groups|c?b\x01bb |0-1\n1-2\n
+replace|c?b\x01bb \x01[$1\x7c$2]|[\x7c][\x7c] \n[\x7c][\x7c] 
+groups|a\x01ccbcac|4-5\n
+replace|a\x01ccbcac\x01$1|ccbcc\nccbcc
+groups|((?<_z>((abb\x7c\\b)){2})\x7c(ab){1,2})\x01|
+replace|((?<_z>((abb\x7c\\b)){2})\x7c(ab){1,2})\x01\x01${1}a$2b|\n
+groups|ab\x01babb  bcb|1-3\n
+replace|ab\x01babb  bcb\x01-|b-b  bcb\nb-b  bcb
+groups|(((\xc3\xa9)*?(a\x7ca)\x7caa$)){1,}((b\x7ca)\x7c(.\x7cb))a[ab]\x01c\xc3\xa9ba|
+replace|(((\xc3\xa9)*?(a\x7ca)\x7caa$)){1,}((b\x7ca)\x7c(.\x7cb))a[ab]\x01c\xc3\xa9ba\x01$1|c\xc3\xa9ba\nc\xc3\xa9ba
+groups|(ab\x7c\\b)\x01bbcb\xc3\xa9a\xc3\xa9|0-0 0-0\n4-4 4-4\n6-6 6-6\n7-7 7-7\n
+replace|(ab\x7c\\b)\x01bbcb\xc3\xa9a\xc3\xa9\x01${x}$$${_z}|$bbcb$\xc3\xa9$a$\xc3\xa9\n$bbcb$\xc3\xa9a\xc3\xa9
+groups|(((([ab]){0,1}\x7c\xc3\xa9)){0,1}){ 1 , 2 }\x01b a|0-1 1-1 1-1 1-1 0-1\n2-3 3-3 3-3 3-3 2-3\n
+replace|(((([ab]){0,1}\x7c\xc3\xa9)){0,1}){ 1 , 2 }\x01b a\x01${x}$$${_z}|$ $\n$ $
+groups|((([ab]\x7c\\b$))+\x7c(((c?a\x7c(.\x7ca))\x7c(?<_z>(?<y1>\\b)))){1,})\x01ca|0-2 0-2 _ _ 0-2 0-2 0-2 _ _ _\n
+replace|((([ab]\x7c\\b$))+\x7c(((c?a\x7c(.\x7ca))\x7c(?<_z>(?<y1>\\b)))){1,})\x01ca\x01$9$x$3|\n
+groups|((?<_z>(ab\x7cabb\\b))\x7cc?)\x01bc\xc3\xa9\xc3\xa9\xc3\xa9cbb|0-0 0-0 _ _\n1-2 1-2 _ _\n4-4 4-4 _ _\n6-6 6-6 _ _\n8-9 8-9 _ _\n10-10 10-10 _ _\n11-11 11-11 _ _\n
+replace|((?<_z>(ab\x7cabb\\b))\x7cc?)\x01bc\xc3\xa9\xc3\xa9\xc3\xa9cbb\x01${1}a$2b|abca\xc3\xa9a\xc3\xa9a\xc3\xa9cababa\nabca\xc3\xa9\xc3\xa9\xc3\xa9cbb
+groups|($b[ab]((ab\x7c$)\x7cc?)(((a\x7ca)\x7cc?c?)\x7c(?<_z>b\\b))){2,}?\x01acaa  ab\xc3\xa9|
+replace|($b[ab]((ab\x7c$)\x7cc?)(((a\x7ca)\x7cc?c?)\x7c(?<_z>b\\b))){2,}?\x01acaa  ab\xc3\xa9\x01$x-$y1|acaa  ab\xc3\xa9\nacaa  ab\xc3\xa9
+groups|(((\x7cb)){0}^\x7c((\\b){1,})?)((b\x7c(?<_z>a)()?)\x7c((ab\x7ca)(ab)*?\x7cabac?))\x01aa |0-1 0-0 _ _ _ _ 0-1 0-1 0-1 1-1 _ _ _\n1-2 1-1 _ _ _ _ 1-2 1-2 1-2 2-2 _ _ _\n
+replace|(((\x7cb)){0}^\x7c((\\b){1,})?)((b\x7c(?<_z>a)()?)\x7c((ab\x7ca)(ab)*?\x7cabac?))\x01aa \x01-|-- \n-- 
+groups|((c?\x7cab)\x7c[ab])(b((^)*\x7cb)\x7c\\ba)\x01abb|0-1 0-0 0-0 0-1 _ _\n1-2 1-1 1-1 1-2 2-2 _\n2-3 2-2 2-2 2-3 3-3 _\n
+replace|((c?\x7cab)\x7c[ab])(b((^)*\x7cb)\x7c\\ba)\x01abb\x01$9$x$3|abb\nabb
+groups|(^\x7c((?<_z>(.)+(b\x7c\xc3\xa9)))?)\x01\xc3\xa9caaaa|0-0 0-0 _ _ _ _\n2-2 2-2 _ _ _ _\n3-3 3-3 _ _ _ _\n4-4 4-4 _ _ _ _\n5-5 5-5 _ _ _ _\n6-6 6-6 _ _ _ _\n7-7 7-7 _ _ _ _\n
+replace|(^\x7c((?<_z>(.)+(b\x7c\xc3\xa9)))?)\x01\xc3\xa9caaaa\x01$9$x$3|\xc3\xa9caaaa\n\xc3\xa9caaaa
+groups|(bb$\x7c(?<_z>ab))(b\\b\x7c(?<y1>b))([ab]){0,2}?\x01|
+replace|(bb$\x7c(?<_z>ab))(b\\b\x7c(?<y1>b))([ab]){0,2}?\x01\x01${x}$$${_z}|\n
+groups|\x01|0-0\n
+replace|\x01\x01${x}$$${_z}|$\n$
+groups|\xc3\xa9\x01bac|
+replace|\xc3\xa9\x01bac\x01[$1\x7c$2]|bac\nbac
+groups|((?<_z>((\x7c[ab])c?c?\x7c(\\b){0,2}?(?<y1>[ab])))){0}\x01ba\xc3\xa9b\xc3\xa9a |0-0\n1-1\n2-2\n4-4\n5-5\n7-7\n8-8\n9-9\n
+replace|((?<_z>((\x7c[ab])c?c?\x7c(\\b){0,2}?(?<y1>[ab])))){0}\x01ba\xc3\xa9b\xc3\xa9a \x01${x}$$${_z}|$b$a$\xc3\xa9$b$\xc3\xa9$a$ $\n$b$a\xc3\xa9b\xc3\xa9a 
+groups|((((?<_z>(\xc3\xa9\x7cc?)))+)*?)+?\x01c\xc3\xa9ba|0-0 0-0 _ _ _ _\n1-1 1-1 _ _ _ _\n3-3 3-3 _ _ _ _\n4-4 4-4 _ _ _ _\n5-5 5-5 _ _ _ _\n
+replace|((((?<_z>(\xc3\xa9\x7cc?)))+)*?)+?\x01c\xc3\xa9ba\x01$1|c\xc3\xa9ba\nc\xc3\xa9ba
+groups|bab\x01 ba|
+replace|bab\x01 ba\x01${x}$$${_z}| ba\n ba
+groups|(.)*?\x01a c\xc3\xa9baac|0-0 _\n1-1 _\n2-2 _\n3-3 _\n5-5 _\n6-6 _\n7-7 _\n8-8 _\n9-9 _\n
+replace|(.)*?\x01a c\xc3\xa9baac\x01${x}$$${_z}|$a$ $c$\xc3\xa9$b$a$a$c$\n$a$ c\xc3\xa9baac
+groups|(c?){ 1 , 2 }\x01\xc3\xa9b|0-0 0-0\n2-2 2-2\n3-3 3-3\n
+replace|(c?){ 1 , 2 }\x01\xc3\xa9b\x01${1}a$2b|a\xc3\xa9aba\na\xc3\xa9ab
+groups|$\x01a \xc3\xa9|4-4\n
+replace|$\x01a \xc3\xa9\x01<$0>|a \xc3\xa9<>\na \xc3\xa9<>
+groups|(a$\x7c((?<_z>((.)+?\x7c([ab]){2})))??)\x01|0-0 0-0 _ _ _ _ _\n
+replace|(a$\x7c((?<_z>((.)+?\x7c([ab]){2})))??)\x01\x01${1}a$2b|a\na
+groups|ab\x01cbab\xc3\xa9c  \xc3\xa9|2-4\n
+replace|ab\x01cbab\xc3\xa9c  \xc3\xa9\x01[$1\x7c$2]|cb[\x7c]\xc3\xa9c  \xc3\xa9\ncb[\x7c]\xc3\xa9c  \xc3\xa9
+groups|(?<_z>(($){0,2}?\x7c\xc3\xa9)).\x01cbc\xc3\xa9bc |0-1 0-0 0-0 _\n1-2 1-1 1-1 _\n2-3 2-2 2-2 _\n3-5 3-3 3-3 _\n5-6 5-5 5-5 _\n6-7 6-6 6-6 _\n7-8 7-7 7-7 _\n
+replace|(?<_z>(($){0,2}?\x7c\xc3\xa9)).\x01cbc\xc3\xa9bc \x01${1}a$2b|aaaaaaa\naac\xc3\xa9bc 
+groups|([ab])+?ab\x01c|
+replace|([ab])+?ab\x01c\x01$x-$y1|c\nc
+groups|(b){2}(($\\b){0,2}?\xc3\xa9\x7caba(ab\x7cb)((ab\x7c.)){1,})\x01cccbcb|
+replace|(b){2}(($\\b){0,2}?\xc3\xa9\x7caba(ab\x7cb)((ab\x7c.)){1,})\x01cccbcb\x01${x}$$${_z}|cccbcb\ncccbcb
+groups|(((((\xc3\xa9){1,2}){0,1}\x7c((?<_z>^)\x7cc?\\b)))??){1,2}\x01|0-0 0-0 _ _ _ _ _ _\n
+replace|(((((\xc3\xa9){1,2}){0,1}\x7c((?<_z>^)\x7cc?\\b)))??){1,2}\x01\x01$x-$y1|-\n-
+groups|((((ab)+?b){2,}?\x7c((ab\x7c[ab])){ 1 , 2 }))*\x01|0-0 _ _ _ _ _ _\n
+replace|((((ab)+?b){2,}?\x7c((ab\x7c[ab])){ 1 , 2 }))*\x01\x01${1}a$2b|a\na
+groups|(c?){1,}((a\x7c((.){2,}?){0}))?\x01\xc3\xa9b|0-0 0-0 0-0 0-0\n2-2 2-2 2-2 2-2\n3-3 3-3 3-3 3-3\n
+replace|(c?){1,}((a\x7c((.){2,}?){0}))?\x01\xc3\xa9b\x01<$0>|<>\xc3\xa9<>b<>\n<>\xc3\xa9<>b
+groups|a\x01ab\xc3\xa9\xc3\xa9a|0-1\n6-7\n
+replace|a\x01ab\xc3\xa9\xc3\xa9a\x01<$0>|<a>b\xc3\xa9\xc3\xa9<a>\n<a>b\xc3\xa9\xc3\xa9<a>
+groups|(((?<_z>(a){2})){2}\x7cb)\x01|
+replace|(((?<_z>(a){2})){2}\x7cb)\x01\x01$9$x$3|\n
+groups|(?<_z>\\b)\x01\xc3\xa9b\xc3\xa9baab|2-2 2-2\n3-3 3-3\n5-5 5-5\n9-9 9-9\n
+replace|(?<_z>\\b)\x01\xc3\xa9b\xc3\xa9baab\x01$9$x$3|\xc3\xa9b\xc3\xa9baab\n\xc3\xa9b\xc3\xa9baab
+groups|(?<_z>\xc3\xa9$(c?)*?.)\x01c caaaa \xc3\xa9|
+replace|(?<_z>\xc3\xa9$(c?)*?.)\x01c caaaa \xc3\xa9\x01${1}a$2b|c caaaa \xc3\xa9\nc caaaa \xc3\xa9
+groups|\x01ba|0-0\n1-1\n2-2\n
+replace|\x01ba\x01<$0>|<>b<>a<>\n<>b<>a
+groups|a\x01a\xc3\xa9a\xc3\xa9bc|0-1\n3-4\n
+replace|a\x01a\xc3\xa9a\xc3\xa9bc\x01$x-$y1|-\xc3\xa9-\xc3\xa9bc\n-\xc3\xa9-\xc3\xa9bc
+groups|((((b\x7c.)\x7ca)($\x7c\xc3\xa9)){0})+\x01a|0-0 0-0\n1-1 1-1\n
+replace|((((b\x7c.)\x7ca)($\x7c\xc3\xa9)){0})+\x01a\x01-|-a-\n-a-
+groups|(.c?)+?\x01c\xc3\xa9a|0-1 0-1\n1-3 1-3\n3-4 3-4\n
+replace|(.c?)+?\x01c\xc3\xa9a\x01${x}$$${_z}|$$$\n$$a
+groups|a\x01|
+replace|a\x01\x01-|\n
+groups|((c?\x7ca[ab])){2,}?\x01 bbabb |0-0 0-0 0-0\n1-1 1-1 1-1\n2-2 2-2 2-2\n3-3 3-3 3-3\n4-4 4-4 4-4\n5-5 5-5 5-5\n6-6 6-6 6-6\n7-7 7-7 7-7\n
+replace|((c?\x7ca[ab])){2,}?\x01 bbabb \x01$x-$y1|- -b-b-a-b-b- -\n- -bbabb 
+groups|((\xc3\xa9\x7cba))?\x01cc|0-0 _ _\n1-1 _ _\n2-2 _ _\n
+replace|((\xc3\xa9\x7cba))?\x01cc\x01${x}$$${_z}|$c$c$\n$c$c
+groups|(?<_z>(?<y1>(c?\x7c.[ab](\x7cc?))))\x01cac a|0-1 0-1 0-1 0-1 _\n2-3 2-3 2-3 2-3 _\n4-4 4-4 4-4 4-4 _\n5-5 5-5 5-5 5-5 _\n
+replace|(?<_z>(?<y1>(c?\x7c.[ab](\x7cc?))))\x01cac a\x01$1|cac a\ncac a
+groups|^\x01a\xc3\xa9\xc3\xa9aab|0-0\n
+replace|^\x01a\xc3\xa9\xc3\xa9aab\x01[$1\x7c$2]|[\x7c]a\xc3\xa9\xc3\xa9aab\n[\x7c]a\xc3\xa9\xc3\xa9aab
+groups|b\x01cbaa \xc3\xa9aa\xc3\xa9|1-2\n
+replace|b\x01cbaa \xc3\xa9aa\xc3\xa9\x01${1}a$2b|caaa \xc3\xa9aa\xc3\xa9\ncaaa \xc3\xa9aa\xc3\xa9
+groups|(([ab]\x7cab)b){2,}?\x01ca\xc3\xa9a bc|
+replace|(([ab]\x7cab)b){2,}?\x01ca\xc3\xa9a bc\x01$9$x$3|ca\xc3\xa9a bc\nca\xc3\xa9a bc
+groups|bc?((c?\x7c(([ab]){2,}?\x7c(b){2}))){1,}\x01abb|1-2 2-2 2-2 _ _ _\n2-3 3-3 3-3 _ _ _\n
+replace|bc?((c?\x7c(([ab]){2,}?\x7c(b){2}))){1,}\x01abb\x01-|a--\na--
+groups|(((?<_z>(a\x7cb))\x7c(([ab]\x7c\xc3\xa9)){0})(?<y1>.$)){2}\x01 c a\xc3\xa9bbbc|
+replace|(((?<_z>(a\x7cb))\x7c(([ab]\x7c\xc3\xa9)){0})(?<y1>.$)){2}\x01 c a\xc3\xa9bbbc\x01${1}a$2b| c a\xc3\xa9bbbc\n c a\xc3\xa9bbbc
+groups|.\x01bcbcbc \xc3\xa9c|0-1\n1-2\n2-3\n3-4\n4-5\n5-6\n6-7\n7-9\n9-10\n
+replace|.\x01bcbcbc \xc3\xa9c\x01${x}$$${_z}|$$$$$$$$$\n$$bcbc \xc3\xa9c
+groups|b\x01a ac\xc3\xa9\xc3\xa9\xc3\xa9c\xc3\xa9|
+replace|b\x01a ac\xc3\xa9\xc3\xa9\xc3\xa9c\xc3\xa9\x01<$0>|a ac\xc3\xa9\xc3\xa9\xc3\xa9c\xc3\xa9\na ac\xc3\xa9\xc3\xa9\xc3\xa9c\xc3\xa9
+groups|((b\x7cab)){0,2}?\x01bbaba|0-0 _ _\n1-1 _ _\n2-2 _ _\n3-3 _ _\n4-4 _ _\n5-5 _ _\n
+replace|((b\x7cab)){0,2}?\x01bbaba\x01-|-b-b-a-b-a-\n-b-baba
+groups|(^)?\x01c |0-0 0-0\n1-1 _\n2-2 _\n
+replace|(^)?\x01c \x01$x-$y1|-c- -\n-c- 
+groups|(?<_z>(b\x7c(\\bc?)*?((.\x7cb)\x7c(^){1,2})))\x01abbabbcca|0-1 0-1 0-1 _ 0-1 0-1 _\n1-2 1-2 1-2 _ _ _ _\n2-3 2-3 2-3 _ _ _ _\n3-4 3-4 3-4 _ 3-4 3-4 _\n4-5 4-5 4-5 _ _ _ _\n5-6 5-6 5-6 _ _ _ _\n6-7 6-7 6-7 _ 6-7 6-7 _\n7-8 7-8 7-8 _ 7-8 7-8 _\n8-9 8-9 8-9 _ 8-9 8-9 _\n
+replace|(?<_z>(b\x7c(\\bc?)*?((.\x7cb)\x7c(^){1,2})))\x01abbabbcca\x01${1}a$2b|aababaaababacacaaa\naabababbcca
+groups|(^\x7c((([ab]\x7c[ab])){2}\x7c((([ab])??)?){ 1 , 2 }))\x01ac ac|0-0 0-0 _ _ _ _ _ _\n1-1 1-1 1-1 _ _ 1-1 1-1 _\n2-2 2-2 2-2 _ _ 2-2 2-2 _\n3-3 3-3 3-3 _ _ 3-3 3-3 _\n4-4 4-4 4-4 _ _ 4-4 4-4 _\n5-5 5-5 5-5 _ _ 5-5 5-5 _\n
+replace|(^\x7c((([ab]\x7c[ab])){2}\x7c((([ab])??)?){ 1 , 2 }))\x01ac ac\x01${1}a$2b|aaaca aaaca\naaac ac
+groups|((?<_z>ab(?<y1>(c?)*)))??\x01 bbac|0-0 _ _ _ _\n1-1 _ _ _ _\n2-2 _ _ _ _\n3-3 _ _ _ _\n4-4 _ _ _ _\n5-5 _ _ _ _\n
+replace|((?<_z>ab(?<y1>(c?)*)))??\x01 bbac\x01-|- -b-b-a-c-\n- -bbac
+groups|a\x01\xc3\xa9|
+replace|a\x01\xc3\xa9\x01<$0>|\xc3\xa9\n\xc3\xa9
+groups|($$){0,2}?\x01aba |0-0 _\n1-1 _\n2-2 _\n3-3 _\n4-4 _\n
+replace|($$){0,2}?\x01aba \x01[$1\x7c$2]|[\x7c]a[\x7c]b[\x7c]a[\x7c] [\x7c]\n[\x7c]a[\x7c]ba 
+groups|(?<_z>)\x01caab|0-0 0-0\n1-1 1-1\n2-2 2-2\n3-3 3-3\n4-4 4-4\n
+replace|(?<_z>)\x01caab\x01[$1\x7c$2]|[\x7c]c[\x7c]a[\x7c]a[\x7c]b[\x7c]\n[\x7c]c[\x7c]aab
+groups|((?<_z>(((\x7cc?)\x7c$)){ 1 , 2 })){0,1}\x01b|0-0 0-0 0-0 0-0 0-0 0-0\n1-1 1-1 1-1 1-1 1-1 1-1\n
+replace|((?<_z>(((\x7cc?)\x7c$)){ 1 , 2 })){0,1}\x01b\x01$x-$y1|-b-\n-b-
+groups|((((?<_z>(?<y1>$))){0}\x7cc?)){ 1 , 2 }\x01a\xc3\xa9aaba\xc3\xa9 a|0-0 0-0 0-0\n1-1 1-1 1-1\n3-3 3-3 3-3\n4-4 4-4 4-4\n5-5 5-5 5-5\n6-6 6-6 6-6\n7-7 7-7 7-7\n9-9 9-9 9-9\n10-10 10-10 10-10\n11-11 11-11 11-11\n
+replace|((((?<_z>(?<y1>$))){0}\x7cc?)){ 1 , 2 }\x01a\xc3\xa9aaba\xc3\xa9 a\x01[$1\x7c$2]|[\x7c]a[\x7c]\xc3\xa9[\x7c]a[\x7c]a[\x7c]b[\x7c]a[\x7c]\xc3\xa9[\x7c] [\x7c]a[\x7c]\n[\x7c]a[\x7c]\xc3\xa9aaba\xc3\xa9 a
+groups|(?<_z>$)((aa){0,2}?)+(b\x7c(?<y1>(^){0}))\x01a |2-2 2-2 2-2 _ 2-2 2-2\n
+replace|(?<_z>$)((aa){0,2}?)+(b\x7c(?<y1>(^){0}))\x01a \x01${1}a$2b|a a\na a
+groups|(?<_z>((c?\x7c(.\x7c[ab]))($)*\x7cbb))\x01cbba\xc3\xa9|0-1 0-1 0-1 0-1 _ _\n2-2 2-2 2-2 2-2 _ _\n3-3 3-3 3-3 3-3 _ _\n4-4 4-4 4-4 4-4 _ _\n6-6 6-6 6-6 6-6 _ 6-6\n
+replace|(?<_z>((c?\x7c(.\x7c[ab]))($)*\x7cbb))\x01cbba\xc3\xa9\x01-|-b-b-a-\xc3\xa9-\n-b-ba\xc3\xa9
+groups|b\x01a|
+replace|b\x01a\x01${1}a$2b|a\na
+groups|^(\\b){0,2}?\x01\xc3\xa9baaca |0-0 _\n
+replace|^(\\b){0,2}?\x01\xc3\xa9baaca \x01[$1\x7c$2]|[\x7c]\xc3\xa9baaca \n[\x7c]\xc3\xa9baaca 
+groups|\\b\x01  \xc3\xa9|
+replace|\\b\x01  \xc3\xa9\x01<$0>|  \xc3\xa9\n  \xc3\xa9
+groups|$\x01abab bab |9-9\n
+replace|$\x01abab bab \x01$1|abab bab \nabab bab 
+groups|b\x01b|0-1\n
+replace|b\x01b\x01$x-$y1|-\n-
+groups|((((\x7cab)(b\x7c[ab])){0,1})*){0}\x01bb|0-0\n1-1\n2-2\n
+replace|((((\x7cab)(b\x7c[ab])){0,1})*){0}\x01bb\x01<$0>|<>b<>b<>\n<>b<>b
+groups|(.){ 1 , 2 }b(((b\x7c$)){0,1}(?<_z>\\b[ab]))+?\x01a  b  |
+replace|(.){ 1 , 2 }b(((b\x7c$)){0,1}(?<_z>\\b[ab]))+?\x01a  b  \x01<$0>|a  b  \na  b  
+groups|((ab\x7c(?<_z>a^))){1,2}b\x01b\xc3\xa9bc|
+replace|((ab\x7c(?<_z>a^))){1,2}b\x01b\xc3\xa9bc\x01${x}$$${_z}|b\xc3\xa9bc\nb\xc3\xa9bc
+groups|(\\b){1,2}[ab]\x01c b b|2-3 2-2\n4-5 4-4\n
+replace|(\\b){1,2}[ab]\x01c b b\x01-|c - -\nc - -
+groups|((a){1,2}\x7c((\\b\x7c)a(aa)*)+?)\x01aabcb|0-2 0-2 1-2 _ _ _\n
+replace|((a){1,2}\x7c((\\b\x7c)a(aa)*)+?)\x01aabcb\x01$x-$y1|-bcb\n-bcb
+groups|(?<_z>(((.){1,2})*\x7c\\b))([ab][ab]\x7c((?<y1>($)*)\x7c(([ab]){0,2}?){2,}?))\x01aca|0-3 0-3 0-3 2-3 2-3 3-3 3-3 3-3 3-3 _ _\n
+replace|(?<_z>(((.){1,2})*\x7c\\b))([ab][ab]\x7c((?<y1>($)*)\x7c(([ab]){0,2}?){2,}?))\x01aca\x01$1|aca\naca
+groups|(((?<_z>b))+\x7c(ba\x7cab))ab(aa(?<y1>a)\x7cc?)^\x01c   a|
+replace|(((?<_z>b))+\x7c(ba\x7cab))ab(aa(?<y1>a)\x7cc?)^\x01c   a\x01$9$x$3|c   a\nc   a
+groups|((?<_z>ab)\x7cb\\b)\x01acbbc\xc3\xa9aa|
+replace|((?<_z>ab)\x7cb\\b)\x01acbbc\xc3\xa9aa\x01$1|acbbc\xc3\xa9aa\nacbbc\xc3\xa9aa
+groups|(.\x7c(?<_z>a))\x01aaca a\xc3\xa9|0-1 0-1 _\n1-2 1-2 _\n2-3 2-3 _\n3-4 3-4 _\n4-5 4-5 _\n5-6 5-6 _\n6-8 6-8 _\n
+replace|(.\x7c(?<_z>a))\x01aaca a\xc3\xa9\x01$x-$y1|-------\n--ca a\xc3\xa9
+groups|((?<_z>\xc3\xa9)\x7c)\xc3\xa9(b\x7c\xc3\xa9)\x01cb aa  |
+replace|((?<_z>\xc3\xa9)\x7c)\xc3\xa9(b\x7c\xc3\xa9)\x01cb aa  \x01<$0>|cb aa  \ncb aa  
+groups|a\x01abc |0-1\n
+replace|a\x01abc \x01<$0>|<a>bc \n<a>bc 
+groups|$\x01baab|4-4\n
+replace|$\x01baab\x01${1}a$2b|baaba\nbaaba
+groups|(ab){1,}\x01bbb|
+replace|(ab){1,}\x01bbb\x01${1}a$2b|bbb\nbbb
+groups|(b\x7c(b\x7c\\b))\x01\xc3\xa9 b|3-4 3-4 _\n
+replace|(b\x7c(b\x7c\\b))\x01\xc3\xa9 b\x01${1}a$2b|\xc3\xa9 ba\n\xc3\xa9 ba
+groups|(($)+ab){0,1}ac?(^){0,1}\x01bb\xc3\xa9b\xc3\xa9|
+replace|(($)+ab){0,1}ac?(^){0,1}\x01bb\xc3\xa9b\xc3\xa9\x01-|bb\xc3\xa9b\xc3\xa9\nbb\xc3\xa9b\xc3\xa9
+groups|(((([ab]){2,}?(?<_z>a)\x7ca)\x7c(.\x7c((b\x7c)\x7cbab)))\x7c(((^)??.)+?){0})\x01\xc3\xa9abbab\xc3\xa9|0-2 0-2 0-2 _ _ _ 0-2 _ _\n2-6 2-6 2-6 2-6 4-5 5-6 _ _ _\n6-7 6-7 6-7 _ _ _ 6-7 _ _\n7-9 7-9 7-9 _ _ _ 7-9 _ _\n
+replace|(((([ab]){2,}?(?<_z>a)\x7ca)\x7c(.\x7c((b\x7c)\x7cbab)))\x7c(((^)??.)+?){0})\x01\xc3\xa9abbab\xc3\xa9\x01$9$x$3|abba\nabbab\xc3\xa9
+groups|(b\x7c((.){0,1}\x7c(^){0,1}))\x01\xc3\xa9cac|0-2 0-2 0-2 0-2 _\n2-3 2-3 2-3 2-3 _\n3-4 3-4 3-4 3-4 _\n4-5 4-5 4-5 4-5 _\n
+replace|(b\x7c((.){0,1}\x7c(^){0,1}))\x01\xc3\xa9cac\x01[$1\x7c$2]|[\xc3\xa9\x7c\xc3\xa9][c\x7cc][a\x7ca][c\x7cc]\n[\xc3\xa9\x7c\xc3\xa9][c\x7cc]ac
+groups|ab\x01ccbc\xc3\xa9|
+replace|ab\x01ccbc\xc3\xa9\x01${1}a$2b|ccbc\xc3\xa9\nccbc\xc3\xa9
+groups|b\x01\xc3\xa9a\xc3\xa9aa|
+replace|b\x01\xc3\xa9a\xc3\xa9aa\x01$9$x$3|\xc3\xa9a\xc3\xa9aa\n\xc3\xa9a\xc3\xa9aa
+groups|.\x01ca|0-1\n1-2\n
+replace|.\x01ca\x01${x}$$${_z}|$$\n$$
+groups|\x01b ca b a|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+replace|\x01b ca b a\x01${1}a$2b|aba acaaa aba aaa\naba ca b a
+groups|(?<_z>(((.b\x7c(a\x7c\xc3\xa9))){2})*)\x01ba  bb a|0-0 0-0 _ _ _ _\n1-1 1-1 _ _ _ _\n2-2 2-2 _ _ _ _\n3-3 3-3 _ _ _ _\n4-4 4-4 _ _ _ _\n5-5 5-5 _ _ _ _\n6-6 6-6 _ _ _ _\n7-7 7-7 _ _ _ _\n8-8 8-8 _ _ _ _\n
+replace|(?<_z>(((.b\x7c(a\x7c\xc3\xa9))){2})*)\x01ba  bb a\x01[$1\x7c$2]|[\x7c]b[\x7c]a[\x7c] [\x7c] [\x7c]b[\x7c]b[\x7c] [\x7c]a[\x7c]\n[\x7c]b[\x7c]a  bb a
+groups|(((a[ab]\x7c(\\b)*))*?([ab]){1,})*?\x01|0-0 _ _ _ _ _\n
+replace|(((a[ab]\x7c(\\b)*))*?([ab]){1,})*?\x01\x01${x}$$${_z}|$\n$
+groups|(\xc3\xa9\x7c((?<_z>[ab])(ab){1,}(b\x7c.)\x7c((\xc3\xa9.){1,}){2}))\x01 \xc3\xa9ab ab\xc3\xa9 |1-3 1-3 _ _ _ _ _ _\n8-10 8-10 _ _ _ _ _ _\n
+replace|(\xc3\xa9\x7c((?<_z>[ab])(ab){1,}(b\x7c.)\x7c((\xc3\xa9.){1,}){2}))\x01 \xc3\xa9ab ab\xc3\xa9 \x01$1| \xc3\xa9ab ab\xc3\xa9 \n \xc3\xa9ab ab\xc3\xa9 
+groups|\\b(\\b){0,1}\x01|
+replace|\\b(\\b){0,1}\x01\x01${1}a$2b|\n
+groups|(a(\xc3\xa9c?\x7c(c?){2})\x7c((?<_z>(.\x7cc?))){0})((([ab])+\x7cab)){0,1}\x01bac\xc3\xa9|0-2 0-0 _ _ _ _ _ 0-2 0-2 1-2\n3-3 3-3 _ _ _ _ _ _ _ _\n5-5 5-5 _ _ _ _ _ _ _ _\n
+replace|(a(\xc3\xa9c?\x7c(c?){2})\x7c((?<_z>(.\x7cc?))){0})((([ab])+\x7cab)){0,1}\x01bac\xc3\xa9\x01${1}a$2b|aca\xc3\xa9a\naca\xc3\xa9
+groups|(((a){0}\x7c(((b\x7c))+){0,1})\x7cab)\x01aaca|0-0 0-0 0-0 _ _ _ _\n1-1 1-1 1-1 _ _ _ _\n2-2 2-2 2-2 _ _ _ _\n3-3 3-3 3-3 _ _ _ _\n4-4 4-4 4-4 _ _ _ _\n
+replace|(((a){0}\x7c(((b\x7c))+){0,1})\x7cab)\x01aaca\x01-|-a-a-c-a-\n-a-aca
+groups|(((($[ab]\x7c[ab])){2}){1,2}\x7c(?<_z>a)(\\b\x7ca)(?<y1>([ab]\x7c))(b\x7c((.\x7cb)\x7c)))\x01\xc3\xa9cb\xc3\xa9\xc3\xa9a\xc3\xa9b|8-11 8-11 _ _ _ 8-9 9-9 9-9 9-9 9-11 9-11 9-11\n
+replace|(((($[ab]\x7c[ab])){2}){1,2}\x7c(?<_z>a)(\\b\x7ca)(?<y1>([ab]\x7c))(b\x7c((.\x7cb)\x7c)))\x01\xc3\xa9cb\xc3\xa9\xc3\xa9a\xc3\xa9b\x01$9$x$3|\xc3\xa9cb\xc3\xa9\xc3\xa9\xc3\xa9b\n\xc3\xa9cb\xc3\xa9\xc3\xa9\xc3\xa9b
+groups|((a)*?)*?\x01  bb|0-0 _ _\n1-1 _ _\n2-2 _ _\n3-3 _ _\n4-4 _ _\n
+replace|((a)*?)*?\x01  bb\x01[$1\x7c$2]|[\x7c] [\x7c] [\x7c]b[\x7c]b[\x7c]\n[\x7c] [\x7c] bb
+groups|a\x01cc\xc3\xa9a|4-5\n
+replace|a\x01cc\xc3\xa9a\x01${1}a$2b|cc\xc3\xa9a\ncc\xc3\xa9a
+groups|[ab]\x01cbab \xc3\xa9a|1-2\n2-3\n3-4\n7-8\n
+replace|[ab]\x01cbab \xc3\xa9a\x01<$0>|c<b><a><b> \xc3\xa9<a>\nc<b><a>b \xc3\xa9a
+groups|$\x01c\xc3\xa9aa  b\xc3\xa9|10-10\n
+replace|$\x01c\xc3\xa9aa  b\xc3\xa9\x01-|c\xc3\xa9aa  b\xc3\xa9-\nc\xc3\xa9aa  b\xc3\xa9-
+groups|((((ab\x7c(\xc3\xa9){1,2})\x7c^))+?){1,2}\x01|0-0 0-0 0-0 0-0 _ _\n
+replace|((((ab\x7c(\xc3\xa9){1,2})\x7c^))+?){1,2}\x01\x01<$0>|<>\n<>
+groups|((([ab]\x7cab)\\b(^.\x7cb)){2,}?)+\x01b\xc3\xa9bc  \xc3\xa9a|
+replace|((([ab]\x7cab)\\b(^.\x7cb)){2,}?)+\x01b\xc3\xa9bc  \xc3\xa9a\x01[$1\x7c$2]|b\xc3\xa9bc  \xc3\xa9a\nb\xc3\xa9bc  \xc3\xa9a
+groups|(((?<_z>(\\bb\x7c(\\b){2}))){2}){2,}?\x01cb \xc3\xa9abba|0-0 0-0 0-0 0-0 0-0 0-0\n2-2 2-2 2-2 2-2 2-2 2-2\n5-5 5-5 5-5 5-5 5-5 5-5\n9-9 9-9 9-9 9-9 9-9 9-9\n
+replace|(((?<_z>(\\bb\x7c(\\b){2}))){2}){2,}?\x01cb \xc3\xa9abba\x01$9$x$3|cb \xc3\xa9abba\ncb \xc3\xa9abba
+groups|(b)*\x01aa a|0-0 _\n1-1 _\n2-2 _\n3-3 _\n4-4 _\n
+replace|(b)*\x01aa a\x01${x}$$${_z}|$a$a$ $a$\n$a$a a
+groups|((((?<_z>\xc3\xa9)\x7c(c?){1,})\x7c(?<y1>(a\x7cc?)))ab\x7c(?<x>[ab]))\x01\xc3\xa9aac|2-3 2-3 _ _ _ _ _ _ 2-3\n3-4 3-4 _ _ _ _ _ _ 3-4\n
+replace|((((?<_z>\xc3\xa9)\x7c(c?){1,})\x7c(?<y1>(a\x7cc?)))ab\x7c(?<x>[ab]))\x01\xc3\xa9aac\x01$1|\xc3\xa9aac\n\xc3\xa9aac
+groups|(c?\x7c(a\x7c(?<_z>((a\x7c[ab]))??)))\x01cccb\xc3\xa9b|0-1 0-1 _ _ _ _\n1-2 1-2 _ _ _ _\n2-3 2-3 _ _ _ _\n4-4 4-4 _ _ _ _\n6-6 6-6 _ _ _ _\n7-7 7-7 _ _ _ _\n
+replace|(c?\x7c(a\x7c(?<_z>((a\x7c[ab]))??)))\x01cccb\xc3\xa9b\x01-|---b-\xc3\xa9-b-\n--cb\xc3\xa9b
+groups|a\x01bbacab|2-3\n4-5\n
+replace|a\x01bbacab\x01[$1\x7c$2]|bb[\x7c]c[\x7c]b\nbb[\x7c]c[\x7c]b
+groups|(\\b[ab](ab\x7ca)((c?){ 1 , 2 })*(?<_z>([ab]){0})\x7c(?<y1>(((b)?\x7cb)\x7cc?)))\x01bbcbb|0-1 0-1 _ _ _ _ _ 0-1 0-1 0-1 0-1\n1-2 1-2 _ _ _ _ _ 1-2 1-2 1-2 1-2\n3-4 3-4 _ _ _ _ _ 3-4 3-4 3-4 3-4\n4-5 4-5 _ _ _ _ _ 4-5 4-5 4-5 4-5\n
+replace|(\\b[ab](ab\x7ca)((c?){ 1 , 2 })*(?<_z>([ab]){0})\x7c(?<y1>(((b)?\x7cb)\x7cc?)))\x01bbcbb\x01${x}$$${_z}|$$c$$\n$$cbb
+groups|([ab]\x7c((a\x7c^)){0,2}?((\\b\x7ca)){0}(a.)??)\x01 bb\xc3\xa9cbbab|0-0 0-0 _ _ _ _ _\n1-2 1-2 _ _ _ _ _\n2-3 2-3 _ _ _ _ _\n5-5 5-5 _ _ _ _ _\n6-7 6-7 _ _ _ _ _\n7-8 7-8 _ _ _ _ _\n8-9 8-9 _ _ _ _ _\n9-10 9-10 _ _ _ _ _\n
+replace|([ab]\x7c((a\x7c^)){0,2}?((\\b\x7ca)){0}(a.)??)\x01 bb\xc3\xa9cbbab\x01$1| bb\xc3\xa9cbbab\n bb\xc3\xa9cbbab
+groups|(?<_z>$a(?<y1>(a)+?))\x01ba\xc3\xa9ab|
+replace|(?<_z>$a(?<y1>(a)+?))\x01ba\xc3\xa9ab\x01[$1\x7c$2]|ba\xc3\xa9ab\nba\xc3\xa9ab
+groups|\xc3\xa9\x01abbbab\xc3\xa9b\xc3\xa9|6-8\n9-11\n
+replace|\xc3\xa9\x01abbbab\xc3\xa9b\xc3\xa9\x01${1}a$2b|abbbababa\nabbbababa
+groups|((a){ 1 , 2 }\x7c(\x7cab)a((a){1,2}\x7cb))((\x7cb)(\\b\x7c\xc3\xa9)^)+?\x01a\xc3\xa9|
+replace|((a){ 1 , 2 }\x7c(\x7cab)a((a){1,2}\x7cb))((\x7cb)(\\b\x7c\xc3\xa9)^)+?\x01a\xc3\xa9\x01$9$x$3|a\xc3\xa9\na\xc3\xa9
+groups|(\\b)??\x01aa\xc3\xa9\xc3\xa9\xc3\xa9abb\xc3\xa9|0-0 _\n1-1 _\n2-2 _\n4-4 _\n6-6 _\n8-8 _\n9-9 _\n10-10 _\n11-11 _\n13-13 _\n
+replace|(\\b)??\x01aa\xc3\xa9\xc3\xa9\xc3\xa9abb\xc3\xa9\x01$1|aa\xc3\xa9\xc3\xa9\xc3\xa9abb\xc3\xa9\naa\xc3\xa9\xc3\xa9\xc3\xa9abb\xc3\xa9
+groups|((?<_z>((?<y1>ab)\x7c((.){0}\x7cc?)))\x7c((\xc3\xa9b\x7cabab)[ab]\x7c((c?\x7cc?)\x7c(?<x>.))))\x01b aaa|0-0 0-0 0-0 0-0 _ 0-0 _ _ _ _ _ _\n1-1 1-1 1-1 1-1 _ 1-1 _ _ _ _ _ _\n2-2 2-2 2-2 2-2 _ 2-2 _ _ _ _ _ _\n3-3 3-3 3-3 3-3 _ 3-3 _ _ _ _ _ _\n4-4 4-4 4-4 4-4 _ 4-4 _ _ _ _ _ _\n5-5 5-5 5-5 5-5 _ 5-5 _ _ _ _ _ _\n
+replace|((?<_z>((?<y1>ab)\x7c((.){0}\x7cc?)))\x7c((\xc3\xa9b\x7cabab)[ab]\x7c((c?\x7cc?)\x7c(?<x>.))))\x01b aaa\x01-|-b- -a-a-a-\n-b- aaa
+groups|(?<_z>.)\x01acbcbba b|0-1 0-1\n1-2 1-2\n2-3 2-3\n3-4 3-4\n4-5 4-5\n5-6 5-6\n6-7 6-7\n7-8 7-8\n8-9 8-9\n
+replace|(?<_z>.)\x01acbcbba b\x01${1}a$2b|aacabacababaaa aba\naacabcbba b
+groups|\x01a|0-0\n1-1\n
+replace|\x01a\x01-|-a-\n-a-
+groups|(?<_z>c?)\x01cba|0-1 0-1\n2-2 2-2\n3-3 3-3\n
+replace|(?<_z>c?)\x01cba\x01$1|cba\ncba
+groups|\xc3\xa9b\x01ccb  cb  |
+replace|\xc3\xa9b\x01ccb  cb  \x01$9$x$3|ccb  cb  \nccb  cb  
+groups|(?<_z>((?<y1>c?ab)(c?\x7c(ab)*)\x7c(?<x>([ab]\x7c))))\x01b\xc3\xa9bbb ac|0-1 0-1 0-1 _ _ _ 0-1 0-1\n3-4 3-4 3-4 _ _ _ 3-4 3-4\n4-5 4-5 4-5 _ _ _ 4-5 4-5\n5-6 5-6 5-6 _ _ _ 5-6 5-6\n7-8 7-8 7-8 _ _ _ 7-8 7-8\n9-9 9-9 9-9 _ _ _ 9-9 9-9\n
+replace|(?<_z>((?<y1>c?ab)(c?\x7c(ab)*)\x7c(?<x>([ab]\x7c))))\x01b\xc3\xa9bbb ac\x01<$0>|<b>\xc3\xa9<b><b><b> <a>c<>\n<b>\xc3\xa9<b>bb ac
+groups|(\\b)*\x01bc \xc3\xa9cb\xc3\xa9|0-0 0-0\n1-1 _\n2-2 2-2\n3-3 _\n5-5 5-5\n6-6 _\n7-7 7-7\n9-9 _\n
+replace|(\\b)*\x01bc \xc3\xa9cb\xc3\xa9\x01$x-$y1|-b-c- -\xc3\xa9-c-b-\xc3\xa9-\n-b-c \xc3\xa9cb\xc3\xa9
+groups|(a)??\x01|0-0 _\n
+replace|(a)??\x01\x01${x}$$${_z}|$\n$
+groups|((\x7c((bab){0}){0,2}?))?\x01a  bba|0-0 0-0 0-0 _\n1-1 1-1 1-1 _\n2-2 2-2 2-2 _\n3-3 3-3 3-3 _\n4-4 4-4 4-4 _\n5-5 5-5 5-5 _\n6-6 6-6 6-6 _\n
+replace|((\x7c((bab){0}){0,2}?))?\x01a  bba\x01-|-a- - -b-b-a-\n-a-  bba
+groups|(b){2}(^){0}\x01 ba\xc3\xa9bbb\xc3\xa9|5-7 6-7\n
+replace|(b){2}(^){0}\x01 ba\xc3\xa9bbb\xc3\xa9\x01$1| ba\xc3\xa9bb\xc3\xa9\n ba\xc3\xa9bb\xc3\xa9
+groups|((\x7c(b\xc3\xa9b\x7cb))\x7c(?<_z>(\x7c$)))\x01 ccc\xc3\xa9aaac|0-0 0-0 0-0 _ _ _\n1-1 1-1 1-1 _ _ _\n2-2 2-2 2-2 _ _ _\n3-3 3-3 3-3 _ _ _\n4-4 4-4 4-4 _ _ _\n6-6 6-6 6-6 _ _ _\n7-7 7-7 7-7 _ _ _\n8-8 8-8 8-8 _ _ _\n9-9 9-9 9-9 _ _ _\n10-10 10-10 10-10 _ _ _\n
+replace|((\x7c(b\xc3\xa9b\x7cb))\x7c(?<_z>(\x7c$)))\x01 ccc\xc3\xa9aaac\x01[$1\x7c$2]|[\x7c] [\x7c]c[\x7c]c[\x7c]c[\x7c]\xc3\xa9[\x7c]a[\x7c]a[\x7c]a[\x7c]c[\x7c]\n[\x7c] [\x7c]ccc\xc3\xa9aaac
+groups|((b)?\x7c.)\x01abcbabc|0-0 0-0 _\n1-2 1-2 1-2\n3-4 3-4 3-4\n5-6 5-6 5-6\n7-7 7-7 _\n
+replace|((b)?\x7c.)\x01abcbabc\x01$1|abcbabc\nabcbabc
+groups|$\x01caaac\xc3\xa9acb|10-10\n
+replace|$\x01caaac\xc3\xa9acb\x01${x}$$${_z}|caaac\xc3\xa9acb$\ncaaac\xc3\xa9acb$
+groups|(?<_z>$)(c?\x7cc?)((a){1,2}\x7c((ab\x7c\\b)\x7c\\b[ab]))a\x01|
+replace|(?<_z>$)(c?\x7cc?)((a){1,2}\x7c((ab\x7c\\b)\x7c\\b[ab]))a\x01\x01$x-$y1|\n
+groups|\xc3\xa9\x01|
+replace|\xc3\xa9\x01\x01$9$x$3|\n
+groups|(c?)+?\x01ba|0-0 0-0\n1-1 1-1\n2-2 2-2\n
+replace|(c?)+?\x01ba\x01${x}$$${_z}|$b$a$\n$b$a
+groups|(c?)?\x01\xc3\xa9a\xc3\xa9c\xc3\xa9baa\xc3\xa9|0-0 0-0\n2-2 2-2\n3-3 3-3\n5-6 5-6\n8-8 8-8\n9-9 9-9\n10-10 10-10\n11-11 11-11\n13-13 13-13\n
+replace|(c?)?\x01\xc3\xa9a\xc3\xa9c\xc3\xa9baa\xc3\xa9\x01$x-$y1|-\xc3\xa9-a-\xc3\xa9-\xc3\xa9-b-a-a-\xc3\xa9-\n-\xc3\xa9-a\xc3\xa9c\xc3\xa9baa\xc3\xa9
+groups|\x01ba aa\xc3\xa9|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n7-7\n
+replace|\x01ba aa\xc3\xa9\x01-|-b-a- -a-a-\xc3\xa9-\n-b-a aa\xc3\xa9
+groups|((?<_z>(c?){1,})\x7c($\x7c^))\x01\xc3\xa9a\xc3\xa9\xc3\xa9bac|0-0 0-0 0-0 0-0 _\n2-2 2-2 2-2 2-2 _\n3-3 3-3 3-3 3-3 _\n5-5 5-5 5-5 5-5 _\n7-7 7-7 7-7 7-7 _\n8-8 8-8 8-8 8-8 _\n9-10 9-10 9-10 9-10 _\n
+replace|((?<_z>(c?){1,})\x7c($\x7c^))\x01\xc3\xa9a\xc3\xa9\xc3\xa9bac\x01${x}$$${_z}|$\xc3\xa9$a$\xc3\xa9$\xc3\xa9$b$a$c\n$\xc3\xa9$a\xc3\xa9\xc3\xa9bac
+groups|(\\b\x7c.)\x01\xc3\xa9bbabbaa\xc3\xa9|0-2 0-2\n3-4 3-4\n4-5 4-5\n5-6 5-6\n6-7 6-7\n7-8 7-8\n8-9 8-9\n
+replace|(\\b\x7c.)\x01\xc3\xa9bbabbaa\xc3\xa9\x01<$0>|<\xc3\xa9>b<b><a><b><b><a><a>\xc3\xa9\n<\xc3\xa9>b<b>abbaa\xc3\xa9
+groups|(.)+?\x01aba|0-1 0-1\n1-2 1-2\n2-3 2-3\n
+replace|(.)+?\x01aba\x01$1|aba\naba
+groups|((?<_z>(((?<y1>c?)\x7c(c?\x7cc?))){0})\x7c(ab$(?<x>.)\x7cb)b)\x01bbabb|0-0 0-0 0-0 _ _ _ _ _ _\n1-1 1-1 1-1 _ _ _ _ _ _\n2-2 2-2 2-2 _ _ _ _ _ _\n3-3 3-3 3-3 _ _ _ _ _ _\n4-4 4-4 4-4 _ _ _ _ _ _\n5-5 5-5 5-5 _ _ _ _ _ _\n
+replace|((?<_z>(((?<y1>c?)\x7c(c?\x7cc?))){0})\x7c(ab$(?<x>.)\x7cb)b)\x01bbabb\x01${1}a$2b|ababaaababa\nabababb
+groups|(?<_z>[ab])\x01a  bba|0-1 0-1\n3-4 3-4\n4-5 4-5\n5-6 5-6\n
+replace|(?<_z>[ab])\x01a  bba\x01$1|a  bba\na  bba
+groups|\\b\x01ba \xc3\xa9\xc3\xa9caab|0-0\n2-2\n7-7\n11-11\n
+replace|\\b\x01ba \xc3\xa9\xc3\xa9caab\x01${1}a$2b|abaa \xc3\xa9\xc3\xa9acaaba\nabaa \xc3\xa9\xc3\xa9caab
+groups|^\x01 bab\xc3\xa9 |0-0\n
+replace|^\x01 bab\xc3\xa9 \x01$9$x$3| bab\xc3\xa9 \n bab\xc3\xa9 
+groups|(\\b\x7ca)((((?<_z>)){0})?\x7c\xc3\xa9)\x01|
+replace|(\\b\x7ca)((((?<_z>)){0})?\x7c\xc3\xa9)\x01\x01[$1\x7c$2]|\n
+groups|a\x01 caa\xc3\xa9 |2-3\n3-4\n
+replace|a\x01 caa\xc3\xa9 \x01$x-$y1| c--\xc3\xa9 \n c--\xc3\xa9 
+groups|b((?<_z>((a){2})+))+?\x01bab\xc3\xa9\xc3\xa9 a|
+replace|b((?<_z>((a){2})+))+?\x01bab\xc3\xa9\xc3\xa9 a\x01${1}a$2b|bab\xc3\xa9\xc3\xa9 a\nbab\xc3\xa9\xc3\xa9 a
+groups|a\x01abbb|0-1\n
+replace|a\x01abbb\x01$1|bbb\nbbb
+groups|ab\x01caa c \xc3\xa9\xc3\xa9b|
+replace|ab\x01caa c \xc3\xa9\xc3\xa9b\x01${x}$$${_z}|caa c \xc3\xa9\xc3\xa9b\ncaa c \xc3\xa9\xc3\xa9b
+groups|\x01|0-0\n
+replace|\x01\x01${x}$$${_z}|$\n$
+groups|(((\\bb\x7ca)){2,}?){1,2}(c?)??\x01c bcb|
+replace|(((\\bb\x7ca)){2,}?){1,2}(c?)??\x01c bcb\x01$x-$y1|c bcb\nc bcb
+groups|((?<_z>(((b){1,2})*?){0})){1,}\x01a aabbb \xc3\xa9|0-0 0-0 0-0\n1-1 1-1 1-1\n2-2 2-2 2-2\n3-3 3-3 3-3\n4-4 4-4 4-4\n5-5 5-5 5-5\n6-6 6-6 6-6\n7-7 7-7 7-7\n8-8 8-8 8-8\n10-10 10-10 10-10\n
+replace|((?<_z>(((b){1,2})*?){0})){1,}\x01a aabbb \xc3\xa9\x01${x}$$${_z}|$a$ $a$a$b$b$b$ $\xc3\xa9$\n$a$ aabbb \xc3\xa9
+groups|((((.\x7cc?)(?<_z>\xc3\xa9)\x7c([ab]a\x7c(.){2,}?))){0}\x7c[ab]abb)\x01a |0-0 0-0\n1-1 1-1\n2-2 2-2\n
+replace|((((.\x7cc?)(?<_z>\xc3\xa9)\x7c([ab]a\x7c(.){2,}?))){0}\x7c[ab]abb)\x01a \x01<$0>|<>a<> <>\n<>a<> 
+groups|b(?<_z>c?)\x01aaaaa\xc3\xa9|
+replace|b(?<_z>c?)\x01aaaaa\xc3\xa9\x01[$1\x7c$2]|aaaaa\xc3\xa9\naaaaa\xc3\xa9
+groups|c?\x01 ab |0-0\n1-1\n2-2\n3-3\n4-4\n
+replace|c?\x01 ab \x01$1| ab \n ab 
+groups|(((((\x7ca))??\x7cab)\x7cb(?<_z>\xc3\xa9c?))\x7c((((^\x7c.)\x7c.)){1,})??)\x01bbcbab|0-0 0-0 0-0 0-0 _ _ _ _ _ _ _\n1-1 1-1 1-1 1-1 _ _ _ _ _ _ _\n2-2 2-2 2-2 2-2 _ _ _ _ _ _ _\n3-3 3-3 3-3 3-3 _ _ _ _ _ _ _\n4-4 4-4 4-4 4-4 _ _ _ _ _ _ _\n5-5 5-5 5-5 5-5 _ _ _ _ _ _ _\n6-6 6-6 6-6 6-6 _ _ _ _ _ _ _\n
+replace|(((((\x7ca))??\x7cab)\x7cb(?<_z>\xc3\xa9c?))\x7c((((^\x7c.)\x7c.)){1,})??)\x01bbcbab\x01[$1\x7c$2]|[\x7c]b[\x7c]b[\x7c]c[\x7c]b[\x7c]a[\x7c]b[\x7c]\n[\x7c]b[\x7c]bcbab
+groups|(([ab](?<_z>)){0,1}\x7c(?<y1>b((?<x>)){0,1}))\x01 abbc\xc3\xa9c|0-0 0-0 _ _ _ _ _\n1-2 1-2 1-2 2-2 _ _ _\n2-3 2-3 2-3 3-3 _ _ _\n3-4 3-4 3-4 4-4 _ _ _\n5-5 5-5 _ _ _ _ _\n7-7 7-7 _ _ _ _ _\n8-8 8-8 _ _ _ _ _\n
+replace|(([ab](?<_z>)){0,1}\x7c(?<y1>b((?<x>)){0,1}))\x01 abbc\xc3\xa9c\x01$1| abbc\xc3\xa9c\n abbc\xc3\xa9c
+groups|((c?\x7cbc?)){1,}\x01c\xc3\xa9\xc3\xa9c|0-1 0-1 0-1\n3-3 3-3 3-3\n5-6 5-6 5-6\n
+replace|((c?\x7cbc?)){1,}\x01c\xc3\xa9\xc3\xa9c\x01${1}a$2b|ca\xc3\xa9a\xc3\xa9ca\nca\xc3\xa9a\xc3\xa9c
+groups|(?<_z>((\\b\\b\x7c(b){2,}?)\x7c.b(a){0,2}?))(ab(?<y1>$b)){1,}\x01bca\xc3\xa9ab\xc3\xa9|
+replace|(?<_z>((\\b\\b\x7c(b){2,}?)\x7c.b(a){0,2}?))(ab(?<y1>$b)){1,}\x01bca\xc3\xa9ab\xc3\xa9\x01${1}a$2b|bca\xc3\xa9ab\xc3\xa9\nbca\xc3\xa9ab\xc3\xa9
+groups|a\x01b|
+replace|a\x01b\x01${1}a$2b|b\nb
+groups|a\x01bbbb c|
+replace|a\x01bbbb c\x01[$1\x7c$2]|bbbb c\nbbbb c
+groups|(b\x7c$(([ab]){0,2}?){0,1})((?<_z>((b\x7cb)\x7c\\bb))\x7c(ab)*?)\x01a\xc3\xa9 |4-4 4-4 4-4 _ 4-4 _ _ _ _\n
+replace|(b\x7c$(([ab]){0,2}?){0,1})((?<_z>((b\x7cb)\x7c\\bb))\x7c(ab)*?)\x01a\xc3\xa9 \x01${1}a$2b|a\xc3\xa9 a\na\xc3\xa9 a
+groups|((([ab])?\x7c(ab^){0,2}?)){2,}?\x01c|0-0 0-0 0-0 _ _\n1-1 1-1 1-1 _ _\n
+replace|((([ab])?\x7c(ab^){0,2}?)){2,}?\x01c\x01<$0>|<>c<>\n<>c<>
+groups|((?<_z>((b\x7c[ab]b)){2,}?)){2,}?\x01\xc3\xa9|
+replace|((?<_z>((b\x7c[ab]b)){2,}?)){2,}?\x01\xc3\xa9\x01$9$x$3|\xc3\xa9\n\xc3\xa9
+groups|a\x01bb\xc3\xa9|
+replace|a\x01bb\xc3\xa9\x01$x-$y1|bb\xc3\xa9\nbb\xc3\xa9
+groups|[ab](?<_z>((.)+?){1,2})(.\x7cab)\x01b\xc3\xa9 c \xc3\xa9aa|0-5 1-4 3-4 3-4 4-5\n
+replace|[ab](?<_z>((.)+?){1,2})(.\x7cab)\x01b\xc3\xa9 c \xc3\xa9aa\x01${1}a$2b|\xc3\xa9 a \xc3\xa9aa\n\xc3\xa9 a \xc3\xa9aa
+groups|b\x01\xc3\xa9|
+replace|b\x01\xc3\xa9\x01-|\xc3\xa9\n\xc3\xa9
+groups|([ab]\x7c((a){2,}?\x7c$)(\\b){1,})\x01\xc3\xa9b|2-3 2-3 _ _ _\n
+replace|([ab]\x7c((a){2,}?\x7c$)(\\b){1,})\x01\xc3\xa9b\x01$9$x$3|\xc3\xa9\n\xc3\xa9
+groups|((([ab]b\x7c((ab)??\x7c([ab]){0,2}?))){2,}?\x7c(((?<_z>(ab\x7ca)))*?){2,}?)\x01aaaba|0-0 0-0 0-0 0-0 0-0 _ _ _ _ _ _\n1-1 1-1 1-1 1-1 1-1 _ _ _ _ _ _\n2-4 2-4 4-4 4-4 4-4 _ _ _ _ _ _\n5-5 5-5 5-5 5-5 5-5 _ _ _ _ _ _\n
+replace|((([ab]b\x7c((ab)??\x7c([ab]){0,2}?))){2,}?\x7c(((?<_z>(ab\x7ca)))*?){2,}?)\x01aaaba\x01-|-a-a-a-\n-a-aaba
+groups|^\x01 a|0-0\n
+replace|^\x01 a\x01${1}a$2b|a a\na a
+groups|[ab]\x01ba|0-1\n1-2\n
+replace|[ab]\x01ba\x01-|--\n--
+groups|(?<_z>((?<y1>c?)\x7c(^){ 1 , 2 }))c?(b){1,}[ab]^(([ab]\xc3\xa9){2}){0}\x01bac \xc3\xa9\xc3\xa9 \xc3\xa9c|
+replace|(?<_z>((?<y1>c?)\x7c(^){ 1 , 2 }))c?(b){1,}[ab]^(([ab]\xc3\xa9){2}){0}\x01bac \xc3\xa9\xc3\xa9 \xc3\xa9c\x01$9$x$3|bac \xc3\xa9\xc3\xa9 \xc3\xa9c\nbac \xc3\xa9\xc3\xa9 \xc3\xa9c
+groups|(?<_z>.)\xc3\xa9(.\x7c(?<y1>(?<x>(\xc3\xa9)?)))\x01 ab|
+replace|(?<_z>.)\xc3\xa9(.\x7c(?<y1>(?<x>(\xc3\xa9)?)))\x01 ab\x01$1| ab\n ab
+groups|(.){1,}\x01ba\xc3\xa9ca \xc3\xa9|0-9 7-9\n
+replace|(.){1,}\x01ba\xc3\xa9ca \xc3\xa9\x01-|-\n-
+groups|(?<_z>b)\x01|
+replace|(?<_z>b)\x01\x01$9$x$3|\n
+groups|((b\x7ca)(ab\x7cab))*?b((?<_z>ab))*a(c?\x7c$)(([ab])+\x7c(a)*?)\x01\xc3\xa9|
+replace|((b\x7ca)(ab\x7cab))*?b((?<_z>ab))*a(c?\x7c$)(([ab])+\x7c(a)*?)\x01\xc3\xa9\x01$x-$y1|\xc3\xa9\n\xc3\xa9
+groups|([ab]\x7cab\\b)((((.){ 1 , 2 }\x7c(\\b\x7c[ab]))){ 1 , 2 }\x7cb)\x01cabab|1-5 1-2 2-5 4-5 4-5 4-5 _\n
+replace|([ab]\x7cab\\b)((((.){ 1 , 2 }\x7c(\\b\x7c[ab]))){ 1 , 2 }\x7cb)\x01cabab\x01${x}$$${_z}|c$\nc$
+groups|b\x01abc aaccb|1-2\n8-9\n
+replace|b\x01abc aaccb\x01${1}a$2b|aac aacca\naac aacca
+groups|($\x7c$)\x01aa|2-2 2-2\n
+replace|($\x7c$)\x01aa\x01${1}a$2b|aaa\naaa
+groups|(\xc3\xa9ab(ab(?<_z>\\b)\x7c((b){1,}\x7c([ab]\x7cb)))\x7c((a){0,1})+?b)\x01|
+replace|(\xc3\xa9ab(ab(?<_z>\\b)\x7c((b){1,}\x7c([ab]\x7cb)))\x7c((a){0,1})+?b)\x01\x01<$0>|\n
+groups|\x01a\xc3\xa9\xc3\xa9abbc\xc3\xa9b|0-0\n1-1\n3-3\n5-5\n6-6\n7-7\n8-8\n9-9\n11-11\n12-12\n
+replace|\x01a\xc3\xa9\xc3\xa9abbc\xc3\xa9b\x01<$0>|<>a<>\xc3\xa9<>\xc3\xa9<>a<>b<>b<>c<>\xc3\xa9<>b<>\n<>a<>\xc3\xa9\xc3\xa9abbc\xc3\xa9b
+groups|a\x01 bcbbb\xc3\xa9\xc3\xa9|
+replace|a\x01 bcbbb\xc3\xa9\xc3\xa9\x01$x-$y1| bcbbb\xc3\xa9\xc3\xa9\n bcbbb\xc3\xa9\xc3\xa9
+groups|(?<_z>(?<y1>()+?))\x01c|0-0 0-0 0-0 0-0\n1-1 1-1 1-1 1-1\n
+replace|(?<_z>(?<y1>()+?))\x01c\x01${x}$$${_z}|$c$\n$c$
+groups|(((([ab]$\x7c(a){0}))*?)*)??\x01ab|0-0 _ _ _ _\n1-1 _ _ _ _\n2-2 _ _ _ _\n
+replace|(((([ab]$\x7c(a){0}))*?)*)??\x01ab\x01-|-a-b-\n-a-b
+groups|(?<_z>ab((^\x7ca)\x7c(b){1,}))\x01\xc3\xa9a|
+replace|(?<_z>ab((^\x7ca)\x7c(b){1,}))\x01\xc3\xa9a\x01$9$x$3|\xc3\xa9a\n\xc3\xa9a
+groups|b\x01 ab|2-3\n
+replace|b\x01 ab\x01[$1\x7c$2]| a[\x7c]\n a[\x7c]
+groups|(?<_z>(((?<y1>(a){2})\x7c((?<x>.))?)\x7c((\xc3\xa9\x7c.)\x7c(b)*?)))\x01bc|0-1 0-1 0-1 0-1 _ _ 0-1 0-1 _ _ _\n1-2 1-2 1-2 1-2 _ _ 1-2 1-2 _ _ _\n
+replace|(?<_z>(((?<y1>(a){2})\x7c((?<x>.))?)\x7c((\xc3\xa9\x7c.)\x7c(b)*?)))\x01bc\x01$9$x$3|bbcc\nbbcc
+groups|(((^){1,}){ 1 , 2 }){ 1 , 2 }((b\x7cc?)b){0}\\b(?<_z>\xc3\xa9)\x01ba |
+replace|(((^){1,}){ 1 , 2 }){ 1 , 2 }((b\x7cc?)b){0}\\b(?<_z>\xc3\xa9)\x01ba \x01[$1\x7c$2]|ba \nba 
+groups|((?<_z>c?)\x7c($){0,1})\x01aacccaab|0-0 0-0 0-0 _\n1-1 1-1 1-1 _\n2-3 2-3 2-3 _\n3-4 3-4 3-4 _\n4-5 4-5 4-5 _\n6-6 6-6 6-6 _\n7-7 7-7 7-7 _\n8-8 8-8 8-8 _\n
+replace|((?<_z>c?)\x7c($){0,1})\x01aacccaab\x01-|-a-a---a-a-b-\n-a-acccaab
+groups|(?<_z>(?<y1>(?<x>ac?))(ab){1,})\x01ba b|
+replace|(?<_z>(?<y1>(?<x>ac?))(ab){1,})\x01ba b\x01$9$x$3|ba b\nba b
+groups|a\x01c\xc3\xa9\xc3\xa9\xc3\xa9aa|7-8\n8-9\n
+replace|a\x01c\xc3\xa9\xc3\xa9\xc3\xa9aa\x01$x-$y1|c\xc3\xa9\xc3\xa9\xc3\xa9--\nc\xc3\xa9\xc3\xa9\xc3\xa9--
+groups|((a\x7c((?<_z>([ab]){0,1})\x7c(?<y1>a\\b)))\x7c(?<x>(a){0,1}))\x01|0-0 0-0 0-0 0-0 0-0 _ _ _ _\n
+replace|((a\x7c((?<_z>([ab]){0,1})\x7c(?<y1>a\\b)))\x7c(?<x>(a){0,1}))\x01\x01$9$x$3|\n
+groups|(\\b\x7c(a){1,2})\x01|
+replace|(\\b\x7c(a){1,2})\x01\x01$x-$y1|\n
+groups|(.\x7c(b\\b$\x7c((?<_z>^))?))(c?)*?((.\x7c\\b)\x7ca[ab])((?<y1>\xc3\xa9)\x7ca)\x01 bbb|
+replace|(.\x7c(b\\b$\x7c((?<_z>^))?))(c?)*?((.\x7c\\b)\x7ca[ab])((?<y1>\xc3\xa9)\x7ca)\x01 bbb\x01$x-$y1| bbb\n bbb
+groups|a(?<_z>a)((c?.){ 1 , 2 }\x7c.)\x01\xc3\xa9bbc|
+replace|a(?<_z>a)((c?.){ 1 , 2 }\x7c.)\x01\xc3\xa9bbc\x01$x-$y1|\xc3\xa9bbc\n\xc3\xa9bbc
+groups|c?\x01aaacaa b|0-0\n1-1\n2-2\n3-4\n5-5\n6-6\n7-7\n8-8\n
+replace|c?\x01aaacaa b\x01${1}a$2b|aaaaaaaaaaa aba\naaaaacaa b
+groups|c?\x01abbab|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+replace|c?\x01abbab\x01${x}$$${_z}|$a$b$b$a$b$\n$a$bbab
+groups|\\b\x01bab b|0-0\n3-3\n4-4\n5-5\n
+replace|\\b\x01bab b\x01-|-bab- -b-\n-bab- b
+groups|(((bc?)*?(\\b[ab]){0,1}){2}\x7ca)\x01\xc3\xa9aa|0-0 0-0 0-0 _ _\n2-3 2-3 3-3 _ 2-3\n4-4 4-4 4-4 _ _\n
+replace|(((bc?)*?(\\b[ab]){0,1}){2}\x7ca)\x01\xc3\xa9aa\x01${1}a$2b|a\xc3\xa9aaaa\na\xc3\xa9aaa
+groups|c?(^){ 1 , 2 }\x01aa |0-0 0-0\n
+replace|c?(^){ 1 , 2 }\x01aa \x01$9$x$3|aa \naa 
+groups|((b((?<_z>c?)\x7cb)\x7c(([ab]\x7cab)){0}(a\x7c(\\b\x7cb)))){2}\x01|
+replace|((b((?<_z>c?)\x7cb)\x7c(([ab]\x7cab)){0}(a\x7c(\\b\x7cb)))){2}\x01\x01<$0>|\n
+groups|(([ab]\x7c.\xc3\xa9)\x7c(?<_z>a^))(\xc3\xa9\x7c.^)\xc3\xa9$\x01aab a|
+replace|(([ab]\x7c.\xc3\xa9)\x7c(?<_z>a^))(\xc3\xa9\x7c.^)\xc3\xa9$\x01aab a\x01$1|aab a\naab a
+groups|((?<_z>(?<y1>(?<x>a)\\bc?))\x7cb)\x01ba \xc3\xa9\xc3\xa9 |0-1 0-1 _ _ _\n1-2 1-2 1-2 1-2 1-2\n
+replace|((?<_z>(?<y1>(?<x>a)\\bc?))\x7cb)\x01ba \xc3\xa9\xc3\xa9 \x01${1}a$2b|baaa \xc3\xa9\xc3\xa9 \nbaaa \xc3\xa9\xc3\xa9 
+groups|((?<_z>.)\\b(\xc3\xa9)*?(a\x7c.))+((\x7c(a\x7c(^\x7ca)))){1,}\x01 |
+replace|((?<_z>.)\\b(\xc3\xa9)*?(a\x7c.))+((\x7c(a\x7c(^\x7ca)))){1,}\x01 \x01$1| \n 
+groups|(?<_z>(?<y1>(\\b)?))\xc3\xa9((?<x>b)\x7c\xc3\xa9)((a){0})+ab\x01a aa ca|
+replace|(?<_z>(?<y1>(\\b)?))\xc3\xa9((?<x>b)\x7c\xc3\xa9)((a){0})+ab\x01a aa ca\x01$9$x$3|a aa ca\na aa ca
+groups|(ab(((a\x7c[ab])\x7c(?<_z>^)))*?\x7c(a)??\\bc?.aba)\x01aaaca|
+replace|(ab(((a\x7c[ab])\x7c(?<_z>^)))*?\x7c(a)??\\bc?.aba)\x01aaaca\x01-|aaaca\naaaca
+groups|(((?<_z>c?)(.){0,2}?\x7c[ab])(ab){1,2}\x7c(c?^b$\x7c(?<y1>((ab){0,2}?\x7c[ab]))))\x01babba\xc3\xa9b|0-3 0-3 0-1 0-0 0-1 1-3 _ _ _ _\n4-4 4-4 _ _ _ _ 4-4 4-4 4-4 _\n5-5 5-5 _ _ _ _ 5-5 5-5 5-5 _\n7-7 7-7 _ _ _ _ 7-7 7-7 7-7 _\n8-8 8-8 _ _ _ _ 8-8 8-8 8-8 _\n
+replace|(((?<_z>c?)(.){0,2}?\x7c[ab])(ab){1,2}\x7c(c?^b$\x7c(?<y1>((ab){0,2}?\x7c[ab]))))\x01babba\xc3\xa9b\x01${x}$$${_z}|$b$a$\xc3\xa9$b$\n$b$a\xc3\xa9b
+groups|((b\x7c([ab])*ab)\x7c(((.\x7caab)\x7c[ab](?<_z>a))){0})\x01bba \xc3\xa9 b\xc3\xa9|0-1 0-1 0-1 _\n1-2 1-2 1-2 _\n3-3 3-3 _ _\n4-4 4-4 _ _\n6-6 6-6 _ _\n7-8 7-8 7-8 _\n10-10 10-10 _ _\n
+replace|((b\x7c([ab])*ab)\x7c(((.\x7caab)\x7c[ab](?<_z>a))){0})\x01bba \xc3\xa9 b\xc3\xa9\x01[$1\x7c$2]|[b\x7cb][b\x7cb]a[\x7c] [\x7c]\xc3\xa9[\x7c] [b\x7cb]\xc3\xa9[\x7c]\n[b\x7cb][b\x7cb]a \xc3\xa9 b\xc3\xa9
+groups|(?<_z>(.\x7ca))\x01b abcbb|0-1 0-1 0-1\n1-2 1-2 1-2\n2-3 2-3 2-3\n3-4 3-4 3-4\n4-5 4-5 4-5\n5-6 5-6 5-6\n6-7 6-7 6-7\n
+replace|(?<_z>(.\x7ca))\x01b abcbb\x01<$0>|<b>< ><a><b><c><b><b>\n<b>< >abcbb
+groups|(a)+?\x01b|
+replace|(a)+?\x01b\x01${1}a$2b|b\nb
+groups|(?<_z>(?<y1>b))(c?)+\x01 |
+replace|(?<_z>(?<y1>b))(c?)+\x01 \x01-| \n 
+groups|ab\x01ba|
+replace|ab\x01ba\x01[$1\x7c$2]|ba\nba
+groups|(((?<_z>([ab]){2,}?)\x7c(((.){2,}?\x7c(.){0}))*?)\x7c((($)+?\x7c$b(\x7c)))*)\x01|0-0 0-0 0-0 _ _ _ _ _ _ _ _ _ _\n
+replace|(((?<_z>([ab]){2,}?)\x7c(((.){2,}?\x7c(.){0}))*?)\x7c((($)+?\x7c$b(\x7c)))*)\x01\x01-|-\n-
+groups|($)?\x01bc cb|0-0 _\n1-1 _\n2-2 _\n3-3 _\n4-4 _\n5-5 5-5\n
+replace|($)?\x01bc cb\x01[$1\x7c$2]|[\x7c]b[\x7c]c[\x7c] [\x7c]c[\x7c]b[\x7c]\n[\x7c]b[\x7c]c cb
+groups|(\\b[ab])??\x01\xc3\xa9a b\xc3\xa9|0-0 _\n2-2 _\n3-3 _\n4-4 _\n5-5 _\n7-7 _\n
+replace|(\\b[ab])??\x01\xc3\xa9a b\xc3\xa9\x01$x-$y1|-\xc3\xa9-a- -b-\xc3\xa9-\n-\xc3\xa9-a b\xc3\xa9
+groups|[ab]\x01aa abb |0-1\n1-2\n3-4\n4-5\n5-6\n
+replace|[ab]\x01aa abb \x01-|-- --- \n-- abb 
+groups|((^\x7c.)){0,2}?(?<_z>((b){2,}?\x7c((b){1,}){0,1}))\x01 |0-0 _ _ 0-0 0-0 _ _ _\n1-1 _ _ 1-1 1-1 _ _ _\n
+replace|((^\x7c.)){0,2}?(?<_z>((b){2,}?\x7c((b){1,}){0,1}))\x01 \x01$9$x$3| \n 
+groups|\\b\x01cbc\xc3\xa9aab |0-0\n3-3\n5-5\n8-8\n
+replace|\\b\x01cbc\xc3\xa9aab \x01${x}$$${_z}|$cbc$\xc3\xa9$aab$ \n$cbc$\xc3\xa9aab 
+groups|(((.)+(?<_z>)c?\x7c((?<y1>a.))+?))+\x01bacb |0-5 0-5 0-5 4-5 5-5 _ _\n
+replace|(((.)+(?<_z>)c?\x7c((?<y1>a.))+?))+\x01bacb \x01${1}a$2b|bacb a\nbacb a
+groups|c?[ab]\x01a b caba\xc3\xa9|0-1\n2-3\n4-6\n6-7\n7-8\n
+replace|c?[ab]\x01a b caba\xc3\xa9\x01[$1\x7c$2]|[\x7c] [\x7c] [\x7c][\x7c][\x7c]\xc3\xa9\n[\x7c] [\x7c] caba\xc3\xa9
+groups|(?<_z>((?<y1>(([ab]\x7c\xc3\xa9)\x7c(.){2}))){1,2})\x01bbab|0-2 0-2 1-2 1-2 1-2 1-2 _\n2-4 2-4 3-4 3-4 3-4 3-4 _\n
+replace|(?<_z>((?<y1>(([ab]\x7c\xc3\xa9)\x7c(.){2}))){1,2})\x01bbab\x01$x-$y1|-b-b\n-b-b
+groups|((?<_z>(?<y1>(\\b){2,}?)b)\x7c(([ab]bb){0}\x7c((\xc3\xa9\x7caa)\x7c((?<x>)\x7ca[ab]))))\x01c|0-0 0-0 _ _ _ 0-0 _ _ _ _ _\n1-1 1-1 _ _ _ 1-1 _ _ _ _ _\n
+replace|((?<_z>(?<y1>(\\b){2,}?)b)\x7c(([ab]bb){0}\x7c((\xc3\xa9\x7caa)\x7c((?<x>)\x7ca[ab]))))\x01c\x01$9$x$3|c\nc
+groups|\x01 b|0-0\n1-1\n2-2\n
+replace|\x01 b\x01${1}a$2b|a aba\na ab
+groups|[ab]\x01aaca|0-1\n1-2\n3-4\n
+replace|[ab]\x01aaca\x01${x}$$${_z}|$$c$\n$$ca
+groups|(((((a)?\x7c(ab\x7cb))\x7c(b\\b){0,2}?))*?\x7ca((.\x7c)\x7c(^)*)((\x7ca)\x7c(\\b\x7cb)))\x01cbccacb |0-0 0-0 _ _ _ _ _ _ _ _ _ _ _ _\n1-1 1-1 _ _ _ _ _ _ _ _ _ _ _ _\n2-2 2-2 _ _ _ _ _ _ _ _ _ _ _ _\n3-3 3-3 _ _ _ _ _ _ _ _ _ _ _ _\n4-4 4-4 _ _ _ _ _ _ _ _ _ _ _ _\n5-5 5-5 _ _ _ _ _ _ _ _ _ _ _ _\n6-6 6-6 _ _ _ _ _ _ _ _ _ _ _ _\n7-7 7-7 _ _ _ _ _ _ _ _ _ _ _ _\n8-8 8-8 _ _ _ _ _ _ _ _ _ _ _ _\n
+replace|(((((a)?\x7c(ab\x7cb))\x7c(b\\b){0,2}?))*?\x7ca((.\x7c)\x7c(^)*)((\x7ca)\x7c(\\b\x7cb)))\x01cbccacb \x01$x-$y1|-c-b-c-c-a-c-b- -\n-c-bccacb 
+groups|(b\x7c((?<_z>$(c?){ 1 , 2 })\x7cc?))\x01baaa\xc3\xa9\xc3\xa9 cb|0-1 0-1 _ _ _\n2-2 2-2 2-2 _ _\n3-3 3-3 3-3 _ _\n4-4 4-4 4-4 _ _\n6-6 6-6 6-6 _ _\n8-8 8-8 8-8 _ _\n9-10 9-10 9-10 _ _\n10-11 10-11 _ _ _\n
+replace|(b\x7c((?<_z>$(c?){ 1 , 2 })\x7cc?))\x01baaa\xc3\xa9\xc3\xa9 cb\x01$9$x$3|aaa\xc3\xa9\xc3\xa9 \naaa\xc3\xa9\xc3\xa9 cb
+groups|a\x01bcb\xc3\xa9bac|6-7\n
+replace|a\x01bcb\xc3\xa9bac\x01[$1\x7c$2]|bcb\xc3\xa9b[\x7c]c\nbcb\xc3\xa9b[\x7c]c
+groups|((((b\x7c\\b)\x7c(\\b)??(ab\x7cb))\x7c(ab\x7c[ab]))\x7c(\\b){1,2})\x01bba ca|0-1 0-1 0-1 0-1 0-1 _ _ _ _\n1-2 1-2 1-2 1-2 1-2 _ _ _ _\n2-3 2-3 2-3 _ _ _ _ 2-3 _\n4-4 4-4 4-4 4-4 4-4 _ _ _ _\n5-6 5-6 5-6 _ _ _ _ 5-6 _\n
+replace|((((b\x7c\\b)\x7c(\\b)??(ab\x7cb))\x7c(ab\x7c[ab]))\x7c(\\b){1,2})\x01bba ca\x01${x}$$${_z}|$$$ $c$\n$$a ca
+groups|($){2,}?\x01bbcabcbbb|9-9 9-9\n
+replace|($){2,}?\x01bbcabcbbb\x01[$1\x7c$2]|bbcabcbbb[\x7c]\nbbcabcbbb[\x7c]
+groups|()+?[ab]([ab]\x7caa[ab])\x01a c|
+replace|()+?[ab]([ab]\x7caa[ab])\x01a c\x01${x}$$${_z}|a c\na c
+groups|(?<_z>(((?<y1>(ab)??))??\x7c(?<x>[ab])(ac?\x7c$)))\x01\xc3\xa9b|0-0 0-0 0-0 _ _ _ _ _\n2-2 2-2 2-2 _ _ _ _ _\n3-3 3-3 3-3 _ _ _ _ _\n
+replace|(?<_z>(((?<y1>(ab)??))??\x7c(?<x>[ab])(ac?\x7c$)))\x01\xc3\xa9b\x01$9$x$3|\xc3\xa9b\n\xc3\xa9b
+groups|((c?){1,2}(b\x7c(\\b\x7c[ab]))ab\x7c)\x01|0-0 0-0 _ _ _\n
+replace|((c?){1,2}(b\x7c(\\b\x7c[ab]))ab\x7c)\x01\x01-|-\n-
+groups|(([ab])??\x7c((a){0})+)\x01|0-0 0-0 _ _\n
+replace|(([ab])??\x7c((a){0})+)\x01\x01${x}$$${_z}|$\n$
+groups|\\b\x01ba b|0-0\n2-2\n3-3\n4-4\n
+replace|\\b\x01ba b\x01$1|ba b\nba b
+groups|c?\x01 c\xc3\xa9|0-0\n1-2\n4-4\n
+replace|c?\x01 c\xc3\xa9\x01${x}$$${_z}|$ $\xc3\xa9$\n$ $\xc3\xa9
+groups|(((?<_z>a)(a\x7c(.)*?))*\x7c\xc3\xa9((?<y1>()+)){ 1 , 2 })\x01a bb|0-1 0-1 0-1 0-1 1-1 _ _ _ _\n2-2 2-2 _ _ _ _ _ _ _\n3-3 3-3 _ _ _ _ _ _ _\n4-4 4-4 _ _ _ _ _ _ _\n
+replace|(((?<_z>a)(a\x7c(.)*?))*\x7c\xc3\xa9((?<y1>()+)){ 1 , 2 })\x01a bb\x01[$1\x7c$2]|[a\x7ca] [\x7c]b[\x7c]b[\x7c]\n[a\x7ca] [\x7c]bb
+groups|(^\x7c(((($)+\x7ca)){1,2}\x7c(a){2}))\x01  a  \xc3\xa9|0-0 0-0 _ _ _ _ _\n2-3 2-3 2-3 2-3 2-3 _ _\n7-7 7-7 7-7 7-7 7-7 7-7 _\n
+replace|(^\x7c(((($)+\x7ca)){1,2}\x7c(a){2}))\x01  a  \xc3\xa9\x01<$0>|<>  <a>  \xc3\xa9<>\n<>  <a>  \xc3\xa9
+groups|(^){2,}?\x01b  \xc3\xa9|0-0 0-0\n
+replace|(^){2,}?\x01b  \xc3\xa9\x01$9$x$3|b  \xc3\xa9\nb  \xc3\xa9
+groups|\\b\x01 |
+replace|\\b\x01 \x01${1}a$2b| \n 
+groups|(?<_z>a)\x01c|
+replace|(?<_z>a)\x01c\x01${x}$$${_z}|c\nc
+groups|((.\x7c\\b)\x7c(($)+\x7c(?<_z>(a){1,})(b\x7c^)))\x01bab \xc3\xa9baa|0-1 0-1 0-1 _ _ _ _ _\n1-2 1-2 1-2 _ _ _ _ _\n2-3 2-3 2-3 _ _ _ _ _\n3-4 3-4 3-4 _ _ _ _ _\n4-6 4-6 4-6 _ _ _ _ _\n6-7 6-7 6-7 _ _ _ _ _\n7-8 7-8 7-8 _ _ _ _ _\n8-9 8-9 8-9 _ _ _ _ _\n
+replace|((.\x7c\\b)\x7c(($)+\x7c(?<_z>(a){1,})(b\x7c^)))\x01bab \xc3\xa9baa\x01${1}a$2b|baaaba a\xc3\xa9abaaaaa\nbaaab \xc3\xa9baa
+groups|\\bb\x01|
+replace|\\bb\x01\x01-|\n
+groups|c?\x01 |0-0\n1-1\n
+replace|c?\x01 \x01${x}$$${_z}|$ $\n$ $
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x09\x7c$x\x09\x7c${\x09}\x7c$\x091\x7c${1\x09}\x7c\x09$1|a\x09\x7ca\x09\x7c\x7c$\x091\x7c\x7c\x09a\na\x09\x7ca\x09\x7c\x7c$\x091\x7c\x7c\x09a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\n\x7c$x\n\x7c${\n}\x7c$\n1\x7c${1\n}\x7c\n$1|a\n\x7ca\n\x7c\x7c$\n1\x7c\x7c\na\na\n\x7ca\n\x7c\x7c$\n1\x7c\x7c\na
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x0b\x7c$x\x0b\x7c${\x0b}\x7c$\x0b1\x7c${1\x0b}\x7c\x0b$1|a\x0b\x7ca\x0b\x7c\x7c$\x0b1\x7c\x7c\x0ba\na\x0b\x7ca\x0b\x7c\x7c$\x0b1\x7c\x7c\x0ba
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x0c\x7c$x\x0c\x7c${\x0c}\x7c$\x0c1\x7c${1\x0c}\x7c\x0c$1|a\x0c\x7ca\x0c\x7c\x7c$\x0c1\x7c\x7c\x0ca\na\x0c\x7ca\x0c\x7c\x7c$\x0c1\x7c\x7c\x0ca
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x0d\x7c$x\x0d\x7c${\x0d}\x7c$\x0d1\x7c${1\x0d}\x7c\x0d$1|a\x0d\x7ca\x0d\x7c\x7c$\x0d1\x7c\x7c\x0da\na\x0d\x7ca\x0d\x7c\x7c$\x0d1\x7c\x7c\x0da
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x1c\x7c$x\x1c\x7c${\x1c}\x7c$\x1c1\x7c${1\x1c}\x7c\x1c$1|a\x1c\x7ca\x1c\x7c\x7c$\x1c1\x7c\x7c\x1ca\na\x1c\x7ca\x1c\x7c\x7c$\x1c1\x7c\x7c\x1ca
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x1d\x7c$x\x1d\x7c${\x1d}\x7c$\x1d1\x7c${1\x1d}\x7c\x1d$1|a\x1d\x7ca\x1d\x7c\x7c$\x1d1\x7c\x7c\x1da\na\x1d\x7ca\x1d\x7c\x7c$\x1d1\x7c\x7c\x1da
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x1e\x7c$x\x1e\x7c${\x1e}\x7c$\x1e1\x7c${1\x1e}\x7c\x1e$1|a\x1e\x7ca\x1e\x7c\x7c$\x1e1\x7c\x7c\x1ea\na\x1e\x7ca\x1e\x7c\x7c$\x1e1\x7c\x7c\x1ea
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x1f\x7c$x\x1f\x7c${\x1f}\x7c$\x1f1\x7c${1\x1f}\x7c\x1f$1|a\x1f\x7ca\x1f\x7c\x7c$\x1f1\x7c\x7c\x1fa\na\x1f\x7ca\x1f\x7c\x7c$\x1f1\x7c\x7c\x1fa
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1 \x7c$x \x7c${ }\x7c$ 1\x7c${1 }\x7c $1|a \x7ca \x7c\x7c$ 1\x7c\x7c a\na \x7ca \x7c\x7c$ 1\x7c\x7c a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1!\x7c$x!\x7c${!}\x7c$!1\x7c${1!}\x7c!$1|a!\x7ca!\x7c\x7c$!1\x7c\x7c!a\na!\x7ca!\x7c\x7c$!1\x7c\x7c!a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1"\x7c$x"\x7c${"}\x7c$"1\x7c${1"}\x7c"$1|a"\x7ca"\x7c\x7c$"1\x7c\x7c"a\na"\x7ca"\x7c\x7c$"1\x7c\x7c"a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1#\x7c$x#\x7c${#}\x7c$#1\x7c${1#}\x7c#$1|a#\x7ca#\x7c\x7c$#1\x7c\x7c#a\na#\x7ca#\x7c\x7c$#1\x7c\x7c#a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1$\x7c$x$\x7c${$}\x7c$$1\x7c${1$}\x7c$$1|a$\x7ca$\x7c\x7c$1\x7c\x7c$1\na$\x7ca$\x7c\x7c$1\x7c\x7c$1
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1%\x7c$x%\x7c${%}\x7c$%1\x7c${1%}\x7c%$1|a%\x7ca%\x7c\x7c$%1\x7c\x7c%a\na%\x7ca%\x7c\x7c$%1\x7c\x7c%a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1&\x7c$x&\x7c${&}\x7c$&1\x7c${1&}\x7c&$1|a&\x7ca&\x7c\x7c$&1\x7c\x7c&a\na&\x7ca&\x7c\x7c$&1\x7c\x7c&a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1'\x7c$x'\x7c${'}\x7c$'1\x7c${1'}\x7c'$1|a'\x7ca'\x7c\x7c$'1\x7c\x7c'a\na'\x7ca'\x7c\x7c$'1\x7c\x7c'a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1(\x7c$x(\x7c${(}\x7c$(1\x7c${1(}\x7c($1|a(\x7ca(\x7c\x7c$(1\x7c\x7c(a\na(\x7ca(\x7c\x7c$(1\x7c\x7c(a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1)\x7c$x)\x7c${)}\x7c$)1\x7c${1)}\x7c)$1|a)\x7ca)\x7c\x7c$)1\x7c\x7c)a\na)\x7ca)\x7c\x7c$)1\x7c\x7c)a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1*\x7c$x*\x7c${*}\x7c$*1\x7c${1*}\x7c*$1|a*\x7ca*\x7c\x7c$*1\x7c\x7c*a\na*\x7ca*\x7c\x7c$*1\x7c\x7c*a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1+\x7c$x+\x7c${+}\x7c$+1\x7c${1+}\x7c+$1|a+\x7ca+\x7c\x7c$+1\x7c\x7c+a\na+\x7ca+\x7c\x7c$+1\x7c\x7c+a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1,\x7c$x,\x7c${,}\x7c$,1\x7c${1,}\x7c,$1|a,\x7ca,\x7c\x7c$,1\x7c\x7c,a\na,\x7ca,\x7c\x7c$,1\x7c\x7c,a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1-\x7c$x-\x7c${-}\x7c$-1\x7c${1-}\x7c-$1|a-\x7ca-\x7c\x7c$-1\x7c\x7c-a\na-\x7ca-\x7c\x7c$-1\x7c\x7c-a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1.\x7c$x.\x7c${.}\x7c$.1\x7c${1.}\x7c.$1|a.\x7ca.\x7c\x7c$.1\x7c\x7c.a\na.\x7ca.\x7c\x7c$.1\x7c\x7c.a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1/\x7c$x/\x7c${/}\x7c$/1\x7c${1/}\x7c/$1|a/\x7ca/\x7c\x7c$/1\x7c\x7c/a\na/\x7ca/\x7c\x7c$/1\x7c\x7c/a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$10\x7c$x0\x7c${0}\x7c$01\x7c${10}\x7c0$1|\x7c\x7cab\x7ca\x7c\x7c0a\n\x7c\x7cab\x7ca\x7c\x7c0a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$11\x7c$x1\x7c${1}\x7c$11\x7c${11}\x7c1$1|\x7c\x7ca\x7c\x7c\x7c1a\n\x7c\x7ca\x7c\x7c\x7c1a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$12\x7c$x2\x7c${2}\x7c$21\x7c${12}\x7c2$1|\x7c\x7cb\x7c\x7c\x7c2a\n\x7c\x7cb\x7c\x7c\x7c2a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$13\x7c$x3\x7c${3}\x7c$31\x7c${13}\x7c3$1|\x7c\x7c\x7c\x7c\x7c3a\n\x7c\x7c\x7c\x7c\x7c3a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$14\x7c$x4\x7c${4}\x7c$41\x7c${14}\x7c4$1|\x7c\x7c\x7c\x7c\x7c4a\n\x7c\x7c\x7c\x7c\x7c4a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$15\x7c$x5\x7c${5}\x7c$51\x7c${15}\x7c5$1|\x7c\x7c\x7c\x7c\x7c5a\n\x7c\x7c\x7c\x7c\x7c5a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$16\x7c$x6\x7c${6}\x7c$61\x7c${16}\x7c6$1|\x7c\x7c\x7c\x7c\x7c6a\n\x7c\x7c\x7c\x7c\x7c6a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$17\x7c$x7\x7c${7}\x7c$71\x7c${17}\x7c7$1|\x7c\x7c\x7c\x7c\x7c7a\n\x7c\x7c\x7c\x7c\x7c7a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$18\x7c$x8\x7c${8}\x7c$81\x7c${18}\x7c8$1|\x7c\x7c\x7c\x7c\x7c8a\n\x7c\x7c\x7c\x7c\x7c8a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$19\x7c$x9\x7c${9}\x7c$91\x7c${19}\x7c9$1|\x7c\x7c\x7c\x7c\x7c9a\n\x7c\x7c\x7c\x7c\x7c9a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1:\x7c$x:\x7c${:}\x7c$:1\x7c${1:}\x7c:$1|a:\x7ca:\x7c\x7c$:1\x7c\x7c:a\na:\x7ca:\x7c\x7c$:1\x7c\x7c:a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1;\x7c$x;\x7c${;}\x7c$;1\x7c${1;}\x7c;$1|a;\x7ca;\x7c\x7c$;1\x7c\x7c;a\na;\x7ca;\x7c\x7c$;1\x7c\x7c;a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1<\x7c$x<\x7c${<}\x7c$<1\x7c${1<}\x7c<$1|a<\x7ca<\x7c\x7c$<1\x7c\x7c<a\na<\x7ca<\x7c\x7c$<1\x7c\x7c<a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1=\x7c$x=\x7c${=}\x7c$=1\x7c${1=}\x7c=$1|a=\x7ca=\x7c\x7c$=1\x7c\x7c=a\na=\x7ca=\x7c\x7c$=1\x7c\x7c=a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1>\x7c$x>\x7c${>}\x7c$>1\x7c${1>}\x7c>$1|a>\x7ca>\x7c\x7c$>1\x7c\x7c>a\na>\x7ca>\x7c\x7c$>1\x7c\x7c>a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1?\x7c$x?\x7c${?}\x7c$?1\x7c${1?}\x7c?$1|a?\x7ca?\x7c\x7c$?1\x7c\x7c?a\na?\x7ca?\x7c\x7c$?1\x7c\x7c?a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1@\x7c$x@\x7c${@}\x7c$@1\x7c${1@}\x7c@$1|a@\x7ca@\x7c\x7c$@1\x7c\x7c@a\na@\x7ca@\x7c\x7c$@1\x7c\x7c@a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1A\x7c$xA\x7c${A}\x7c$A1\x7c${1A}\x7cA$1|\x7c\x7c\x7c\x7c\x7cAa\n\x7c\x7c\x7c\x7c\x7cAa
+groups|(?<A>a)(?<xA>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<A>a)(?<xA>b)\x01ab\x01$A\x7c$xA\x7c${A}\x7c$A1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1B\x7c$xB\x7c${B}\x7c$B1\x7c${1B}\x7cB$1|\x7c\x7c\x7c\x7c\x7cBa\n\x7c\x7c\x7c\x7c\x7cBa
+groups|(?<B>a)(?<xB>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<B>a)(?<xB>b)\x01ab\x01$B\x7c$xB\x7c${B}\x7c$B1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1C\x7c$xC\x7c${C}\x7c$C1\x7c${1C}\x7cC$1|\x7c\x7c\x7c\x7c\x7cCa\n\x7c\x7c\x7c\x7c\x7cCa
+groups|(?<C>a)(?<xC>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<C>a)(?<xC>b)\x01ab\x01$C\x7c$xC\x7c${C}\x7c$C1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1D\x7c$xD\x7c${D}\x7c$D1\x7c${1D}\x7cD$1|\x7c\x7c\x7c\x7c\x7cDa\n\x7c\x7c\x7c\x7c\x7cDa
+groups|(?<D>a)(?<xD>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<D>a)(?<xD>b)\x01ab\x01$D\x7c$xD\x7c${D}\x7c$D1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1E\x7c$xE\x7c${E}\x7c$E1\x7c${1E}\x7cE$1|\x7c\x7c\x7c\x7c\x7cEa\n\x7c\x7c\x7c\x7c\x7cEa
+groups|(?<E>a)(?<xE>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<E>a)(?<xE>b)\x01ab\x01$E\x7c$xE\x7c${E}\x7c$E1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1F\x7c$xF\x7c${F}\x7c$F1\x7c${1F}\x7cF$1|\x7c\x7c\x7c\x7c\x7cFa\n\x7c\x7c\x7c\x7c\x7cFa
+groups|(?<F>a)(?<xF>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<F>a)(?<xF>b)\x01ab\x01$F\x7c$xF\x7c${F}\x7c$F1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1G\x7c$xG\x7c${G}\x7c$G1\x7c${1G}\x7cG$1|\x7c\x7c\x7c\x7c\x7cGa\n\x7c\x7c\x7c\x7c\x7cGa
+groups|(?<G>a)(?<xG>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<G>a)(?<xG>b)\x01ab\x01$G\x7c$xG\x7c${G}\x7c$G1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1H\x7c$xH\x7c${H}\x7c$H1\x7c${1H}\x7cH$1|\x7c\x7c\x7c\x7c\x7cHa\n\x7c\x7c\x7c\x7c\x7cHa
+groups|(?<H>a)(?<xH>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<H>a)(?<xH>b)\x01ab\x01$H\x7c$xH\x7c${H}\x7c$H1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1I\x7c$xI\x7c${I}\x7c$I1\x7c${1I}\x7cI$1|\x7c\x7c\x7c\x7c\x7cIa\n\x7c\x7c\x7c\x7c\x7cIa
+groups|(?<I>a)(?<xI>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<I>a)(?<xI>b)\x01ab\x01$I\x7c$xI\x7c${I}\x7c$I1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1J\x7c$xJ\x7c${J}\x7c$J1\x7c${1J}\x7cJ$1|\x7c\x7c\x7c\x7c\x7cJa\n\x7c\x7c\x7c\x7c\x7cJa
+groups|(?<J>a)(?<xJ>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<J>a)(?<xJ>b)\x01ab\x01$J\x7c$xJ\x7c${J}\x7c$J1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1K\x7c$xK\x7c${K}\x7c$K1\x7c${1K}\x7cK$1|\x7c\x7c\x7c\x7c\x7cKa\n\x7c\x7c\x7c\x7c\x7cKa
+groups|(?<K>a)(?<xK>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<K>a)(?<xK>b)\x01ab\x01$K\x7c$xK\x7c${K}\x7c$K1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1L\x7c$xL\x7c${L}\x7c$L1\x7c${1L}\x7cL$1|\x7c\x7c\x7c\x7c\x7cLa\n\x7c\x7c\x7c\x7c\x7cLa
+groups|(?<L>a)(?<xL>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<L>a)(?<xL>b)\x01ab\x01$L\x7c$xL\x7c${L}\x7c$L1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1M\x7c$xM\x7c${M}\x7c$M1\x7c${1M}\x7cM$1|\x7c\x7c\x7c\x7c\x7cMa\n\x7c\x7c\x7c\x7c\x7cMa
+groups|(?<M>a)(?<xM>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<M>a)(?<xM>b)\x01ab\x01$M\x7c$xM\x7c${M}\x7c$M1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1N\x7c$xN\x7c${N}\x7c$N1\x7c${1N}\x7cN$1|\x7c\x7c\x7c\x7c\x7cNa\n\x7c\x7c\x7c\x7c\x7cNa
+groups|(?<N>a)(?<xN>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<N>a)(?<xN>b)\x01ab\x01$N\x7c$xN\x7c${N}\x7c$N1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1O\x7c$xO\x7c${O}\x7c$O1\x7c${1O}\x7cO$1|\x7c\x7c\x7c\x7c\x7cOa\n\x7c\x7c\x7c\x7c\x7cOa
+groups|(?<O>a)(?<xO>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<O>a)(?<xO>b)\x01ab\x01$O\x7c$xO\x7c${O}\x7c$O1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1P\x7c$xP\x7c${P}\x7c$P1\x7c${1P}\x7cP$1|\x7c\x7c\x7c\x7c\x7cPa\n\x7c\x7c\x7c\x7c\x7cPa
+groups|(?<P>a)(?<xP>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<P>a)(?<xP>b)\x01ab\x01$P\x7c$xP\x7c${P}\x7c$P1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1Q\x7c$xQ\x7c${Q}\x7c$Q1\x7c${1Q}\x7cQ$1|\x7c\x7c\x7c\x7c\x7cQa\n\x7c\x7c\x7c\x7c\x7cQa
+groups|(?<Q>a)(?<xQ>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<Q>a)(?<xQ>b)\x01ab\x01$Q\x7c$xQ\x7c${Q}\x7c$Q1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1R\x7c$xR\x7c${R}\x7c$R1\x7c${1R}\x7cR$1|\x7c\x7c\x7c\x7c\x7cRa\n\x7c\x7c\x7c\x7c\x7cRa
+groups|(?<R>a)(?<xR>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<R>a)(?<xR>b)\x01ab\x01$R\x7c$xR\x7c${R}\x7c$R1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1S\x7c$xS\x7c${S}\x7c$S1\x7c${1S}\x7cS$1|\x7c\x7c\x7c\x7c\x7cSa\n\x7c\x7c\x7c\x7c\x7cSa
+groups|(?<S>a)(?<xS>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<S>a)(?<xS>b)\x01ab\x01$S\x7c$xS\x7c${S}\x7c$S1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1T\x7c$xT\x7c${T}\x7c$T1\x7c${1T}\x7cT$1|\x7c\x7c\x7c\x7c\x7cTa\n\x7c\x7c\x7c\x7c\x7cTa
+groups|(?<T>a)(?<xT>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<T>a)(?<xT>b)\x01ab\x01$T\x7c$xT\x7c${T}\x7c$T1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1U\x7c$xU\x7c${U}\x7c$U1\x7c${1U}\x7cU$1|\x7c\x7c\x7c\x7c\x7cUa\n\x7c\x7c\x7c\x7c\x7cUa
+groups|(?<U>a)(?<xU>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<U>a)(?<xU>b)\x01ab\x01$U\x7c$xU\x7c${U}\x7c$U1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1V\x7c$xV\x7c${V}\x7c$V1\x7c${1V}\x7cV$1|\x7c\x7c\x7c\x7c\x7cVa\n\x7c\x7c\x7c\x7c\x7cVa
+groups|(?<V>a)(?<xV>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<V>a)(?<xV>b)\x01ab\x01$V\x7c$xV\x7c${V}\x7c$V1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1W\x7c$xW\x7c${W}\x7c$W1\x7c${1W}\x7cW$1|\x7c\x7c\x7c\x7c\x7cWa\n\x7c\x7c\x7c\x7c\x7cWa
+groups|(?<W>a)(?<xW>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<W>a)(?<xW>b)\x01ab\x01$W\x7c$xW\x7c${W}\x7c$W1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1X\x7c$xX\x7c${X}\x7c$X1\x7c${1X}\x7cX$1|\x7c\x7c\x7c\x7c\x7cXa\n\x7c\x7c\x7c\x7c\x7cXa
+groups|(?<X>a)(?<xX>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<X>a)(?<xX>b)\x01ab\x01$X\x7c$xX\x7c${X}\x7c$X1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1Y\x7c$xY\x7c${Y}\x7c$Y1\x7c${1Y}\x7cY$1|\x7c\x7c\x7c\x7c\x7cYa\n\x7c\x7c\x7c\x7c\x7cYa
+groups|(?<Y>a)(?<xY>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<Y>a)(?<xY>b)\x01ab\x01$Y\x7c$xY\x7c${Y}\x7c$Y1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1Z\x7c$xZ\x7c${Z}\x7c$Z1\x7c${1Z}\x7cZ$1|\x7c\x7c\x7c\x7c\x7cZa\n\x7c\x7c\x7c\x7c\x7cZa
+groups|(?<Z>a)(?<xZ>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<Z>a)(?<xZ>b)\x01ab\x01$Z\x7c$xZ\x7c${Z}\x7c$Z1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1[\x7c$x[\x7c${[}\x7c$[1\x7c${1[}\x7c[$1|a[\x7ca[\x7c\x7c$[1\x7c\x7c[a\na[\x7ca[\x7c\x7c$[1\x7c\x7c[a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\\\x7c$x\\\x7c${\\}\x7c$\\1\x7c${1\\}\x7c\\$1|a\\\x7ca\\\x7c\x7c$\\1\x7c\x7c\\a\na\\\x7ca\\\x7c\x7c$\\1\x7c\x7c\\a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1]\x7c$x]\x7c${]}\x7c$]1\x7c${1]}\x7c]$1|a]\x7ca]\x7c\x7c$]1\x7c\x7c]a\na]\x7ca]\x7c\x7c$]1\x7c\x7c]a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1^\x7c$x^\x7c${^}\x7c$^1\x7c${1^}\x7c^$1|a^\x7ca^\x7c\x7c$^1\x7c\x7c^a\na^\x7ca^\x7c\x7c$^1\x7c\x7c^a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1_\x7c$x_\x7c${_}\x7c$_1\x7c${1_}\x7c_$1|\x7c\x7c\x7c\x7c\x7c_a\n\x7c\x7c\x7c\x7c\x7c_a
+groups|(?<_>a)(?<x_>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<_>a)(?<x_>b)\x01ab\x01$_\x7c$x_\x7c${_}\x7c$_1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1`\x7c$x`\x7c${`}\x7c$`1\x7c${1`}\x7c`$1|a`\x7ca`\x7c\x7c$`1\x7c\x7c`a\na`\x7ca`\x7c\x7c$`1\x7c\x7c`a
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1a\x7c$xa\x7c${a}\x7c$a1\x7c${1a}\x7ca$1|\x7c\x7c\x7c\x7c\x7caa\n\x7c\x7c\x7c\x7c\x7caa
+groups|(?<a>a)(?<xa>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<a>a)(?<xa>b)\x01ab\x01$a\x7c$xa\x7c${a}\x7c$a1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1b\x7c$xb\x7c${b}\x7c$b1\x7c${1b}\x7cb$1|\x7c\x7c\x7c\x7c\x7cba\n\x7c\x7c\x7c\x7c\x7cba
+groups|(?<b>a)(?<xb>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<b>a)(?<xb>b)\x01ab\x01$b\x7c$xb\x7c${b}\x7c$b1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1c\x7c$xc\x7c${c}\x7c$c1\x7c${1c}\x7cc$1|\x7c\x7c\x7c\x7c\x7cca\n\x7c\x7c\x7c\x7c\x7cca
+groups|(?<c>a)(?<xc>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<c>a)(?<xc>b)\x01ab\x01$c\x7c$xc\x7c${c}\x7c$c1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1d\x7c$xd\x7c${d}\x7c$d1\x7c${1d}\x7cd$1|\x7c\x7c\x7c\x7c\x7cda\n\x7c\x7c\x7c\x7c\x7cda
+groups|(?<d>a)(?<xd>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<d>a)(?<xd>b)\x01ab\x01$d\x7c$xd\x7c${d}\x7c$d1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1e\x7c$xe\x7c${e}\x7c$e1\x7c${1e}\x7ce$1|\x7c\x7c\x7c\x7c\x7cea\n\x7c\x7c\x7c\x7c\x7cea
+groups|(?<e>a)(?<xe>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<e>a)(?<xe>b)\x01ab\x01$e\x7c$xe\x7c${e}\x7c$e1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1f\x7c$xf\x7c${f}\x7c$f1\x7c${1f}\x7cf$1|\x7c\x7c\x7c\x7c\x7cfa\n\x7c\x7c\x7c\x7c\x7cfa
+groups|(?<f>a)(?<xf>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<f>a)(?<xf>b)\x01ab\x01$f\x7c$xf\x7c${f}\x7c$f1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1g\x7c$xg\x7c${g}\x7c$g1\x7c${1g}\x7cg$1|\x7c\x7c\x7c\x7c\x7cga\n\x7c\x7c\x7c\x7c\x7cga
+groups|(?<g>a)(?<xg>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<g>a)(?<xg>b)\x01ab\x01$g\x7c$xg\x7c${g}\x7c$g1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1h\x7c$xh\x7c${h}\x7c$h1\x7c${1h}\x7ch$1|\x7c\x7c\x7c\x7c\x7cha\n\x7c\x7c\x7c\x7c\x7cha
+groups|(?<h>a)(?<xh>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<h>a)(?<xh>b)\x01ab\x01$h\x7c$xh\x7c${h}\x7c$h1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1i\x7c$xi\x7c${i}\x7c$i1\x7c${1i}\x7ci$1|\x7c\x7c\x7c\x7c\x7cia\n\x7c\x7c\x7c\x7c\x7cia
+groups|(?<i>a)(?<xi>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<i>a)(?<xi>b)\x01ab\x01$i\x7c$xi\x7c${i}\x7c$i1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1j\x7c$xj\x7c${j}\x7c$j1\x7c${1j}\x7cj$1|\x7c\x7c\x7c\x7c\x7cja\n\x7c\x7c\x7c\x7c\x7cja
+groups|(?<j>a)(?<xj>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<j>a)(?<xj>b)\x01ab\x01$j\x7c$xj\x7c${j}\x7c$j1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1k\x7c$xk\x7c${k}\x7c$k1\x7c${1k}\x7ck$1|\x7c\x7c\x7c\x7c\x7cka\n\x7c\x7c\x7c\x7c\x7cka
+groups|(?<k>a)(?<xk>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<k>a)(?<xk>b)\x01ab\x01$k\x7c$xk\x7c${k}\x7c$k1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1l\x7c$xl\x7c${l}\x7c$l1\x7c${1l}\x7cl$1|\x7c\x7c\x7c\x7c\x7cla\n\x7c\x7c\x7c\x7c\x7cla
+groups|(?<l>a)(?<xl>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<l>a)(?<xl>b)\x01ab\x01$l\x7c$xl\x7c${l}\x7c$l1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1m\x7c$xm\x7c${m}\x7c$m1\x7c${1m}\x7cm$1|\x7c\x7c\x7c\x7c\x7cma\n\x7c\x7c\x7c\x7c\x7cma
+groups|(?<m>a)(?<xm>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<m>a)(?<xm>b)\x01ab\x01$m\x7c$xm\x7c${m}\x7c$m1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1n\x7c$xn\x7c${n}\x7c$n1\x7c${1n}\x7cn$1|\x7c\x7c\x7c\x7c\x7cna\n\x7c\x7c\x7c\x7c\x7cna
+groups|(?<n>a)(?<xn>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<n>a)(?<xn>b)\x01ab\x01$n\x7c$xn\x7c${n}\x7c$n1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1o\x7c$xo\x7c${o}\x7c$o1\x7c${1o}\x7co$1|\x7c\x7c\x7c\x7c\x7coa\n\x7c\x7c\x7c\x7c\x7coa
+groups|(?<o>a)(?<xo>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<o>a)(?<xo>b)\x01ab\x01$o\x7c$xo\x7c${o}\x7c$o1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1p\x7c$xp\x7c${p}\x7c$p1\x7c${1p}\x7cp$1|\x7c\x7c\x7c\x7c\x7cpa\n\x7c\x7c\x7c\x7c\x7cpa
+groups|(?<p>a)(?<xp>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<p>a)(?<xp>b)\x01ab\x01$p\x7c$xp\x7c${p}\x7c$p1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1q\x7c$xq\x7c${q}\x7c$q1\x7c${1q}\x7cq$1|\x7c\x7c\x7c\x7c\x7cqa\n\x7c\x7c\x7c\x7c\x7cqa
+groups|(?<q>a)(?<xq>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<q>a)(?<xq>b)\x01ab\x01$q\x7c$xq\x7c${q}\x7c$q1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1r\x7c$xr\x7c${r}\x7c$r1\x7c${1r}\x7cr$1|\x7c\x7c\x7c\x7c\x7cra\n\x7c\x7c\x7c\x7c\x7cra
+groups|(?<r>a)(?<xr>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<r>a)(?<xr>b)\x01ab\x01$r\x7c$xr\x7c${r}\x7c$r1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1s\x7c$xs\x7c${s}\x7c$s1\x7c${1s}\x7cs$1|\x7c\x7c\x7c\x7c\x7csa\n\x7c\x7c\x7c\x7c\x7csa
+groups|(?<s>a)(?<xs>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<s>a)(?<xs>b)\x01ab\x01$s\x7c$xs\x7c${s}\x7c$s1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1t\x7c$xt\x7c${t}\x7c$t1\x7c${1t}\x7ct$1|\x7c\x7c\x7c\x7c\x7cta\n\x7c\x7c\x7c\x7c\x7cta
+groups|(?<t>a)(?<xt>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<t>a)(?<xt>b)\x01ab\x01$t\x7c$xt\x7c${t}\x7c$t1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1u\x7c$xu\x7c${u}\x7c$u1\x7c${1u}\x7cu$1|\x7c\x7c\x7c\x7c\x7cua\n\x7c\x7c\x7c\x7c\x7cua
+groups|(?<u>a)(?<xu>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<u>a)(?<xu>b)\x01ab\x01$u\x7c$xu\x7c${u}\x7c$u1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1v\x7c$xv\x7c${v}\x7c$v1\x7c${1v}\x7cv$1|\x7c\x7c\x7c\x7c\x7cva\n\x7c\x7c\x7c\x7c\x7cva
+groups|(?<v>a)(?<xv>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<v>a)(?<xv>b)\x01ab\x01$v\x7c$xv\x7c${v}\x7c$v1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1w\x7c$xw\x7c${w}\x7c$w1\x7c${1w}\x7cw$1|\x7c\x7c\x7c\x7c\x7cwa\n\x7c\x7c\x7c\x7c\x7cwa
+groups|(?<w>a)(?<xw>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<w>a)(?<xw>b)\x01ab\x01$w\x7c$xw\x7c${w}\x7c$w1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1x\x7c$xx\x7c${x}\x7c$x1\x7c${1x}\x7cx$1|\x7c\x7ca\x7c\x7c\x7cxa\n\x7c\x7ca\x7c\x7c\x7cxa
+groups|(?<x>a)(?<xx>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(?<xx>b)\x01ab\x01$x\x7c$xx\x7c${x}\x7c$x1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1y\x7c$xy\x7c${y}\x7c$y1\x7c${1y}\x7cy$1|\x7c\x7c\x7c\x7c\x7cya\n\x7c\x7c\x7c\x7c\x7cya
+groups|(?<y>a)(?<xy>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<y>a)(?<xy>b)\x01ab\x01$y\x7c$xy\x7c${y}\x7c$y1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)(b)?\x01ab|0-2 0-1 1-2\n
+replace|(?<x>a)(b)?\x01ab\x01$1z\x7c$xz\x7c${z}\x7c$z1\x7c${1z}\x7cz$1|\x7c\x7c\x7c\x7c\x7cza\n\x7c\x7c\x7c\x7c\x7cza
+groups|(?<z>a)(?<xz>b)\x01ab|0-2 0-1 1-2\n
+replace|(?<z>a)(?<xz>b)\x01ab\x01$z\x7c$xz\x7c${z}\x7c$z1|a\x7cb\x7ca\x7c\na\x7cb\x7ca\x7c
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1{\x7c$x{\x7c${{}\x7c${1\x7c${1{}\x7c{$1|a{\x7ca{\x7c\x7c\x7c{a\na{\x7ca{\x7c\x7c\x7c{a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x7c\x7c$x\x7c\x7c${\x7c}\x7c$\x7c1\x7c${1\x7c}\x7c\x7c$1|a\x7c\x7ca\x7c\x7c\x7c$\x7c1\x7c\x7c\x7ca\na\x7c\x7ca\x7c\x7c\x7c$\x7c1\x7c\x7c\x7ca
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1}\x7c$x}\x7c${}}\x7c$}1\x7c${1}}\x7c}$1|a}\x7ca}\x7c}\x7c$}1\x7ca}\x7c}a\na}\x7ca}\x7c}\x7c$}1\x7ca}\x7c}a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1~\x7c$x~\x7c${~}\x7c$~1\x7c${1~}\x7c~$1|a~\x7ca~\x7c\x7c$~1\x7c\x7c~a\na~\x7ca~\x7c\x7c$~1\x7c\x7c~a
+groups|(?<x>a)b?\x01ab|0-2 0-1\n
+replace|(?<x>a)b?\x01ab\x01$1\x7f\x7c$x\x7f\x7c${\x7f}\x7c$\x7f1\x7c${1\x7f}\x7c\x7f$1|a\x7f\x7ca\x7f\x7c\x7c$\x7f1\x7c\x7c\x7fa\na\x7f\x7ca\x7f\x7c\x7c$\x7f1\x7c\x7c\x7fa
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01$9|i\ni
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01$10|j\nj
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01$11a|\n
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01${11}a|ka\nka
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01$12|l\nl
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01$13|\n
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01$011|k\nk
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01${18446744073709551615}|\n
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01${18446744073709551617}|\n
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl|0-12 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\x01abcdefghijkl\x01${18446744073709551626}|\n
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)\x01abcdefghijklmnop|0-16 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-15 15-16\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)\x01abcdefghijklmnop\x01$15|o\no
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)\x01abcdefghijklmnop|0-16 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-15 15-16\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)\x01abcdefghijklmnop\x01$16|p\np
+groups|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)\x01abcdefghijklmnop|0-16 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-15 15-16\n
+replace|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)\x01abcdefghijklmnop\x01$17|\n

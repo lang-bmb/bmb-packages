@@ -110,6 +110,39 @@ fn find(pattern: &str, text: &str) {
     println!("find|{}\\x01{}|{}", escaped(pattern.as_bytes()), escaped(text.as_bytes()), escaped(want.as_bytes()));
 }
 
+fn groups(pattern: &str, text: &str, by: &str) {
+    let (mut want, mut swapped) = (String::new(), String::new());
+    match Regex::new(pattern) {
+        Ok(re) => {
+            for m in re.captures_iter(text) {
+                let all: Vec<String> = m.iter().map(|g| g.map_or("_".to_string(), |g| format!("{}-{}", g.start(), g.end()))).collect();
+                writeln!(want, "{}", all.join(" ")).unwrap();
+            }
+            swapped = re.replace_all(text, by).to_string() + "\n" + &re.replacen(text, 2, by);
+        }
+        Err(e) => {
+            write!(want, "error: {e}").unwrap();
+            swapped += &want;
+        }
+    }
+    let (p, t) = (escaped(pattern.as_bytes()), escaped(text.as_bytes()));
+    println!("groups|{p}\\x01{t}|{}", escaped(want.as_bytes()));
+    println!("replace|{p}\\x01{t}\\x01{}|{}", escaped(by.as_bytes()), escaped(swapped.as_bytes()));
+}
+
+/// A pattern with groups, some of them named.
+fn grouped(r: &mut Lcg, depth: usize, names: &mut Vec<&str>) -> String {
+    let inner = |r: &mut Lcg, names: &mut Vec<&str>| grouped(r, depth + 1, names);
+    match r.below(if depth > 4 { 3 } else { 10 }) {
+        0 | 1 => r.pick(&["a", "b", "ab", "[ab]", "c?", ".", "\\b"]).to_string(),
+        2 => r.pick(&["", "a", "b", "^", "$", "é"]).to_string(),
+        3 | 4 => format!("({}|{})", inner(r, names), inner(r, names)),
+        5 | 6 => inner(r, names) + &inner(r, names),
+        7 if !names.is_empty() => format!("(?<{}>{})", names.pop().unwrap(), inner(r, names)),
+        _ => format!("({}){}", inner(r, names), r.pick(TIMES)),
+    }
+}
+
 fn main() {
     println!("# Written by tests/reference: a pattern, \\x01, a text | the places of the matches that regex-lite 0.1.9 gives");
     for p in WRONG {
@@ -145,5 +178,33 @@ fn main() {
     }
     for t in ["", "a.b", "\\.+*?()|[]{}^$#&-~", "한 글 é", "0aZ_<>\n"] {
         println!("escape|\\x01{}|{}", escaped(t.as_bytes()), escaped(regex_lite::escape(t).as_bytes()));
+    }
+    for by in ["$0", "$1", "$2", "$3", "$+1", "${+1}", "${1}", "${1", "$", "$$", "$$1", "$1a", "${1}a", "$x", "${x}y", "$xy", "${}", "$é", "$01",
+        "${99999999999999999999}", "$1$2$1", "<$y>", "", "-", "$_", "${ x}", "$-"] {
+        groups("(?<x>a+)(b)?", "aab ab a b", by);
+    }
+    for p in ["(a){0}(b)", "(?<x>a){0}(b)", "((a){0}b)", "((a)|b)*", "(a*)*", "(a*)+", "(?:(a)|(b)|(c))+", "(?i:(A))(b)", "(^a)", "(^(a)|^b)c", "((^))",
+        "(a)(?:b)((c))", "(?x) ( a ) b", "(a|ab)(c|bcd)(d*)", "(a??)(a*)", "(a+?)(a*)", "(é)(.)", "(a(b(c)))", "((a)(b)?)+"] {
+        groups(p, "abcd aac bé", "[$1|$2|$3|$x]");
+    }
+    for _ in 0..400 {
+        let mut names = vec!["x", "y1", "_z"];
+        let p = grouped(&mut r, 0, &mut names);
+        let text: String = (0..r.below(10)).map(|_| r.pick(&["a", "a", "b", "b", "c", " ", "é"])).collect();
+        let by = r.pick(&["$1", "[$1|$2]", "${1}a$2b", "$x-$y1", "${x}$$${_z}", "-", "<$0>", "$9$x$3"]);
+        groups(&p, &text, by);
+    }
+    for c in (9..14u8).chain(28..128) {
+        let c = c as char;
+        groups(if c.is_ascii_alphanumeric() || c == '_' { "(?<x>a)(b)?" } else { "(?<x>a)b?" }, "ab", &format!("$1{c}|$x{c}|${{{c}}}|${c}1|${{1{c}}}|{c}$1"));
+        if c.is_ascii_alphabetic() || c == '_' {
+            groups(&format!("(?<{c}>a)(?<x{c}>b)"), "ab", &format!("${c}|$x{c}|${{{c}}}|${c}1"));
+        }
+    }
+    for by in ["$9", "$10", "$11a", "${11}a", "$12", "$13", "$011", "${18446744073709551615}", "${18446744073709551617}", "${18446744073709551626}"] {
+        groups("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)", "abcdefghijkl", by);
+    }
+    for by in ["$15", "$16", "$17"] {
+        groups("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)", "abcdefghijklmnop", by);
     }
 }
