@@ -1,0 +1,23 @@
+{
+  "name": "json_patch",
+  "version": "0.1.0",
+  "summary": "Changes JSON documents by JSON Patch (RFC 6902), whose places JSON Pointers name (RFC 6901), proved to change the text where the pointer says and nowhere else, and makes the patch between two documents",
+  "licence": "MIT",
+  "units": ["json_patch", "json_patch_diff", "json_patch_edit", "json_patch_pointer", "json_patch_same"],
+  "deps": {
+    "std": ["bytes", "json", "num"],
+    "packages": {
+      "indexmap": { "path": "../indexmap", "version": "0.2.0" }
+    }
+  },
+  "origin": {
+    "crate": "json-patch",
+    "version": "6.0.0",
+    "repository": "https://github.com/idubrov/json-patch",
+    "commit": "a07122dbf1bc09e789d839b1a87027128ebd989f",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

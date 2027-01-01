@@ -1,0 +1,530 @@
+|gives\x1f\n  [[], [] ]\x1f[{"path"\x09:"/0","from":"/0/-","op"\x09:"copy"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\x09}\x1f[{"path":"/01","op":"test","value":{}}]\x1f\x1f\x1e|1\nE
+|gives\x1f []\x1f[{"path":"","op"\n  :"replace","value":"\\u00e9"},{"from"\n  :"/1","op" :"copy","path"\n  :""},{"value":0.10,"op" :"test","path" :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[ ]\x1f[{"value":[1e2\n  ,0.10],"path"\n  :"","op":"test"},{"op":"add","path":"","value":"\\u0078"},{"value": {"\xf0\x9f\x98\x80" :0.10},"path"\n  :"","op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09"a\\/b"\x1f[{"op":"test","value":\n  "\\ud83d\\ude00","path" :"/99999999999999999999"}]\x1f\x1f\x1e|1\nE
+|gives\x1f [\n  ] \x1f[{"op"\n  :"copy","path":"","from":"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\xf0\x9f\x98\x80" \x1f[{"value":100,"path":"/-","op":"replace"},{"path"\n  :"","value":{},"op"\x09:"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{}\n  \x1f[{"path"\x09:"~","op" :"move","from":"/\xf0\x9f\x98\x80"},{"op":"copy","from":"/3","path":""},{"value":[true],"path":"","op":"replace"},{"path" :"/0","op"\x09:"move","from"\n  :"/1"},{"op":"replace","value":\x09{"1" :\n  "\\ud83d\\ude00",\x09"a/b" :1.0 ,"-":\n  1},"path":"/-"}]\x1f\x1f\x1e|1\nE
+|gives\x1f -0\x1f[{"value":\x09-0,"op":"add","path":"/99999999999999999999"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\x091.0\n  , [\x09],{\n  "\xf0\x9f\x98\x80":[]\n  ,"-":{}\x09} ]\x09\x1f[{"path":"/1","op":"move","from":"/0/3"},{"op"\n  :"remove","path" :"/0"},{"path"\x09:"/2/\xf0\x9f\x98\x80/01","value": {"\xf0\x9f\x98\x80": "\xf0\x9f\x98\x80","1"\x09:"a\\/b"\x09},"op":"test"},{"path":"/2/1","op"\n  :"replace","value": {}},{"value":"\\ud83d\\ude00","path"\n  :"/3","op"\x09:"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {\n  "b":\x09{"\\n": "\xc3\xa9",\n  "~1" :1e2\x09}\n  }\x1f[{"value":[],"op":"replace","path"\n  :"/b/1e0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"~": null , "\xc3\xa9":[ []] ,"0" : {"\xf0\x9f\x98\x80"\n  :{"/"\n  :\n  1.0\x09,\x09"a/b" :\x09"a\\/b","q\\""\x09:"\\u00e9"}\x09}\n  }\n  \x1f[{"op" :"add","value":[-3\x09,{}\n  ,100],"path":"/0/\\ud83d\\ude00/99999999999999999999"},{"path":"/+1","value":[],"op":"add"}]\x1f{"+1":[],"0":{"\xf0\x9f\x98\x80":{"/":1.0,"99999999999999999999":[-3,{},100],"a/b":"a/b","q\\"":"\xc3\xa9"}},"~":null,"\xc3\xa9":[[]]}\x1f\x1e|1\nT
+|gives\x1f\x09[\x1f[{"value":\n  {"~"\n  :\n  "\\u00e9"},"path":"/-","op"\x09:"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f0.10\n  \x1f[{"path":"/99999999999999999999","op" :"move","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f -3\x1f[{"value":{ "\\\\":18446744073709551615,\n  "q\\"" :null},"path" :"","op":"add"},{"from" :"/-","op":"copy","path":""},{"path":"","value":{\n  },"op"\n  :"add"},{"value":\x09"a\\/b","op"\n  :"add","path"\n  :""},{"value":\n  [\x090 ,0.10],"path":"","op":"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09-0\x1f[{"value": {"0":"\xf0\x9f\x98\x80","-":"\\u0078","a/b":\n  1},"path":"/01","op"\n  :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{"0"\x09:0.10,"\\n":"\xc3\xa9"}\x1f[{"path":"/0","op":"add","value":\n  {"\\ud83d\\ude00":true,"b"\n  :""}},{"from":"/01","op":"move","path"\n  :"/0"},{"path"\n  :"/01","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{"a/b":\x09{"/" :0,"~1"\n  :1.0 }}\x1f[{"value":{"":\x09"\xc3\xa9" },"path"\n  :"/a~1b","op":"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"a":\x0918446744073709551615\x09,\x09"~":"x"\x09}\x1f[{"from":"/1e0","op"\x09:"copy","path"\n  :"/~0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f ["\\u00e9"\n  , "a\\/b"\x09]\x1f[{"path":"/1/-","value": [],"op"\n  :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09false \x1f[{"from" :"/2","op"\n  :"move","path":"/2"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\ud83d\\ude00"\x1f[{"path" :"","op":"test","value":{"\\n":\n  "",\x09"q\\"":100\n  }},{"value": 18446744073709551615,"path":"","op" :"replace"},{"op":"add","value": {""\n  :[],\n  "0" :[]\n  },"path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\n  {\n  "":{\n  "\xc3\xa9":"\xc3\xa9"\n  }, "\\\\":{\n  "1":"\\u00e9"}\x09,"~":{\n  "\xc3\xa9"\x09:\x09null}\n  }\x09]\x1f[{"op":"remove","path"\x09:"/0"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f18446744073709551615\x1f[{"op"\n  :"replace","value": [],"path":"/1e0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\xc3\xa9":"\\ud83d\\ude00","-":1 ,\x09"q\\"":"x"}\x1f[{"op":"replace","value":\n  [false\x09,\x09100,"a\\/b" ],"path"\x09:"/q\\""},{"op":"replace","path" :"/q\\"","value":{ "q\\""\x09:\n  []\x09}},{"path":"/-/2","op":"add","value":\n  {"\\n"\x09:""\x09,"q\\"":null\x09, "/":-3 }}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  ""\x1f[{"op"\n  :"add","path"\x09:"","value":{}},{"value":\n  {"a/b" :\n  10e-1,\x09"q\\"":0,\n  "\\n":\x0918446744073709551615},"path":"/01","op" :"add"},{"value": [],"op" :"replace","path":""}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f[\x09]\n  \x1f[{"value":"\xf0\x9f\x98\x80","path":"","op" :"add"}]\x1f"\xf0\x9f\x98\x80"\x1f\x1e|1\nT
+|gives\x1f\n  true\x09\x1f[{"from"\n  :"/2","op"\x09:"move","path":""},{"op":"test","value":"\\u00e9","path":"/3"},{"op":"add","value":{"\\\\":"\xc3\xa9" ,\x09"\\n"\x09:1\n  ,\n  "a":{}\x09},"path"\x09:"/+1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f 1\x1f[{"op" :"add","value":{\n  },"path":""},{"path":"","value":18446744073709551615,"op" :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f100\x09\x1f[{"op":"add","path":"/3","value":[0.10\x09, "\xf0\x9f\x98\x80"]},{"path":"/3","from" :"","op"\x09:"copy"},{"op":"add","value":["a\\/b",[]\n  ],"path":"/-"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  false\x09\x1f[{"path"\x09:"","op"\n  :"test","value":{"\xc3\xa9":\n  100, "\\n"\x09:false}}]\x1f\x1f\x1e|1\nE
+|gives\x1f[{\x09}\n  ,[\n  "\\u0078" , true]\x09]\x1f[{"op":"remove","path" :"/1/1"}]\x1f[{},["x"]]\x1f\x1e|1\nT
+|gives\x1f[[\n  "x"\x09] ]\x1f[{"path":"","from"\x09:"","op":"copy"}]\x1f[["x"]]\x1f\x1e|1\nT
+|gives\x1f[{\n  } ]\x1f[{"value":\n  "\xc3\xa9","op":"add","path":""}]\x1f"\xc3\xa9"\x1f\x1e|1\nT
+|gives\x1f[{\x09"/":"\\u0078"\x09,"~" : 1},[ ]\n  ]\x1f[{"op":"remove","path"\x09:"/1~"}]\x1f\x1f\x1e|1\nE
+|gives\x1f [\n  {"\xf0\x9f\x98\x80":{ "/":\x09100\n  ,"\\n"\n  :1,"\xf0\x9f\x98\x80"\x09:null}\n  ,"\xc3\xa9":{ "/":"x","-": "" ,"\\n": "x"\x09},"":\n  [100,\n  -3\n  ,100] },{"/" :-3\n  } ,\n  [[\n  "x"\n  ,\x0910e-1],[{}]\n  , ["\\ud83d\\ude00" , [],-3]]]\x1f[{"path":"/2/2","op":"test","value":[]},{"path" :"/2/0/1","op"\n  :"add","value":{\x09}}]\x1f\x1f\x1e|1\nE
+|gives\x1f [[{ "-":\x09"\\u0078" ,"~"\x09:true } , {},\n  {"1":{},"/":-3}],\x09"\\ud83d\\ude00"]\x1f[{"from"\n  :"/0/0/1e0","path":"/0/2/1","op"\x09:"copy"},{"path" :"","op":"remove"},{"value": [0\n  ,0\x09, 1e2],"path":"/0/0/~0x","op" :"replace"},{"value":\x0910e-1,"op"\n  :"add","path":"/0/0/~0"},{"op"\n  :"move","from"\x09:"/0/0/~0","path":"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\ud83d\\ude00"\x09\x1f[{"op"\x09:"add","value":["a\\/b" ,\x09"\\u0078"],"path":""}]\x1f["a/b","x"]\x1f\x1e|1\nT
+|gives\x1f\x09["a\\/b","\xf0\x9f\x98\x80"]\x1f[{"op":"add","path":"/1e0","value":\n  [10e-1 ,"\xf0\x9f\x98\x80"\n  ,\x090.10 ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f { ""\x09:{\x09"\\n":\n  [\n  ],"q\\"": "a\\/b"\n  ,"a":\x09{ "q\\"":\n  "\xc3\xa9"\n  , "q\\""\x09:"\\ud83d\\ude00"}\n  },"\\n"\n  :{"~" :["\\u00e9"]\n  ,\x09"\xc3\xa9":{},\x09"~1":"\\u00e9"}}\x1f[{"path":"/\\n","op":"add","value":\n  [-3\x09,100]}]\x1f{"":{"\\n":[],"a":{"q\\"":"\xf0\x9f\x98\x80"},"q\\"":"a/b"},"\\n":[-3,100]}\x1f\x1e|1\nT
+|gives\x1f[{"-":1.0,"\\n"\x09:1.0\n  ,"\\\\"\x09:\x09false }]\x1f[{"value":{\x09"-": {},\x09"~"\n  :100\n  ,"\xc3\xa9"\x09:"x"},"path":"/0","op"\n  :"add"}]\x1f[{"-":{},"~":100,"\xc3\xa9":"x"},{"\\n":1.0,"-":1.0,"\\\\":false}]\x1f\x1e|1\nT
+|gives\x1f{"-" : 18\x1f[{"op":"add","value":[\n  "x"],"path" :""},{"path":"/-","value":100,"op":"replace"},{"value":\n  {},"op" :"add","path":"/-"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {"q\\"" : {"a/b"\n  :"\\ud83d\\ude00"}\n  , "\xf0\x9f\x98\x80" :{"q\\"":1},\x09"b"\x09:null\x09}\x09\x1f[{"op":"copy","path":"/01","from":"/q\\"/a~1b"}]\x1f{"01":"\xf0\x9f\x98\x80","b":null,"q\\"":{"a/b":"\xf0\x9f\x98\x80"},"\xf0\x9f\x98\x80":{"q\\"":1}}\x1f\x1e|1\nT
+|gives\x1f{"\\\\":[ {\n  "\xc3\xa9": false,""\x09:\x0918446744073709551615\x09,\x09"-":[] }]\n  , "\\\\":{"\xf0\x9f\x98\x80":\x09100 , "a/b":\x090.10 ,"\xf0\x9f\x98\x80" :\x09{\n  "a":"\\ud83d\\ude00",\x09"\xc3\xa9": 18446744073709551615,"b":10e-1\n  } } ,"\\\\":"\\u0078"}\x1f[{"op"\n  :"test","path" :"/\\\\/0","value": {"1"\n  :[],"b" :{},"b" :0.10\x09}}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "~":10e-1,\x09"\\u00e9" :{ "-":1e2}}\x09\x1f[{"op" :"move","from"\x09:"/~0/3","path" :"/~0/-"}]\x1f\x1f\x1e|1\nE
+|gives\x1f 1e2\x1f[{"value":null,"op":"add","path"\n  :"/99999999999999999999"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\ud83d\\ude00"\n  : [\n  {},[\n  false]],"a/b" : {"-" :1e2\x09,"a":\n  [\n  null,true ,null ],"1"\n  :\x09{"0": 1e2} }}\x1f[{"op":"test","path" :"/\xf0\x9f\x98\x80/1/0","value": {"\\n"\n  :-3 , "b":\x09"\xf0\x9f\x98\x80"}},{"op":"remove","path"\x09:"/a~1b/a/0"},{"path"\n  :"/a~1b/a/1","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [\n  {"-":{\n  },"~"\n  : {"\xf0\x9f\x98\x80" :"",\n  "\xf0\x9f\x98\x80":null\x09}\n  }\x09,[]] \x1f[{"path" :"/0/~0/\xf0\x9f\x98\x80","op":"add","value":"\\ud83d\\ude00"},{"from":"/1","path" :"/0/-","op":"move"}]\x1f[{"-":[],"~":{"\xf0\x9f\x98\x80":"\xf0\x9f\x98\x80"}}]\x1f\x1e|1\nT
+|gives\x1f{\x09"~1":[10e-1,18446744073709551615] ,\n  "a"\x09:{}}\x09\x1f[{"path" :"/~01","value":"a\\/b","op":"add"}]\x1f{"a":{},"~1":"a/b"}\x1f\x1e|1\nT
+|gives\x1f{"\xc3\xa9":\x0910e-1,"a"\x09:1e2,"a":0.10}\n  \x1f[{"value":{\x09},"path" :"/\xc3\xa9/+1","op"\x09:"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[ "x",[[100,\x0910e-1\n  ,"a\\/b"]\n  ,[ "\\ud83d\\ude00",\x09"" ,"a\\/b"],[\x09]\n  ]]\x1f[{"op" :"test","value":{\x09},"path":"/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f10e-1\n  \x1f[{"op"\n  :"add","path":"/1","value":[{}, 1.0,\n  18446744073709551615 ]},{"path":"","from"\n  :"","op"\x09:"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\n":{\n  "/"\x09:{"~"\n  :\n  10e-1\x09,\n  "a/b"\x09:\n  "\\ud83d\\ude00"\n  }}}\x09\x1f[{"path"\x09:"/\\n/~1","op":"add","value": {}},{"op"\n  :"replace","value":[],"path":"/\\n/2"},{"path":"/\\n/~1/a~1b","value":[100,"",1.0],"op" :"test"},{"from":"/1","op":"copy","path" :""},{"op"\n  :"remove","path"\n  :"/\\n/~1/01"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[]\x1f[{"value": ["\\ud83d\\ude00",true],"path":"/0","op"\x09:"add"},{"op":"replace","path":"/99999999999999999999","value":10e-1},{"path" :"","op":"replace","value":\n  -0},{"op":"add","path":"/+1","value":"\\u00e9"},{"op":"add","value":[""],"path"\n  :"/3"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{"\xc3\xa9":[10e-1,-0]}\x1f[{"op" :"add","path":"/\xc3\xa9/1","value":{\x09"q\\""\n  :false\x09,"0"\n  :\n  true ,"\xc3\xa9":"\\u00e9"}},{"op":"remove","path":"/\\u00e9/0"},{"path"\x09:"/\xc3\xa9","op"\n  :"remove"},{"from"\n  :"/\xc3\xa9/1","op":"copy","path":"/\xc3\xa9/0"},{"value":{\n  },"op":"replace","path" :"/\xc3\xa9/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f [{"~1":\n  {}, "q\\""\x09:{"b"\x09:"x","":true}}\x09,\x09{\x09"/":true\n  ,"~":true}]\x09\x1f[{"path" :"/1/~1","from"\n  :"/1/~0","op":"move"},{"value":[1.0,0.10],"path":"","op":"add"}]\x1f[1.0,0.1]\x1f\x1e|1\nT
+|gives\x1f\n  -0 \x1f[{"op"\n  :"remove","path" :"/3"},{"op" :"remove","path"\n  :"/2"},{"op":"move","from":"","path":"/2"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {}\x1f[{"value":\n  [\x09-3 , true],"op":"add","path"\n  :""}]\x1f[-3,true]\x1f\x1e|1\nT
+|gives\x1f[\n  {} ]\x1f[{"value":\n  [0.10,-3 ,\n  0\n  ],"op" :"test","path":"/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\n  "\xc3\xa9" ]\x1f[{"from":"/0","op":"move","path":"/0"},{"path"\n  :"/0/99999999999999999999","op":"add","value":\n  [ ]},{"op"\n  :"move","path" :"","from":"/2"},{"value":1.0,"op":"replace","path":"/a~1b"},{"from":"","op":"copy","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\n  ]\x1f[{"op":"move","from":"/3","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  []\x1f[{"op":"copy","path":"","from":""},{"op":"replace","value":"","path":""},{"path"\x09:"/~01","op"\x09:"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {}\x1f[{"path":"/+1","value":"\xf0\x9f\x98\x80","op" :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\n  ]\x09\x1f[{"path":"~","op":"move","from" :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\u0078"\x1f[{"path" :"","op":"copy","from":"/99999999999999999999"}]\x1f\x1f\x1e|1\nE
+|gives\x1f "a\\/b"\x09\x1f[{"op"\x09:"replace","path":"","value":\n  { "q\\"":\n  100\x09}},{"value":[100],"path":"/+1","op"\n  :"add"}]\x1f{"+1":[100],"q\\"":100}\x1f\x1e|1\nT
+|gives\x1f\x09[\x1f[{"op" :"add","value":true,"path":""},{"path":"","value":\n  {\n  "a":1,"\\\\"\x09:1},"op":"replace"},{"from" :"","path" :"","op":"move"},{"path" :"","from":"/~","op" :"copy"},{"op"\x09:"add","value":{\n  "b":100 ,"-"\x09:[] },"path"\n  :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\xc3\xa9"\n  \x1f[{"op"\x09:"add","path"\n  :"/2","value":\x09[\n  ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f[]\x09\x1f[{"value":\n  [ ],"op":"replace","path" :"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\xf0\x9f\x98\x80"\n  :\x09"\\ud83d\\ude00"} \x1f[{"path":"","value":{"0":null,"a/b":false\x09},"op":"add"}]\x1f{"0":null,"a/b":false}\x1f\x1e|1\nT
+|gives\x1f[]\x1f[{"from":"","op":"move","path":"~2"}]\x1f\x1f\x1e|1\nE
+|gives\x1f "\\ud83d\\ude00"\x1f[{"value":[],"path":"","op" :"replace"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f"\\u0078"\x1f[{"value":\x09["\\u0078"],"path"\x09:"/01","op":"test"},{"value":\x09null,"path":"","op":"add"},{"path":"/99999999999999999999","op"\x09:"test","value":100}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[\x09{"":10e-1, ""\n  : 1e2,"\\n":\x09-0},"\\ud83d\\ude00",\x09{"b": {},"a/b":"x"\x09,\n  "0":-3}\n  ]\x1f[{"path":"/0/","value":\n  false,"op":"replace"}]\x1f[{"":false,"\\n":-0.0},"\xf0\x9f\x98\x80",{"0":-3,"a/b":"x","b":{}}]\x1f\x1e|1\nT
+|gives\x1f100\n  \x1f[{"path":"","op":"remove"},{"path" :"/1","op":"copy","from":""},{"from"\x09:"","op":"copy","path"\n  :"/3"}]\x1f\x1f\x1e|1\nE
+|gives\x1f-0\x1f[{"op":"copy","path"\n  :"/-","from" :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09["\xf0\x9f\x98\x80"] \x1f[{"op":"replace","value":-3,"path":"/a~1b"},{"from"\x09:"","path":"/0~2","op":"copy"},{"path":"","value":[],"op":"replace"},{"path" :"","value":{"~"\x09:{}},"op":"add"},{"op":"remove","path"\x09:"/3"}]\x1f\x1f\x1e|1\nE
+|gives\x1f [ [[{}],{\n  "a"\x09:-3 , "b":\n  null },{\x09"a":true}],""\x09,[]\x09]\x1f[{"path"\n  :"/0","op"\n  :"copy","from":"/0/1/a"}]\x1f[-3,[[{}],{"a":-3,"b":null},{"a":true}],"",[]]\x1f\x1e|1\nT
+|gives\x1f["\\u00e9",1]\n  \x1f[{"value":[18446744073709551615],"op":"replace","path":"/1/0"},{"value":{"0"\x09:"\\u0078"\x09,"b"\n  :1.0,"~": "a\\/b"},"path":"/1","op":"test"},{"path":"/0","op":"copy","from"\x09:"/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\u00e9"\x1f[{"value":{},"op"\n  :"add","path":""},{"path":"/2","op" :"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[0, []]\x1f[{"path":"/+1","op":"remove"},{"op":"test","value": {\n  ""\n  :true,"a/b" :null},"path"\n  :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [true\x09]\x1f[{"path" :"/-","value":\x09["\\u0078"],"op":"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "\\\\" :{"0"\x09:{} ,\x09"~1": ""\x09}}\x1f[{"path"\x09:"/\\\\/0","op":"remove"},{"op":"move","from":"/\\\\/99999999999999999999","path"\n  :"/-"},{"from":"/\\\\/3","path" :"/\\\\/0","op"\x09:"copy"},{"op":"move","from":"/~","path"\n  :"/\\\\/~01"},{"path":"/\\\\/0","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f 1e2 \x1f[{"value":{},"path":"","op":"replace"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f 1\x1f[{"value":[1.0 ,"\\u00e9"\n  ,\x09true],"op":"add","path"\x09:"/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [{"b"\n  :100}] \x1f[{"op":"replace","path" :"/0/b/01","value": "a\\/b"},{"path"\x09:"/0","op":"remove"},{"from":"/0/b","op" :"copy","path" :"/0/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {"\\n":[\n  ], "-": [\n  1\n  ,false,\x09"x"\x09],"/" :true}\x09\x1f[{"op":"move","path":"/~1","from" :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f [0,\n  "\\u00e9","\\u0078" ]\x1f[{"path"\n  :"~","op" :"remove"},{"from":"/1","op":"move","path" :"/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[]\n  \x1f[{"value":{\n  ""\n  :\x09[] ,"b" :\x09"x","b"\n  :0.10\n  },"path"\n  :"","op"\n  :"add"}]\x1f{"":[],"b":0.1}\x1f\x1e|1\nT
+|gives\x1f{"\\n"\x09:[\x0918446744073709551615\x09,10e-1\x09]\x09,\x09"a/b"\x09:\n  [\n  0.10,1.0\x09, false], "~1":\n  [true,\n  1\x09,\n  false\x09]\x09}\x1f[{"path":"/~01/0","op":"remove"},{"path"\n  :"/a~1b/2/0","value":[[]\x09],"op"\x09:"test"},{"value": "\\u0078","path":"","op":"add"},{"value": 18446744073709551615,"path" :"/\\n/0","op":"add"},{"op":"copy","from":"/\\n/0","path"\n  :"/~01/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\x09"a/b":{"/": {"\\\\":\n  null,\x09"\\\\":"\\ud83d\\ude00","~1" : "x"\x09},"q\\"":\n  {"q\\""\x09:"\\u0078",\n  "/"\x09:\x09100, "\xc3\xa9": 10e-1}\n  }} \x1f[{"value": null,"op":"replace","path":"/a~1b/~1/\\\\"}]\x1f{"a/b":{"/":{"\\\\":null,"~1":"x"},"q\\"":{"/":100,"q\\"":"x","\xc3\xa9":1.0}}}\x1f\x1e|1\nT
+|gives\x1f[]\x09\x1f[{"value": 1,"op":"replace","path":""}]\x1f1\x1f\x1e|1\nT
+|gives\x1f{""\x09: [ ]}\n  \x1f[{"op" :"copy","from" :"/~1","path":"/01"}]\x1f\x1f\x1e|1\nE
+|gives\x1f [\n  ]\x1f[{"from":"","path" :"/3","op" :"move"},{"op"\x09:"test","path":"","value": [ 18446744073709551615\x09, 100\n  ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[\n  [-3,0],[100],[1.0\n  ,"\\ud83d\\ude00"\x09]\n  ]\x1f[{"op":"replace","path"\x09:"/~0","value":{\x09}},{"path"\x09:"/0","from"\n  :"","op"\x09:"copy"},{"from":"/2/0/a~1b","op"\x09:"copy","path":"/99999999999999999999"},{"op":"copy","path":"/01","from":"/0"},{"path"\n  :"/0/1","op":"replace","value": "\xf0\x9f\x98\x80"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {""\n  :\n  {"0" :18446744073709551615\x09,"\\n" :\x09100,"\\n":\x09"\xc3\xa9"\n  }}\x1f[{"op"\n  :"add","value":["\xc3\xa9",-3,"\\ud83d\\ude00" ],"path" :""},{"path" :"//\\n","op":"add","value":{}},{"op":"remove","path"\n  :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\x09{ "1":-3, "\xf0\x9f\x98\x80": [],"a/b":"x"}]\x1f[{"op":"remove","path"\n  :"/0/a~1b~2"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{}\x09\x1f[{"op":"add","value":\n  {\x09"\xf0\x9f\x98\x80":"\\u00e9",""\x09: "\xc3\xa9"\x09},"path"\x09:""}]\x1f{"":"\xc3\xa9","\xf0\x9f\x98\x80":"\xc3\xa9"}\x1f\x1e|1\nT
+|gives\x1f[{\x09"a/b"\n  :0,"a/b":1}\n  ]\x1f[{"op":"move","from":"/0","path"\n  :"/0/a~1b"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\x09}\x1f[{"path"\n  :"/01","value": [10e-1,0],"op":"test"},{"path":"/-","op":"copy","from":""},{"path"\n  :"/99999999999999999999","value":"\\ud83d\\ude00","op":"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  }\x1f[{"path":"/-","value":{"q\\""\x09:{}\x09,"\xf0\x9f\x98\x80" : 1e2 ,"1":-0},"op":"add"},{"path"\n  :"/99999999999999999999","op"\n  :"replace","value":1},{"path"\x09:"/1","value": {},"op"\n  :"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[[\x09true,"a\\/b" ,\n  [\n  1e2,[]\x09]\n  ]\x09]\x09\x1f[{"op"\x09:"move","from"\n  :"/0/2/0/1e0","path":"/0/0/01"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\n  ["\xc3\xa9"]\n  ,"x"]\n  \x1f[{"op"\n  :"remove","path":"/0/0"},{"path":"/1","from":"/0/0","op":"copy"},{"op"\x09:"add","value":\x09[\n  18446744073709551615],"path":"/0/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{ "~1" :false,"\\\\": "","a"\x09:1e2}\x1f[{"path" :"/\\\\","value":{ "0" :-0 ,"~"\n  :"x"\x09},"op":"replace"},{"op":"copy","path"\n  :"/~01/99999999999999999999","from":"/a"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "a/b" : "\\u0078","~" :\x09[]\n  ,\x09"a/b":false\n  }\x1f[{"op":"test","path"\x09:"/~0","value":false}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\x09}\x1f[{"value":"","op" :"add","path":""},{"path"\n  :"","from" :"","op" :"copy"},{"from":"","op"\x09:"move","path":""},{"op" :"replace","value":false,"path"\n  :"/3"},{"op"\n  :"remove","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "\x1f[{"op"\x09:"add","value":\n  {"0"\n  :1e2\n  ,\x09"a" :\n  false},"path":"/-"},{"op" :"copy","path" :"/99999999999999999999","from":"/~0"},{"op":"test","value":\n  {},"path"\n  :"/99999999999999999999"},{"from"\n  :"//3","path":"","op":"copy"},{"op"\x09:"copy","from":"/~0/-","path"\x09:"/3"}]\x1f\x1f\x1e|1\nE
+|gives\x1f 0\x1f[{"value":\n  {},"path"\n  :"","op":"test"},{"path":"","op":"replace","value":[false,\x09-3\n  ,\x09false]},{"op"\n  :"test","path"\x09:"","value":null}]\x1f\x1f\x1e|1\nE
+|gives\x1f 100\x1f[{"path" :"~","op" :"remove"},{"op":"copy","path"\n  :"/+1","from":""},{"op":"add","path":"","value":\x09-0},{"op":"remove","path"\n  :"/01"},{"op":"add","value":\n  {"a/b":18446744073709551615},"path"\n  :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f 1\n  \x1f[{"path":"/-","op":"remove"},{"op"\x09:"add","value":false,"path"\n  :""},{"path":"","op"\n  :"test","value":{}},{"path":"","op":"replace","value": 0},{"op"\n  :"replace","path":"","value":1}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[\x09[],{\n  "":[] }]\x1f[{"from":"/0","path" :"/0","op":"copy"},{"path":"/0","value":{},"op":"test"},{"op":"replace","path"\n  :"","value":\x09{}}]\x1f\x1f\x1e|1\nE
+|gives\x1f []\x09\x1f[{"from":"","op"\x09:"copy","path"\x09:""},{"path"\x09:"/+1","op":"remove"},{"op":"test","path":"","value":[\x09[]\n  ,"x"\n  , "a\\/b"\n  ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f {\x09"1":-3\n  }\x1f[{"op"\n  :"remove","path"\n  :"/\\n"},{"path":"/1","op"\x09:"move","from"\x09:"/1"},{"op":"remove","path" :"/1/01"},{"op"\x09:"add","value": {\x09"0"\x09: 1e2\x09},"path":""},{"value":\x09[\n  "\xc3\xa9",-3],"path" :"","op"\n  :"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f 0\x1f[{"op"\x09:"remove","path":"/~01"}]\x1f\x1f\x1e|1\nE
+|gives\x1f "\\u0078" \x1f[{"op":"add","value": [\x090,10e-1],"path"\x09:""},{"value":\x09[ ],"path":"","op" :"replace"},{"path"\n  :"/1e0","value":{},"op"\x09:"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f "\xf0\x9f\x98\x80" \x1f[{"op":"add","path"\x09:"/99999999999999999999","value": {}},{"value":["x"],"op"\x09:"add","path":""},{"op"\n  :"move","path":"/1e0","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f-0\x09\x1f[{"from"\n  :"/99999999999999999999","path"\x09:"/+1","op"\n  :"move"},{"path":"","value":\n  {\x09"a"\x09:\x09"\\u00e9"\x09,\x09"\\n":"\xc3\xa9","q\\"":[]\n  },"op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\n":10e-1\x09,"/"\n  :"\xf0\x9f\x98\x80"\n  ,"\\\\"\n  :false}\x1f[{"op":"copy","path"\x09:"/\\\\","from":"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"~1":"", "\xf0\x9f\x98\x80":"\\u0078","0" :""\x09}\x1f[{"path" :"/0","op":"copy","from":""},{"path":"/~01/01","op":"test","value":[0,-3,\n  0\n  ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\x09}\x1f[{"path"\n  :"/01","op" :"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{\x09"0":-0,"\\n": "\\u00e9"\n  ,"a" :true\n  }\x1f[{"from"\n  :"","path":"","op"\x09:"copy"},{"op":"replace","value":[\x09100,true,true ],"path"\x09:""},{"op":"remove","path" :"/3"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\x0918446744073709551615\n  ,\x09"a\\/b","\\ud83d\\ude00"]\x1f[{"path":"/0/-","op" :"replace","value":\n  ["\\u0078",0.10]},{"path"\x09:"/0","op"\x09:"remove"},{"path":"/0","op":"add","value":[0.10\n  ]},{"path"\n  :"/1","op"\x09:"move","from":"/0"},{"op" :"add","path":"/1","value": [\x09"\xf0\x9f\x98\x80","\\u0078" ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f100\x09\x1f[{"value": {"": -0 ,"\\ud83d\\ude00"\n  : {} ,"\\\\"\n  :\n  1.0},"path":"","op" :"add"}]\x1f{"":-0.0,"\\\\":1.0,"\xf0\x9f\x98\x80":{}}\x1f\x1e|1\nT
+|gives\x1f[\n  null]\x1f[{"op":"remove","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f"x"\x1f[{"path":"","op"\n  :"test","value":\x09[ null\n  ]},{"value":\n  10e-1,"op":"replace","path" :""},{"op":"move","path" :"/b","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\xc3\xa9"\x09\x1f[{"value":{"-":1.0},"op":"add","path":"/+1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  ["x"\n  ] \x1f[{"path"\x09:"/0/99999999999999999999","value":\x0910e-1,"op":"add"},{"op":"remove","path" :"/0/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"a":\x09-3,"\\n":[1e2,\n  10e-1\n  ,1\n  ]\n  }\x1f[{"op"\n  :"test","path":"/\\n","value":\n  -3}]\x1f\x1f\x1e|1\nE
+|gives\x1f 0.10\x1f[{"op":"add","path" :"","value":1}]\x1f1\x1f\x1e|1\nT
+|gives\x1f""\x1f[{"op":"test","path":"","value":1.0}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  "a\\/b"\x1f[{"path":"","value": [true,0.10,\x09[] ],"op"\x09:"replace"}]\x1f[true,0.1,[]]\x1f\x1e|1\nT
+|gives\x1f{}\x1f[{"from"\x09:"/2","path":"","op":"move"},{"path":"/1","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f100\x1f[{"from" :"","op"\x09:"copy","path"\x09:"~"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {"-" : {"\xc3\xa9"\x09:-3 ,"a/b" : 0.10\x09} }\x1f[{"path":"/-/-","value":[100],"op":"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"1":[\n  ["\xf0\x9f\x98\x80",{},100]\n  ,[] ],"-":\x09null}\n  \x1f[{"from":"/1/1/~","op" :"move","path"\x09:"/1/+1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"~1" :18446744073709551615\x09,"/"\n  :\n  0.10}\x1f[{"path":"/~1","value": {"\\n":"\\u00e9"\x09,"b"\n  : true\x09,"~":"\\ud83d\\ude00"},"op":"replace"},{"op"\n  :"replace","value":[\x09"\xc3\xa9",0\x09],"path" :"/~1"}]\x1f{"/":["\xc3\xa9",0],"~1":18446744073709551615}\x1f\x1e|1\nT
+|gives\x1f\n  1 \x1f[{"path" :"","op":"replace","value":\x09[100\n  ,{},true\x09]}]\x1f[100,{},true]\x1f\x1e|1\nT
+|gives\x1f\n  [\n  "a\\/b"\x09, true\x09]\n  \x1f[{"value":\n  {\n  },"op":"add","path":"/1"}]\x1f["a/b",{},true]\x1f\x1e|1\nT
+|gives\x1f[{"\\\\"\x09:\x091.0,\n  "\\n":\x091.0} ] \x1f[{"op" :"copy","path":"/99999999999999999999","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f {"/"\x09:"\\u00e9"\x09,\n  "a/b":""} \x1f[{"op":"test","path"\n  :"/a~1b","value":\x09"\xc3\xa9"},{"path":"/~1","op" :"move","from":"/~1/+1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\n":true, "\xc3\xa9"\n  :{ "a/b"\n  :\n  {},\x09"\\n":{\n  "q\\"":\x09[]\x09,\n  "/":-0\n  ,"\\\\": ""}}}\x09\x1f[{"path":"/\xc3\xa9/a~1b","value":[\n  ],"op":"add"}]\x1f{"\\n":true,"\xc3\xa9":{"\\n":{"/":-0.0,"\\\\":"","q\\"":[]},"a/b":[]}}\x1f\x1e|1\nT
+|gives\x1f\x091e2\x1f[{"value":["\\u00e9" , "\xc3\xa9", 1.0],"path"\n  :"/01","op":"test"},{"path":"/0","op":"add","value":\n  [\n  1.0 ,"\\u00e9",\x09-0\n  ]},{"path" :"","op":"move","from"\x09:"/1"},{"value":{\x09"1"\x09: {},\x09"/": "a\\/b"},"path" :"","op" :"add"},{"path":"","value":{"\xc3\xa9" :false},"op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  []\x1f[{"path":"","op":"remove"},{"op":"replace","path":"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {\n  }\x1f[{"op" :"add","value":[ ],"path":""},{"op" :"add","value": [],"path" :""},{"value":{"\\n": 1 , "\xc3\xa9"\n  : "a\\/b","\xf0\x9f\x98\x80"\x09:"\\u00e9"},"path" :"","op"\n  :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\u0078"\x1f[{"value":\n  [1.0,true],"path" :"/0","op":"add"},{"op":"replace","path":"/99999999999999999999","value":{\n  "0":\n  -3}}]\x1f\x1f\x1e|1\nE
+|gives\x1f { "a/b":\x09[["\xf0\x9f\x98\x80",0,1e2]]}\n  \x1f[{"path":"/a~1b/0/2/99999999999999999999","value":"\xc3\xa9","op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09"\\u0078" \x1f[{"op":"move","path":"/\\n","from"\n  :""},{"path":"/1e0","from" :"/01","op"\n  :"move"},{"op":"remove","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[ ]\x1f[{"path"\n  :"","value":[],"op"\x09:"test"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f[true,[]\x09]\x1f[{"op"\x09:"add","path":"","value":\n  {"-":\n  true,"\xc3\xa9":10e-1}}]\x1f{"-":true,"\xc3\xa9":1.0}\x1f\x1e|1\nT
+|gives\x1f {\n  "\\n"\x09:1\n  }\x1f[{"value":{ },"op" :"add","path":""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f\x09{ "\\n":""\x09} \x1f[{"from":"/\\n/2","path":"/01","op"\x09:"move"},{"path" :"/-","from":"/99999999999999999999","op":"copy"},{"from":"/01","op":"copy","path":"/\\n"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x1f[{"from" :"","op":"move","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [1e2]\x1f[{"op":"remove","path"\x09:"/0"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f\x09{"\\\\":\x09[\x091e2,\x090.10\x09]\x09,\n  "\xf0\x9f\x98\x80"\x09:{}, "\xf0\x9f\x98\x80"\x09:\n  10e-1\n  }\x1f[{"path":"/\\ud83d\\ude00","op" :"remove"}]\x1f{"\\\\":[100.0,0.1]}\x1f\x1e|1\nT
+|gives\x1f[] \x1f[{"op"\n  :"remove","path"\n  :"/2"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\n" :"a\\/b" } \x1f[{"path":"/\\n/0","op":"add","value": []},{"op"\x09:"copy","from"\n  :"/\\n","path" :"/\\n/-"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"b":{}\n  }\x1f[{"op":"move","path":"/bx","from":""},{"op":"remove","path"\n  :"/b"}]\x1f\x1f\x1e|1\nE
+|gives\x1f [{\x09"\\n"\n  :0.10,"q\\"" :{"\\n":100\x09},\n  "a"\n  :["\xc3\xa9"\x09,\n  true,true]}\x09] \x1f[{"value":\n  null,"path":"/0/\\n","op"\x09:"add"}]\x1f[{"\\n":null,"a":["\xc3\xa9",true,true],"q\\"":{"\\n":100}}]\x1f\x1e|1\nT
+|gives\x1f["",[ -3,18446744073709551615 ]\n  ,{\n  } ]\n  \x1f[{"op":"copy","path":"/2","from":"/1/1"},{"path":"/1","value":{"\\n":1 },"op"\x09:"test"},{"from":"/2","path":"/01","op" :"copy"},{"op":"replace","value":[],"path"\x09:"/1"},{"from" :"/1/0","path" :"","op":"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {"0": -3\n  ,"\\ud83d\\ude00" :\x09-3}\x1f[{"op":"add","path":"/\xf0\x9f\x98\x80"}]\x1f\x1f\x1e|1\nE
+|gives\x1f "\xc3\xa9" \x1f[{"path"\x09:"","op" :"add","value":0}]\x1f0\x1f\x1e|1\nT
+|gives\x1f {}\x1f[{"path" :"","op":"remove"},{"value":[-3\x09,""\x09,"\xc3\xa9"\x09],"path":"/3","op"\x09:"test"},{"op"\n  :"replace","path":"","value":\x09"a\\/b"},{"value":{\x09"-":\x09"\xf0\x9f\x98\x80","/" :false},"op"\x09:"add","path"\n  :""},{"path":"","op":"copy","from" :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  []\x1f[{"op":"remove","path":"/3"},{"op":"remove","path":""},{"op"\n  :"move","path":"","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[[],\n  1 ]\x1f[{"path":"/0","value":{},"op":"replace"}]\x1f[{},1]\x1f\x1e|1\nT
+|gives\x1f{\n  } \x1f[{"op":"replace","value":0,"path"\x09:""}]\x1f0\x1f\x1e|1\nT
+|gives\x1f-0\x1f[{"value":\n  [0.10],"path":"","op":"add"}]\x1f[0.1]\x1f\x1e|1\nT
+|gives\x1f[[\x09{\n  } ,[ 100\x09, 0]]]\x1f[{"path"\x09:"/0/0","value":[ "\xf0\x9f\x98\x80",null ,10e-1 ],"op"\x09:"add"}]\x1f[[["\xf0\x9f\x98\x80",null,1.0],{},[100,0]]]\x1f\x1e|1\nT
+|gives\x1f\n  {} \x1f[{"op":"replace","path" :"","value":\n  [[],10e-1\n  ,"\xf0\x9f\x98\x80"]}]\x1f[[],1.0,"\xf0\x9f\x98\x80"]\x1f\x1e|1\nT
+|gives\x1f [] \x1f[{"op" :"add","path" :"/-","value":\n  {}}]\x1f[{}]\x1f\x1e|1\nT
+|gives\x1f0\x1f[{"op":"add","path":"","value":[\x09"\\u00e9","" ]},{"from"\x09:"","op":"move","path":""}]\x1f["\xc3\xa9",""]\x1f\x1e|1\nT
+|gives\x1f{\x09}\n  \x1f[{"op":"remove","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {"\\n": ["x",0.10],"~":\x09"\\ud83d\\ude00"}\x1f[{"value":\n  [ ],"path"\n  :"/01","op":"add"}]\x1f{"\\n":["x",0.1],"01":[],"~":"\xf0\x9f\x98\x80"}\x1f\x1e|1\nT
+|gives\x1f[\n  { },{\n  },{\n  }\x09]\x1f[{"op":"remove","path":"/1/1"},{"path":"/1","op":"remove"},{"value":10e-1,"op"\x09:"replace","path":""},{"from"\n  :"/-","path":"/0","op" :"move"},{"value":\x09["\\ud83d\\ude00"\x09,-3\x09],"op"\x09:"add","path"\n  :"/-"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"a": [{}],"b" : {},"q\\"" :\n  [\n  18446744073709551615 ]}\n  \x1f[{"op":"add","path"\n  :"/q\\"/0","value": {\x09"a/b"\n  :\n  0\n  }},{"path":"/q\\"","value": {"1":"x"},"op":"add"},{"path" :"/b/2","op" :"add","value":{"~1":"\xc3\xa9" ,\x09"\\n" :\x090.10}}]\x1f{"a":[{}],"b":{"2":{"\\n":0.1,"~1":"\xc3\xa9"}},"q\\"":{"1":"x"}}\x1f\x1e|1\nT
+|gives\x1f [ ]\x1f[{"value": [[],[] ],"op":"test","path" :"/~"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{}\x09\x1f[{"op"\x09:"test","value":\n  false,"path"\x09:""},{"value":\n  [ 18446744073709551615\x09],"path":"","op"\x09:"add"},{"value":\x09[""\x09],"op"\x09:"add","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  "\\ud83d\\ude00"\x1f[{"op"\x09:"replace","path":"/1e0","value":\x09[\x090\n  ,"\xf0\x9f\x98\x80","\xc3\xa9"\n  ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  -0\x1f[{"op":"copy","from":"","path":""}]\x1f-0.0\x1f\x1e|1\nT
+|gives\x1f1.0\n  \x1f[{"op":"move","path" :"/0","from"\n  :""},{"path":"","op"\x09:"remove"},{"value":\n  [18446744073709551615\x09,\x09"x"],"op":"add","path":""},{"path"\x09:"","from":"","op"\x09:"move"},{"path":"","op"\x09:"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\x0910e-1 ,"\\u0078"]\x09\x1f[{"path":"/99999999999999999999","op"\n  :"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\x09"" ]\x1f[{"op":"move","path":"","from" :"/0"},{"op":"add","path"\n  :"","value":\x09"\\u00e9"}]\x1f"\xc3\xa9"\x1f\x1e|1\nT
+|gives\x1f[ "x"]\n  \x1f[{"path"\x09:"/0","from"\x09:"/1e0","op" :"move"},{"path" :"/0","op":"replace","value": {""\x09:false\n  }}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\n":\n  "x"} \x1f[{"path"\x09:"/2","op":"test","value":\x09{"\\\\":"a\\/b","\\\\":0,"~"\n  :"\xc3\xa9"}},{"path"\x09:"/\\n","op":"remove"},{"op" :"replace","value":true,"path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[]\x1f[{"path":"","op":"add","value":{}}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f"\\ud83d\\ude00"\x1f[{"path"\n  :"","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[-3,"a\\/b",100] \x1f[{"from"\n  :"/1","path":"/0","op":"copy"},{"op":"add","path" :"/0","value":-0},{"path"\x09:"/1","value":{"q\\""\n  :"\\u00e9" ,\x09"b":false,"\\\\":100},"op" :"add"}]\x1f[-0.0,{"\\\\":100,"b":false,"q\\"":"\xc3\xa9"},"a/b",-3,"a/b",100]\x1f\x1e|1\nT
+|gives\x1f"\xc3\xa9"\x09\x1f[{"value":\n  1e2,"op":"replace","path":""}]\x1f100.0\x1f\x1e|1\nT
+|gives\x1f[[],[-3 ,\x09false],-3\n  ]\x1f[{"path" :"/0/99999999999999999999","op" :"copy","from":"/99999999999999999999"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{ }\x1f[{"from"\n  :"/3","path":"","op":"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f "x"\x1f[{"op":"remove","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[false,1,18446744073709551615 ]\x1f[{"path":"","op":"add","value":{\x09}}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f[\n  "\\ud83d\\ude00"]\x1f[{"from"\x09:"/0","op":"copy","path"\n  :"/0"}]\x1f["\xf0\x9f\x98\x80","\xf0\x9f\x98\x80"]\x1f\x1e|1\nT
+|gives\x1f[[] ]\x1f[{"op":"remove","path"\x09:"/0"},{"from":"/+1","path":"/0/1","op":"copy"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[\n  ]\x1f[{"path":"/01","op":"copy","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [{"\\n" : "a\\/b"} ] \x1f[{"path":"/0/\\n","from":"/0/2","op"\x09:"move"},{"value":\n  [ 18446744073709551615,-0, "\xf0\x9f\x98\x80"],"op":"add","path":"/0"},{"path" :"","from":"/0","op":"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[1.0,"a\\/b" ,\n  null] \x1f[{"op":"move","from"\x09:"/2/3","path":"/1/3"},{"op":"remove","path"\n  :"/2"},{"value":\x09[[]\x09,0.10 ],"path":"/0","op":"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{"\\\\":"\\u0078",\x09"a": {\n  "\xf0\x9f\x98\x80":0,"": "a\\/b"\x09,"q\\"" :\x091e2\n  },"q\\""\n  :\x09[\x09false]}\x09\x1f[{"op":"move","from":"/q\\"/0","path":"/0"},{"path":"/a/3","op":"add","value":\x09{"-"\n  :\n  0.10,"~":true }}]\x1f{"0":false,"\\\\":"x","a":{"":"a/b","3":{"-":0.1,"~":true},"q\\"":100.0,"\xf0\x9f\x98\x80":0},"q\\"":[]}\x1f\x1e|1\nT
+|gives\x1f{""\x09: 0.10\n  }\x09\x1f[{"value":\x09"\\ud83d\\ude00","op"\n  :"add","path":""}]\x1f"\xf0\x9f\x98\x80"\x1f\x1e|1\nT
+|gives\x1f\x09["\xc3\xa9" ,\n  18446744073709551615\n  ,{}\x09] \x1f[{"op":"remove","path" :"/0"}]\x1f[18446744073709551615,{}]\x1f\x1e|1\nT
+|gives\x1f[ 1.0]\n  \x1f[{"path" :"/0/1e0","op":"replace","value":\x09[]}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[ "\\ud83d\\ude00", [ 18446744073709551615,"\\u0078",\n  "x"] ,\x09[\n  true\n  ,10e-1 ]\n  ] \x1f[{"op":"remove","path" :"/1/1"},{"path"\n  :"/1/0/2","value": {\x09"\\\\":"\xc3\xa9","~"\x09:"x"},"op"\x09:"test"},{"op"\x09:"remove","path"\x09:"/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {}\x1f[{"from"\x09:"","op":"move","path":"/+1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\u0078" \x1f[{"path" :"","op":"move","from" :""},{"path"\n  :"","value":\x09{"\xc3\xa9" : ""},"op":"test"},{"op" :"test","path"\n  :"","value": {}},{"path":"","op":"test","value": [\n  10e-1\x09]},{"from"\n  :"","op":"move","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f {"-": 0}\x1f[{"from" :"/b","op":"move","path":"/1"},{"path":"/-","op":"remove"},{"op":"add","path":"/-","value":{\n  "\\u00e9":1.0\n  }}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  }\x1f[{"value":\x09[\n  ],"op":"add","path"\x09:"/3"}]\x1f{"3":[]}\x1f\x1e|1\nT
+|gives\x1f{\x09}\x1f[{"op":"add","value":\n  {"/":\n  "a\\/b"\x09,\x09"a/b"\n  :0.10},"path":""},{"path":"","op":"test","value": []}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"a"\n  :0,\x09"\xc3\xa9" :1\n  ,\x09"\xc3\xa9":\x09"x"}\x1f[{"value": -3,"op":"add","path":"/\\u00e9"},{"value": {\x09"~":\n  "\xf0\x9f\x98\x80",\x09"\xf0\x9f\x98\x80":"a\\/b"},"path":"/a","op"\n  :"add"},{"op":"move","path":"/","from":"/\\u00e9"}]\x1f{"":-3,"a":{"~":"\xf0\x9f\x98\x80","\xf0\x9f\x98\x80":"a/b"}}\x1f\x1e|1\nT
+|gives\x1f[]\x1f[{"path" :"/1e0","op":"test","value":{\x09"\\\\":"","1":null ,\n  "0": {}}},{"path" :"","op":"add","value":["x" ,1\n  ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f[ ]\x1f[{"op":"copy","from":"","path":""},{"path":"","value":"","op":"add"},{"path"\n  :"/99999999999999999999","value":{\x09"b":"",\x09"\xf0\x9f\x98\x80":1e2},"op"\n  :"add"},{"path"\x09:"","from":"/01","op"\n  :"copy"},{"value": "\xf0\x9f\x98\x80","path"\n  :"/1e0","op":"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\u00e9"\n  \x1f[{"path" :"","op":"test","value":["\\ud83d\\ude00"\x09]}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [{"q\\"":\n  10e-1\n  ,"1":{\x09}},[[\n  18446744073709551615,"\\u00e9"\x09,"\xc3\xa9"],[\x09]\n  , {"~1"\n  :1.0,\x09"\xf0\x9f\x98\x80":\x09-0 ,"q\\"":10e-1}]\n  ,\x09{"~1"\x09:\x09[\x09"\xf0\x9f\x98\x80"\x09,\x091.0,-3]\n  ,"a"\n  :{},\n  "1"\n  :["\\u00e9"]}] \x1f[{"path":"/2/1","value":[\x09[]\x09],"op":"add"},{"op":"remove","path":"/1/2/~01"},{"path":"/2","op"\n  :"remove"},{"op"\x09:"remove","path" :"/2/~01/-"},{"path"\x09:"/1/2","op"\n  :"move","from"\n  :"/1/0/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"a":\x09{ "":"\xc3\xa9","\\u00e9" :"" ,\n  ""\n  :\n  18446744073709551615}}\n  \x1f[{"op"\x09:"add","value":[100\x09],"path":"/1e0"}]\x1f{"1e0":[100],"a":{"":18446744073709551615,"\xc3\xa9":""}}\x1f\x1e|1\nT
+|gives\x1f { }\x09\x1f[{"from" :"","path"\n  :"/2","op":"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"q\\""\n  :1e2,"\\n":\x09{} } \x1f[{"op":"add","path":"/q\\"","value":\n  {\n  "0":\x09-0\n  }}]\x1f{"\\n":{},"q\\"":{"0":-0.0}}\x1f\x1e|1\nT
+|gives\x1f\n  [false\x09,"x"]\x1f[{"op":"add","path":"/0","value":1e2}]\x1f[100.0,false,"x"]\x1f\x1e|1\nT
+|gives\x1f\x09{}\x1f[{"op":"copy","path"\n  :"/1e0","from" :"/-"},{"path":"","op"\n  :"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[[ { },{}]\x09]\n  \x1f[{"path":"/0/1/3","value":{ "b"\n  :true,"0":\x09"x","\xf0\x9f\x98\x80" :\n  -3},"op":"replace"},{"value": {"q\\"":\x09false},"path"\x09:"/0/0","op":"add"},{"path":"/0/01","op":"replace","value":[]}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\\\":[[\x090]\n  ],"\\n":{"-":-3\x09}, "\xf0\x9f\x98\x80": {"~1":{}\x09}\n  }\x1f[{"path":"/b","op":"remove"},{"from":"/\\\\","op":"move","path":"/\xf0\x9f\x98\x80"},{"value":{},"op":"add","path"\n  :"/\xf0\x9f\x98\x80"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {}\x1f[{"from":"","path" :"","op"\n  :"move"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f\x09[\n  [\x0918446744073709551615 ,\n  "a\\/b"\x09,\x09{}]\x09,\n  {"1":null\x09} ]\x1f[{"path"\x09:"/1","op":"replace","value":\x09{"/": false\x09,"/":\x09[] ,"~": null}}]\x1f[[18446744073709551615,"a/b",{}],{"/":[],"~":null}]\x1f\x1e|1\nT
+|gives\x1f[ {\x09"b":true\n  ,\n  "~1"\x09: "",\n  "0":null\n  },{}\n  ]\x1f[{"op":"add","path":"/0/~01","value":\n  "\xc3\xa9"},{"op"\x09:"remove","path"\x09:"/0/1e0"},{"path"\n  :"/0/~01","op":"add","value":\x09{}}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {"~":\x09{},"\xc3\xa9":\n  -3}\x1f[{"path":"/~0","op":"copy","from":"/\xc3\xa9/-"},{"from"\n  :"/~0/+1","path":"/\xc3\xa9/99999999999999999999","op"\n  :"copy"},{"path"\n  :"/~0","op":"add","value":\x09[1,1.0\n  , 1.0\x09]}]\x1f\x1f\x1e|1\nE
+|gives\x1f []\x09\x1f[{"value":"\\u00e9","op":"add","path" :"/+1"},{"value":\x09{\n  "1":\n  "\xf0\x9f\x98\x80","":\x091\n  },"op":"add","path"\x09:""},{"op" :"remove","path":"/-"},{"from":"x","op":"move","path":""},{"op"\x09:"move","path":"","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\xf0\x9f\x98\x80"\x1f[{"path":"","op" :"copy","from"\x09:"/3"},{"op" :"move","from"\x09:"/1e0","path"\x09:""}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"~"\n  : []\x09}\n  \x1f[{"op":"remove","path":"/~0/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{\n  }\n  \x1f[{"value": [],"path":"/1e0","op":"add"}]\x1f{"1e0":[]}\x1f\x1e|1\nT
+|gives\x1f{\n  "/"\x09: "\\u00e9"\x09} \x1f[{"op":"replace","path"\x09:"/~1","value":0.10},{"path":"/~1/+1","op":"remove"},{"value":[\n  -3 ],"path":"/~1/1","op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {"":\n  null, "0"\n  :1e2,"q\\""\n  :18446744073709551615}\x1f[{"path":"/q\\"","op":"test","value":\n  {"\\u00e9":-3}},{"path"\n  :"/0","from":"/","op":"copy"},{"from":"/q\\"","op"\x09:"move","path"\x09:""},{"path"\x09:"","value":{\n  "\\n":-3,\n  "\\\\" :\n  0.10},"op":"add"},{"path" :"/0","value":[false, null\n  ],"op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f1\x1f[{"op"\x09:"move","path":"/\\\\","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f{}\x1f[{"path"\n  :"/a","op"\n  :"add","value":18446744073709551615},{"path":"","from":"/0","op" :"move"},{"path":"","from" :"/+1","op":"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {"\\\\":[1e2,1e2\x09] }\x1f[{"op"\n  :"add","path":"/+1","value":{\n  "\xf0\x9f\x98\x80":\n  100}},{"op"\x09:"replace","value":{"\xc3\xa9" :\x09"a\\/b"\n  },"path":"/\\\\/0"}]\x1f{"+1":{"\xf0\x9f\x98\x80":100},"\\\\":[{"\xc3\xa9":"a/b"},100.0]}\x1f\x1e|1\nT
+|gives\x1f false \x1f[{"path"\n  :"/3","value":{"a/b"\x09:100},"op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{ "b"\n  :false,\n  "/": {\n  "\\\\":null } ,"0" :\x09true\x09}\x1f[{"path":"/-","op":"replace","value":1.0},{"path":"/~1/\\\\","value":\n  [ true],"op"\n  :"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"" :\n  -0,"b":[false ]} \x1f[{"op":"remove","path"\n  :"/b/0"},{"op"\x09:"test","path"\x09:"//-","value":{}},{"path" :"/b","op" :"add","value":{"b"\n  :\x09"a\\/b","1":0 }}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {}\n  \x1f[{"op":"add","path":"/0","value":18446744073709551615}]\x1f{"0":18446744073709551615}\x1f\x1e|1\nT
+|gives\x1f\x09[\x091.0] \x1f[{"op":"remove","path"\n  :"/0"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f[]\x09\x1f[{"op"\x09:"test","path":"/99999999999999999999","value": [18446744073709551615,\n  1e2, "x"]}]\x1f\x1f\x1e|1\nE
+|gives\x1f {}\n  \x1f[{"path":"","value":{"\\n":{}},"op":"replace"}]\x1f{"\\n":{}}\x1f\x1e|1\nT
+|gives\x1f\n  {}\x1f[{"op":"add","path":"","value":\n  1},{"path" :"","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x0910e-1\n  \x1f[{"op":"copy","from":"/1e0","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\u0078"\x1f[{"path":"~","op":"add","value":\n  [18446744073709551615 ,""\x09,\x09true ]},{"value": [ "x", "\\u0078"],"path":"","op"\x09:"add"},{"value":\n  {\x09"\\\\":\n  -3,"q\\""\n  :\n  "\\u0078"\x09},"op":"add","path"\x09:""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[1e2,\n  -3 ,""\x09] \x1f[{"path"\x09:"/2","op" :"add","value": []},{"op":"add","value":{"q\\"":"\xc3\xa9","\xf0\x9f\x98\x80":\x0910e-1},"path"\x09:"/1"},{"op":"copy","from"\n  :"/0/0","path" :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {"\\n"\x09:"\\u00e9"\n  ,"a" : 0,\x09"~1" :\x09{ "~1"\x09: [] ,"0":\x09{}\x09}}\x1f[{"op" :"copy","path" :"/~01/0","from":"/a"}]\x1f{"\\n":"\xc3\xa9","a":0,"~1":{"0":0,"~1":[]}}\x1f\x1e|1\nT
+|gives\x1f\x09-0\x1f[{"path"\x09:"","op" :"test","value": {}}]\x1f\x1f\x1e|1\nE
+|gives\x1f[18446744073709551615\x09,[ -0\x09],{\x09}]\x1f[{"value":{"\\\\":-0\n  },"path" :"","op"\n  :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\xc3\xa9"\x1f[{"value":-0,"path":"/1","op"\x09:"replace"},{"value":{\x09},"path":"","op":"add"},{"op":"remove","path":""},{"op":"copy","from":"/1e0","path":""},{"path"\x09:"","value":\x09{ "\\n":"\\u00e9","a/b"\x09:\n  null ,\n  "1"\x09:\x09null},"op":"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {\x09} \x1f[{"op"\x09:"remove","path":"/3"},{"op":"copy","path":"","from"\x09:""},{"path":"","op":"replace","value":\n  [ ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f{ "0"\x09:{"/"\x09:\n  [ ]\n  ,"\\n"\n  :[\x09""], "\\\\"\x09:0},"\xc3\xa9"\n  :\n  [\n  { "/":\x09"\xc3\xa9","~1":0},\n  0]}\x1f[{"op":"replace","value": null,"path" :"/\\u00e9/0/~01~2"},{"value":\x09false,"path"\x09:"/\\u00e9/0/~01/+1","op":"test"},{"path":"/\xc3\xa9/0/~01/\\n","op":"remove"},{"op":"remove","path":"/\xc3\xa9/0/~1/-"},{"path"\n  :"/0","from":"/\xc3\xa9/0/~01","op":"copy"}]\x1f\x1f\x1e|1\nE
+|gives\x1f0\x1f[{"path"\x09:"","op"\x09:"test","value":[]},{"path"\x09:"/+1","op":"replace","value":\x09[\n  "\xc3\xa9",\x09"\\u0078"]}]\x1f\x1f\x1e|1\nE
+|gives\x1f[false\n  ,[1.0]\n  ,[ {"q\\""\x09:\x0918446744073709551615,"\xc3\xa9" : -0} ,\n  []\n  ]]\x1f[{"value":\x09{ "\\n" :\n  "","\xf0\x9f\x98\x80" :""},"path"\x09:"/1/0","op":"add"},{"op" :"add","value":\x09"","path":"/2/1/99999999999999999999"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"a\\/b"\x1f[{"path":"/-","value":{"/"\x09:10e-1\x09},"op"\n  :"add"},{"op":"add","value":\n  true,"path":""},{"value":[1 ,"x",\x09{}],"path":"/2","op"\n  :"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"0"\n  :\x09-0\n  }\x09\x1f[{"path":"","op"\x09:"replace","value": -3},{"op":"add","path":"/01","value":[ {},0\x09]},{"op":"replace","path"\n  :"","value":[\x09{},"\xc3\xa9"\n  ,null]}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"0" :0.10, "0"\n  :"x"\n  ,\x09"1":"\\ud83d\\ude00"}\x1f[{"op":"replace","value":\n  { "-"\n  :\n  "","a"\x09:1\x09,"\\u00e9":-0\n  },"path"\x09:"/+1"},{"op"\n  :"copy","from" :"","path":"/99999999999999999999"},{"value":\n  {"a/b"\n  :\n  "\\ud83d\\ude00"\x09,\x09"1":true\x09},"op":"add","path":""},{"path"\n  :"/0","op":"add","value":\n  {\x09"\\ud83d\\ude00":18446744073709551615,"\\n":"\\ud83d\\ude00","~1" : "a\\/b"}},{"value":{"1"\n  :\x09"\xc3\xa9", "\\n":\x09{}\x09},"path":"/1","op":"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{"\\n" :[true,"x"\x09]\x09,"a"\x09:[]\x09}\x1f[{"path" :"/\\n/0","op":"remove"}]\x1f{"\\n":["x"],"a":[]}\x1f\x1e|1\nT
+|gives\x1f"\xc3\xa9"\x1f[{"op"\n  :"add","path"\x09:"","value":0}]\x1f0\x1f\x1e|1\nT
+|gives\x1f{"\xc3\xa9" :-3\n  } \x1f[{"op":"move","from"\n  :"","path"\x09:"/\xc3\xa9"},{"op"\n  :"add","path":"/~01"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {\n  "~"\x09:{"a/b" :\x09"" ,\n  "~1":\x09"a\\/b","~1":\x09[]\n  }\n  ,\x09"0":{"-":1,"\\\\" :0.10}\x09}\x09\x1f[{"value":\n  null,"op":"add","path" :"/0"}]\x1f{"0":null,"~":{"a/b":"","~1":[]}}\x1f\x1e|1\nT
+|gives\x1f18446744073709551615\x1f[{"op" :"remove","path" :""},{"value":null,"path"\n  :"/1e0","op":"test"},{"op":"replace","path"\x09:"/3","value":1e2}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\x09"a":\n  "\\u00e9"} \x1f[{"op" :"test","path":"/a","value": 0},{"op":"remove","path":"/a"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\x09] \x1f[{"value":{"a/b":18446744073709551615},"path":"","op":"add"},{"value": {"b": 0,"\\\\":1.0\n  ,"\\n":"\\u0078"},"path" :"","op":"add"},{"value": "","path"\x09:"","op" :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[{"\\ud83d\\ude00":false,\n  "0":"\xf0\x9f\x98\x80"\n  }, { "a/b":\x09-0}\n  ]\x1f[{"path" :"","op":"move","from":"/1/a~1b"},{"path"\x09:"/-","op":"test","value":1.0}]\x1f\x1f\x1e|1\nE
+|gives\x1f[]\x1f[{"path"\x09:"/99999999999999999999","op"\n  :"copy","from"\n  :""},{"path" :"","value":0,"op":"test"},{"path":"/2","from"\x09:"/1","op":"copy"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\\\"\n  :\x09"","-":{},"~1":"\xc3\xa9"}\n  \x1f[{"value":["x",1e2],"path":"/~01","op":"test"},{"path":"/~01/+1","from"\x09:"/\\\\","op"\n  :"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [] \x1f[{"op":"replace","path" :"","value":"\\u00e9"}]\x1f"\xc3\xa9"\x1f\x1e|1\nT
+|gives\x1f[\n  [\n  18446744073709551615,\n  {\x09"\\ud83d\\ude00"\n  :18446744073709551615}\x09]\x09,{ "~1":[\n  []\n  ,\x090.10 ],"/": {}\n  }]\n  \x1f[{"value":{ "b":\x09-0,\n  "1":\n  {}},"path"\n  :"/2","op"\x09:"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[10e-1\n  , {\n  },"a\\/b"\x09]\x1f[{"value":{},"op"\x09:"add","path"\n  :"/2"},{"value": [\n  {},\n  1.0,\n  "\xc3\xa9"],"op"\x09:"replace","path":"/1e0"},{"value":{\x09"~1":100\n  ,"a/b" : "a\\/b", "":\n  100},"path"\x09:"/0/a","op"\n  :"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[null,-3]\x1f[{"path" :"/0/99999999999999999999","from":"/0","op"\x09:"copy"}]\x1f\x1f\x1e|1\nE
+|gives\x1f10e-1 \x1f[{"op"\x09:"copy","path":"/1","from":"/-"},{"from"\n  :"/3","path"\n  :"","op" :"move"},{"value":[\n  {} ,1e2\n  ,"\xc3\xa9"\n  ],"path":"","op":"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "-"\x09:1.0, "~1":1.0}\x09\x1f[{"from":"/~01","path":"/~01","op":"copy"}]\x1f{"-":1.0,"~1":1.0}\x1f\x1e|1\nT
+|gives\x1f100\n  \x1f[{"op":"add","value":[true\x09,\n  100,false],"path"\n  :""},{"path":"/99999999999999999999","op"\x09:"remove"},{"path":"/3","value":"\\u00e9","op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[]\x1f[{"path" :"~","value":\n  [\n  ],"op" :"add"},{"from":"","path" :"","op"\n  :"copy"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "-"\x09: "\\u00e9", "a/b"\n  :true, "q\\"":0} \x1f[{"from":"","path"\x09:"/-","op":"copy"},{"path":"/a~1b","op"\n  :"copy","from"\x09:"/a~1b"}]\x1f{"-":{"-":"\xc3\xa9","a/b":true,"q\\"":0},"a/b":true,"q\\"":0}\x1f\x1e|1\nT
+|gives\x1f100\x1f[{"path":"/~01","value":\x09{\x09"a/b"\x09:\n  null,\x09"":"" },"op":"add"},{"op":"copy","from":"","path":""},{"path":"","op":"test","value":\x09true},{"op"\n  :"test","value":-0,"path" :""},{"value": {},"op":"replace","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "1":\n  [{},\n  [\x09], {\n  } ],\x09"-"\x09:\x09"\\u0078"\n  ,\n  "~1":{"0" :[]} }\x1f[{"path"\n  :"/1/1","value":{},"op"\x09:"add"}]\x1f{"-":"x","1":[{},{},[],{}],"~1":{"0":[]}}\x1f\x1e|1\nT
+|gives\x1f{\x09"\\n":\n  [ false, 100\n  ,1e2\n  ],"q\\"":{"a":-0\x09,\x09"\xc3\xa9"\n  :\n  "a\\/b"}}\x1f[{"op"\n  :"move","path"\x09:"/\\n/2","from"\n  :"/3"},{"value":\x091.0,"op":"add","path" :"/q\\"/a"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"a/b": {\x09} , "-":{ "-" : [\n  0.10 ]}\x09,\x09"~":{\n  }}\x1f[{"path" :"/a~1b","op":"move","from":"/99999999999999999999"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[false ]\x1f[{"op":"copy","from"\x09:"","path":""},{"op"\n  :"replace","path":"","value":"\xf0\x9f\x98\x80"}]\x1f"\xf0\x9f\x98\x80"\x1f\x1e|1\nT
+|gives\x1f { }\n  \x1f[{"from":"","path":"","op"\n  :"copy"},{"op"\x09:"test","value":"","path":""},{"op":"test","value": {"a/b":"\\u00e9","~1":100\x09},"path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "/":"a\\/b","\xf0\x9f\x98\x80"\x09:\x09{"a/b":[\n  ],"1":\x09"\\ud83d\\ude00"}\n  }\x09\x1f[{"value":["\\ud83d\\ude00"\x09,null],"path":"","op"\x09:"add"}]\x1f["\xf0\x9f\x98\x80",null]\x1f\x1e|1\nT
+|gives\x1f[]\n  \x1f[{"path" :"","op":"add","value":[\x09]},{"path":"","value":[ -3\x09,"x" ,null ],"op":"replace"},{"op":"test","value":\n  {},"path"\n  :"/-"},{"from":"","path":"/01","op":"copy"},{"path":"","value":[false\n  ,"\\ud83d\\ude00"],"op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{}\x1f[{"path"\x09:"","op"\n  :"remove"},{"path":"","op":"remove"},{"op" :"add","path":"","value":1.0}]\x1f\x1f\x1e|1\nE
+|gives\x1f []\x1f[{"value": { },"op"\x09:"add","path":""},{"from":"/3","op":"copy","path":""},{"path":"","op":"remove"},{"path"\x09:"/01","value": 0,"op" :"add"},{"path":"/99999999999999999999","value":{"\\\\":\x09"a\\/b"},"op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{"~": 1,"~1" :[],"/":"\\u00e9"}\x09\x1f[{"path":"/~1/~1","op":"test","value": 1e2}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "\xc3\xa9" :[ [ "\\u00e9", 10e-1\n  ,0\n  ]]}\x1f[{"op":"move","from":"/\xc3\xa9/0","path":"/\xc3\xa9/0/0/3"}]\x1f\x1f\x1e|1\nE
+|gives\x1ftrue \x1f[{"value":{"1"\n  :-0},"op"\x09:"add","path":""},{"op":"replace","value":{\n  },"path":""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f"\xf0\x9f\x98\x80"\x1f[{"op":"remove","path":"/1e0"},{"op":"add","value":0.10,"path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "b":-3, "\xc3\xa9"\n  :[-0\n  ,\x09"x" ] }\x1f[{"value":[false],"path" :"/\xc3\xa9","op":"add"},{"path":"/\xc3\xa9/1","from"\x09:"/\\u00e9/0","op"\x09:"move"},{"value":{\x09"\\\\"\x09:-0\n  ,\n  "a/b":"\xf0\x9f\x98\x80","-" :\n  1.0 },"path":"/\xc3\xa9/0","op"\x09:"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"~":"\xc3\xa9",\n  "q\\"" :"a\\/b"\n  }\x1f[{"path":"","op"\n  :"copy","from":"/q\\""},{"from":"/~0","op" :"copy","path":"/~0/2"},{"from" :"/2","op" :"move","path"\n  :""},{"op" :"remove","path":""},{"path":"/~0","op":"add","value":\x09[\n  1e2\n  ,1\n  ,\x09[]\n  ]}]\x1f\x1f\x1e|1\nE
+|gives\x1f []\n  \x1f[{"value": ["\xc3\xa9" ,-0\x09],"op"\n  :"add","path" :"/1e0"},{"op":"add","path":"/01","value": [ "\xc3\xa9",\n  [],"\\u00e9"]},{"path"\n  :"","op":"remove"},{"path"\x09:"/3","from"\n  :"","op"\x09:"move"},{"path"\n  :"/1e0","value":{ "\\n"\n  :"a\\/b"\x09},"op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[]\n  \x1f[{"value":["\xf0\x9f\x98\x80"],"op":"test","path"\n  :""},{"path" :"","op":"remove"},{"op":"remove","path":""},{"value":\x09"\\u0078","path"\x09:"/0","op":"add"},{"op"\n  :"add","value":{},"path":"/3"}]\x1f\x1f\x1e|1\nE
+|gives\x1fnull\x1f[{"path":"/+1","op" :"move","from"\n  :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f{}\n  \x1f[{"value":\n  {"-": "\xf0\x9f\x98\x80"},"path":"/99999999999999999999","op"\n  :"add"},{"value":\n  { "q\\"":{} },"op":"test","path":""},{"path"\n  :"","op"\n  :"replace","value":\x091e2},{"op":"test","path"\x09:"","value":{}},{"value": 1,"op":"test","path" :"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {\x09"\xc3\xa9"\n  :\x09{}}\x1f[{"path"\n  :"/\xc3\xa9","from":"/\\u00e9","op":"copy"},{"op"\x09:"remove","path":"/0"},{"from":"","op":"copy","path"\x09:"/\xc3\xa9/+1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"x"\x1f[{"op":"copy","from":"","path"\n  :""},{"op":"move","path" :"","from"\n  :""},{"path":"","op"\x09:"test","value": ["\xc3\xa9"\x09,1e2]},{"value":[],"path" :"","op"\n  :"test"},{"path":"","op":"copy","from"\n  :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f false\n  \x1f[{"value":"a\\/b","path"\x09:"","op":"replace"}]\x1f"a/b"\x1f\x1e|1\nT
+|gives\x1f\x09{\x09}\x1f[{"value":[\n  100,\n  "x"\n  ],"op":"replace","path":"/99999999999999999999"},{"op":"remove","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\u0078"\x1f[{"value": {\n  "0":18446744073709551615\x09,\n  "-":null\x09,"\xc3\xa9"\n  :\n  []\x09},"op" :"add","path":""}]\x1f{"-":null,"0":18446744073709551615,"\xc3\xa9":[]}\x1f\x1e|1\nT
+|gives\x1f{}\n  \x1f[{"path" :"","op"\x09:"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\xf0\x9f\x98\x80"\x1f[{"path":"","value":\n  ["\xc3\xa9"],"op"\n  :"replace"}]\x1f["\xc3\xa9"]\x1f\x1e|1\nT
+|gives\x1f{"\\n": {"\xc3\xa9"\n  :\x09"x" ,"1":\n  { } }} \x1f[{"op":"add","path" :"/\\n/3","value":\n  {"~"\n  :"\\ud83d\\ude00"}}]\x1f{"\\n":{"1":{},"3":{"~":"\xf0\x9f\x98\x80"},"\xc3\xa9":"x"}}\x1f\x1e|1\nT
+|gives\x1f\n  {}\x1f[{"value": {\n  "":{}},"path" :"","op":"add"}]\x1f{"":{}}\x1f\x1e|1\nT
+|gives\x1ffalse\n  \x1f[{"op":"copy","from"\n  :"","path":""}]\x1ffalse\x1f\x1e|1\nT
+|gives\x1f{\n  "a/b":100,"1"\n  :{\n  },\x09"0"\n  :[\x09{\x09} ]}\x1f[{"op":"copy","path"\n  :"/2","from" :"/0/0"}]\x1f{"0":[{}],"1":{},"2":{},"a/b":100}\x1f\x1e|1\nT
+|gives\x1fnull\x09\x1f[{"op":"move","path":"","from" :""}]\x1fnull\x1f\x1e|1\nT
+|gives\x1f\n  "\\u0078"\x1f[{"path":"/+1","op":"test","value":\n  {\x09"b":\x09false\n  , "\\\\"\n  : "\\u0078"\x09}},{"path" :"","op":"add","value":["\\u00e9",\x091\n  ,"\xf0\x9f\x98\x80"\n  ]},{"path":"","value":\n  "\xc3\xa9","op":"replace"},{"path":"/-","op" :"replace","value": []},{"value": {"-"\n  :{},"":\x091e2 },"path":"/1","op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  0.10\x1f[{"path":"","value": 100,"op":"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f 1.0\x1f[{"value":-3,"op":"add","path"\n  :"/01"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09[]\x1f[{"op"\x09:"copy","path":"/-","from"\x09:""}]\x1f[[]]\x1f\x1e|1\nT
+|gives\x1f\n  { "\\\\"\x09:"x",\n  "q\\"":"\xc3\xa9" ,"~"\n  :"a\\/b"}\x1f[{"path":"/~0","value":18446744073709551615,"op":"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f "\\u00e9"\x09\x1f[{"from":"","op":"copy","path":""},{"op":"copy","from" :"","path":""}]\x1f"\xc3\xa9"\x1f\x1e|1\nT
+|gives\x1f{ "a"\n  :[ "\\ud83d\\ude00",\n  true,"\xc3\xa9"]}\x1f[{"op":"copy","from" :"/a/1","path"\n  :"/99999999999999999999"}]\x1f{"99999999999999999999":true,"a":["\xf0\x9f\x98\x80",true,"\xc3\xa9"]}\x1f\x1e|1\nT
+|gives\x1f\n  [0.10\x09] \x1f[{"op" :"remove","path":"/0"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f\x09{ "a/b"\n  :\x09"\\u0078" }\n  \x1f[{"op"\x09:"copy","from"\n  :"/a~1b","path":"/a~1b"},{"op"\n  :"replace","path"\n  :"/a~1b","value":\x09"x"},{"from"\x09:"/a~1b/1","path":"","op" :"copy"},{"op" :"remove","path":""},{"op":"remove","path" :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f {\x09"0"\x09:"\\u0078"\x09,\x09"\\\\"\n  :\x090.10\n  }\x1f[{"op":"move","from":"/\\\\","path":"/0"},{"op" :"remove","path"\n  :"/0"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1ffalse\x1f[{"value":-0,"path" :"/99999999999999999999","op":"test"},{"path"\x09:"","op"\n  :"move","from":"/1"}]\x1f\x1f\x1e|1\nE
+|gives\x1f1.0\x1f[{"path":"","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {"0"\n  :\n  [\x09-0,1.0]\n  ,\x09"a"\x09:\n  "\\u0078"\x09,"b": {"\\n":18446744073709551615}}\x1f[{"path"\n  :"/0/0","value":\n  "\\u0078","op":"add"}]\x1f{"0":["x",-0.0,1.0],"a":"x","b":{"\\n":18446744073709551615}}\x1f\x1e|1\nT
+|gives\x1f{\n  "~1": 1,"\xf0\x9f\x98\x80":100,\x09"a/b":100 }\x1f[{"path":"/~01/01","value":\n  { "\xf0\x9f\x98\x80":false\n  },"op" :"add"},{"path":"/3","value": 1.0,"op":"replace"},{"op"\x09:"add","value":{\x09},"path"\x09:"/\xf0\x9f\x98\x80/+1"},{"path"\n  :"/\xf0\x9f\x98\x80","op":"test","value":1.0},{"op":"add","value":null,"path"\x09:"/\\ud83d\\ude00"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[ ]\x1f[{"path" :"/0","value":[ "x"],"op":"add"}]\x1f[["x"]]\x1f\x1e|1\nT
+|gives\x1f\n  0\x1f[{"path":"/~0","op":"remove"},{"path":"/1","op":"move","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1ffalse\x1f[{"path"\x09:"/2","value":{"" :""\x09},"op":"add"},{"op"\x09:"add","value": [ 1.0,0.10, false],"path" :""},{"path"\n  :"","op"\n  :"move","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09"\xf0\x9f\x98\x80"\x1f[{"path"\n  :"/-","from" :"/99999999999999999999","op"\x09:"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\xf0\x9f\x98\x80":{\n  "/"\n  :\n  10e-1\x09,"a/b": -0\x09},"\\\\":-3}\x1f[{"path" :"/\\\\","value": [],"op"\n  :"test"},{"from":"/\xf0\x9f\x98\x80/~1","path":"/\xf0\x9f\x98\x80/a~1b","op"\n  :"copy"},{"op":"replace","value": {\n  "-"\x09:"x","a/b": 1.0},"path" :"/\\ud83d\\ude00"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [] \x1f[{"value":-0,"path":"~","op":"test"},{"value":["x" ,\n  -0\n  ,0.10],"path"\x09:"","op":"add"},{"path":"","op":"add","value":[false\x09,"\\ud83d\\ude00"]},{"path":"/3","op":"copy","from"\n  :"/0"},{"path":"/99999999999999999999","op"\n  :"move","from":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  "\\u00e9"\x1f[{"from" :"/2","op"\x09:"copy","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09"\\ud83d\\ude00"\x1f[{"value":[\x09"x"\x09],"path":"","op":"add"}]\x1f["x"]\x1f\x1e|1\nT
+|gives\x1f[false\x09] \x1f[{"path"\n  :"/+1","op":"remove"},{"op":"add","value":\n  18446744073709551615,"path":"/0"},{"path":"/0","op":"copy","from":""},{"value":\n  [ ],"path"\n  :"/0~","op":"add"},{"path" :"/0","op"\x09:"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  0 \x1f[{"op":"remove","path"\n  :""},{"path"\x09:"","op"\n  :"add","value":[]},{"value":{\n  "0": "\xc3\xa9","a"\n  :""\x09},"path"\x09:"","op":"replace"},{"path"\n  :"","from" :"/01","op" :"copy"},{"path":"","op"\x09:"add","value":"a\\/b"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[{"" :{}\n  }] \x1f[{"path":"","op"\x09:"add","value":[\x09"x"]},{"op":"copy","from"\n  :"/0","path"\x09:"/0/-"},{"op" :"test","path"\n  :"/1e0","value":\n  ["\\u0078",null ,1.0]}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  ["\\ud83d\\ude00"]\x1f[{"path"\x09:"","op"\x09:"add","value":\n  1e2}]\x1f100.0\x1f\x1e|1\nT
+|gives\x1f[]\x1f[{"value":{"\xf0\x9f\x98\x80":{} },"op"\n  :"test","path":"/~0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{ "a":""}\n  \x1f[{"op":"move","path"\n  :"/a","from"\n  :"/a"},{"op":"add","path":"/a"},{"op":"replace","value":\x09{},"path"\x09:""}]\x1f\x1f\x1e|1\nE
+|gives\x1f ["\\u0078"\n  ]\x1f[{"from":"","path"\n  :"","op":"move"}]\x1f["x"]\x1f\x1e|1\nT
+|gives\x1f{\n  }\x09\x1f[{"op" :"move","path":"","from"\x09:""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f[\n  [],{\x09"a/b": {\n  "1":-3,"\xc3\xa9" :0 },"q\\"":\x09{}}\x09,false] \x1f[{"path":"/1/q\\"","op"\n  :"add","value":[]},{"value":\x09{ "1":1e2,"b":"a\\/b", "\xc3\xa9":18446744073709551615},"path" :"/1/a~1b/3","op":"test"},{"from":"","op"\x09:"copy","path":"/0"},{"op":"add","path":"/0","value":\x09"\\u0078"},{"value":{ "~1":null},"op":"replace","path":"/1/a~1b"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  "\\\\": {"-":[],"q\\"" :[\x09"\\u00e9"\n  ,18446744073709551615] ,\n  "q\\"":{ }}\n  }\x1f[{"path":"/+1","value":\x0910e-1,"op"\x09:"add"},{"op" :"add","path" :"/\\\\/-","value":[]}]\x1f{"+1":1.0,"\\\\":{"-":[],"q\\"":{}}}\x1f\x1e|1\nT
+|gives\x1f\x0918446744073709551615\x1f[{"value":[],"path":"","op":"replace"},{"op":"replace","path":"","value":\x09[]},{"op":"remove","path":"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{"\\\\":[ "\\u0078" ,\x090 ],"\xc3\xa9":{}}\x09\x1f[{"op":"replace","value":\x09"a\\/b","path":"/\\\\/0"},{"value":[],"op" :"test","path":"/\\\\"},{"value":[{}\x09,1\x09],"op"\n  :"test","path":"/\\\\/1/2"}]\x1f\x1f\x1e|1\nE
+|gives\x1f0\x1f[{"op"\x09:"move","path":"","from"\x09:""}]\x1f0\x1f\x1e|1\nT
+|gives\x1f "\\ud83d\\ude00"\x1f[{"path"\n  :"/0","op"\x09:"test","value": {"0":-0\n  }},{"path":"","value":\n  true,"op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f 10e-1\x1f[{"path"\n  :"/+1","op":"move","from"\n  :""},{"path" :"","op":"move","from":"/2"},{"from":"","op":"copy","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\x09{}]\x1f[{"path":"/0","op"\n  :"remove"},{"op"\x09:"remove","path":"/-"},{"op":"remove","path":"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"~"\x09:"x"}\x09\x1f[{"op" :"remove","path"\n  :"/~0"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f\x09"\xf0\x9f\x98\x80"\n  \x1f[{"path"\x09:"/+1","value":{\x09"~": {},""\n  :-0\x09},"op"\n  :"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f {} \x1f[{"op":"add","value":\n  [1.0,\x09[]\n  ,""\x09],"path"\x09:"/1"},{"op":"remove","path":"/1e0"},{"value":{\x09"\\\\":{} ,\n  "b":1e2,"a":1 },"path":"","op"\x09:"replace"},{"op" :"replace","path":"/0","value":{\n  "\xf0\x9f\x98\x80" : "\xf0\x9f\x98\x80","-" :100\x09, "q\\""\x09: true}},{"path" :"/3","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"a/b":-0 } \x1f[{"path":"/a~1b","op":"add"},{"from" :"","path"\x09:"/1e0","op":"copy"},{"op":"replace","value":\x09{"":\x091.0 ,"0":0\x09},"path":"/1"},{"value":\x09"\\u00e9","path":"/a~1b~","op"\x09:"add"},{"op"\x09:"add","path" :"/a~1b","value":\n  []}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\n  ]\n  \x1f[{"value":\n  [\x090],"op"\x09:"replace","path":"/3"},{"op" :"move","from":"","path":""}]\x1f\x1f\x1e|1\nE
+|gives\x1f["a\\/b" ,\n  "\xf0\x9f\x98\x80" ,-0 ]\x1f[{"path":"/-","value":\n  -0,"op" :"replace"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [\n  ]\n  \x1f[{"value":[],"path":"/3","op":"add"},{"op":"copy","from":"","path":""},{"path"\x09:"","op" :"remove"},{"from":"/3","op":"move","path":""},{"op" :"test","value":\n  [true\x09],"path" :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[{\x09"":10e-1}\x09,-0,{"\\n":""\n  ,"\\n":1\x09,\n  "q\\"" :true} ] \x1f[{"op"\n  :"move","path"\x09:"/1","from":""},{"op"\x09:"remove","path":"/2/q\\""},{"path" :"","from":"/2/01","op" :"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"~1" : {"a":[10e-1,1e2]\n  ,"~1"\x09:[]},\x09"1":[\n  {"\\\\":10e-1}]}\x1f[{"path":"/01","op":"test","value":\x09{\n  }}]\x1f\x1f\x1e|1\nE
+|gives\x1f{ "\xc3\xa9":\x09"a\\/b"}\x1f[{"op" :"move","path":"","from":""},{"from":"/1e0","path":"/1e0","op" :"move"},{"path"\n  :"/2","value":{\x09"0":"\xc3\xa9","b":null,\x09"0" :""},"op":"add"},{"op"\x09:"remove","path"\n  :"/\xc3\xa9"},{"value":[1\x09,1e2\x09],"op":"test","path"\x09:""}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [false\n  ,true]\x1f[{"path":"/0","value": [0.10 ,0],"op"\x09:"add"}]\x1f[[0.1,0],false,true]\x1f\x1e|1\nT
+|gives\x1f{"\xc3\xa9" :"\\u00e9","1" :-3\x09,\n  "\\\\":\n  "\xf0\x9f\x98\x80"}\x1f[{"path":"","op" :"replace","value":{"~":\x09false ,\x09"0"\x09:\x09"a\\/b"}},{"op":"test","value":0.10,"path"\x09:"/\\\\"},{"op" :"move","path" :"/\xc3\xa9","from":"/1~"},{"path":"/\xc3\xa9/\xc3\xa9","op":"remove"},{"op":"add","value":{"q\\""\n  : "\\u00e9", "\xc3\xa9"\n  :[]},"path":"/\xc3\xa9"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[{"b":100\n  ,"\\n"\n  :\n  1.0} ]\x09\x1f[{"op":"remove","path"\x09:"/0"},{"from":"/99999999999999999999","path":"/0/\\n","op"\n  :"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f []\x1f[{"path":"","op"\n  :"remove"},{"path":"","value":\x09{"a/b": "x"},"op" :"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f [["\\ud83d\\ude00"\n  ,\n  "a\\/b"\n  ,{} ]\n  ]\x1f[{"path":"/0/2","value":[ 1.0\x09,18446744073709551615,\x09"\\u0078"\x09],"op"\n  :"replace"}]\x1f[["\xf0\x9f\x98\x80","a/b",[1.0,18446744073709551615,"x"]]]\x1f\x1e|1\nT
+|gives\x1f "a\\/b"\n  \x1f[{"op":"replace","value":{ "\xf0\x9f\x98\x80":\x091.0,\n  "~1"\x09:"\xc3\xa9"\n  ,"-"\x09:\x09""\n  },"path" :""}]\x1f{"-":"","~1":"\xc3\xa9","\xf0\x9f\x98\x80":1.0}\x1f\x1e|1\nT
+|gives\x1f {}\x1f[{"value": {\n  },"op":"add","path":""},{"path":"/01","op":"replace","value":[\n  -3,\n  10e-1,\x09"\\u00e9"]},{"from":"/1","path":"","op"\n  :"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{\n  }\x1f[{"path":"","op"\n  :"replace","value":0.10}]\x1f0.1\x1f\x1e|1\nT
+|gives\x1f{\x09"-":\n  []\n  ,"\xf0\x9f\x98\x80":\x09[\x09] }\n  \x1f[{"value":18446744073709551615,"op"\n  :"replace","path":"/\xf0\x9f\x98\x80"},{"path":"","op":"move","from":"/-"},{"path":"","op"\x09:"replace","value":\x09[\x091.0]},{"from" :"/-","path":"/\\ud83d\\ude00","op":"move"},{"value":\n  {},"path":"/-","op":"add"}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"q\\"":-3,"0" :1e2\x09} \x1f[{"path" :"","op" :"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  "a\\/b" \x1f[{"op":"test","path"\x09:"","value":null}]\x1f\x1f\x1e|1\nE
+|gives\x1f"\\ud83d\\ude00"\x09\x1f[{"path":"/+1","op":"copy","from":""},{"op":"copy","path":"","from"\n  :""}]\x1f\x1f\x1e|1\nE
+|gives\x1f[]\x09\x1f[{"path"\n  :"","from" :"/0","op"\x09:"move"}]\x1f\x1f\x1e|1\nE
+|gives\x1f[\x09{ },{"\\\\" :{\x09"b" :\n  10e-1\n  ,"/"\n  :\x09true ,"q\\"":1.0 },"1":"\xc3\xa9" }\x09]\x09\x1f[{"op":"replace","path"\x09:"/1/\\\\/1e0","value": {"\xf0\x9f\x98\x80":\x090,\n  "\\n":\n  ""}}]\x1f\x1f\x1e|1\nE
+|gives\x1f{"\\\\"\x09:100, "\\u00e9" :""}\x1f[{"path":"","op":"replace","value":\x09null}]\x1fnull\x1f\x1e|1\nT
+|gives\x1f"\\ud83d\\ude00"\x1f[{"op"\n  :"add","path":"","value":{\x09"1":\n  1}}]\x1f{"1":1}\x1f\x1e|1\nT
+|gives\x1f"\xc3\xa9"\x1f[{"value":\x09{"~"\n  :[], "/":"a\\/b"},"op":"replace","path" :""},{"path":"/01","op":"replace","value":[1 , "\xc3\xa9"\n  ]},{"path":"","op":"remove"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  [{"\xc3\xa9":\n  [true, "a\\/b"],"\\n":[\x091e2,"\\ud83d\\ude00" ]\n  ,"a/b":[] } , { "b"\n  :\x09{"\\u00e9":[]\x09,\n  "a/b" :\n  ""},"a/b"\x09:{}},\n  {"1":1e2}]\x1f[{"value":{\n  "a": "\\ud83d\\ude00","":"a\\/b","-":\x09null\x09},"path" :"/1/b/a~1b","op":"add"}]\x1f[{"\\n":[100.0,"\xf0\x9f\x98\x80"],"a/b":[],"\xc3\xa9":[true,"a/b"]},{"a/b":{},"b":{"a/b":{"":"a/b","-":null,"a":"\xf0\x9f\x98\x80"},"\xc3\xa9":[]}},{"1":100.0}]\x1f\x1e|1\nT
+|gives\x1f {"" :\n  100, "\xc3\xa9": 0.10,"\\\\"\n  :true}\x1f[{"op":"move","path":"/\\u00e9","from":"/3"}]\x1f\x1f\x1e|1\nE
+|gives\x1f [{""\x09:\n  ["\\\x1f[{"op":"add","path"\x09:"/0//0","value":[\x09]},{"op":"replace","value":"\xc3\xa9","path":"/0"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\x09{ }\n  \x1f[{"op"\x09:"test","value":[1.0\x09,\n  -0],"path":""},{"path" :"","from"\x09:"","op"\x09:"move"},{"value":\x09[\x090.10,1e2\n  ,"x" ],"path":"","op"\n  :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  false\x1f[{"op"\x09:"copy","path" :"","from":""}]\x1ffalse\x1f\x1e|1\nT
+|gives\x1f{\n  }\x1f[{"value":[\x091.0,1],"op":"add","path" :""}]\x1f[1.0,1]\x1f\x1e|1\nT
+|gives\x1f{\x09}\x1f[{"op":"add","path"\x09:"/2","value":-0},{"value":\n  {"a/b"\x09:\x09false\n  },"op":"replace","path":""},{"path":"","op":"add","value": [1e2,\x09-3]}]\x1f[100.0,-3]\x1f\x1e|1\nT
+|gives\x1f[100]\x09\x1f[{"op":"move","from"\x09:"/0","path":"/3"},{"op":"remove","path":"/+1"},{"path"\x09:"","value":{"/" :0.10,"b"\x09:null},"op"\n  :"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1fnull\x09\x1f[{"op":"copy","path" :"","from":""}]\x1fnull\x1f\x1e|1\nT
+|gives\x1f\x09{ "1":{"~1"\x09:\x09[\n  "\\u00e9"\n  ]} ,"-":{"\\u00e9":{ "\\n":\x09[],"\\\\":null\x09,"~"\x09:1.0 },"a" :{"~" :true,"~": 1e2 }} }\x1f[{"op":"add","path":"/1/~01/0","value":1.0},{"path"\n  :"/-/a","value":{},"op":"test"}]\x1f\x1f\x1e|1\nE
+|gives\x1f\n  {"a":{"\\\\"\n  :true\x09},"0" :[]\n  ,"q\\"": ["\\u00e9"]}\x09\x1f[{"op":"add","value":[0.10, "\xc3\xa9",\x090.10],"path":"/0"},{"path" :"","op":"add","value":\n  1.0}]\x1f1.0\x1f\x1e|1\nT
+|gives\x1f{}\x1f[{"path":"","op":"move","from"\x09:""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f{}\x1f[{"op":"move","path"\n  :"","from":""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f{"\\\\"\x09:10e-1\n  ,"b":"\xc3\xa9"\x09,\x09"\\\\":\n  "a\\/b"} \x1f[{"path":"","from"\x09:"/\\\\","op"\x09:"move"}]\x1f"a/b"\x1f\x1e|1\nT
+|gives\x1f\x09[{"\\\\":{}\x09, "\\ud83d\\ude00"\x09:18446744073709551615,"b":[]}\n  ,{"\xf0\x9f\x98\x80":{"\xc3\xa9": 0,"a/b":0},"":\x09{"":false\x09,"/"\x09:\x09-3},\n  "\\n":\x09{ }}\n  ,\x09{}]\x1f[{"path"\n  :"/0/b","op" :"copy","from"\x09:"/1//~1"}]\x1f[{"\\\\":{},"b":-3,"\xf0\x9f\x98\x80":18446744073709551615},{"":{"":false,"/":-3},"\\n":{},"\xf0\x9f\x98\x80":{"a/b":0,"\xc3\xa9":0}},{}]\x1f\x1e|1\nT
+|gives\x1f"\xf0\x9f\x98\x80"\n  \x1f[{"op":"add","value":{},"path":""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f []\x1f[{"value": {"\xc3\xa9"\n  :-3\x09},"op":"add","path":""}]\x1f{"\xc3\xa9":-3}\x1f\x1e|1\nT
+|gives\x1f-0\x1f[{"op"\x09:"replace","value":\n  1e2,"path" :""}]\x1f100.0\x1f\x1e|1\nT
+|gives\x1f"\\u00e9"\x1f[{"value":{"1":18446744073709551615\n  },"op"\n  :"replace","path":""}]\x1f{"1":18446744073709551615}\x1f\x1e|1\nT
+|gives\x1f\n  {\x09"a":\x09"x"\n  } \x1f[{"value":\n  [\n  "\xc3\xa9"\x09,18446744073709551615],"op"\x09:"replace","path":""}]\x1f["\xc3\xa9",18446744073709551615]\x1f\x1e|1\nT
+|gives\x1f{}\x1f[{"op":"add","value":[ -0],"path" :""}]\x1f[-0.0]\x1f\x1e|1\nT
+|gives\x1f[ "x",{"/":\n  null,\x09"q\\"" :1e2,"~": 100\n  } ,{}\x09]\n  \x1f[{"path":"/1/~0","value":\x09[],"op"\x09:"add"}]\x1f["x",{"/":null,"q\\"":100.0,"~":[]},{}]\x1f\x1e|1\nT
+|gives\x1f"\xf0\x9f\x98\x80"\x1f[{"path":"","from" :"","op"\x09:"move"},{"path":"","op":"copy","from"\n  :""}]\x1f"\xf0\x9f\x98\x80"\x1f\x1e|1\nT
+|gives\x1f\x09[{"~1"\n  :[] ,"0"\n  :\n  false\x09}, {}\n  ,0]\x1f[{"value":\x09{},"path":"/2","op":"add"}]\x1f[{"0":false,"~1":[]},{},{},0]\x1f\x1e|1\nT
+|gives\x1f\x09{"0":\x09{"\xc3\xa9":1 }\n  ,"1":{ "-"\n  :\n  true}}\x1f[{"from" :"/1/-","op":"copy","path":"/0"}]\x1f{"0":true,"1":{"-":true}}\x1f\x1e|1\nT
+|gives\x1f["a\\/b"\n  ]\x1f[{"path":"","value":{"\\\\"\x09:0.10\x09,\x09"1":\n  -0, "-"\n  :\x090.10},"op"\n  :"replace"},{"path":"","value":{"0":[]\n  ,\n  "0" : "\\ud83d\\ude00", "\\n":\n  1e2\n  },"op":"add"}]\x1f{"\\n":100.0,"0":"\xf0\x9f\x98\x80"}\x1f\x1e|1\nT
+|gives\x1f [ 0 ,{ "1":\x09[],\x09"-" : false},\x09[ true, -0 ,0.10]]\x1f[{"op"\n  :"remove","path"\x09:"/0"}]\x1f[{"-":false,"1":[]},[true,-0.0,0.1]]\x1f\x1e|1\nT
+|gives\x1f-0\x09\x1f[{"op"\n  :"add","path":"","value":{}}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f{"0"\n  :{"\\\\":""} }\x1f[{"value":{\n  },"path":"/0/\\\\","op"\x09:"replace"}]\x1f{"0":{"\\\\":{}}}\x1f\x1e|1\nT
+|gives\x1f\x09[]\x09\x1f[{"value":{"/"\n  : 0,\n  "\\n"\x09:\x09"\xc3\xa9"},"path"\n  :"/0","op":"add"}]\x1f[{"\\n":"\xc3\xa9","/":0}]\x1f\x1e|1\nT
+|gives\x1f\x09"x"\n  \x1f[{"op" :"replace","value": {"/":\x09null\x09},"path" :""}]\x1f{"/":null}\x1f\x1e|1\nT
+|gives\x1f [\x09-3\n  ,10e-1\n  ]\n  \x1f[{"path"\n  :"","value":[0],"op" :"replace"},{"path":"/0","value": {\n  "a"\n  :\x091e2\x09,\n  "\xf0\x9f\x98\x80":0.10},"op" :"add"}]\x1f[{"a":100.0,"\xf0\x9f\x98\x80":0.1},0]\x1f\x1e|1\nT
+|gives\x1f[]\x1f[{"path":"","op"\n  :"add","value":\n  {"b":1.0 ,\x09"q\\"":1 ,\n  "\xc3\xa9":\x091e2 }},{"op":"add","value":{"~":{} },"path":"/99999999999999999999"}]\x1f{"99999999999999999999":{"~":{}},"b":1.0,"q\\"":1,"\xc3\xa9":100.0}\x1f\x1e|1\nT
+|gives\x1f"\\u00e9"\x1f[{"path":"","value":\n  10e-1,"op":"add"}]\x1f1.0\x1f\x1e|1\nT
+|gives\x1f{\n  } \x1f[{"path":"","op":"add","value":[[]\n  ]}]\x1f[[]]\x1f\x1e|1\nT
+|gives\x1f"x" \x1f[{"from":"","path"\n  :"","op" :"copy"}]\x1f"x"\x1f\x1e|1\nT
+|gives\x1f"\\ud83d\\ude00"\x09\x1f[{"path"\x09:"","value":[ "\\u00e9",0.10],"op"\n  :"add"}]\x1f["\xc3\xa9",0.1]\x1f\x1e|1\nT
+|gives\x1f[\n  ["\\ud83d\\ude00"\x09]]\x09\x1f[{"op"\n  :"add","path":"/0/0","value":{\n  "b":\x09"\\u00e9" ,"a": {}}}]\x1f[[{"a":{},"b":"\xc3\xa9"},"\xf0\x9f\x98\x80"]]\x1f\x1e|1\nT
+|gives\x1f{}\x1f[{"path" :"/2","value":{"a/b"\n  :null\x09,"/"\x09:0.10},"op":"add"}]\x1f{"2":{"/":0.1,"a/b":null}}\x1f\x1e|1\nT
+|gives\x1f{ "/":-0}\x1f[{"path" :"","op":"replace","value":{\n  }}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f\x09{"q\\""\n  :{}\n  }\x1f[{"path" :"","op"\x09:"replace","value":\n  {}}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f\x09{"\\\\"\n  :10e-1}\x1f[{"from":"","path":"","op" :"move"}]\x1f{"\\\\":1.0}\x1f\x1e|1\nT
+|gives\x1f{"\xc3\xa9":10e-1,\n  "q\\"" :false\n  ,"a"\n  :[\x09]}\n  \x1f[{"op"\x09:"remove","path"\x09:"/q\\""}]\x1f{"a":[],"\xc3\xa9":1.0}\x1f\x1e|1\nT
+|gives\x1f {"a":"\\u00e9",\x09"1":1e2} \x1f[{"op":"move","path":"/1","from":"/1"}]\x1f{"1":100.0,"a":"\xc3\xa9"}\x1f\x1e|1\nT
+|gives\x1f\n  [ "x"\x09]\x1f[{"value":\n  {\n  },"op":"add","path":"/0"}]\x1f[{},"x"]\x1f\x1e|1\nT
+|gives\x1f{"\\u00e9" :"","q\\"":\n  0.10 ,"\xc3\xa9":\n  18446744073709551615\x09}\x1f[{"path":"/\xc3\xa9","op" :"move","from" :"/q\\""},{"path"\n  :"","from":"/\xc3\xa9","op":"move"}]\x1f0.1\x1f\x1e|1\nT
+|gives\x1f-3\x09\x1f[{"op":"add","path":"","value":"x"}]\x1f"x"\x1f\x1e|1\nT
+|gives\x1f\n  [ ]\x1f[{"op" :"move","from":"","path":""}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f\n  []\x1f[{"op":"add","path":"/0","value":"x"},{"op":"copy","path":"","from":""}]\x1f["x"]\x1f\x1e|1\nT
+|gives\x1f {"b":-0,\x09"a" :\x091}\x1f[{"value":{ "a/b":{} , "0"\x09:null\n  },"op":"replace","path"\x09:""}]\x1f{"0":null,"a/b":{}}\x1f\x1e|1\nT
+|gives\x1f [1.0\x09,[]] \x1f[{"path":"","op":"replace","value":[\n  "\\u0078"]}]\x1f["x"]\x1f\x1e|1\nT
+|gives\x1f{"~1": {"-":\x09true,"\xf0\x9f\x98\x80":\n  {\x09"/"\x09:\n  "x"\n  , "\\ud83d\\ude00":true,"b": 1\x09}\x09}}\x1f[{"path":"","from":"","op"\n  :"move"}]\x1f{"~1":{"-":true,"\xf0\x9f\x98\x80":{"/":"x","b":1,"\xf0\x9f\x98\x80":true}}}\x1f\x1e|1\nT
+|gives\x1f\n  [ "\xc3\xa9",\x09"\xc3\xa9", false\n  ]\n  \x1f[{"from"\x09:"/1","op":"copy","path"\n  :"/2"},{"path":"/1","op":"remove"}]\x1f["\xc3\xa9","\xc3\xa9",false]\x1f\x1e|1\nT
+|gives\x1f[ [ 100], [-0 ,\x09"x" ,10e-1\n  ]]\x09\x1f[{"op":"remove","path":"/0/0"}]\x1f[[],[-0.0,"x",1.0]]\x1f\x1e|1\nT
+|gives\x1f{\x09"~1"\x09:\n  "\\u00e9",\n  "1":\x09[\n  {""\x09:"x"\n  },{"q\\"":\n  1.0, "":18446744073709551615\n  }]\n  ,\n  "\xf0\x9f\x98\x80":\n  { }}\n  \x1f[{"value":\x09{},"op" :"replace","path":"/1/1/q\\""}]\x1f{"1":[{"":"x"},{"":18446744073709551615,"q\\"":{}}],"~1":"\xc3\xa9","\xf0\x9f\x98\x80":{}}\x1f\x1e|1\nT
+|gives\x1f\x09{"" :"\xf0\x9f\x98\x80" ,\n  "\\n"\x09: 0}\x1f[{"path":"/99999999999999999999","value":{ },"op"\x09:"add"},{"path":"/\\n","op"\x09:"add","value":[ false,1e2]}]\x1f{"":"\xf0\x9f\x98\x80","\\n":[false,100.0],"99999999999999999999":{}}\x1f\x1e|1\nT
+|gives\x1f\n  {"": 1.0,\n  "\xf0\x9f\x98\x80"\x09:"x"\n  }\n  \x1f[{"path":"/","op"\n  :"remove"}]\x1f{"\xf0\x9f\x98\x80":"x"}\x1f\x1e|1\nT
+|gives\x1f {"~":["\\u0078"]}\x1f[{"path":"","op"\n  :"add","value": 100}]\x1f100\x1f\x1e|1\nT
+|gives\x1f\x09100\x09\x1f[{"value":\n  {"~" :\n  -3\x09,"q\\"":1.0\x09},"op"\n  :"add","path":""},{"value":\x09[],"path"\x09:"","op"\x09:"add"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f{ }\x1f[{"op"\n  :"add","path":"","value":[ ]}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f\n  "\\u0078" \x1f[{"value": 100,"path":"","op" :"add"}]\x1f100\x1f\x1e|1\nT
+|gives\x1f"\\u00e9"\n  \x1f[{"op":"move","from":"","path":""}]\x1f"\xc3\xa9"\x1f\x1e|1\nT
+|gives\x1f [\n  {"":\x09["",\x09false,\x0910e-1]}\x09]\x1f[{"op":"add","path"\n  :"/0//1","value":{\x09}}]\x1f[{"":["",{},false,1.0]}]\x1f\x1e|1\nT
+|gives\x1f{} \x1f[{"from"\x09:"","op":"move","path":""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f []\n  \x1f[{"op"\x09:"add","value":\x09"\\u00e9","path" :""}]\x1f"\xc3\xa9"\x1f\x1e|1\nT
+|gives\x1f\x09{"b":18446744073709551615\x09,\x09"\\ud83d\\ude00":"x"\n  ,"\xf0\x9f\x98\x80":\n  -3}\x1f[{"op"\x09:"add","value":{ },"path":"/\xf0\x9f\x98\x80"}]\x1f{"b":18446744073709551615,"\xf0\x9f\x98\x80":{}}\x1f\x1e|1\nT
+|gives\x1f"a\\/b"\x1f[{"path":"","from":"","op" :"copy"}]\x1f"a/b"\x1f\x1e|1\nT
+|gives\x1f {"b"\x09:["\\u0078"\x09,1.0\x09,1] }\x09\x1f[{"path"\n  :"/b/1","op":"add","value":{\x09"a":"","1" :"\\u00e9"}}]\x1f{"b":["x",{"1":"\xc3\xa9","a":""},1.0,1]}\x1f\x1e|1\nT
+|gives\x1f"\\u00e9"\x09\x1f[{"op"\n  :"add","path":"","value":\x09[]}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f""\x1f[{"path":"","op" :"add","value":["\\u0078",18446744073709551615]},{"op"\n  :"copy","path":"","from":""},{"op":"replace","value": {"/":\n  "\\u0078" ,\x09"b": -3,\n  "-"\x09:\x091.0 },"path":""}]\x1f{"-":1.0,"/":"x","b":-3}\x1f\x1e|1\nT
+|gives\x1f {\x09}\n  \x1f[{"from":"","path" :"","op":"copy"},{"path":"","op"\n  :"replace","value":["\xc3\xa9" ]}]\x1f["\xc3\xa9"]\x1f\x1e|1\nT
+|gives\x1f\x09[\x09]\x1f[{"value":[100\n  ,[],\x09{}\n  ],"path":"","op"\x09:"add"},{"value":\x09{"\\u00e9"\x09:0.10,\n  "/":0.10,"\\\\":"\xf0\x9f\x98\x80" },"op"\n  :"replace","path":""}]\x1f{"/":0.1,"\\\\":"\xf0\x9f\x98\x80","\xc3\xa9":0.1}\x1f\x1e|1\nT
+|gives\x1ftrue\x1f[{"value":[],"path" :"","op":"add"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f\n  [ ] \x1f[{"value": 1e2,"op":"add","path"\x09:""}]\x1f100.0\x1f\x1e|1\nT
+|gives\x1f18446744073709551615\n  \x1f[{"op"\x09:"add","path" :"","value":1.0}]\x1f1.0\x1f\x1e|1\nT
+|gives\x1f{ "\xf0\x9f\x98\x80" :{}\x09,\n  "b": 0.10}\x1f[{"path":"","value":\x09{},"op":"add"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f {"q\\""\n  :\n  100, "0"\x09:1e2\x09,"0"\x09: [100\n  ]}\n  \x1f[{"from" :"/0","op"\x09:"copy","path":"/0/0"}]\x1f{"0":[[100],100],"q\\"":100}\x1f\x1e|1\nT
+|gives\x1f[0,-3\n  ,true\x09] \x1f[{"path"\n  :"/2","from" :"/2","op" :"copy"}]\x1f[0,-3,true,true]\x1f\x1e|1\nT
+|gives\x1f\x09{"a":-0}\x1f[{"op"\n  :"remove","path":"/a"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f{\n  "~":18446744073709551615 ,"a" :\n  [\n  {\n  "0":{}\x09}\x09,{"1":"","1"\x09: 1.0,"/":"\xf0\x9f\x98\x80"}]\n  ,"/"\n  :\n  {\x09"-": {\x09"~1": "","\xf0\x9f\x98\x80": false\n  ,"~1":"\\u00e9"},\x09"/":\n  [\n  ]}}\x1f[{"path":"/~1/~1","op"\n  :"copy","from":"/~1/-/\xf0\x9f\x98\x80"}]\x1f{"/":{"-":{"~1":"\xc3\xa9","\xf0\x9f\x98\x80":false},"/":false},"a":[{"0":{}},{"/":"\xf0\x9f\x98\x80","1":1.0}],"~":18446744073709551615}\x1f\x1e|1\nT
+|gives\x1f{}\x1f[{"path"\n  :"","value":\n  {},"op":"add"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f{"\\u00e9":"\\ud83d\\ude00",\x09"\xc3\xa9"\x09:\x09[100,"" ],"/"\x09:[false\n  , "\xf0\x9f\x98\x80",0]\n  }\x09\x1f[{"path" :"/~1/1","value":[\x09],"op":"replace"}]\x1f{"/":[false,[],0],"\xc3\xa9":[100,""]}\x1f\x1e|1\nT
+|gives\x1f\n  { }\x1f[{"from" :"","path":"/-","op":"copy"}]\x1f{"-":{}}\x1f\x1e|1\nT
+|gives\x1f\n  [\x09[-0,\n  true]]\x1f[{"op":"add","path" :"/0/0","value":\x09"a\\/b"}]\x1f[["a/b",-0.0,true]]\x1f\x1e|1\nT
+|gives\x1f\n  "x"\x09\x1f[{"path":"","op" :"replace","value":[ ]}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f\n  {"\xc3\xa9":\n  null, "/"\n  :18446744073709551615}\x1f[{"op"\n  :"add","path"\x09:"/1","value":0.10}]\x1f{"/":18446744073709551615,"1":0.1,"\xc3\xa9":null}\x1f\x1e|1\nT
+|gives\x1f [\x091] \x1f[{"value":-0,"op"\x09:"replace","path"\x09:"/0"}]\x1f[-0.0]\x1f\x1e|1\nT
+|gives\x1f\x09{"q\\"" : -3,\n  "\\n":\n  "a\\/b", "\\ud83d\\ude00"\x09:\x090.10}\n  \x1f[{"op":"copy","from":"/\\n","path"\n  :"/0"}]\x1f{"\\n":"a/b","0":"a/b","q\\"":-3,"\xf0\x9f\x98\x80":0.1}\x1f\x1e|1\nT
+|gives\x1f[\x09"\xf0\x9f\x98\x80",{\x09"a"\x09:18446744073709551615,"":"\\u00e9"\x09,"":"\\u00e9"}, {"q\\"" : 100, "\\n"\x09:0\n  }\x09]\n  \x1f[{"value":[[]\x09],"path":"/2/\\n","op"\x09:"replace"}]\x1f["\xf0\x9f\x98\x80",{"":"\xc3\xa9","a":18446744073709551615},{"\\n":[[]],"q\\"":100}]\x1f\x1e|1\nT
+|gives\x1f{"-"\n  :[18446744073709551615\n  ]\x09,\n  "a/b"\n  :"\xc3\xa9"}\x09\x1f[{"op"\x09:"add","value":\n  [\n  ],"path"\n  :"/-/0"}]\x1f{"-":[[],18446744073709551615],"a/b":"\xc3\xa9"}\x1f\x1e|1\nT
+|gives\x1f [\x09"",{ "~1":\n  {\n  }\n  }\n  ] \x1f[{"path":"/1/~01/01","op":"copy","from"\n  :""}]\x1f["",{"~1":{"01":["",{"~1":{}}]}}]\x1f\x1e|1\nT
+|gives\x1f"\xc3\xa9"\x1f[{"path" :"","op"\x09:"add","value":\x09{\n  "-"\x09:\n  "\\u00e9"\n  ,\n  "-":0.10}}]\x1f{"-":0.1}\x1f\x1e|1\nT
+|gives\x1f{"\\ud83d\\ude00":{ },"\\n" :0\x09,"1":\x09[\n  ]}\x09\x1f[{"path":"/\\ud83d\\ude00","op"\n  :"remove"}]\x1f{"\\n":0,"1":[]}\x1f\x1e|1\nT
+|gives\x1f{ "~1"\x09:{"\\\\" :\n  1.0,"\\u00e9"\x09:100\x09, "1":false\x09},"a/b"\n  :\x09[\n  "\\u0078"]}\n  \x1f[{"path":"/a~1b/0","from"\x09:"/~01/\\u00e9","op":"copy"},{"op"\x09:"remove","path":"/a~1b"}]\x1f{"~1":{"1":false,"\\\\":1.0,"\xc3\xa9":100}}\x1f\x1e|1\nT
+|gives\x1f {\x09"\xc3\xa9"\x09:1e2,"~"\x09: 10e-1\n  }\n  \x1f[{"value":\x09"\\ud83d\\ude00","op" :"replace","path":"/\xc3\xa9"},{"op" :"copy","path" :"/2","from"\x09:""},{"value":[-3],"op"\x09:"add","path":"/3"}]\x1f{"2":{"~":1.0,"\xc3\xa9":"\xf0\x9f\x98\x80"},"3":[-3],"~":1.0,"\xc3\xa9":"\xf0\x9f\x98\x80"}\x1f\x1e|1\nT
+|gives\x1f {"\\\\":1\x09} \x1f[{"path"\n  :"/3","op"\n  :"add","value":[0,10e-1\x09]}]\x1f{"3":[0,1.0],"\\\\":1}\x1f\x1e|1\nT
+|gives\x1f{"0":"\\u00e9" ,"q\\"":\x09[["\\u00e9" ],{\n  }\x09]\n  ,"\\\\":\n  "\\ud83d\\ude00"}\x1f[{"from"\n  :"/q\\"/0","path"\x09:"/2","op":"move"}]\x1f{"0":"\xc3\xa9","2":["\xc3\xa9"],"\\\\":"\xf0\x9f\x98\x80","q\\"":[{}]}\x1f\x1e|1\nT
+|gives\x1f[\x09-0,"x" ]\n  \x1f[{"value":1.0,"path"\x09:"","op":"add"}]\x1f1.0\x1f\x1e|1\nT
+|gives\x1f{ }\n  \x1f[{"from"\x09:"","op":"move","path"\n  :""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f [[\x09{} ]]\x09\x1f[{"op":"add","path" :"/0/0/+1","value":\x09[ 18446744073709551615,-0 ,null]}]\x1f[[{"+1":[18446744073709551615,-0.0,null]}]]\x1f\x1e|1\nT
+|gives\x1f {}\x1f[{"value":10e-1,"path"\n  :"","op":"add"}]\x1f1.0\x1f\x1e|1\nT
+|gives\x1f\x09{\n  "b":[ 0.10]\n  ,"0": -3\x09,"~1" :\x09{\n  "\\n":[],"\\n"\x09:\n  {} } }\x1f[{"path":"/b/0","value":\n  [\x09[]\n  , -0\n  ,"\xc3\xa9"\x09],"op"\n  :"add"}]\x1f{"0":-3,"b":[[[],-0.0,"\xc3\xa9"],0.1],"~1":{"\\n":{}}}\x1f\x1e|1\nT
+|gives\x1f\n  "a\\/b"\x09\x1f[{"path":"","value":\n  {\n  },"op":"add"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f-3\n  \x1f[{"path":"","op"\n  :"add","value": ["x"\n  ,1e2 ]}]\x1f["x",100.0]\x1f\x1e|1\nT
+|gives\x1f{\x09"-":\x09-3}\n  \x1f[{"op" :"move","from"\x09:"/-","path":"/-"}]\x1f{"-":-3}\x1f\x1e|1\nT
+|gives\x1f"\\u00e9"\x1f[{"path"\x09:"","from":"","op" :"copy"}]\x1f"\xc3\xa9"\x1f\x1e|1\nT
+|gives\x1f\n  null\x09\x1f[{"path":"","op"\x09:"add","value":[\x09"\xf0\x9f\x98\x80",{},"\\u0078"]},{"path":"","value":{},"op":"add"}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f[ [[\x091\n  ],\n  [\x09[]\x09] ],\n  "\xc3\xa9" ]\x09\x1f[{"path"\x09:"/1","op"\x09:"remove"}]\x1f[[[1],[[]]]]\x1f\x1e|1\nT
+|gives\x1f\x09[\n  {"\\n":\n  0,"\\\\" :\n  "x"}, {}]\x1f[{"from":"/0","path"\n  :"/1","op"\x09:"copy"},{"value": "\xf0\x9f\x98\x80","path"\x09:"/1","op":"replace"}]\x1f[{"\\n":0,"\\\\":"x"},"\xf0\x9f\x98\x80",{}]\x1f\x1e|1\nT
+|gives\x1f\x09[{\x09"0":\n  [],"\\n" :{"a"\x09:\n  0.10 ,\n  "b": 18446744073709551615 }\x09,"\\n":{\x09} },\n  {\n  "1":{ "a/b":"\\u0078"} },\n  {\n  }\n  ]\x09\x1f[{"value":[\n  [],\x09null\n  ],"op":"add","path":"/1"},{"value": [\n  "\\ud83d\\ude00"\x09],"path"\n  :"/0/-","op":"add"}]\x1f[{"\\n":{},"-":["\xf0\x9f\x98\x80"],"0":[]},[[],null],{"1":{"a/b":"x"}},{}]\x1f\x1e|1\nT
+|gives\x1f""\x09\x1f[{"op":"copy","from"\x09:"","path" :""}]\x1f""\x1f\x1e|1\nT
+|gives\x1f{}\x1f[{"op":"add","value":\n  [ "\\u0078",\x09"\\u0078"\x09, "\\u00e9"],"path":""}]\x1f["x","x","\xc3\xa9"]\x1f\x1e|1\nT
+|gives\x1f[ 100,["" ,-0]]\x1f[{"op":"replace","value": true,"path"\x09:""}]\x1ftrue\x1f\x1e|1\nT
+|gives\x1f\x09[ true]\n  \x1f[{"path"\x09:"","op":"add","value": {"q\\"" :"x"}}]\x1f{"q\\"":"x"}\x1f\x1e|1\nT
+|gives\x1f[\n  ]\x1f[{"path":"","op" :"move","from":""}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f[]\x1f[{"path":"","op"\n  :"replace","value":{\x09"q\\"":\n  {}}},{"value":0,"path":"","op" :"replace"}]\x1f0\x1f\x1e|1\nT
+|gives\x1f\x09{}\x09\x1f[{"path":"","from"\x09:"","op":"move"},{"from"\x09:"","op"\x09:"copy","path":""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f[[{"0"\n  : 10e-1,"q\\""\n  :"" }]\x09,[\x09]]\x1f[{"path":"/0/0/q\\"","from":"/1","op"\n  :"move"}]\x1f[[{"0":1.0,"q\\"":[]}]]\x1f\x1e|1\nT
+|gives\x1f\x091e2 \x1f[{"path":"","value":\x09-0,"op":"add"},{"op":"add","value":\n  ["\\u0078",\x09"\xf0\x9f\x98\x80"],"path" :""}]\x1f["x","\xf0\x9f\x98\x80"]\x1f\x1e|1\nT
+|gives\x1f\n  {"\\\\":{\x09"\xf0\x9f\x98\x80":[]},\n  "\\\\": [1]\x09,\x09"-" :[{"a":"\\u0078","\\ud83d\\ude00":"\xc3\xa9"},\n  "\\u0078"\x09]}\x1f[{"value":\n  {"q\\"":"a\\/b"\n  ,"/":"\\ud83d\\ude00",\x09"\xc3\xa9" :"\xc3\xa9"},"path"\x09:"/\\\\","op":"add"}]\x1f{"-":[{"a":"x","\xf0\x9f\x98\x80":"\xc3\xa9"},"x"],"\\\\":{"/":"\xf0\x9f\x98\x80","q\\"":"a/b","\xc3\xa9":"\xc3\xa9"}}\x1f\x1e|1\nT
+|gives\x1f{\n  "/":\x09{}\n  ,"/"\n  : "\\u00e9"\x09}\x1f[{"path":"","op"\x09:"add","value":\n  [\n  ]}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f[ [\n  0.10\n  ,\n  "\\u0078"\x09,\n  1.0\n  ]] \x1f[{"op":"add","path":"/0/1","value":-3},{"path"\x09:"/0/1","value": {"~":"\\u00e9"\n  ,"/":\x09-0,\n  "~"\n  :"\\ud83d\\ude00"\x09},"op":"replace"}]\x1f[[0.1,{"/":-0.0,"~":"\xf0\x9f\x98\x80"},"x",1.0]]\x1f\x1e|1\nT
+|gives\x1f\n  {\x09""\x09:false}\x1f[{"value":[],"op":"add","path":"/"},{"op":"replace","value":\x09[1.0],"path"\x09:"/"}]\x1f{"":[1.0]}\x1f\x1e|1\nT
+|gives\x1f18446744073709551615\x1f[{"path":"","from":"","op":"move"}]\x1f18446744073709551615\x1f\x1e|1\nT
+|gives\x1f\n  [[\n  -0 ,\x09100 ]]\x1f[{"op"\x09:"copy","from":"/0","path":"/0"}]\x1f[[-0.0,100],[-0.0,100]]\x1f\x1e|1\nT
+|gives\x1f{}\x1f[{"value":{"b":1.0\x09},"path":"","op":"replace"}]\x1f{"b":1.0}\x1f\x1e|1\nT
+|gives\x1f{ "a/b":"a\\/b" ,\n  "\xf0\x9f\x98\x80": {\x09},\x09"a/b"\x09:\x09{ "q\\"":\n  [\n  100]\n  ,"\xf0\x9f\x98\x80": [],"\xc3\xa9":{\x09"1" :\x09"x"}}}\n  \x1f[{"path":"/a~1b","from"\x09:"/a~1b","op" :"copy"}]\x1f{"a/b":{"q\\"":[100],"\xc3\xa9":{"1":"x"},"\xf0\x9f\x98\x80":[]},"\xf0\x9f\x98\x80":{}}\x1f\x1e|1\nT
+|gives\x1f{\n  "~"\x09: [[]\x09,{},[ 1 ,{},\n  -0]\n  ]}\x1f[{"path"\x09:"/~0","op":"replace","value":\x09[\n  null\n  ]}]\x1f{"~":[null]}\x1f\x1e|1\nT
+|gives\x1f{"1":"\\ud83d\\ude00" } \x1f[{"op":"copy","from":"/1","path":""}]\x1f"\xf0\x9f\x98\x80"\x1f\x1e|1\nT
+|gives\x1f"\\u00e9"\x1f[{"op":"add","value":{"-":1e2\n  , "\\\\":10e-1 ,\n  "q\\"":\x09"\\u0078"},"path":""}]\x1f{"-":100.0,"\\\\":1.0,"q\\"":"x"}\x1f\x1e|1\nT
+|gives\x1f\x09{ "0" :[\n  ]}\x1f[{"from":"/0","op"\x09:"copy","path":""}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f\x09{\x09}\x1f[{"value":\n  {\n  "a/b":0\x09,\n  "0" :true},"path":"","op":"add"}]\x1f{"0":true,"a/b":0}\x1f\x1e|1\nT
+|gives\x1f-0\x09\x1f[{"op"\n  :"copy","from":"","path":""}]\x1f-0.0\x1f\x1e|1\nT
+|gives\x1f [\x091.0]\x1f[{"value":[1.0,{}\n  ,18446744073709551615\x09],"op":"replace","path":"/0"}]\x1f[[1.0,{},18446744073709551615]]\x1f\x1e|1\nT
+|gives\x1f\x09{\x09"\xc3\xa9":\x09"\\u0078",\x09"q\\""\x09:\x09[] }\x1f[{"path":"","op" :"copy","from"\n  :"/q\\""},{"path":"","op"\n  :"replace","value":{}},{"op" :"add","path":"/q\\"","value":\n  [\n  null\x09, 1.0]},{"path":"/1","op"\n  :"add","value":{"0"\n  : "a\\/b","a/b"\x09:{},\x09"b"\n  :\x091.0\x09}},{"op":"add","path"\x09:"/\xc3\xa9","value":\x09[]}]\x1f{"1":{"0":"a/b","a/b":{},"b":1.0},"q\\"":[null,1.0],"\xc3\xa9":[]}\x1f\x1e|1\nT
+|gives\x1f[]\x1f[{"path":"","op" :"move","from":""}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f[]\n  \x1f[{"path"\n  :"","op":"copy","from":""}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f{"\xc3\xa9":false,"/":[],\x09"q\\"":\x09-3\n  } \x1f[{"path":"/~1","op":"copy","from"\n  :"/q\\""}]\x1f{"/":-3,"q\\"":-3,"\xc3\xa9":false}\x1f\x1e|1\nT
+|gives\x1ffalse\x09\x1f[{"op"\n  :"add","path":"","value":{ }},{"op":"replace","path":"","value":\n  10e-1}]\x1f1.0\x1f\x1e|1\nT
+|gives\x1f[ {"~":"\\u0078"\n  ,"a":\n  "\\u0078" }, true,\n  ["\xc3\xa9" ,"a\\/b",\n  "\xc3\xa9"\x09]\x09] \x1f[{"value":\n  [\x091e2\n  ,\n  1e2],"op" :"replace","path":"/0"}]\x1f[[100.0,100.0],true,["\xc3\xa9","a/b","\xc3\xa9"]]\x1f\x1e|1\nT
+|gives\x1f{} \x1f[{"value": {"q\\"":\x091e2, "\\\\"\x09:[] ,\x09"q\\"":18446744073709551615\n  },"path"\n  :"","op"\n  :"add"}]\x1f{"\\\\":[],"q\\"":18446744073709551615}\x1f\x1e|1\nT
+|gives\x1f {\x09"0"\n  :{}}\x1f[{"op"\x09:"add","path":"/0/2","value":{\n  }}]\x1f{"0":{"2":{}}}\x1f\x1e|1\nT
+|gives\x1f[ { "0":18446744073709551615,"":["\\ud83d\\ude00"\n  ,\x09"\xc3\xa9"]} ]\n  \x1f[{"op":"replace","value": [\x09"x"\x09,-0\n  , -3],"path":"/0/0"}]\x1f[{"":["\xf0\x9f\x98\x80","\xc3\xa9"],"0":["x",-0.0,-3]}]\x1f\x1e|1\nT
+|gives\x1f[\n  { }\x09,[\n  [\x09]\x09,\n  "\\u0078" ,0.10\x09],{"\xf0\x9f\x98\x80":[1], "~":\n  1e2\n  ,"\\n"\x09:{ "~"\n  : "","":10e-1}} ]\x1f[{"op"\n  :"copy","from":"/1/0","path":"/2/\\n/~0"}]\x1f[{},[[],"x",0.1],{"\\n":{"":1.0,"~":[]},"~":100.0,"\xf0\x9f\x98\x80":[1]}]\x1f\x1e|1\nT
+|gives\x1f[true, [ true,[ ]]]\x1f[{"op":"replace","value":\x09["\\ud83d\\ude00"\n  ,null,18446744073709551615\n  ],"path"\x09:""}]\x1f["\xf0\x9f\x98\x80",null,18446744073709551615]\x1f\x1e|1\nT
+|gives\x1f\n  [{"q\\""\x09:\n  "\\ud83d\\ude00" ,"b":[]\x09}\x09,[1e2] ]\x1f[{"path"\x09:"/1/0","value": [\x0918446744073709551615 ],"op":"replace"}]\x1f[{"b":[],"q\\"":"\xf0\x9f\x98\x80"},[[18446744073709551615]]]\x1f\x1e|1\nT
+|gives\x1f [\n  {},\n  18446744073709551615\x09,\n  [ [-3]\x09]\x09]\x1f[{"path" :"/2/0/0","op":"copy","from" :"/2/0/0"}]\x1f[{},18446744073709551615,[[-3,-3]]]\x1f\x1e|1\nT
+|gives\x1f{ }\x1f[{"path"\x09:"/-","value":{\x09"0": []\n  ,"-":18446744073709551615},"op":"add"}]\x1f{"-":{"-":18446744073709551615,"0":[]}}\x1f\x1e|1\nT
+|gives\x1f0.10 \x1f[{"path":"","op"\n  :"add","value": ["a\\/b",10e-1]}]\x1f["a/b",1.0]\x1f\x1e|1\nT
+|gives\x1f[null]\x09\x1f[{"value":[1e2 ,{} ,"\xf0\x9f\x98\x80" ],"op" :"add","path" :"/0"},{"value": 1,"op"\n  :"add","path":"/0"}]\x1f[1,[100.0,{},"\xf0\x9f\x98\x80"],null]\x1f\x1e|1\nT
+|gives\x1f\x09[[ [], ""\n  ], [\n  [false\x09,"x"], [null]\x09,\x09["a\\/b"\n  ,true,0.10 ]\n  ]]\x1f[{"value":{},"path":"/0/0","op":"add"},{"value":[-3],"path":"/1/2/2","op":"replace"}]\x1f[[{},[],""],[[false,"x"],[null],["a/b",true,[-3]]]]\x1f\x1e|1\nT
+|gives\x1f{\x09}\x09\x1f[{"op":"move","from"\n  :"","path":""}]\x1f{}\x1f\x1e|1\nT
+|gives\x1f{\n  "a/b":[]}\x1f[{"from":"/a~1b","path"\n  :"/a~1b/-","op":"copy"}]\x1f{"a/b":[[]]}\x1f\x1e|1\nT
+|gives\x1f{ "~1": -3,"\\\\":"\\u00e9"}\x09\x1f[{"op":"add","path"\x09:"/~01","value":false}]\x1f{"\\\\":"\xc3\xa9","~1":false}\x1f\x1e|1\nT
+|gives\x1f[\n  1,{\n  },\n  [["a\\/b"]]]\x1f[{"op"\x09:"add","value":\x09[\x09],"path" :"/3"}]\x1f[1,{},[["a/b"]],[]]\x1f\x1e|1\nT
+|gives\x1f"\\u0078"\n  \x1f[{"value":\n  [\n  18446744073709551615 ,[]\n  ],"op":"add","path":""},{"value":["x" ,"\xc3\xa9" ],"op" :"replace","path":""}]\x1f["x","\xc3\xa9"]\x1f\x1e|1\nT
+|gives\x1f["\xc3\xa9" ,100 ,{}\x09]\n  \x1f[{"path":"","value":\x091e2,"op" :"replace"}]\x1f100.0\x1f\x1e|1\nT
+|gives\x1f{\x09"q\\"":\n  {},"-": 10e-1,"\xc3\xa9":\n  "\\u00e9"\n  }\x1f[{"op":"add","path"\x09:"/\\u00e9","value":["\\u00e9",\x09""\n  ]}]\x1f{"-":1.0,"q\\"":{},"\xc3\xa9":["\xc3\xa9",""]}\x1f\x1e|1\nT
+|gives\x1f{\n  }\x09\x1f[{"value":[\x09],"path"\x09:"","op"\n  :"add"}]\x1f[]\x1f\x1e|1\nT
+|gives\x1f[{ ""\n  :1e2\x09,"a": [\x09] ,"0":[\n  ]}\x09,\x09[ ],\n  [[100,"\\ud83d\\ude00"\x09]]]\x1f[{"op"\n  :"replace","value":[false ,"a\\/b"],"path"\x09:"/2/0/1"}]\x1f[{"":100.0,"0":[],"a":[]},[],[[100,[false,"a/b"]]]]\x1f\x1e|1\nT
+|gives\x1f{"\\\\":-0\x09,\x09"/"\x09:{ "1":[0.10]}\x09}\x1f[{"op" :"remove","path":"/\\\\"}]\x1f{"/":{"1":[0.1]}}\x1f\x1e|1\nT

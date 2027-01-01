@@ -21,7 +21,7 @@ mod driver {
             return;
         }
         if f == "diff" || f == "leads" {
-            match json_diff::make(a.as_str(), b.as_str()) {
+            match json_patch_diff::make(a.as_str(), b.as_str()) {
                 None => { o.push(b'E'); },
                 Some(p) => { if f == "leads" { o.push(b'T'); return; } o.extend_from_slice(p.as_bytes()); },
             }
@@ -42,16 +42,7 @@ mod driver {
         }
         match std::json::parse(a.as_bytes()) {
             None => b'E',
-            Some(d) => match std::json::parse(b.as_bytes()) {
-                None => b'E',
-                Some(f) => {
-                    if json_same::same(&d, a.as_bytes(), 0, &f, b.as_bytes(), 0) {
-                        b'T'
-                    } else {
-                        b'F'
-                    }
-                },
-            },
+            Some(d) => match std::json::parse(b.as_bytes()) { None => b'E', Some(f) => { if json_patch_same::same(&d, a.as_bytes(), 0, &f, b.as_bytes(), 0) { b'T' } else { b'F' } }, },
         }
     }
 

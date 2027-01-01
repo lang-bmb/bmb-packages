@@ -1,3 +1,4 @@
 /tools/rust2bmb/target/
 /packages/*/target/
 /packages/*/tests/reference/target/
+__pycache__/

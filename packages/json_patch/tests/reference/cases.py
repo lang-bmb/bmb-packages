@@ -129,7 +129,11 @@ def main():
     asked = [[b"apply", d.encode(), p.encode()] for d, p in qs]
     first = compare.ask(origin, asked)
     if port == "--store":
+        kept = sum(a != b"E" for a in first)
         for (d, p), a in zip(qs, first):
+            kept -= a == b"E"
+            if a == b"E" and kept < 0:
+                continue
             q = [b"gives", d.encode(), p.encode(), b"" if a == b"E" else a]
             print("|%s|%s" % (compare.escaped(compare.form(q)), compare.escaped(b"1\nE" if a == b"E" else b"1\nT")))
         return

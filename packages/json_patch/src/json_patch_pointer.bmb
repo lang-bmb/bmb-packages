@@ -1,0 +1,327 @@
+#[summary("JSON Pointer (RFC 6901): which value of a JSON text a pointer names")]
+mod json_patch_pointer {
+    spec fn as_size(n: usize) -> usize {
+        n
+    }
+
+    #[effects(pure)]
+    #[uses(is_pointer)]
+    fn check(p: &[u8]) -> (r: bool)
+        ensures r == is_pointer(p),
+    {
+        if p.len() == 0 {
+            return true;
+        }
+        if p[0] != b'/' {
+            return false;
+        }
+        let mut k: usize = 0;
+        while k < p.len()
+            invariant k <= p.len(), forall|i: usize| i < k && #[trigger] p[i] == 126 ==> i + 1 < p.len() && 48 <= p[i + 1] && p[i + 1] <= 49,
+            decreases p.len() - k,
+        {
+            if p[k] == b'~' && (p.len() - k < 2 || p[k + 1] != b'0' && p[k + 1] != b'1') {
+                return false;
+            }
+            k = k + 1;
+        }
+        true
+    }
+
+    #[summary("The value that the token p[a..b] names in value x: the element of that number, or the value of the last member of that name; 0 when there is none")]
+    spec fn child(d: &std::json::Doc, t: &[u8], x: usize, p: &[u8], a: usize, b: usize) -> usize {
+        if d.nodes[x].kind == 6 {
+            last(d.nodes.as_slice(), t, x + 1, d.nodes[x].next, p, a, b, 0)
+        } else if index_ok(p, a, b) {
+            std::json::nth_of(d, x, number(p, a, b))
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(token_end)]
+    fn end_of(p: &[u8], a: usize) -> (r: usize)
+        requires a <= p.len(),
+        ensures r == token_end(p, a), a <= r, r <= p.len(), r < p.len() ==> p[r] == 47,
+    {
+        let mut k: usize = a;
+        while k < p.len() && p[k] != b'/'
+            invariant a <= k, k <= p.len(), token_end(p, a) == token_end(p, k),
+            decreases p.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("The value that the part p[..e] of a pointer names in the text, none when it names nothing")]
+    #[effects(alloc)]
+    #[uses(found, std::json::doc_sound, std::json::nodes_in)]
+    fn find(d: &std::json::Doc, t: &[u8], p: &[u8], e: usize) -> (r: Option<usize>)
+        requires std::json::of_text(d, t), is_pointer(p), e <= p.len(), e == p.len() || p[e] == 47,
+        ensures names_one(r, d, t, p, e),
+    {
+        let mut x: usize = 0;
+        let mut a: usize = 0;
+        while a < e
+            invariant a <= p.len(), e <= p.len(), x < d.nodes.len(), found(d, t, 0, p, 0, e) == found(d, t, x, p, a, e),
+            decreases e - a,
+        {
+            let b: usize = end_of(p, a + 1);
+            x = step(d, t, x, p, a + 1, b);
+            if x == 0 {
+                return None;
+            }
+            a = b;
+        }
+        Some(x)
+    }
+
+    #[summary("The value that the tokens of p[a..e], each after a `/`, lead to from value x; `d.nodes.len()` when one names nothing")]
+    spec fn found(d: &std::json::Doc, t: &[u8], x: usize, p: &[u8], a: usize, e: usize) -> usize
+        decreases e - a,
+    {
+        if a >= e {
+            x
+        } else if token_end(p, a + 1) <= a || child(d, t, x, p, a + 1, token_end(p, a + 1)) == 0 {
+            d.nodes.len()
+        } else {
+            found(d, t, child(d, t, x, p, a + 1, token_end(p, a + 1)), p, token_end(p, a + 1), e)
+        }
+    }
+
+    #[summary("The number that p[a..b] writes when it is one that an index can be")]
+    #[effects(pure)]
+    #[uses(as_size, index_ok, number)]
+    fn index(p: &[u8], a: usize, b: usize) -> (r: Option<usize>)
+        requires a <= b, b <= p.len(),
+        ensures index_read(r, p, a, b),
+    {
+        if a >= b || b - a > 18 || p[a] == b'0' && b != a + 1 {
+            return None;
+        }
+        let mut n: usize = 0;
+        let mut i: usize = a;
+        while i < b
+            invariant a <= i, i <= b, n == number(p, a, i), n <= 1000000000000000000, forall|k: usize| a <= k && k < i ==> 48 <= #[trigger] p[k] && p[k] <= 57,
+            decreases b - i,
+        {
+            if p[i] < b'0' || p[i] > b'9' {
+                return None;
+            }
+            n = if n >= 100000000000000000 {
+                1000000000000000000
+            } else {
+                n * 10 + (p[i] - b'0') as usize
+            };
+            i = i + 1;
+        }
+        Some(n)
+    }
+
+    #[summary("Whether p[a..b] is a number without a sign and without a 0 before it (RFC 6901 §4), of at most 18 digits")]
+    spec fn index_ok(p: &[u8], a: usize, b: usize) -> bool {
+        0 <= a && a < b && b <= p.len() && b - a <= 18 && (forall|k: usize| a <= k && k < b ==> 48 <= #[trigger] p[k] && p[k] <= 57) && (p[a] != 48 || b == a + 1)
+    }
+
+    spec fn index_read(r: Option<usize>, p: &[u8], a: usize, b: usize) -> bool {
+        match r {
+            None => !index_ok(p, a, b),
+            Some(n) => index_ok(p, a, b) && n == number(p, a, b),
+        }
+    }
+
+    #[summary("Whether the name of key node c is k")]
+    #[effects(alloc)]
+    #[uses(is_token, names, std::json::doc_sound, std::json::is_read, std::json::nodes_in, std::json::read_as)]
+    fn is_named(d: &std::json::Doc, t: &[u8], c: usize, k: &[u8], p: &[u8], a: usize, b: usize) -> (r: bool)
+        requires c < d.nodes.len(), std::json::of_text(d, t), is_token(k, p, a, b),
+        ensures r == names(d.nodes.as_slice(), t, c, p, a, b),
+    {
+        let s: usize = d.start(c);
+        let e: usize = d.end(c);
+        if d.kind(c) != 4 || e < s + 2 {
+            return false;
+        }
+        match std::json::unquoted(t, s + 1, e - 1) {
+            None => false,
+            Some(w) => { if w.len() != k.len() { return false; } let mut i: usize = 0; while i < k.len() invariant i <= k.len(), w.len() == k.len(), forall|m: usize| m < i ==> #[trigger] w[m] == k[m], decreases k.len() - i, { if w[i] != k[i] { return false; } i = i + 1; } true },
+        }
+    }
+
+    #[summary("p is a pointer: nothing, or tokens each after a `/`, and each `~` in it is one of `~0` and `~1`")]
+    spec fn is_pointer(p: &[u8]) -> bool {
+        (p.len() == 0 || p[0] == 47) && (forall|k: usize| k < p.len() && #[trigger] p[k] == 126 ==> k + 1 < p.len() && 48 <= p[k + 1] && p[k + 1] <= 49)
+    }
+
+    #[summary("k is the token p[a..b] with `~0` and `~1` read")]
+    spec fn is_token(k: &[u8], p: &[u8], a: usize, b: usize) -> bool {
+        k.len() == token_len(p, a, b) && (forall|i: usize| i < k.len() ==> #[trigger] k[i] == token_byte(p, a, b, i))
+    }
+
+    #[summary("The value of the last member from key node c on whose name the token p[a..b] is, `best` when there is none")]
+    spec fn last(v: &[std::json::Node], t: &[u8], c: usize, e: usize, p: &[u8], a: usize, b: usize, best: usize) -> usize
+        decreases e - c,
+    {
+        if c + 1 >= e || v[c + 1].next <= c {
+            best
+        } else {
+            last(v, t, v[c + 1].next, e, p, a, b, if names(v, t, c, p, a, b) { c + 1 } else { best })
+        }
+    }
+
+    #[summary("The value of the last member of object x whose name is k, 0 when there is none")]
+    #[effects(alloc)]
+    #[uses(last, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn member(d: &std::json::Doc, t: &[u8], x: usize, k: &[u8], p: &[u8], a: usize, b: usize) -> (r: usize)
+        requires x < d.nodes.len(), std::json::of_text(d, t), is_token(k, p, a, b),
+        ensures r == last(d.nodes.as_slice(), t, x + 1, d.nodes[x].next, p, a, b, 0), r < d.nodes.len(), r == 0 || x < r,
+    {
+        let e: usize = d.next(x);
+        let mut c: usize = x + 1;
+        let mut best: usize = 0;
+        while c < e && e - c > 1
+            invariant x < c, c <= d.nodes.len(), e == d.nodes[x].next, e <= d.nodes.len(), best < d.nodes.len(), best == 0 || x < best, last(d.nodes.as_slice(), t, x + 1, e, p, a, b, 0) == last(d.nodes.as_slice(), t, c, e, p, a, b, best),
+            decreases e - c,
+        {
+            if is_named(d, t, c, k, p, a, b) {
+                best = c + 1;
+            }
+            c = d.next(c + 1);
+        }
+        best
+    }
+
+    #[summary("The name of key node c, its escapes read, is the token p[a..b], its `~0` and `~1` read")]
+    spec fn names(v: &[std::json::Node], t: &[u8], c: usize, p: &[u8], a: usize, b: usize) -> bool {
+        v[c].kind == 4 && v[c].start + 2 <= v[c].end && std::json::text_ok(t, v[c].start + 1, v[c].end - 1) && std::json::text_len(t, v[c].start + 1, v[c].end - 1) == token_len(p, a, b) && (forall|k: usize| k < token_len(p, a, b) ==> #[trigger] std::json::text_byte(t, v[c].start + 1, v[c].end - 1, k) == token_byte(p, a, b, k))
+    }
+
+    spec fn names_one(r: Option<usize>, d: &std::json::Doc, t: &[u8], p: &[u8], e: usize) -> bool {
+        match r {
+            None => found(d, t, 0, p, 0, e) == d.nodes.len(),
+            Some(x) => x < d.nodes.len() && found(d, t, 0, p, 0, e) == x,
+        }
+    }
+
+    #[summary("The number that the digits p[a..b] write, 10^18 when it is more")]
+    spec fn number(p: &[u8], a: usize, b: usize) -> usize
+        decreases b - a,
+    {
+        if b <= a {
+            0
+        } else if number(p, a, b - 1) >= 100000000000000000 {
+            1000000000000000000
+        } else {
+            as_size(number(p, a, b - 1) * 10 + p[b - 1] - 48)
+        }
+    }
+
+    #[summary("The token p[a..b] is its first i bytes, v, and what is left of it from j on")]
+    spec fn so_far(v: &[u8], p: &[u8], a: usize, b: usize, j: usize) -> bool {
+        token_len(p, a, b) == v.len() + token_len(p, j, b) && (forall|i: usize| i < v.len() ==> #[trigger] v[i] == token_byte(p, a, b, i)) && (forall|i: usize| v.len() <= i ==> #[trigger] token_byte(p, a, b, i) == token_byte(p, j, b, i - v.len()))
+    }
+
+    #[summary("The value that the token p[a..b] names in value x, 0 when there is none")]
+    #[effects(alloc)]
+    #[uses(child, std::json::node_pos, std::json::some_node, std::json::stop, token_read)]
+    fn step(d: &std::json::Doc, t: &[u8], x: usize, p: &[u8], a: usize, b: usize) -> (r: usize)
+        requires x < d.nodes.len(), std::json::of_text(d, t), is_pointer(p), a <= b, b <= p.len(), b == p.len() || p[b] == 47,
+        ensures r == child(d, t, x, p, a, b), r < d.nodes.len(),
+    {
+        if d.kind(x) == 6 {
+            match token(p, a, b) {
+                None => { return 0; },
+                Some(k) => { return member(d, t, x, k.as_slice(), p, a, b); },
+            }
+        }
+        match index(p, a, b) {
+            None => 0,
+            Some(n) => match d.element(x, n) { None => 0, Some(c) => c, },
+        }
+    }
+
+    #[summary("The token p[a..b] with its escapes read, none when a `~` stands before something else than 0 or 1")]
+    #[effects(alloc)]
+    #[uses(is_pointer, is_token, so_far, token_byte, token_len)]
+    fn token(p: &[u8], a: usize, b: usize) -> (r: Option<Vec<u8>>)
+        requires a <= b, b <= p.len(), b == p.len() || p[b] == 47,
+        ensures token_read(&r, p, a, b),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let mut j: usize = a;
+        while j < b
+            invariant a <= j, j <= b, b <= p.len(), so_far(v.as_slice(), p, a, b, j), v.len() <= j - a,
+            decreases b - j,
+        {
+            if p[j] == b'~' {
+                if j + 1 >= b || p[j + 1] != b'0' && p[j + 1] != b'1' {
+                    return None;
+                }
+                v.push(if p[j + 1] == b'0' { b'~' } else { b'/' });
+                j = j + 2;
+            } else {
+                v.push(p[j]);
+                j = j + 1;
+            }
+        }
+        Some(v)
+    }
+
+    #[summary("Byte k of the token p[a..b] with `~0` read as `~` and `~1` as `/`")]
+    spec fn token_byte(p: &[u8], a: usize, b: usize, k: usize) -> u8
+        decreases b - a,
+    {
+        if a >= b {
+            0
+        } else if p[a] == 126 && a + 1 < b {
+            if k == 0 {
+                if p[a + 1] == 48 {
+                    126
+                } else {
+                    47
+                }
+            } else {
+                token_byte(p, a + 2, b, k - 1)
+            }
+        } else if k == 0 {
+            p[a]
+        } else {
+            token_byte(p, a + 1, b, k - 1)
+        }
+    }
+
+    #[summary("Where the token that begins at a ends: at the next `/`, or at the end")]
+    spec fn token_end(p: &[u8], a: usize) -> usize
+        decreases p.len() - a,
+    {
+        if a >= p.len() {
+            p.len()
+        } else if p[a] == 47 {
+            a
+        } else {
+            token_end(p, a + 1)
+        }
+    }
+
+    #[summary("How many bytes the token p[a..b] has with `~0` and `~1` read")]
+    spec fn token_len(p: &[u8], a: usize, b: usize) -> usize
+        decreases b - a,
+    {
+        if a >= b {
+            0
+        } else if p[a] == 126 && a + 1 < b {
+            1 + token_len(p, a + 2, b)
+        } else {
+            1 + token_len(p, a + 1, b)
+        }
+    }
+
+    spec fn token_read(r: &Option<Vec<u8>>, p: &[u8], a: usize, b: usize) -> bool {
+        match r {
+            None => !is_pointer(p),
+            Some(k) => is_token(k.as_slice(), p, a, b),
+        }
+    }
+}
