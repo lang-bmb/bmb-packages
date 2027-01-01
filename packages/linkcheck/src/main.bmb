@@ -1,0 +1,181 @@
+#[summary("Says which links in the Markdown files below the names it is given lead to no file, or to no heading of it. It ends with 0 when all do, with 1 when one does not, and with 2 when a name or a file can not be read")]
+mod main {
+    #[summary("What was found out so far: the files that are to be read, the places of each file that a link named, by its name, and what is to be said")]
+    struct State { files: Vec<String>, known: std::collections::BTreeMap<String, usize>, pages: Vec<linkcheck_page::Page>, links: usize, lost: usize, failed: bool }
+
+    #[effects(alloc)]
+    fn below(d: &str, name: &str) -> String {
+        let mut s: String = String::new();
+        if d != "." {
+            s.push_str(d);
+            s.push_str("/");
+        }
+        s.push_str(name);
+        s
+    }
+
+    #[summary("Looks at every link of the file")]
+    #[effects(alloc, io, nondet)]
+    fn check(s: &mut State, name: &str, root: &str) -> () {
+        let t: String = match std::fs::read_to_string(name) {
+            Ok(x) => x,
+            Err(e) => { tell(name, e.message.as_str()); s.failed = true; return; },
+        };
+        let p: linkcheck_page::Page = linkcheck_page::read(t.as_str());
+        for i in 0..p.links.len() {
+            follow(s, name, root, p.links[i].as_str());
+        }
+    }
+
+    #[summary("Looks where a link in the file leads")]
+    #[effects(alloc, io, nondet)]
+    fn follow(s: &mut State, name: &str, root: &str, link: &str) -> () {
+        if link.len() > 0 && !linkcheck_path::is_outside(link.as_bytes()) {
+            s.links = s.links.wrapping_add(1);
+            let g: linkcheck_path::Target = linkcheck_path::target(link.as_bytes());
+            let f: String = linkcheck_path::place(name.as_bytes(), root.as_bytes(), g.path.as_bytes());
+            if !is_there(f.as_str()) {
+                lost(s, name, link, "there is no such file");
+            } else if g.place.len() > 0 && is_text(f.as_str()) {
+                if !has(s, f.as_str(), &g.place) {
+                    lost(s, name, link, "the file has no such heading");
+                }
+            }
+        }
+    }
+
+    #[summary("Whether the Markdown file f has the place p; true when it can not be read, which is said elsewhere")]
+    #[effects(alloc, io, nondet)]
+    fn has(s: &mut State, f: &str, p: &String) -> bool {
+        let key: String = String::from(f);
+        match s.known.get(&key) {
+            None => {},
+            Some(k) => { return k >= s.pages.len() || s.pages[k].places.contains(p); },
+        }
+        let t: String = match std::fs::read_to_string(f) {
+            Ok(x) => x,
+            Err(e) => { return true; },
+        };
+        let g: linkcheck_page::Page = linkcheck_page::read(t.as_str());
+        let b: bool = g.places.contains(p);
+        let n: usize = s.pages.len();
+        s.known.insert(key, n);
+        s.pages.push(g);
+        b
+    }
+
+    #[effects(pure)]
+    fn is_text(f: &str) -> bool {
+        std::str::ends_with(f, ".md") || std::str::ends_with(f, ".markdown")
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn is_there(f: &str) -> bool {
+        match std::fs::metadata(f) {
+            Ok(m) => true,
+            Err(e) => false,
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn lost(s: &mut State, name: &str, link: &str, why: &str) -> () {
+        s.lost = s.lost.wrapping_add(1);
+        print_str(name);
+        print_str(": ");
+        print_str(link);
+        print_str(": ");
+        print_str(why);
+        print_str("\n");
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let a: Vec<String> = std::env::args();
+        let mut s: State = State { files: Vec::new(), known: std::collections::BTreeMap::<String, usize>::new(), pages: Vec::new(), links: 0, lost: 0, failed: false };
+        if a.len() > 1 && (a[1].as_str() == "-h" || a[1].as_str() == "--help") {
+            print_str("usage: linkcheck [NAME..]\nSays which links in the Markdown files NAME, or below the directory NAME (.), lead to no file or to no heading of it.\nA link that begins with / leads from the directory where the program runs. Links to other places than the disk are passed over, and so are\nfiles and directories whose name begins with a . or which the .gitignore there leaves out.\n");
+            return;
+        }
+        if a.len() < 2 {
+            name(&mut s, ".");
+        }
+        for i in 1..a.len() {
+            name(&mut s, a[i].as_str());
+        }
+        let v: Vec<String> = std::mem::replace(&mut s.files, Vec::new());
+        for k in 0..v.len() {
+            check(&mut s, v[k].as_str(), ".");
+        }
+        let mut o: String = String::new();
+        std::num::push_u64(&mut o, v.len() as u64);
+        o.push_str(" files, ");
+        std::num::push_u64(&mut o, s.links as u64);
+        o.push_str(" links, ");
+        std::num::push_u64(&mut o, s.lost as u64);
+        o.push_str(" lost\n");
+        print_str(o.as_str());
+        if s.failed {
+            std::process::exit(2);
+        }
+        if s.lost > 0 {
+            std::process::exit(1);
+        }
+    }
+
+    #[summary("Puts down the file n, or those below the directory n")]
+    #[effects(alloc, io, nondet)]
+    fn name(s: &mut State, n: &str) -> () {
+        match std::fs::metadata(n) {
+            Ok(m) => { if !m.is_dir { s.files.push(String::from(n)); return; } },
+            Err(e) => { tell(n, e.message.as_str()); s.failed = true; return; },
+        }
+        let f: String = below(n, ".gitignore");
+        let r: ignore::Rules = match std::fs::read(f.as_str()) {
+            Ok(t) => ignore::read(t.as_slice()),
+            Err(e1) => ignore::read(b""),
+        };
+        walk(s, &r, n, "", 1024);
+    }
+
+    #[effects(io)]
+    fn tell(what: &str, m: &str) -> () {
+        eprint_str("linkcheck: ");
+        eprint_str(what);
+        eprint_str(": ");
+        eprint_str(m);
+        eprint_str("\n");
+    }
+
+    #[summary("Puts down the files below the directory d, which is `seen` for the rules")]
+    #[effects(alloc, io, nondet)]
+    fn walk(s: &mut State, r: &ignore::Rules, d: &str, seen: &str, deep: usize) -> ()
+        requires ignore::ready(r),
+        decreases deep,
+    {
+        if deep == 0 {
+            tell(d, "the directories are too deep");
+            s.failed = true;
+            return;
+        }
+        let names: Vec<String> = match std::fs::read_dir(d) {
+            Ok(v) => v,
+            Err(e) => { tell(d, e.message.as_str()); s.failed = true; return; },
+        };
+        for k in 0..names.len()
+            invariant ignore::ready(r), deep > 0,
+        {
+            if names[k].len() > 0 && names[k].as_bytes()[0] != b'.' {
+                let p: String = below(d, names[k].as_str());
+                let mut q: String = String::from(seen);
+                if seen.len() > 0 {
+                    q.push_str("/");
+                }
+                q.push_str(names[k].as_str());
+                match std::fs::symlink_metadata(p.as_str()) {
+                    Ok(m) => { if !ignore::is_out(r, q.as_bytes(), m.is_dir) { if m.is_dir { walk(s, r, p.as_str(), q.as_str(), deep - 1); } else if m.is_file && is_text(p.as_str()) { s.files.push(String::from(p.as_str())); } } },
+                    Err(e1) => { tell(p.as_str(), e1.message.as_str()); s.failed = true; },
+                }
+            }
+        }
+    }
+}

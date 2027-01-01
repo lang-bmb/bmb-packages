@@ -1,0 +1,82 @@
+#[summary("The addresses of links as names of files")]
+mod linkcheck_path {
+    #[summary("A link into the disk: the name of the file, empty for the one that the link is in, and behind a `#` the name of a place in it, empty for none")]
+    struct Target { path: String, place: String }
+
+    #[summary("How many bytes of a file's name are its directory: up to the last `/`, that one counted")]
+    #[effects(pure)]
+    fn directory(s: &[u8]) -> (r: usize)
+        ensures r <= s.len(), r > 0 ==> s[r - 1] == b'/',
+    {
+        let mut k: usize = s.len();
+        while k > 0 && s[k - 1] != b'/'
+            invariant k <= s.len(),
+            decreases k,
+        {
+            k = k - 1;
+        }
+        k
+    }
+
+    #[summary("Where the first byte b of s stands, its length for none")]
+    #[effects(pure)]
+    fn first(s: &[u8], b: u8) -> (r: usize)
+        ensures r <= s.len(), r < s.len() ==> s[r] == b,
+    {
+        let mut k: usize = 0;
+        while k < s.len() && s[k] != b
+            invariant k <= s.len(),
+            decreases s.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("Whether the address leads to another place than the disk: it begins with the name of a protocol or with `//`")]
+    #[effects(pure)]
+    fn is_outside(s: &[u8]) -> bool {
+        if s.len() > 1 && s[0] == b'/' && s[1] == b'/' {
+            return true;
+        }
+        let k: usize = first(s, b':');
+        k > 0 && k < s.len() && first(s, b'/') > k && first(s, b'#') > k && first(s, b'?') > k
+    }
+
+    #[summary("The name for the disk of the file p that a link in the file `from` names: below the root when p begins with `/`, else beside `from`")]
+    #[effects(alloc)]
+    fn place(from: &[u8], root: &[u8], p: &[u8]) -> String {
+        let mut o: Vec<u8> = Vec::new();
+        if p.len() == 0 {
+            o.extend_from_slice(from);
+        } else if p[0] == b'/' {
+            o.extend_from_slice(root);
+        } else {
+            o.extend_from_slice(&from[0..directory(from)]);
+        }
+        o.extend_from_slice(p);
+        std::utf8::from_utf8_lossy(o.as_slice())
+    }
+
+    #[summary("Takes an address apart, what is behind a `?` left out and every `%` read")]
+    #[effects(alloc)]
+    fn target(s: &[u8]) -> Target {
+        let k: usize = first(s, b'#');
+        let q: usize = first(s, b'?');
+        let e: usize = if q < k {
+            q
+        } else {
+            k
+        };
+        let mut p: String = String::new();
+        if k < s.len() {
+            p = text(&s[k + 1..s.len()]);
+        }
+        Target { path: text(&s[0..e]), place: p }
+    }
+
+    #[effects(alloc)]
+    fn text(s: &[u8]) -> String {
+        std::utf8::from_utf8_lossy(percent_encoding::percent_decode(s).as_slice())
+    }
+}

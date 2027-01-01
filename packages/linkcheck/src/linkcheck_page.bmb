@@ -1,0 +1,189 @@
+#[summary("The links and the places of a Markdown text, read from its HTML, where links of HTML in the text stand beside those of Markdown, and code is no tag")]
+mod linkcheck_page {
+    #[summary("Where the links of a text lead, and the names that a `#` can have for it: of the headings as GitHub names them, and each `id` and `name` of a tag")]
+    struct Page { links: Vec<String>, places: std::collections::BTreeSet<String> }
+
+    #[summary("A text between quotes: t[from..to]; from is above to when there is none")]
+    struct Value { from: usize, to: usize }
+
+    #[summary("Where p begins in t from i on, t.len() for nowhere")]
+    #[effects(pure)]
+    fn after(t: &[u8], i: usize, p: &[u8]) -> (r: usize)
+        requires i <= t.len(),
+        ensures i <= r, r <= t.len(),
+    {
+        let mut k: usize = i;
+        while k < t.len() && !is_at(t, p, k)
+            invariant i <= k, k <= t.len(),
+            decreases t.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("The end of the tag that begins at i, behind its `>`; a `>` in quotes is none")]
+    #[effects(pure)]
+    fn end(t: &[u8], i: usize) -> (r: usize)
+        requires i < t.len(),
+        ensures i < r, r <= t.len(),
+    {
+        if is_at(t, b"<!--", i) {
+            let z: usize = after(t, i, b"-->");
+            if t.len() - z > 3 && z + 3 > i {
+                return z + 3;
+            }
+            return t.len();
+        }
+        let mut q: u8 = 0;
+        let mut k: usize = i + 1;
+        while k < t.len()
+            invariant i < k, k <= t.len(),
+            decreases t.len() - k,
+        {
+            let c: u8 = t[k];
+            k = k + 1;
+            if q > 0 {
+                if c == q {
+                    q = 0;
+                }
+            } else if c == b'"' || c == b'\'' {
+                q = c;
+            } else if c == b'>' {
+                return k;
+            }
+        }
+        k
+    }
+
+    #[summary("Whether p stands in t at i")]
+    #[effects(pure)]
+    fn is_at(t: &[u8], p: &[u8], i: usize) -> bool {
+        i <= t.len() && p.len() <= t.len() - i && std::bytes::starts_at(t, p, i)
+    }
+
+    #[summary("Whether the tag t[i..b] begins a heading")]
+    #[effects(pure)]
+    fn is_heading(t: &[u8], i: usize, b: usize) -> bool
+        requires i <= b, b <= t.len(),
+    {
+        b - i > 3 && t[i + 1] == b'h' && t[i + 2] >= b'1' && t[i + 2] <= b'6'
+    }
+
+    #[effects(alloc)]
+    fn link(p: &mut Page, s: &[u8], v: &Value) -> ()
+        requires v.to <= s.len(),
+    {
+        if v.from < v.to {
+            p.links.push(plain(&s[v.from..v.to]));
+        }
+    }
+
+    #[effects(alloc)]
+    fn mark(p: &mut Page, s: &[u8], v: &Value) -> ()
+        requires v.to <= s.len(),
+    {
+        if v.from < v.to {
+            p.places.insert(plain(&s[v.from..v.to]));
+        }
+    }
+
+    #[summary("The text without the signs of HTML")]
+    #[effects(alloc)]
+    fn plain(s: &[u8]) -> String {
+        std::utf8::from_utf8_lossy(html_escape::decode_bytes(s, &html_escape::Manner::Attribute).as_slice())
+    }
+
+    #[summary("Where the quote q stands in s from a on")]
+    #[effects(pure)]
+    fn quote(s: &[u8], a: usize, q: u8) -> (r: usize)
+        requires a <= s.len(),
+        ensures a <= r, r <= s.len(),
+    {
+        let mut k: usize = a;
+        while k < s.len() && s[k] != q
+            invariant a <= k, k <= s.len(),
+            decreases s.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[effects(alloc)]
+    fn read(t: &str) -> Page {
+        let h: String = commonmark::page(t, &commonmark::Options { safe: false, tables: true, strikes: true, tasks: true });
+        scan(h.as_bytes())
+    }
+
+    #[effects(alloc)]
+    fn scan(h: &[u8]) -> Page {
+        let mut p: Page = Page { links: Vec::new(), places: std::collections::BTreeSet::<String>::new() };
+        let mut g: github_slugger::Slugger = github_slugger::new();
+        let mut title: Vec<u8> = Vec::new();
+        let mut within: bool = false;
+        let mut i: usize = 0;
+        while i < h.len()
+            decreases h.len() - i,
+        {
+            if h[i] != b'<' {
+                if within {
+                    title.push(if h[i] == 10 { 32 } else { h[i] });
+                }
+                i = i + 1;
+            } else {
+                let b: usize = end(h, i);
+                if is_heading(h, i, b) {
+                    within = true;
+                    title = Vec::new();
+                } else if within && b - i > 4 && h[i + 1] == b'/' && h[i + 2] == b'h' {
+                    within = false;
+                    let w: String = plain(title.as_slice());
+                    p.places.insert(github_slugger::slug(&mut g, w.as_str()));
+                }
+                take(&mut p, &h[i..b]);
+                i = b;
+            }
+        }
+        p
+    }
+
+    #[summary("Takes what the tag s holds: where it leads and how it is named")]
+    #[effects(alloc)]
+    fn take(p: &mut Page, s: &[u8]) -> () {
+        if s.len() > 1 && s[1] == b'!' {
+            return;
+        }
+        let to: Value = value(s, b"href");
+        let of: Value = value(s, b"src");
+        let id: Value = value(s, b"id");
+        let name: Value = value(s, b"name");
+        link(p, s, &to);
+        link(p, s, &of);
+        mark(p, s, &id);
+        mark(p, s, &name);
+    }
+
+    #[summary("The value of the attribute n of the tag s, in quotes")]
+    #[effects(pure)]
+    fn value(s: &[u8], n: &[u8]) -> (r: Value)
+        ensures r.to <= s.len(),
+    {
+        let mut k: usize = 1;
+        while k < s.len()
+            invariant 0 < k,
+            decreases s.len() - k,
+        {
+            let c: u8 = s[k];
+            if c == b'"' || c == b'\'' {
+                k = quote(s, k + 1, c) + 1;
+            } else if s[k - 1] <= 32 && is_at(s, n, k) && s.len() - k > n.len() + 2 && s[k + n.len()] == b'=' && (s[k + n.len() + 1] == b'"' || s[k + n.len() + 1] == b'\'') {
+                let a: usize = k + n.len() + 2;
+                return Value { from: a, to: quote(s, a, s[a - 1]) };
+            } else {
+                k = k + 1;
+            }
+        }
+        Value { from: 1, to: 0 }
+    }
+}

@@ -20,11 +20,10 @@ The capital sigma at the end of a word becomes `ς`, as in Rust. What ends a wor
 
 ## Contracts
 
-- **`slug`**: the anchor was not given before by this `Slugger`, and is now; those that were given still are. So two headings of a text never have one anchor, whatever they say, also when a heading says `Foo 1` behind two that say `Foo`. An empty answer, which promises nothing, comes only after 4,294,967,296 headings that say the same.
-- **`take`**: what was there stands at its place or the next.
+- **`slug`**: the anchor was not given before by this `Slugger`, and is now, and the others that were given still are and no more (`std::collections::added`). So two headings of a text never have one anchor, whatever they say, also when a heading says `Foo 1` behind two that say `Foo`. An empty answer, which promises nothing, comes only after 4,294,967,296 headings that say the same.
 - Without a contract that says more than that they end and stay inside are `free`, `is_last`, `kind`, `letters`, `new`, `numbered`, `plain`, `rank` and `stays`: what an anchor looks like is a thing to compare.
 
-**What the proof costs.** 14 definitions, 61 obligations, rlimit 7,242,113 (the largest query 543,359), all proved.
+**What the proof costs.** 13 definitions, 55 obligations, rlimit 7,170,655 (the largest query 543,359), all proved.
 
 ## Tests
 

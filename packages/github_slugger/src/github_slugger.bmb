@@ -3,11 +3,6 @@ mod github_slugger {
     #[summary("The anchors that were given, and for a heading that was there before the number to try next")]
     struct Slugger { given: std::collections::BTreeSet<String>, next: std::collections::BTreeMap<String, usize> }
 
-    #[summary("Every anchor that was there before still is, at its place or the next: they stand in order")]
-    spec fn all_kept(was: &std::collections::BTreeSet<String>, s: &std::collections::BTreeSet<String>) -> bool {
-        forall|i: usize| i < was.keys.len() ==> i < s.keys.len() && #[trigger] was.keys[i] == s.keys[i] || i + 1 < s.keys.len() && was.keys[i] == s.keys[i + 1]
-    }
-
     #[summary("The first number from n on with which p was not given")]
     #[effects(alloc)]
     fn free(g: &std::collections::BTreeSet<String>, p: &str, n: usize) -> usize {
@@ -130,9 +125,9 @@ mod github_slugger {
 
     #[summary("The anchor of the next heading t, whose signs of Markdown are taken off: with `-1`, `-2` and so on behind it when it was given before. Empty only after as many as there are numbers")]
     #[effects(alloc)]
-    #[uses(all_kept, std::collections::contained, std::collections::holds)]
+    #[uses(std::collections::added)]
     fn slug(s: &mut Slugger, t: &str) -> (r: String)
-        ensures r.len() > 0 ==> !std::collections::holds::<String>(&old(s).given, &r), r.len() > 0 ==> std::collections::holds::<String>(&s.given, &r), all_kept(&old(s).given, &s.given),
+        ensures r.len() > 0 ==> std::collections::added::<String>(true, &s.given, &old(s).given, &r),
     {
         let p: String = plain(t);
         let n: usize = match s.next.get(&p) {
@@ -142,9 +137,8 @@ mod github_slugger {
         let k: usize = free(&s.given, p.as_str(), n);
         if k < 4294967296 {
             let a: String = numbered(p.as_str(), k);
-            if !s.given.contains(&a) {
+            if s.given.insert(String::from(a.as_str())) {
                 s.next.insert(p, k + 1);
-                take(&mut s.given, &a);
                 return a;
             }
         }
@@ -155,15 +149,5 @@ mod github_slugger {
     #[effects(pure)]
     fn stays(k: u8) -> bool {
         k >= 5 && k <= 16
-    }
-
-    #[summary("Puts an anchor to those that were given")]
-    #[effects(alloc)]
-    #[uses(all_kept, std::collections::added, std::collections::holds, std::collections::inserted_at, std::collections::shifted)]
-    fn take(g: &mut std::collections::BTreeSet<String>, a: &String) -> ()
-        requires !std::collections::holds::<String>(g, a),
-        ensures std::collections::holds::<String>(g, a), all_kept(old(g), g),
-    {
-        g.insert(String::from(a.as_str()));
     }
 }

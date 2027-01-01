@@ -1,0 +1,47 @@
+#[summary("Reads a Markdown text, or after a byte 1 a link, and behind a byte 31 the name of the file that it is in. Writes the links of the text and its places in the order of the alphabet, a line each; of a link where it leads, or that it leads outside")]
+mod driver {
+    #[effects(alloc, io)]
+    fn link(s: &[u8]) -> () {
+        for i in 0..s.len() {
+            if s[i] == 31 {
+                if linkcheck_path::is_outside(&s[0..i]) {
+                    print_str("outside");
+                    return;
+                }
+                let t: linkcheck_path::Target = linkcheck_path::target(&s[0..i]);
+                let f: String = linkcheck_path::place(&s[i + 1..s.len()], b"root", t.path.as_bytes());
+                print_str(f.as_str());
+                print_str(" ");
+                print_str(t.place.as_str());
+                return;
+            }
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        if s.len() > 0 && s[0] == 1 {
+            link(&s[1..s.len()]);
+            return;
+        }
+        let t: String = std::utf8::from_utf8_lossy(s.as_slice());
+        let mut p: linkcheck_page::Page = linkcheck_page::read(t.as_str());
+        for i in 0..p.links.len() {
+            print_str("> ");
+            print_str(p.links[i].as_str());
+            print_str("\n");
+        }
+        let places: std::collections::BTreeSet<String> = std::mem::replace(&mut p.places, std::collections::BTreeSet::<String>::new());
+        let v: Vec<String> = places.into_keys();
+        for k in 0..v.len() {
+            print_str("# ");
+            print_str(v[k].as_str());
+            print_str("\n");
+        }
+    }
+}

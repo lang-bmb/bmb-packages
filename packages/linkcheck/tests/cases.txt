@@ -1,0 +1,24 @@
+# Markdown, or \x01 and a link and \x1f and the file that it is in | the links and the places, or where the link leads. Read by hand
+|# One\n\n# One\n\n[a](x.md#one-1) ![b](/i/p.png 't') <http://x.y>\n|> x.md#one-1\n> /i/p.png\n> http://x.y\n# one\n# one-1\n
+|Set *ext* `x()` & more\n---\n\n[r]\n\n[r]: <a b.md>\n|> a%20b.md\n# set-ext-x--more\n
+|`[no](code.md)`\n\n```\n[no](code.md)\n<a id="no">\n```\n|
+|<a id="top"></a><img\n  src='q.png' alt="<a href='no.md'>">\n\n<!-- [no](no.md) <a href="no.md"> -->\n|> q.png\n# top\n
+|\x7c [t](t.md) \x7c\n\x7c --- \x7c\n\x7c ~~[u](u.md?x=1&y)~~ \x7c\n|> t.md\n> u.md?x=1&y\n
+|<a name=unquoted href="&amp;&#x41;.md">\n|> &A.md\n
+|## \xed\x95\x9c\xea\xb8\x80 \xec\xa0\x9c\xeb\xaa\xa9!\n\n[x](#\xed\x95\x9c\xea\xb8\x80-\xec\xa0\x9c\xeb\xaa\xa9) [y](%ED%95%9C.md)\n|> #%ED%95%9C%EA%B8%80-%EC%A0%9C%EB%AA%A9\n> %ED%95%9C.md\n# \xed\x95\x9c\xea\xb8\x80-\xec\xa0\x9c\xeb\xaa\xa9\n
+|- [ ] [task](a.md)\n\n> ### In a quote\n|> a.md\n# in-a-quote\n
+|# [link](h.md) in a heading\n|> h.md\n# link-in-a-heading\n
+|<div>\n[no](no.md)\n\n[yes](yes.md)\n</div>\n|> yes.md\n
+||
+|\x01a/b.md#x%20y\x1fd/e/f.md|d/e/a/b.md x y
+|\x01../x.md\x1fd/e.md|d/../x.md 
+|\x01#here\x1fd/e.md|d/e.md here
+|\x01/r.md?raw=1#p\x1fd/e.md|root/r.md p
+|\x01http://a/b.md\x1fe.md|outside
+|\x01mailto:a@b\x1fe.md|outside
+|\x01//h/x\x1fe.md|outside
+|\x01a/b:c.md\x1fe.md|a/b:c.md 
+|\x01?q\x1fe.md|e.md 
+|\x01x#y:z\x1fe.md|x y:z
+|\x01:x\x1fe.md|:x 
+|\x01%E\x1fe.md|%E 
