@@ -39,12 +39,12 @@ The other functions have a contract without an `ensures`: `main::full`, `main::i
 
 A file is changed in place, with a copy of its old bytes beside it as long as it is written (`NAME.patch-old`); a file that is removed is put aside first (`NAME.patch-gone`). When a step fails, what was done is taken back, and the message says whether every file is as it was. A program that is killed in the middle can not take anything back: some files are then new and some old, but each of them stands whole, in itself or in the copy.
 
-MUTANTS
+**What the proof refuses.** Of 40 programs made by one wrong edit each in the units beside `main` (`tools/mutants`), the proof refuses 20 and the stored cases find 12 more. Of the 8 that give the same answers 6 are in the reading of the arguments, which the stored cases do not go through and `tests/reference/files.py` does in part, 1 is in the taking back of a failed step, which only the runs with failing steps reach, and 1 makes no difference.
 
 ## Tests
 
-`gotgan test` applies the patches of `tests/cases.txt` in memory: 38 written by hand, for each header and each refusal.
+`gotgan test` applies the patches of `tests/cases.txt` in memory: 43 written by hand, for each header and each refusal.
 
-`tests/reference/files.py PATCH` gives the program and `git apply` the same 40 patches and compares what the directories hold and whether it was refused, and looks at three ways over a symbolic link. Then it applies a patch of five files again and again while another step fails each time, all steps from one on, or the program is killed there: in 357 runs no file was lost, and what the program said was so.
+`tests/reference/files.py PATCH` gives the program and `git apply` the same 45 patches and compares what the directories hold and whether it was refused, and looks at three ways over a symbolic link. Then it applies a patch of five files again and again while another step fails each time, all steps from one on, or the program is killed there: in 357 runs no file was lost, and what the program said was so.
 
 `tests/reference/commits.py PATCH REPOSITORY SEED COUNT` applies what the commits of a repository changed, or takes it back, with both programs, two in five times after lines were put in or taken out. Of 604 patches from the commits of three repositories 470 were applied and the others refused, by both alike, and the files were the same.

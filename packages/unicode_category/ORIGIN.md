@@ -25,6 +25,8 @@ That the rows are those of Unicode is not a thing to prove but to compare, see b
 
 **Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 9 definitions, 73 obligations, total rlimit 7,247,021, the largest single query 746,116.
 
+**What the proof refuses.** Of 40 programs made by one wrong edit each in the two units (`tools/mutants`), drawn at random, most of them in the table, the proof refuses 38 and the stored cases find the other 2.
+
 **How the table stays out of the proofs.** A table of 4,099 rows is in every question to the solver that opens its definition, and a loop over it was not proved within the limit. The functions that read it say `is_kind(r, i)` and not `r == KINDS[i]`: what opens that name finds another name, and the table is opened only where a proof asks for it. The loop of `ranges` then costs 284,844.
 
 ## What was changed, and why
@@ -38,6 +40,6 @@ The category of all 1,114,112 code points, written out: 0.06 seconds.
 
 ## Tests
 
-`gotgan test` builds `tests/driver.bmb` with the package and asks for the categories around 60 borders of the table and for the ranges of every name (`tests/cases.txt`).
+`gotgan test` builds `tests/driver.bmb` with the package and asks for the categories around 60 borders of the table, for the ranges of every name, and for the SHA-256 of all categories one after the other (`tests/cases.txt`).
 
 `echo all | driver` writes the category of every code point. It is byte for byte what `tests/reference` writes, which asks the origin. `tests/reference/table.py` makes the table and the cases of that; `gotgan fmt` then writes the unit in its normal form.
