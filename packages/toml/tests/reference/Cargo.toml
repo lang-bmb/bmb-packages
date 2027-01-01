@@ -1,0 +1,9 @@
+[package]
+name = "toml-reference"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Answers the texts that tests/driver.bmb reads with the origin crate"
+
+[dependencies]
+toml = { version = "=1.2.3", default-features = false, features = ["std", "parse", "serde", "preserve_order"] }

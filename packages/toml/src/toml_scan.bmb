@@ -1,0 +1,1240 @@
+#[summary("The words of TOML 1.1: where a key, a string, a number, a time, a comment ends. Each function is proved equal to the definition of the grammar next to it")]
+mod toml_scan {
+    spec fn at(t: &[u8], i: usize) -> bool {
+        i < t.len()
+    }
+
+    #[summary("A byte of a bare key: a letter, a digit, `_` or `-`")]
+    spec fn bare(b: u8) -> bool {
+        48 <= b && b <= 57 || 65 <= b && b <= 90 || 97 <= b && b <= 122 || b == 95 || b == 45
+    }
+
+    #[summary("The end of the bare key from `i`")]
+    #[effects(pure)]
+    #[uses(bare_to)]
+    fn bare_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures moved(t, i, r), is_bare_to(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < t.len() && is_bare(t[j])
+            invariant i <= j, j <= t.len(), bare_to(t, i) == bare_to(t, j),
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    spec fn bare_is(r: bool, b: u8) -> bool {
+        r == bare(b)
+    }
+
+    #[summary("Where the bare key from `i` ends")]
+    spec fn bare_to(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i < t.len() && bare(t[i]) {
+            bare_to(t, i + 1)
+        } else {
+            i
+        }
+    }
+
+    spec fn base(k: u8) -> bool {
+        k == 2 || k == 8 || k == 10 || k == 16
+    }
+
+    #[effects(pure)]
+    #[uses(base, based)]
+    fn base_at(t: &[u8], i: usize) -> (r: u8)
+        requires upto(t, i),
+        ensures is_based(t, i, r),
+    {
+        if t.len() - i < 2 || t[i] != b'0' {
+            return 10;
+        }
+        if t[i + 1] == b'x' {
+            return 16;
+        }
+        if t[i + 1] == b'o' {
+            return 8;
+        }
+        if t[i + 1] == b'b' {
+            return 2;
+        }
+        10
+    }
+
+    #[summary("The base that the letter after a 0 at `i` names, 10 when none does")]
+    spec fn based(t: &[u8], i: usize) -> u8 {
+        if i + 1 < t.len() && t[i] == 48 && t[i + 1] == 120 {
+            16
+        } else if i + 1 < t.len() && t[i] == 48 && t[i + 1] == 111 {
+            8
+        } else if i + 1 < t.len() && t[i] == 48 && t[i + 1] == 98 {
+            2
+        } else {
+            10
+        }
+    }
+
+    #[summary("The end of the string on one line whose characters begin at `i`, after its quote; 0 when it does not end")]
+    #[effects(pure)]
+    #[uses(basic_to, is_esc, is_plain, unit)]
+    fn basic_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures ended(t, i, r), is_basic_to(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < t.len()
+            invariant i <= j, j <= t.len(), basic_to(t, i) == basic_to(t, j),
+            decreases t.len() - j,
+        {
+            if t[j] == b'"' {
+                return j + 1;
+            }
+            let w: usize = if t[j] == b'\\' {
+                esc_len(t, j)
+            } else {
+                plain_len(t, j)
+            };
+            if w == 0 {
+                return 0;
+            }
+            j = j + w;
+        }
+        0
+    }
+
+    #[summary("The position after the quote that ends the string whose characters go on at `j`, 0 when none does")]
+    spec fn basic_to(t: &[u8], j: usize) -> usize
+        decreases t.len() - j,
+    {
+        if j >= t.len() {
+            0
+        } else if t[j] == 34 {
+            j + 1
+        } else if unit(t, j) < 1 || j + unit(t, j) > t.len() {
+            0
+        } else {
+            basic_to(t, j + unit(t, j))
+        }
+    }
+
+    #[summary("The end of the spaces and tabs from `i`")]
+    #[effects(pure)]
+    #[uses(blank_to)]
+    fn blank_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures moved(t, i, r), is_blank_to(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < t.len() && (t[j] == b' ' || t[j] == b'\t')
+            invariant i <= j, j <= t.len(), blank_to(t, i) == blank_to(t, j),
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("Where the spaces and tabs from `i` end")]
+    spec fn blank_to(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i < t.len() && (t[i] == 32 || t[i] == 9) {
+            blank_to(t, i + 1)
+        } else {
+            i
+        }
+    }
+
+    #[summary("Where the digits of the integer at `a` begin: past a sign, or past `0x`, `0o` or `0b`")]
+    spec fn body(t: &[u8], a: usize) -> usize {
+        if based(t, a) != 10 {
+            a + 2
+        } else {
+            signed(t, a)
+        }
+    }
+
+    #[summary("An hour and a minute stand at `j`, a `:` between them")]
+    spec fn clock(t: &[u8], j: usize) -> bool {
+        j + 4 < t.len() && pair(t, j) && t[j + 2] == 58 && pair(t, j + 3) && of2(t, j) < 24 && of2(t, j + 3) < 60
+    }
+
+    #[summary("The number that the digits to the base `k` from `a` to `e` write, none when it is more than `top`")]
+    #[effects(pure)]
+    #[uses(base, dig, digital, hex, is_worth, worth)]
+    fn count(t: &[u8], a: usize, e: usize, k: u8, top: u64) -> (r: Option<u64>)
+        requires a <= e, e <= t.len(), base(k), top >= 16,
+        ensures is_worth(t, a, e, k, top, &r),
+    {
+        let mut n: u64 = 0;
+        let mut j: usize = a;
+        while j < e
+            invariant a <= j, j <= e, n == worth(t, a, j, k), n <= top,
+            decreases e - j,
+        {
+            if t[j] != b'_' {
+                if !is_dig(t[j], k) {
+                    return None;
+                }
+                let d: u64 = hex_value(t[j]) as u64;
+                if n > (top - d) / k as u64 {
+                    proof {
+                        if digital(t, a, e, k) {
+                            worth_grows(t, a, j + 1, e, k);
+                        }
+                    }
+                    return None;
+                }
+                n = n * k as u64 + d;
+            }
+            j = j + 1;
+        }
+        Some(n)
+    }
+
+    #[summary("A date (RFC 3339, `full-date`) stands at `i`: year, month and day, and the month has that day")]
+    spec fn date(t: &[u8], i: usize) -> bool {
+        pair(t, i) && pair(t, i + 2) && i + 9 < t.len() && t[i + 4] == 45 && pair(t, i + 5) && t[i + 7] == 45 && pair(t, i + 8) && 1 <= of2(t, i + 5) && of2(t, i + 5) <= 12 && 1 <= of2(t, i + 8) && of2(t, i + 8) <= month_days(100 * of2(t, i) + of2(t, i + 2), of2(t, i + 5))
+    }
+
+    #[effects(pure)]
+    #[uses(month_days)]
+    fn days(y: usize, m: usize) -> (r: usize)
+        ensures is_month_days(y, m, r),
+    {
+        if m == 2 {
+            if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) {
+                return 29;
+            }
+            return 28;
+        }
+        if m == 4 || m == 6 || m == 9 || m == 11 {
+            return 30;
+        }
+        31
+    }
+
+    #[summary("A digit to the base `k`: 2, 8, 10 or 16")]
+    spec fn dig(b: u8, k: u8) -> bool {
+        if k == 16 {
+            hex(b)
+        } else {
+            48 <= b && b < 48 + k
+        }
+    }
+
+    spec fn dig_is(r: bool, b: u8, k: u8) -> bool {
+        r == dig(b, k)
+    }
+
+    #[summary("Digits to the base `k` and `_` stand from `a` to `e`")]
+    spec fn digital(t: &[u8], a: usize, e: usize, k: u8) -> bool {
+        forall|x: usize| a <= x && x < e ==> #[trigger] t[x] == 95 || dig(t[x], k)
+    }
+
+    #[summary("An end is 0 for none, or lies after the start")]
+    spec fn ended(t: &[u8], i: usize, r: usize) -> bool {
+        r == 0 || i < r && r <= t.len()
+    }
+
+    #[summary("The length of the line end at `i`: 1 for a line feed, 2 with a carriage return before it, 0 when none is there")]
+    spec fn eol(t: &[u8], i: usize) -> usize {
+        if i < t.len() && t[i] == 10 {
+            1
+        } else if i + 1 < t.len() && t[i] == 13 && t[i + 1] == 10 {
+            2
+        } else {
+            0
+        }
+    }
+
+    #[summary("The length of the line end at `i`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(eol)]
+    fn eol_len(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures is_eol(t, i, r),
+    {
+        if i < t.len() && t[i] == b'\n' {
+            return 1;
+        }
+        if i + 1 < t.len() && t[i] == b'\r' && t[i + 1] == b'\n' {
+            return 2;
+        }
+        0
+    }
+
+    #[summary("The length of the escape at `j`, where a backslash stands: 2 for a letter, 4 for `\\x`, 6 for `\\u` and 10 for `\\U` of a Unicode scalar value, 0 when none is there")]
+    spec fn esc(t: &[u8], j: usize) -> usize {
+        if j + 1 >= t.len() {
+            0
+        } else if t[j + 1] == 117 {
+            if hex4(t, j + 2) && scalar(of4(t, j + 2)) {
+                6
+            } else {
+                0
+            }
+        } else if t[j + 1] == 85 {
+            if hex4(t, j + 2) && hex4(t, j + 6) && of4(t, j + 2) < 17 && scalar(65536 * of4(t, j + 2) + of4(t, j + 6)) {
+                10
+            } else {
+                0
+            }
+        } else if t[j + 1] == 120 {
+            if j + 3 < t.len() && hex(t[j + 2]) && hex(t[j + 3]) {
+                4
+            } else {
+                0
+            }
+        } else if lettered(t[j + 1]) {
+            2
+        } else {
+            0
+        }
+    }
+
+    #[summary("The length of the escape at `j`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(esc, hex4, is_of4, lettered, scalar)]
+    fn esc_len(t: &[u8], j: usize) -> (r: usize)
+        requires at(t, j),
+        ensures is_esc(t, j, r),
+    {
+        if t.len() - j < 2 {
+            return 0;
+        }
+        let e: u8 = t[j + 1];
+        if e == b'u' {
+            let c: u32 = read4(t, j + 2);
+            if c < 55296 || 57344 <= c && c < 65536 {
+                return 6;
+            }
+            return 0;
+        }
+        if e == b'U' {
+            let h: u32 = read4(t, j + 2);
+            if h >= 17 {
+                return 0;
+            }
+            let l: u32 = read4(t, j + 6);
+            if l == 65536 || h == 0 && 55296 <= l && l < 57344 {
+                return 0;
+            }
+            return 10;
+        }
+        if e == b'x' {
+            if t.len() - j > 3 && is_hex(t[j + 2]) && is_hex(t[j + 3]) {
+                return 4;
+            }
+            return 0;
+        }
+        if e == b'b' || e == b't' || e == b'n' || e == b'f' || e == b'r' || e == b'e' || e == b'"' || e == b'\\' {
+            return 2;
+        }
+        0
+    }
+
+    #[summary("Where the exponent at `j` ends, `j` when none begins there, 0 when it has no digit")]
+    spec fn exp_to(t: &[u8], j: usize) -> usize {
+        if j < t.len() && (t[j] == 101 || t[j] == 69) {
+            some_to(t, signed(t, j + 1), 10)
+        } else {
+            j
+        }
+    }
+
+    #[summary("Where the fraction at `j` ends, `j` when none begins there, 0 when it has no digit")]
+    spec fn frac_to(t: &[u8], j: usize) -> usize {
+        if j < t.len() && t[j] == 46 {
+            some_to(t, j + 1, 10)
+        } else {
+            j
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(clock, is_of2)]
+    fn has_clock(t: &[u8], j: usize) -> (r: bool)
+        requires upto(t, j),
+        ensures is_clock(t, j, r),
+    {
+        t.len() - j > 4 && t[j + 2] == b':' && read2(t, j) < 24 && read2(t, j + 3) < 60
+    }
+
+    #[effects(pure)]
+    #[uses(date, is_month_days, is_of2, month_days, pair)]
+    fn has_date(t: &[u8], i: usize) -> (r: bool)
+        requires upto(t, i),
+        ensures is_date(t, i, r),
+    {
+        if t.len() - i < 10 || t[i + 4] != b'-' || t[i + 7] != b'-' {
+            return false;
+        }
+        let c: usize = read2(t, i);
+        let y: usize = read2(t, i + 2);
+        let m: usize = read2(t, i + 5);
+        let d: usize = read2(t, i + 8);
+        if c == 100 || y == 100 || m < 1 || m > 12 || d < 1 {
+            return false;
+        }
+        d <= days(100 * c + y, m)
+    }
+
+    #[effects(pure)]
+    #[uses(three)]
+    fn has_three(t: &[u8], j: usize, q: u8) -> (r: bool)
+        requires upto(t, j),
+        ensures is_three(t, j, q, r),
+    {
+        t.len() - j > 2 && t[j] == q && t[j + 1] == q && t[j + 2] == q
+    }
+
+    spec fn hex(b: u8) -> bool {
+        48 <= b && b <= 57 || 65 <= b && b <= 70 || 97 <= b && b <= 102
+    }
+
+    #[summary("Four hex digits stand at `a`")]
+    spec fn hex4(t: &[u8], a: usize) -> bool {
+        a + 3 < t.len() && hex(t[a]) && hex(t[a + 1]) && hex(t[a + 2]) && hex(t[a + 3])
+    }
+
+    spec fn hex_is(r: bool, b: u8) -> bool {
+        r == hex(b)
+    }
+
+    #[summary("The value of a hex digit")]
+    spec fn hex_of(b: u8) -> u32 {
+        if b <= 57 {
+            b as u32 - 48
+        } else if b <= 70 {
+            b as u32 - 55
+        } else {
+            b as u32 - 87
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(hex, hex_of)]
+    fn hex_value(b: u8) -> (r: u32)
+        requires hex(b),
+        ensures hex_value_is(r, b),
+    {
+        if b <= b'9' {
+            return b as u32 - 48;
+        }
+        if b <= b'F' {
+            return b as u32 - 55;
+        }
+        b as u32 - 87
+    }
+
+    spec fn hex_value_is(r: u32, b: u8) -> bool {
+        r == hex_of(b) && r < 16
+    }
+
+    #[summary("The end of the integer at `i`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(int_to, is_based, signed, whole_to)]
+    fn int_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures ended(t, i, r), is_int_to(t, i, r),
+    {
+        let k: u8 = base_at(t, i);
+        if k != 10 {
+            return some_end(t, i + 2, k);
+        }
+        let mut j: usize = i;
+        if j < t.len() && (t[j] == b'+' || t[j] == b'-') {
+            j = j + 1;
+        }
+        if j < t.len() && t[j] == b'0' {
+            return j + 1;
+        }
+        some_end(t, j, 10)
+    }
+
+    #[summary("Where the integer at `i` ends: a sign and digits in tens, or a base and its digits; 0 when none is there")]
+    spec fn int_to(t: &[u8], i: usize) -> usize {
+        if based(t, i) != 10 {
+            some_to(t, i + 2, based(t, i))
+        } else {
+            whole_to(t, signed(t, i))
+        }
+    }
+
+    #[summary("The integer that the bytes from `a` to `e` write, none when they write none that fits")]
+    #[effects(pure)]
+    #[uses(at, body, is_based, is_whole, is_worth, signed, upto, whole)]
+    fn integer(t: &[u8], a: usize, e: usize) -> (r: Option<i64>)
+        requires a < e, e <= t.len(),
+        ensures is_whole(t, a, e, &r),
+    {
+        let k: u8 = base_at(t, a);
+        let minus: bool = t[a] == b'-';
+        let mut j: usize = a;
+        if k != 10 {
+            j = a + 2;
+        } else if minus || t[a] == b'+' {
+            j = a + 1;
+        }
+        if j > e {
+            return None;
+        }
+        let top: u64 = if minus {
+            9223372036854775808
+        } else {
+            9223372036854775807
+        };
+        match count(t, j, e, k, top) {
+            None => None,
+            Some(n) => { if !minus { return Some(n as i64); } if n == 9223372036854775808 { return Some(-9223372036854775807 - 1); } Some(-(n as i64)) },
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(bare)]
+    fn is_bare(b: u8) -> (r: bool)
+        ensures bare_is(r, b),
+    {
+        b'0' <= b && b <= b'9' || b'A' <= b && b <= b'Z' || b'a' <= b && b <= b'z' || b == b'_' || b == b'-'
+    }
+
+    spec fn is_bare_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == bare_to(t, i)
+    }
+
+    spec fn is_based(t: &[u8], i: usize, r: u8) -> bool {
+        r == based(t, i) && base(r) && (r != 10 ==> i + 1 < t.len())
+    }
+
+    spec fn is_basic_to(t: &[u8], j: usize, r: usize) -> bool {
+        r == basic_to(t, j)
+    }
+
+    spec fn is_blank_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == blank_to(t, i)
+    }
+
+    spec fn is_clock(t: &[u8], j: usize, r: bool) -> bool {
+        r == clock(t, j) && (r ==> j + 5 <= t.len())
+    }
+
+    spec fn is_date(t: &[u8], i: usize, r: bool) -> bool {
+        r == date(t, i) && (r ==> i + 10 <= t.len())
+    }
+
+    #[effects(pure)]
+    #[uses(base, dig)]
+    fn is_dig(b: u8, k: u8) -> (r: bool)
+        requires base(k),
+        ensures dig_is(r, b, k),
+    {
+        if k == 16 {
+            return is_hex(b);
+        }
+        b'0' <= b && b < b'0' + k
+    }
+
+    spec fn is_eol(t: &[u8], i: usize, r: usize) -> bool {
+        r == eol(t, i) && r <= t.len() - i
+    }
+
+    spec fn is_esc(t: &[u8], j: usize, r: usize) -> bool {
+        r == esc(t, j) && r <= t.len() - j
+    }
+
+    #[effects(pure)]
+    #[uses(hex)]
+    fn is_hex(b: u8) -> (r: bool)
+        ensures hex_is(r, b),
+    {
+        b'0' <= b && b <= b'9' || b'A' <= b && b <= b'F' || b'a' <= b && b <= b'f'
+    }
+
+    spec fn is_int_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == int_to(t, i)
+    }
+
+    spec fn is_lined(t: &[u8], j: usize, q: u8, r: usize) -> bool {
+        r == lined(t, j, q) && r <= t.len() - j
+    }
+
+    spec fn is_lines_to(t: &[u8], j: usize, q: u8, r: usize) -> bool {
+        r == lines_to(t, j, q)
+    }
+
+    spec fn is_literal_to(t: &[u8], j: usize, r: usize) -> bool {
+        r == literal_to(t, j)
+    }
+
+    spec fn is_moment_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == moment_to(t, i)
+    }
+
+    spec fn is_month_days(y: usize, m: usize, r: usize) -> bool {
+        r == month_days(y, m)
+    }
+
+    spec fn is_number_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == number_to(t, i)
+    }
+
+    spec fn is_of2(t: &[u8], j: usize, r: usize) -> bool {
+        if pair(t, j) {
+            r == of2(t, j) && r < 100
+        } else {
+            r == 100
+        }
+    }
+
+    spec fn is_of4(t: &[u8], a: usize, r: u32) -> bool {
+        if hex4(t, a) {
+            r == of4(t, a) && r < 65536
+        } else {
+            r == 65536
+        }
+    }
+
+    spec fn is_plain(t: &[u8], j: usize, r: usize) -> bool {
+        r == plain(t, j) && r <= t.len() - j
+    }
+
+    spec fn is_plain_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == plain_to(t, i)
+    }
+
+    spec fn is_some_to(t: &[u8], i: usize, k: u8, r: usize) -> bool {
+        r == some_to(t, i, k)
+    }
+
+    spec fn is_spare(t: &[u8], k: usize, q: u8, r: usize) -> bool {
+        r == spare(t, k, q) && r <= t.len() - k
+    }
+
+    spec fn is_tens_to(t: &[u8], j: usize, r: usize) -> bool {
+        r == tens_to(t, j)
+    }
+
+    spec fn is_three(t: &[u8], j: usize, q: u8, r: bool) -> bool {
+        r == three(t, j, q)
+    }
+
+    spec fn is_time_to(t: &[u8], j: usize, r: usize) -> bool {
+        r == time_to(t, j)
+    }
+
+    #[summary("`r` is the integer that the bytes from `a` to `e` write; none when something else stands there, as in a number with a fraction, or the integer has no place in 64 bits with a sign")]
+    spec fn is_whole(t: &[u8], a: usize, e: usize, r: &Option<i64>) -> bool {
+        match r {
+            None => body(t, a) > e || !digital(t, body(t, a), e, based(t, a)) || whole(t, a, e) < -9223372036854775808 || whole(t, a, e) > 9223372036854775807,
+            Some(n) => *n == whole(t, a, e),
+        }
+    }
+
+    #[summary("`r` is the number, none when it is more than `top` or something else stands there")]
+    spec fn is_worth(t: &[u8], a: usize, e: usize, k: u8, top: u64, r: &Option<u64>) -> bool {
+        match r {
+            None => !digital(t, a, e, k) || worth(t, a, e, k) > top,
+            Some(n) => *n == worth(t, a, e, k) && *n <= top,
+        }
+    }
+
+    #[summary("A time must follow the date at `i`: a `T`, or a space and a digit")]
+    spec fn joined(t: &[u8], i: usize) -> bool {
+        i + 10 < t.len() && (t[i + 10] == 84 || t[i + 10] == 116 || t[i + 10] == 32 && i + 11 < t.len() && dig(t[i + 11], 10))
+    }
+
+    #[summary("A byte that makes an escape with the backslash alone: one of `b t n f r e`, a quote, a backslash")]
+    spec fn lettered(b: u8) -> bool {
+        b == 98 || b == 116 || b == 110 || b == 102 || b == 114 || b == 101 || b == 34 || b == 92
+    }
+
+    #[summary("The length of what stands at `j` in a string of several lines between quotes `q`: a line end, a plain character, and between `\"` an escape or a backslash at the end of a line")]
+    spec fn lined(t: &[u8], j: usize, q: u8) -> usize {
+        if eol(t, j) > 0 {
+            eol(t, j)
+        } else if q == 34 && j < t.len() && t[j] == 92 {
+            if esc(t, j) > 0 {
+                esc(t, j)
+            } else if eol(t, blank_to(t, j + 1)) > 0 {
+                blank_to(t, j + 1) - j + eol(t, blank_to(t, j + 1))
+            } else {
+                0
+            }
+        } else {
+            plain(t, j)
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_blank_to, is_eol, is_esc, is_plain, lined)]
+    fn lined_len(t: &[u8], j: usize, q: u8) -> (r: usize)
+        requires at(t, j),
+        ensures is_lined(t, j, q, r),
+    {
+        let n: usize = eol_len(t, j);
+        if n > 0 {
+            return n;
+        }
+        if q == b'"' && t[j] == b'\\' {
+            let e: usize = esc_len(t, j);
+            if e > 0 {
+                return e;
+            }
+            let k: usize = blank_end(t, j + 1);
+            let m: usize = eol_len(t, k);
+            if m > 0 {
+                return k - j + m;
+            }
+            return 0;
+        }
+        plain_len(t, j)
+    }
+
+    #[summary("The end of the string of several lines whose text begins at `i`, after its three quotes `q`; 0 when it does not end")]
+    #[effects(pure)]
+    #[uses(is_lined, is_spare, is_three, lines_to, three)]
+    fn lines_end(t: &[u8], i: usize, q: u8) -> (r: usize)
+        requires upto(t, i),
+        ensures ended(t, i, r), is_lines_to(t, i, q, r),
+    {
+        let mut j: usize = i;
+        while j < t.len()
+            invariant i <= j, j <= t.len(), lines_to(t, i, q) == lines_to(t, j, q),
+            decreases t.len() - j,
+        {
+            if has_three(t, j, q) {
+                return j + 3 + spares(t, j + 3, q);
+            }
+            let w: usize = lined_len(t, j, q);
+            if w == 0 {
+                return 0;
+            }
+            j = j + w;
+        }
+        0
+    }
+
+    #[summary("The position after the three quotes `q` that end the string of several lines whose text goes on at `j`, 0 when none do")]
+    spec fn lines_to(t: &[u8], j: usize, q: u8) -> usize
+        decreases t.len() - j,
+    {
+        if j >= t.len() {
+            0
+        } else if three(t, j, q) {
+            j + 3 + spare(t, j + 3, q)
+        } else if lined(t, j, q) < 1 || j + lined(t, j, q) > t.len() {
+            0
+        } else {
+            lines_to(t, j + lined(t, j, q), q)
+        }
+    }
+
+    #[summary("The end of the literal string on one line whose characters begin at `i`, after its `'`; 0 when it does not end")]
+    #[effects(pure)]
+    #[uses(is_plain, literal_to)]
+    fn literal_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures ended(t, i, r), is_literal_to(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < t.len()
+            invariant i <= j, j <= t.len(), literal_to(t, i) == literal_to(t, j),
+            decreases t.len() - j,
+        {
+            if t[j] == b'\'' {
+                return j + 1;
+            }
+            let w: usize = plain_len(t, j);
+            if w == 0 {
+                return 0;
+            }
+            j = j + w;
+        }
+        0
+    }
+
+    #[summary("The position after the `'` that ends the literal string whose characters go on at `j`, 0 when none does")]
+    spec fn literal_to(t: &[u8], j: usize) -> usize
+        decreases t.len() - j,
+    {
+        if j >= t.len() {
+            0
+        } else if t[j] == 39 {
+            j + 1
+        } else if plain(t, j) < 1 || j + plain(t, j) > t.len() {
+            0
+        } else {
+            literal_to(t, j + plain(t, j))
+        }
+    }
+
+    #[summary("The end of the date at `i`, with the time and the offset that may follow it; 0 when none is there")]
+    #[effects(pure)]
+    #[uses(dig, is_clock, is_date, is_time_to, joined, moment_to, offset_to)]
+    fn moment_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures ended(t, i, r), is_moment_to(t, i, r),
+    {
+        if !has_date(t, i) {
+            return 0;
+        }
+        let n: usize = t.len() - i;
+        if n < 11 || t[i + 10] != b'T' && t[i + 10] != b't' && (t[i + 10] != b' ' || n < 12 || t[i + 11] < b'0' || t[i + 11] > b'9') {
+            return i + 10;
+        }
+        let j: usize = time_end(t, i + 11);
+        if j == 0 || j >= t.len() {
+            return j;
+        }
+        if t[j] == b'Z' || t[j] == b'z' {
+            return j + 1;
+        }
+        if t[j] == b'+' || t[j] == b'-' {
+            if has_clock(t, j + 1) {
+                return j + 6;
+            }
+            return 0;
+        }
+        j
+    }
+
+    #[summary("Where the date at `i`, with the time and the offset that may follow it, ends; 0 when none is there")]
+    spec fn moment_to(t: &[u8], i: usize) -> usize {
+        if !date(t, i) {
+            0
+        } else if !joined(t, i) {
+            i + 10
+        } else if time_to(t, i + 11) == 0 {
+            0
+        } else {
+            offset_to(t, time_to(t, i + 11))
+        }
+    }
+
+    #[summary("How many days month `m` of year `y` has")]
+    spec fn month_days(y: usize, m: usize) -> usize {
+        if m == 2 {
+            if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) {
+                29
+            } else {
+                28
+            }
+        } else if m == 4 || m == 6 || m == 9 || m == 11 {
+            30
+        } else {
+            31
+        }
+    }
+
+    #[summary("Where the digits after the first one end: each may have one `_` before it")]
+    spec fn more_to(t: &[u8], j: usize, k: u8) -> usize
+        decreases t.len() - j,
+    {
+        if j < t.len() && dig(t[j], k) {
+            more_to(t, j + 1, k)
+        } else if j + 1 < t.len() && t[j] == 95 && dig(t[j + 1], k) {
+            more_to(t, j + 2, k)
+        } else {
+            j
+        }
+    }
+
+    spec fn moved(t: &[u8], i: usize, r: usize) -> bool {
+        i <= r && r <= t.len()
+    }
+
+    #[summary("The end of the number at `i`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(exp_to, frac_to, is_based, is_int_to, is_some_to, number_to, signed, special, word3)]
+    fn number_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures ended(t, i, r), is_number_to(t, i, r),
+    {
+        let mut s: usize = i;
+        if s < t.len() && (t[s] == b'+' || t[s] == b'-') {
+            s = s + 1;
+        }
+        if t.len() - s > 2 && (t[s] == b'i' && t[s + 1] == b'n' && t[s + 2] == b'f' || t[s] == b'n' && t[s + 1] == b'a' && t[s + 2] == b'n') {
+            return s + 3;
+        }
+        let n: usize = int_end(t, i);
+        if n == 0 || base_at(t, i) != 10 {
+            return n;
+        }
+        let mut j: usize = n;
+        if j < t.len() && t[j] == b'.' {
+            j = some_end(t, j + 1, 10);
+            if j == 0 {
+                return 0;
+            }
+        }
+        if j < t.len() && (t[j] == b'e' || t[j] == b'E') {
+            j = j + 1;
+            if j < t.len() && (t[j] == b'+' || t[j] == b'-') {
+                j = j + 1;
+            }
+            return some_end(t, j, 10);
+        }
+        j
+    }
+
+    #[summary("Where the number at `i` ends: an integer, a whole number with a fraction or an exponent or both, `inf` or `nan` with or without a sign; 0 when none is there")]
+    spec fn number_to(t: &[u8], i: usize) -> usize {
+        if special(t, signed(t, i)) {
+            signed(t, i) + 3
+        } else if based(t, i) != 10 || int_to(t, i) == 0 {
+            int_to(t, i)
+        } else if frac_to(t, int_to(t, i)) == 0 {
+            0
+        } else {
+            exp_to(t, frac_to(t, int_to(t, i)))
+        }
+    }
+
+    #[summary("The number of the two digits at `j`")]
+    spec fn of2(t: &[u8], j: usize) -> usize {
+        10 * (t[j] as usize - 48) + (t[j + 1] as usize - 48)
+    }
+
+    #[summary("The value of the four hex digits at `a`")]
+    spec fn of4(t: &[u8], a: usize) -> u32 {
+        4096 * hex_of(t[a]) + 256 * hex_of(t[a + 1]) + 16 * hex_of(t[a + 2]) + hex_of(t[a + 3])
+    }
+
+    #[summary("Where the offset from UTC at `j` ends: `Z`, or a sign, hours and minutes; `j` when none begins there, 0 when it is broken")]
+    spec fn offset_to(t: &[u8], j: usize) -> usize {
+        if j < t.len() && (t[j] == 90 || t[j] == 122) {
+            j + 1
+        } else if j < t.len() && (t[j] == 43 || t[j] == 45) {
+            if clock(t, j + 1) {
+                j + 6
+            } else {
+                0
+            }
+        } else {
+            j
+        }
+    }
+
+    #[summary("Two digits stand at `j`")]
+    spec fn pair(t: &[u8], j: usize) -> bool {
+        j + 1 < t.len() && dig(t[j], 10) && dig(t[j + 1], 10)
+    }
+
+    #[summary("The length of the character at `j` that may stand in a text as itself: a tab, one of ASCII's printing characters, or a UTF-8 sequence; 0 when none is there")]
+    spec fn plain(t: &[u8], j: usize) -> usize {
+        if j >= t.len() {
+            0
+        } else if t[j] == 9 || 32 <= t[j] && t[j] <= 126 {
+            1
+        } else if t[j] < 128 {
+            0
+        } else {
+            std::utf8::seq_len(t, j)
+        }
+    }
+
+    #[summary("The end of the plain characters from `i`")]
+    #[effects(pure)]
+    #[uses(is_plain, plain_to)]
+    fn plain_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures moved(t, i, r), is_plain_to(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < t.len()
+            invariant i <= j, j <= t.len(), plain_to(t, i) == plain_to(t, j),
+            decreases t.len() - j,
+        {
+            let w: usize = plain_len(t, j);
+            if w == 0 {
+                return j;
+            }
+            j = j + w;
+        }
+        j
+    }
+
+    #[summary("The length of the plain character at `j`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(plain, std::utf8::seq_len)]
+    fn plain_len(t: &[u8], j: usize) -> (r: usize)
+        requires upto(t, j),
+        ensures is_plain(t, j, r),
+    {
+        if j >= t.len() {
+            return 0;
+        }
+        let b: u8 = t[j];
+        if b == b'\t' || b' ' <= b && b <= b'~' {
+            return 1;
+        }
+        if b < 128 {
+            return 0;
+        }
+        std::utf8::width(t, j)
+    }
+
+    #[summary("Where the plain characters from `j` end: the end of a comment")]
+    spec fn plain_to(t: &[u8], j: usize) -> usize
+        decreases t.len() - j,
+    {
+        if j >= t.len() || plain(t, j) < 1 || j + plain(t, j) > t.len() {
+            j
+        } else {
+            plain_to(t, j + plain(t, j))
+        }
+    }
+
+    #[summary("The number of the two digits at `j`, 100 when they are not there")]
+    #[effects(pure)]
+    #[uses(dig, of2, pair)]
+    fn read2(t: &[u8], j: usize) -> (r: usize)
+        requires upto(t, j),
+        ensures is_of2(t, j, r),
+    {
+        if t.len() - j < 2 || t[j] < b'0' || t[j] > b'9' || t[j + 1] < b'0' || t[j + 1] > b'9' {
+            return 100;
+        }
+        10 * (t[j] as usize - 48) + (t[j + 1] as usize - 48)
+    }
+
+    #[summary("The value of the four hex digits at `a`, 65536 when they are not there")]
+    #[effects(pure)]
+    #[uses(hex4, hex_of, of4)]
+    fn read4(t: &[u8], a: usize) -> (r: u32)
+        requires upto(t, a),
+        ensures is_of4(t, a, r),
+    {
+        if t.len() - a < 4 || !is_hex(t[a]) || !is_hex(t[a + 1]) || !is_hex(t[a + 2]) || !is_hex(t[a + 3]) {
+            return 65536;
+        }
+        4096 * hex_value(t[a]) + 256 * hex_value(t[a + 1]) + 16 * hex_value(t[a + 2]) + hex_value(t[a + 3])
+    }
+
+    #[summary("A Unicode scalar value: no surrogate, at most 10FFFF")]
+    spec fn scalar(c: u32) -> bool {
+        c < 55296 || 57344 <= c && c < 1114112
+    }
+
+    #[summary("Where the sign at `i` ends, `i` when none is there")]
+    spec fn signed(t: &[u8], i: usize) -> usize {
+        if i < t.len() && (t[i] == 43 || t[i] == 45) {
+            i + 1
+        } else {
+            i
+        }
+    }
+
+    #[summary("The end of the digits to the base `k` from `i`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(more_to, some_to)]
+    fn some_end(t: &[u8], i: usize, k: u8) -> (r: usize)
+        requires upto(t, i), base(k),
+        ensures ended(t, i, r), is_some_to(t, i, k, r),
+    {
+        if i >= t.len() || !is_dig(t[i], k) {
+            return 0;
+        }
+        let mut j: usize = i + 1;
+        while j < t.len()
+            invariant i < j, j <= t.len(), more_to(t, i + 1, k) == more_to(t, j, k),
+            decreases t.len() - j,
+        {
+            if is_dig(t[j], k) {
+                j = j + 1;
+            } else if t.len() - j > 1 && t[j] == b'_' && is_dig(t[j + 1], k) {
+                j = j + 2;
+            } else {
+                return j;
+            }
+        }
+        j
+    }
+
+    #[summary("Where the digits from `i` end, 0 when none is there")]
+    spec fn some_to(t: &[u8], i: usize, k: u8) -> usize {
+        if i < t.len() && dig(t[i], k) {
+            more_to(t, i + 1, k)
+        } else {
+            0
+        }
+    }
+
+    #[summary("How many quotes `q`, two at most, stand from `k`: after three of them they belong to the text before the end")]
+    spec fn spare(t: &[u8], k: usize, q: u8) -> usize {
+        if k < t.len() && t[k] == q {
+            if k + 1 < t.len() && t[k + 1] == q {
+                2
+            } else {
+                1
+            }
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(spare)]
+    fn spares(t: &[u8], k: usize, q: u8) -> (r: usize)
+        requires upto(t, k),
+        ensures is_spare(t, k, q, r),
+    {
+        if k < t.len() && t[k] == q {
+            if t.len() - k > 1 && t[k + 1] == q {
+                return 2;
+            }
+            return 1;
+        }
+        0
+    }
+
+    #[summary("`inf` or `nan` stands at `j`")]
+    spec fn special(t: &[u8], j: usize) -> bool {
+        word3(t, j, 105, 110, 102) || word3(t, j, 110, 97, 110)
+    }
+
+    #[effects(pure)]
+    #[uses(dig, tens_to)]
+    fn tens_end(t: &[u8], i: usize) -> (r: usize)
+        requires upto(t, i),
+        ensures moved(t, i, r), is_tens_to(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < t.len() && b'0' <= t[j] && t[j] <= b'9'
+            invariant i <= j, j <= t.len(), tens_to(t, i) == tens_to(t, j),
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("Where the digits from `j` end")]
+    spec fn tens_to(t: &[u8], j: usize) -> usize
+        decreases t.len() - j,
+    {
+        if j < t.len() && dig(t[j], 10) {
+            tens_to(t, j + 1)
+        } else {
+            j
+        }
+    }
+
+    #[summary("Three of the byte `q` stand at `j`")]
+    spec fn three(t: &[u8], j: usize, q: u8) -> bool {
+        j + 2 < t.len() && t[j] == q && t[j + 1] == q && t[j + 2] == q
+    }
+
+    #[summary("The end of the time at `j`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(is_clock, is_of2, is_tens_to, pair, time_to)]
+    fn time_end(t: &[u8], j: usize) -> (r: usize)
+        requires upto(t, j),
+        ensures ended(t, j, r), is_time_to(t, j, r),
+    {
+        if !has_clock(t, j) {
+            return 0;
+        }
+        if t.len() - j < 6 || t[j + 5] != b':' {
+            return j + 5;
+        }
+        if read2(t, j + 6) > 60 {
+            return 0;
+        }
+        if t.len() - j < 9 || t[j + 8] != b'.' {
+            return j + 8;
+        }
+        let e: usize = tens_end(t, j + 9);
+        if e == j + 9 {
+            return 0;
+        }
+        e
+    }
+
+    #[summary("Where the time at `j` ends: hour and minute, then a second or none, then its fraction or none; 0 when none is there")]
+    spec fn time_to(t: &[u8], j: usize) -> usize {
+        if !clock(t, j) {
+            0
+        } else if j + 5 >= t.len() || t[j + 5] != 58 {
+            j + 5
+        } else if !pair(t, j + 6) || of2(t, j + 6) > 60 {
+            0
+        } else if j + 8 >= t.len() || t[j + 8] != 46 {
+            j + 8
+        } else if tens_to(t, j + 9) <= j + 9 {
+            0
+        } else {
+            tens_to(t, j + 9)
+        }
+    }
+
+    #[summary("The length of what stands at `j` in a string on one line: an escape, or a plain character")]
+    spec fn unit(t: &[u8], j: usize) -> usize {
+        if j < t.len() && t[j] == 92 {
+            esc(t, j)
+        } else {
+            plain(t, j)
+        }
+    }
+
+    spec fn upto(t: &[u8], i: usize) -> bool {
+        i <= t.len()
+    }
+
+    #[summary("The integer that the bytes from `a` to `e` write")]
+    spec fn whole(t: &[u8], a: usize, e: usize) -> i64 {
+        if t[a] == 45 {
+            -worth(t, body(t, a), e, based(t, a))
+        } else {
+            worth(t, body(t, a), e, based(t, a))
+        }
+    }
+
+    #[summary("Where the whole number in tens at `j` ends: a 0 alone, or digits that do not begin with 0")]
+    spec fn whole_to(t: &[u8], j: usize) -> usize {
+        if j < t.len() && t[j] == 48 {
+            j + 1
+        } else {
+            some_to(t, j, 10)
+        }
+    }
+
+    #[summary("The three letters `a`, `b` and `c` stand at `j`")]
+    spec fn word3(t: &[u8], j: usize, a: u8, b: u8, c: u8) -> bool {
+        j + 2 < t.len() && t[j] == a && t[j + 1] == b && t[j + 2] == c
+    }
+
+    #[summary("The number that the digits to the base `k` from `a` to `j` write, the `_` between them left out")]
+    spec fn worth(t: &[u8], a: usize, j: usize, k: u8) -> i64
+        decreases j - a,
+    {
+        if j <= a || j > t.len() {
+            0
+        } else if t[j - 1] == 95 {
+            worth(t, a, j - 1, k)
+        } else {
+            worth(t, a, j - 1, k) * k + hex_of(t[j - 1])
+        }
+    }
+
+    #[summary("More digits write no smaller number")]
+    #[uses(base, dig, digital, hex, hex_of, worth)]
+    proof fn worth_grows(t: &[u8], a: usize, i: usize, j: usize, k: u8)
+        requires a <= i, i <= j, j <= t.len(), base(k), digital(t, a, j, k),
+        ensures worth(t, a, i, k) <= worth(t, a, j, k), 0 <= worth(t, a, i, k),
+        decreases j - a,
+    {
+        if i < j {
+            worth_grows(t, a, i, j - 1, k);
+        } else if a < i {
+            worth_grows(t, a, i - 1, j - 1, k);
+        }
+    }
+}

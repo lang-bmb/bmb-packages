@@ -1,0 +1,140 @@
+#[summary("Reads texts, each up to a byte 30, and writes the value of each, or why it is not read")]
+mod driver {
+    #[effects(alloc)]
+    fn digit(out: &mut Vec<u8>, d: u8) -> ()
+        requires d < 16,
+    {
+        if d < 10 {
+            out.push(b'0' + d);
+        } else {
+            out.push(b'a' + (d - 10));
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 {
+                one(&mut out, &s[a..i]);
+                a = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[effects(alloc)]
+    #[uses(toml::sound, toml_names::fine, toml_names::once)]
+    fn one(out: &mut Vec<u8>, t: &[u8]) -> () {
+        match toml::parse(t) {
+            Ok(d) => { thing(out, t, &d, 0, d.entries.len()); },
+            Err(f) => { match f { toml::Fault::Grammar => { out.extend_from_slice(b"grammar"); }, toml::Fault::Name => { out.extend_from_slice(b"name"); }, } },
+        }
+        out.push(b'\n');
+    }
+
+    #[effects(alloc)]
+    fn plain(out: &mut Vec<u8>, t: &[u8], kind: u8, a: usize, e: usize) -> ()
+        requires a < e, e <= t.len(),
+    {
+        out.push(b'0' + kind % 10);
+        out.push(b' ');
+        if kind == 1 {
+            match toml_text::string(t, a, e) {
+                None => { out.extend_from_slice(b"none"); },
+                Some(u) => { show(out, u.as_slice()); },
+            }
+        } else if kind == 2 {
+            match toml_scan::integer(t, a, e) {
+                None => { out.push(b'f'); show(out, &t[a..e]); },
+                Some(n) => { whole(out, n); },
+            }
+        } else {
+            show(out, &t[a..e]);
+        }
+    }
+
+    #[summary("Adds `b` to `out`, what does not print as `%` and two hex digits")]
+    #[effects(alloc)]
+    fn show(out: &mut Vec<u8>, s: &[u8]) -> () {
+        for i in 0..s.len() {
+            let b: u8 = s[i];
+            if b > 32 && b < 127 && b != b'%' {
+                out.push(b);
+            } else {
+                out.push(b'%');
+                digit(out, b / 16);
+                digit(out, b % 16);
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn tens(out: &mut Vec<u8>, n: usize) -> ()
+        decreases n,
+    {
+        if n > 9 {
+            tens(out, n / 10);
+        }
+        out.push(b'0' + (n % 10) as u8);
+    }
+
+    #[summary("Writes entry `i`: a table as `{` name value .. `}`, an array as `[` value .. `]`, the rest as a digit for the kind and the text")]
+    #[effects(alloc)]
+    fn thing(out: &mut Vec<u8>, t: &[u8], d: &toml::Doc, i: usize, left: usize) -> ()
+        requires i < d.marks.len(), d.marks.len() == d.entries.len(),
+        decreases left,
+    {
+        let how: u8 = d.marks[i].how;
+        let c: usize = d.marks[i].node;
+        let mut kind: u8 = 6;
+        if how == 4 {
+            kind = 5;
+        } else if how == 5 && c < d.nodes.len() {
+            kind = d.nodes[c].kind;
+        }
+        if kind < 5 {
+            if c < d.nodes.len() && d.nodes[c].start < d.nodes[c].end && d.nodes[c].end <= t.len() {
+                plain(out, t, kind, d.nodes[c].start, d.nodes[c].end);
+            }
+        } else {
+            out.push(if kind == 5 { b'[' } else { b'{' });
+            out.push(b' ');
+            if left > 0 {
+                for x in i + 1..d.entries.len() {
+                    if d.entries[x].up == i {
+                        if d.entries[x].named {
+                            out.push(b'=');
+                            show(out, d.entries[x].name.as_slice());
+                            out.push(b' ');
+                        }
+                        thing(out, t, d, x, left - 1);
+                    }
+                }
+            }
+            out.push(if kind == 5 { b']' } else { b'}' });
+        }
+        out.push(b' ');
+    }
+
+    #[effects(alloc)]
+    fn whole(out: &mut Vec<u8>, n: i64) -> () {
+        if n < 0 {
+            out.push(b'-');
+            if n < -9 {
+                tens(out, -(n / 10) as usize);
+            }
+            out.push(b'0' + -(n % 10) as u8);
+        } else {
+            tens(out, n as usize);
+        }
+    }
+}

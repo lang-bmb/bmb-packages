@@ -1,0 +1,410 @@
+#[summary("The names of a TOML text: every table, array and value is an entry under the table it is in, and a name stands once in a table")]
+mod toml_names {
+    #[summary("An entry: its name, or none for what stands in an array, and the entry of the table or the array it is in")]
+    struct Entry { name: Vec<u8>, named: bool, up: usize }
+
+    #[summary("What entry `i` is. How: 1 a table that the head of another one named, 2 a table with a head, 3 a table that a dotted key named, 4 an array of tables with heads, 5 a value. `sect` is the node of the head or the table in braces whose pairs may add to a table of a dotted key, `last` the last table of an array of tables, `node` the node of the head or the value")]
+    struct Mark { how: u8, sect: usize, last: usize, node: usize }
+
+    #[summary("An array or a table in braces that is being read: its entry, its node, and the node after it")]
+    struct Open { entry: usize, node: usize, end: usize }
+
+    #[summary("No entry before `n` has the name `s` in entry `up`")]
+    spec fn absent(v: &[Entry], n: usize, up: usize, s: &[u8]) -> bool {
+        forall|i: usize| i < n ==> !(#[trigger] v[i].named && v[i].up == up && alike(v[i].name.as_slice(), s))
+    }
+
+    #[summary("Adds an entry to entry `up`, and gives its index")]
+    #[effects(alloc)]
+    #[uses(alike, called, fine, grown, marked, stays)]
+    fn add(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, named: bool, name: Vec<u8>, how: u8, sect: usize, node: usize) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(), !named || absent(v.as_slice(), v.len(), up, name.as_slice()),
+        ensures fine(v.as_slice(), m.as_slice()), 0 < r, r == old(v).len(), v.len() == r + 1, v[r].up == up, v[r].named == named, named ==> called(v.as_slice(), r, up, name.as_slice()), stays(old(v).as_slice(), v.as_slice()), marked(old(m).as_slice(), m.as_slice(), r, how, sect, r, node),
+    {
+        let n: usize = v.len();
+        v.push(Entry { name: name, named: named, up: up });
+        m.push(Mark { how: how, sect: sect, last: n, node: node });
+        proof {
+            once_more(old(v).as_slice(), v.as_slice(), up, named, v[n].name.as_slice());
+        }
+        n
+    }
+
+    spec fn alike(a: &[u8], b: &[u8]) -> bool {
+        a == b
+    }
+
+    #[summary("Entry `i` has the name `s` and is in entry `up`")]
+    spec fn called(v: &[Entry], i: usize, up: usize, s: &[u8]) -> bool {
+        v[i].named && v[i].up == up && alike(v[i].name.as_slice(), s)
+    }
+
+    #[summary("Entries `i` and `j` have the same name in the same table")]
+    spec fn clash(v: &[Entry], i: usize, j: usize) -> bool {
+        v[i].named && v[j].named && v[i].up == v[j].up && alike(v[i].name.as_slice(), v[j].name.as_slice())
+    }
+
+    #[summary("An entry, or 0 for none: the whole text is entry 0, and nothing is in it by name again")]
+    spec fn entry_or_none(v: &[Entry], r: usize) -> bool {
+        r < v.len()
+    }
+
+    #[summary("The entries of the nodes `z` of the text `t`: false when a name stands twice where it may not")]
+    #[effects(alloc)]
+    #[uses(entry_or_none, fine, kept, known, toml_scan::upto)]
+    fn fill(t: &[u8], z: &[toml_tape::Node], v: &mut Vec<Entry>, m: &mut Vec<Mark>) -> (r: bool)
+        requires fine(v.as_slice(), m.as_slice()), v.len() > 0,
+        ensures fine(v.as_slice(), m.as_slice()),
+    {
+        let mut o: Vec<Open> = Vec::new();
+        let mut table: usize = 0;
+        let mut sect: usize = z.len();
+        let mut c: usize = 0;
+        while c < z.len()
+            invariant fine(v.as_slice(), m.as_slice()), known(o.as_slice(), v.len()), table < v.len(),
+            decreases z.len() - c,
+        {
+            leave(&mut o, c, v.len());
+            let kind: u8 = z[c].kind;
+            let k: usize = z[c].start;
+            if k >= t.len() {
+                return false;
+            }
+            let mut x: usize = 0;
+            if kind > 7 {
+                x = walk(t, k, kind, 0, c, c, v, m);
+                table = x;
+                sect = c;
+            } else {
+                let mut up: usize = table;
+                let mut s: usize = sect;
+                if o.len() > 0 {
+                    up = o[o.len() - 1].entry;
+                    s = o[o.len() - 1].node;
+                }
+                if kind == 7 {
+                    c = c + 1;
+                    x = walk(t, k, 7, up, s, c, v, m);
+                } else {
+                    x = add(v, m, up, false, Vec::new(), 5, s, c);
+                }
+                if x > 0 && c < z.len() && z[c].kind > 4 {
+                    o.push(Open { entry: x, node: c, end: z[c].next });
+                }
+            }
+            if x == 0 {
+                return false;
+            }
+            c = c + 1;
+        }
+        true
+    }
+
+    #[summary("The entry with the name `s` in entry `up`")]
+    #[effects(pure)]
+    #[uses(absent, called, found, is_alike, is_place, place)]
+    fn find(v: &[Entry], up: usize, s: &[u8]) -> (r: Option<usize>)
+        ensures found(v, up, s, &r), is_place(v, up, s, &r),
+    {
+        let mut i: usize = 0;
+        while i < v.len()
+            invariant i <= v.len(), absent(v, i, up, s), place(v, 0, up, s) == place(v, i, up, s),
+            decreases v.len() - i,
+        {
+            if v[i].named && v[i].up == up && is_same(v[i].name.as_slice(), s) {
+                return Some(i);
+            }
+            i = i + 1;
+        }
+        None
+    }
+
+    #[summary("Every entry has its mark, and the last table of an array of tables is an entry")]
+    spec fn fine(v: &[Entry], m: &[Mark]) -> bool {
+        once(v) && m.len() == v.len() && (forall|i: usize| i < m.len() ==> #[trigger] m[i].last < m.len())
+    }
+
+    spec fn found(v: &[Entry], up: usize, s: &[u8], r: &Option<usize>) -> bool {
+        match r {
+            None => absent(v, v.len(), up, s),
+            Some(i) => *i < v.len() && called(v, *i, up, s),
+        }
+    }
+
+    #[summary("When there is an entry `i` past those of `u`, it has the name `s` and is in entry `up`")]
+    spec fn fresh(u: &[Entry], v: &[Entry], i: usize, up: usize, s: &[u8]) -> bool {
+        u.len() <= i && i < v.len() ==> called(v, i, up, s)
+    }
+
+    #[summary("`v` has one entry more than `u`, with the name `s` in entry `up`")]
+    spec fn grown(u: &[Entry], v: &[Entry], up: usize, named: bool, s: &[u8]) -> bool {
+        v.len() == u.len() + 1 && (forall|k: usize| k < u.len() ==> #[trigger] v[k] == u[k]) && v[u.len()].up == up && v[u.len()].named == named && alike(v[u.len()].name.as_slice(), s)
+    }
+
+    #[summary("A new table at the end of the array of tables that a head `[[..]]` names with the part `name` at the end of its key; 0 when something else has the name")]
+    #[effects(alloc)]
+    #[uses(alike, called, entry_or_none, fine, found, fresh, is_place, kept, marked, stays, unmarked, went_array)]
+    fn head_array(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, node: usize) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), up, name.as_slice()), went_array(old(v).as_slice(), v.as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), node, r),
+    {
+        let mut a: usize = 0;
+        match find(v.as_slice(), up, name.as_slice()) {
+            None => { a = add(v, m, up, true, name, 4, node, node); },
+            Some(i) => { if m[i].how != 4 { return 0; } a = i; },
+        }
+        proof {
+            assert(called(v.as_slice(), a, up, name.as_slice()));
+        }
+        let first: usize = m[a].node;
+        let x: usize = add(v, m, a, false, Vec::new(), 2, node, node);
+        set(v.as_slice(), m, a, 4, x, node, first);
+        x
+    }
+
+    #[summary("The table of a head whose key ends with the part `name`: one that only the heads of others named, or a new one; 0 when the name is taken")]
+    #[effects(alloc)]
+    #[uses(called, entry_or_none, fine, found, fresh, is_place, kept, marked, unmarked, went_table)]
+    fn head_table(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, node: usize) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_table(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), node, r),
+    {
+        match find(v.as_slice(), up, name.as_slice()) {
+            None => add(v, m, up, true, name, 2, node, node),
+            Some(i) => { if m[i].how != 1 { return 0; } set(v.as_slice(), m, i, 2, i, node, node); i },
+        }
+    }
+
+    spec fn is_alike(a: &[u8], b: &[u8], r: bool) -> bool {
+        r == alike(a, b)
+    }
+
+    spec fn is_place(v: &[Entry], up: usize, s: &[u8], r: &Option<usize>) -> bool {
+        match r {
+            None => place(v, 0, up, s) == v.len(),
+            Some(i) => place(v, 0, up, s) == *i,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(alike)]
+    fn is_same(a: &[u8], b: &[u8]) -> (r: bool)
+        ensures is_alike(a, b, r),
+    {
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut i: usize = 0;
+        while i < a.len()
+            invariant i <= a.len(), a.len() == b.len(), forall|k: usize| k < i ==> #[trigger] a[k] == b[k],
+            decreases a.len() - i,
+        {
+            if a[i] != b[i] {
+                return false;
+            }
+            i = i + 1;
+        }
+        true
+    }
+
+    #[summary("The entries are still fine, and none went away")]
+    spec fn kept(u: &[Entry], v: &[Entry], m: &[Mark]) -> bool {
+        fine(v, m) && u.len() <= v.len()
+    }
+
+    #[summary("Every array and table being read has an entry among `n`")]
+    spec fn known(o: &[Open], n: usize) -> bool {
+        forall|k: usize| k < o.len() ==> #[trigger] o[k].entry < n
+    }
+
+    #[summary("The value of a pair whose key ends with the part `name`; 0 when the name is taken")]
+    #[effects(alloc)]
+    #[uses(called, entry_or_none, fine, found, fresh, is_place, kept, marked, unmarked, went_leaf)]
+    fn leaf(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, sect: usize, node: usize) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_leaf(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), sect, node, r),
+    {
+        match find(v.as_slice(), up, name.as_slice()) {
+            None => add(v, m, up, true, name, 5, sect, node),
+            Some(i) => 0,
+        }
+    }
+
+    #[summary("Leaves what ends at node `c`")]
+    #[effects(pure)]
+    #[uses(known)]
+    fn leave(o: &mut Vec<Open>, c: usize, n: usize) -> ()
+        requires known(o.as_slice(), n),
+        ensures known(o.as_slice(), n),
+    {
+        while o.len() > 0 && o[o.len() - 1].end <= c
+            invariant known(o.as_slice(), n),
+            decreases o.len(),
+        {
+            o.pop();
+        }
+    }
+
+    #[summary("Entry `i` is what a mark with `how`, `sect`, `last` and `node` says, and the marks of the other entries of `a` are as they were")]
+    spec fn marked(a: &[Mark], b: &[Mark], i: usize, how: u8, sect: usize, last: usize, node: usize) -> bool {
+        i < b.len() && a.len() <= b.len() && b[i].how == how && b[i].sect == sect && b[i].last == last && b[i].node == node && (forall|k: usize| k < a.len() && k != i ==> #[trigger] b[k] == a[k])
+    }
+
+    spec fn none(r: &Option<Vec<u8>>) -> bool {
+        match r {
+            None => true,
+            Some(x) => false,
+        }
+    }
+
+    #[summary("No two entries of one table have the same name, and an entry is in one before it")]
+    spec fn once(v: &[Entry]) -> bool {
+        v.len() > 0 && (forall|j: usize| 0 < j && j < v.len() ==> #[trigger] v[j].up < j) && (forall|i: usize, j: usize| i < j && j < v.len() ==> !#[trigger] clash(v, i, j))
+    }
+
+    #[uses(absent, alike, clash, grown, once)]
+    proof fn once_more(u: &[Entry], v: &[Entry], up: usize, named: bool, s: &[u8])
+        requires once(u), grown(u, v, up, named, s), up < u.len(), !named || absent(u, u.len(), up, s),
+        ensures once(v),
+    {}
+
+    #[summary("The name that the part of a key from `a` to `e` is")]
+    #[effects(alloc)]
+    #[uses(none, part_told)]
+    fn part(t: &[u8], a: usize, e: usize) -> (r: Option<Vec<u8>>)
+        requires a < e, e <= t.len(),
+        ensures part_told(t, a, e, &r),
+    {
+        let q: u8 = t[a];
+        if q != b'"' && q != b'\'' {
+            return toml_text::tell(t, a, e, 39);
+        }
+        if a + 1 >= e {
+            return None;
+        }
+        toml_text::tell(t, a + 1, e - 1, q)
+    }
+
+    #[summary("What the part of a key from `a` to `e` says")]
+    spec fn part_told(t: &[u8], a: usize, e: usize, r: &Option<Vec<u8>>) -> bool {
+        if t[a] == 34 || t[a] == 39 {
+            if a + 1 < e {
+                toml_text::told(t, a + 1, e - 1, t[a], r)
+            } else {
+                none(r)
+            }
+        } else {
+            toml_text::told(t, a, e, 39, r)
+        }
+    }
+
+    #[summary("The first entry from `i` on with the name `s` in entry `up`; the number of entries when there is none")]
+    spec fn place(v: &[Entry], i: usize, up: usize, s: &[u8]) -> usize
+        decreases v.len() - i,
+    {
+        if i >= v.len() {
+            v.len()
+        } else if called(v, i, up, s) {
+            i
+        } else {
+            place(v, i + 1, up, s)
+        }
+    }
+
+    #[summary("Writes what entry `i` is now")]
+    #[effects(pure)]
+    #[uses(fine, marked)]
+    fn set(v: &[Entry], m: &mut Vec<Mark>, i: usize, how: u8, last: usize, sect: usize, node: usize) -> ()
+        requires fine(v, m.as_slice()), i < v.len(), last < v.len(),
+        ensures fine(v, m.as_slice()), marked(old(m).as_slice(), m.as_slice(), i, how, sect, last, node), m.len() == old(m).len(),
+    {
+        m[i] = Mark { how: how, sect: sect, last: last, node: node };
+    }
+
+    #[summary("The entries of `u` are the first ones of `v`")]
+    spec fn stays(u: &[Entry], v: &[Entry]) -> bool {
+        u.len() <= v.len() && (forall|k: usize| k < u.len() ==> #[trigger] v[k] == u[k])
+    }
+
+    #[summary("The table that the part `name` of a key names when another part follows it: one that is there and may have more, or a new one; 0 when a value stands there, or a table that is whole. `how` is 1 for the key of a head, 3 for that of a pair")]
+    #[effects(alloc)]
+    #[uses(called, entry_or_none, fine, found, fresh, is_place, kept, marked, unmarked, went_through)]
+    fn through(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, how: u8, sect: usize, node: usize) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_through(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), how, sect, node, r),
+    {
+        match find(v.as_slice(), up, name.as_slice()) {
+            None => add(v, m, up, true, name, how, sect, node),
+            Some(i) => { let h: u8 = m[i].how; if how == 3 { if h == 3 && m[i].sect == sect { return i; } if h == 1 { set(v.as_slice(), m, i, 3, i, sect, node); return i; } return 0; } if h == 4 { return m[i].last; } if h < 4 { return i; } 0 },
+        }
+    }
+
+    #[summary("No mark changed")]
+    spec fn unmarked(a: &[Mark], b: &[Mark]) -> bool {
+        a.len() == b.len() && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
+    }
+
+    #[summary("Finds or adds what the key at `k` names from entry `from` on. `kind` is that of the node: 7 a pair, whose value is the node after it, 8 and 9 a head; 0 when the key may not stand there")]
+    #[effects(alloc)]
+    #[uses(entry_or_none, kept, toml_scan::ended, toml_scan::upto, toml_tape::is_dotted)]
+    fn walk(t: &[u8], k: usize, kind: u8, from: usize, sect: usize, node: usize, v: &mut Vec<Entry>, m: &mut Vec<Mark>) -> (r: usize)
+        requires toml_scan::upto(t, k), fine(v.as_slice(), m.as_slice()), from < v.len(),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r),
+    {
+        let mut j: usize = k;
+        let mut up: usize = from;
+        loop
+            invariant j <= t.len(), kept(old(v).as_slice(), v.as_slice(), m.as_slice()), up < v.len(),
+            decreases t.len() - j,
+        {
+            let e: usize = toml_tape::part_end(t, j);
+            if e == 0 {
+                return 0;
+            }
+            match part(t, j, e) {
+                None => { return 0; },
+                Some(name) => { let n: usize = toml_tape::after_dot(t, e); if n == 0 { if kind == 7 { return leaf(v, m, up, name, sect, node); } if kind == 8 { return head_table(v, m, up, name, node); } return head_array(v, m, up, name, node); } let how: u8 = if kind == 7 { 3 } else { 1 }; up = through(v, m, up, name, how, sect, node); if up == 0 { return 0; } j = n; },
+            }
+        }
+    }
+
+    #[summary("What the last part of the key of a head `[[..]]` comes to: a new table, the last one of a new array of tables or of one that is there; nothing else")]
+    spec fn went_array(v: &[Entry], w: &[Entry], a: &[Mark], b: &[Mark], p: usize, node: usize, r: usize) -> bool {
+        if p < v.len() && a[p].how != 4 {
+            r == 0 && unmarked(a, b)
+        } else {
+            r + 1 == w.len() && p < r && r < b.len() && w[r].up == p && !w[r].named && b[r].how == 2 && b[r].node == node && b[p].how == 4 && b[p].last == r
+        }
+    }
+
+    #[summary("What the last part of the key of a pair comes to: a new value when the name is not there, and else nothing")]
+    spec fn went_leaf(v: &[Entry], a: &[Mark], b: &[Mark], p: usize, sect: usize, node: usize, r: usize) -> bool {
+        if p >= v.len() {
+            r == v.len() && marked(a, b, r, 5, sect, r, node)
+        } else {
+            r == 0 && unmarked(a, b)
+        }
+    }
+
+    #[summary("What the last part of the key of a head `[..]` comes to: a new table, or one that only the heads of others named; nothing else")]
+    spec fn went_table(v: &[Entry], a: &[Mark], b: &[Mark], p: usize, node: usize, r: usize) -> bool {
+        if p >= v.len() {
+            r == v.len() && marked(a, b, r, 2, node, r, node)
+        } else if a[p].how == 1 {
+            r == p && marked(a, b, p, 2, node, p, node)
+        } else {
+            r == 0 && unmarked(a, b)
+        }
+    }
+
+    #[summary("What a part of a key that another follows comes to. A name that is not there is a new table. For a pair, a table that a dotted key under the same head made is gone through, and one that only the head of another named, which is then such a table. For a head, every table is, and the last one of an array of tables. Nothing else is")]
+    spec fn went_through(v: &[Entry], a: &[Mark], b: &[Mark], p: usize, how: u8, sect: usize, node: usize, r: usize) -> bool {
+        if p >= v.len() {
+            r == v.len() && marked(a, b, r, how, sect, r, node)
+        } else if how == 3 && a[p].how == 1 {
+            r == p && marked(a, b, p, 3, sect, p, node)
+        } else {
+            unmarked(a, b) && r == (if how == 3 { if a[p].how == 3 && a[p].sect == sect { p } else { 0 } } else if a[p].how == 4 { a[p].last } else if a[p].how < 4 { p } else { 0 })
+        }
+    }
+}

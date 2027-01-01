@@ -1,0 +1,48 @@
+#[summary("TOML 1.1 read: the tables, arrays and values of a text, each name once in its table. What the text may be is the grammar next to the reader, and the reader is proved equal to it")]
+mod toml {
+    #[summary("A text that is read: its nodes in the order of the text, and the entries with their marks (`toml_names`)")]
+    #[invariant(sound)]
+    struct Doc { nodes: Vec<toml_tape::Node>, entries: Vec<toml_names::Entry>, marks: Vec<toml_names::Mark> }
+
+    impl Doc {
+        #[summary("The entry with the name `s` in entry `up`; the whole text is entry 0 (Rust: `toml::Value::get`)")]
+        #[effects(pure)]
+        fn get(self: &Doc, up: usize, s: &[u8]) -> (r: Option<usize>)
+            ensures toml_names::found(self.entries.as_slice(), up, s, &r),
+        {
+            toml_names::find(self.entries.as_slice(), up, s)
+        }
+    }
+
+    #[summary("Why a text is not read. `Grammar`: it is not lines of TOML, and that is proved. `Name`: a name stands where it may not, twice or in a value that is whole")]
+    enum Fault { Grammar, Name }
+
+    #[summary("The text `t` is lines of TOML to its end")]
+    spec fn is_toml(t: &[u8]) -> bool {
+        toml_tape::lined(t, toml_tape::begin(t))
+    }
+
+    #[summary("Reads the text `t` (Rust: `t.parse::<toml::Table>()`)")]
+    #[effects(alloc)]
+    #[uses(is_toml, parsed, sound, toml_names::fine, toml_names::once, toml_tape::tape)]
+    fn parse(t: &[u8]) -> (r: Result<Doc, Fault>)
+        ensures parsed(t, &r),
+    {
+        match toml_tape::read(t) {
+            None => Err(Fault::Grammar),
+            Some(z) => { let mut v: Vec<toml_names::Entry> = Vec::new(); let mut m: Vec<toml_names::Mark> = Vec::new(); v.push(toml_names::Entry { name: Vec::new(), named: false, up: 0 }); m.push(toml_names::Mark { how: 2, sect: z.len(), last: 0, node: z.len() }); if !toml_names::fill(t, z.as_slice(), &mut v, &mut m) { return Err(Fault::Name); } Ok(Doc { nodes: z, entries: v, marks: m }) },
+        }
+    }
+
+    #[summary("The nodes of `d` are the lines of `t`, each with what is in it, and no two names of one table are the same; or the text is not lines of TOML; or a name stands where it may not")]
+    spec fn parsed(t: &[u8], r: &Result<Doc, Fault>) -> bool {
+        match r {
+            Ok(d) => is_toml(t) && toml_tape::lines(d.nodes.as_slice(), 0, t, toml_tape::begin(t), d.nodes.len(), t.len()) && toml_names::once(d.entries.as_slice()),
+            Err(f) => match f { Fault::Grammar => !is_toml(t), Fault::Name => is_toml(t), },
+        }
+    }
+
+    spec fn sound(d: &Doc) -> bool {
+        toml_names::fine(d.entries.as_slice(), d.marks.as_slice())
+    }
+}

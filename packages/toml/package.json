@@ -1,0 +1,24 @@
+{
+  "name": "toml",
+  "version": "0.1.0",
+  "summary": "TOML 1.1 read: the tables, arrays and values of a text, by a reader that is proved equal to the grammar, with each name once in its table, strings with their escapes read, and integers",
+  "licence": "MIT",
+  "units": ["toml", "toml_names", "toml_scan", "toml_tape", "toml_text"],
+  "deps": {
+    "std": ["json", "num", "utf8"]
+  },
+  "tests": [
+    {
+      "units": ["driver"],
+      "cases": ["cases.txt", "official.txt", "reference.txt"],
+      "format": "args|stdin|stdout"
+    }
+  ],
+  "origin": {
+    "crate": "toml",
+    "version": "1.2.3+spec-1.1.0",
+    "repository": "https://github.com/toml-rs/toml",
+    "commit": "23bd8f1290ba88362568a322c21725986a67d37e",
+    "licence": "MIT OR Apache-2.0"
+  }
+}

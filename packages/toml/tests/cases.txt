@@ -1,0 +1,115 @@
+# Test cases of the toml package, kept as data, in gotgan's case format.
+#
+# One case per line: ARGS|STDIN|STDOUT. STDIN is a text for tests/driver.bmb, up to a byte 30. The
+# answer is a table as `{` name value .. `}`, an array as `[` value .. `]`, a string as 1, a number as 2
+# (`f` before one that is no integer of 64 bits), a date or a time as 3, true and false as 4, what does
+# not print as % and two digits; or why the text is not read.
+#
+# A file of settings.
+|title = "a b"\n\n[server] # one\nport = 8_080\nhosts = [\n  "x", # first\n  "y",\n]\n\n[server.tls]\non = true\n\x1e|{ =title 1 a%20b =server { =port 2 8080 =hosts [ 1 x 1 y ] =tls { =on 4 true } } } \n
+# Nothing, a byte order mark, a comment without a line end.
+|\x1e|{ } \n
+|\xef\xbb\xbfa=1\x1e|{ =a 2 1 } \n
+|# x\x1e|{ } \n
+# A carriage return alone is no line end.
+|a=1\x0db=2\x1e|grammar\n
+|a=1\x0d\nb=2\x0d\n\x1e|{ =a 2 1 =b 2 2 } \n
+# Keys: bare, in quotes, with dots, empty.
+|a-_1="x"\n"a b"='y'\n""=1\n3.14=2\x1e|{ =a-_1 1 x =a%20b 1 y = 2 1 =3 { =14 2 2 } } \n
+|=1\x1e|grammar\n
+|a b=1\x1e|grammar\n
+|a.=1\x1e|grammar\n
+|a=1 b=2\x1e|grammar\n
+|a=\x1e|grammar\n
+|"""a"""=1\x1e|grammar\n
+# One name, written in two ways.
+|a=1\n"\x5cu0061"=2\x1e|name\n
+# Strings: the escapes.
+|a="\x5cb\x5ct\x5cn\x5cf\x5cr\x5ce\x5c"\x5c\x5c\x5cx41\x5cu00e9\x5cU0001F600"\x1e|{ =a 1 %08%09%0a%0c%0d%1b"\x5cA%c3%a9%f0%9f%98%80 } \n
+# A surrogate, past the last character, an escape that is none, no end.
+|a="\x5cud800"\x1e|grammar\n
+|a="\x5cU00110000"\x1e|grammar\n
+|a="\x5cq"\x1e|grammar\n
+|a="b\x1e|grammar\n
+|a="b\n"\x1e|grammar\n
+|a='\x5cq'\x1e|{ =a 1 \x5cq } \n
+# Strings of several lines: the first line end is left out, a backslash leaves out what follows.
+|a="""\nb\x5c\n   \n  c"""\x1e|{ =a 1 bc } \n
+|a='''\n\x5c\nb'''\x1e|{ =a 1 \x5c%0ab } \n
+# Two quotes before the end belong to the text, three do not.
+|a="""b"""""\x1e|{ =a 1 b"" } \n
+|a="""b""""""\x1e|grammar\n
+|a=''''b'''\x1e|{ =a 1 'b } \n
+# Integers.
+|a=-0\nb=+17\nc=0xDEAD_beef\nd=0o17\ne=0b101\nf=9223372036854775807\ng=-9223372036854775808\x1e|{ =a 2 0 =b 2 17 =c 2 3735928559 =d 2 15 =e 2 5 =f 2 9223372036854775807 =g 2 -9223372036854775808 } \n
+# One that does not fit is read, and has no value.
+|a=9223372036854775808\x1e|{ =a 2 f9223372036854775808 } \n
+|a=01\x1e|grammar\n
+|a=1__0\x1e|grammar\n
+|a=_1\x1e|grammar\n
+|a=1_\x1e|grammar\n
+|a=+0x1\x1e|grammar\n
+|a=0x\x1e|grammar\n
+|a=0b2\x1e|grammar\n
+|a=- 1\x1e|grammar\n
+# Numbers with a fraction or an exponent are given as they stand.
+|a=1.5e-3\nb=-inf\nc=nan\nd=6e2_0\x1e|{ =a 2 f1.5e-3 =b 2 f-inf =c 2 fnan =d 2 f6e2_0 } \n
+|a=1.\x1e|grammar\n
+|a=.5\x1e|grammar\n
+|a=1.e2\x1e|grammar\n
+|a=1e\x1e|grammar\n
+|a=1._5\x1e|grammar\n
+|a=Inf\x1e|grammar\n
+# Dates and times.
+|a=1979-05-27T07:32:00.5-07:00\nb=1979-05-27 07:32\nc=2000-02-29\nd=23:59:60\x1e|{ =a 3 1979-05-27T07:32:00.5-07:00 =b 3 1979-05-27%2007:32 =c 3 2000-02-29 =d 3 23:59:60 } \n
+|a=1900-02-29\x1e|grammar\n
+|a=1979-13-01\x1e|grammar\n
+|a=1979-04-31\x1e|grammar\n
+|a=1979-05-27T\x1e|grammar\n
+|a=1979-05-27T24:00\x1e|grammar\n
+|a=07:60\x1e|grammar\n
+|a=07:32:61\x1e|grammar\n
+|a=7:32\x1e|grammar\n
+|a=07:32Z\x1e|grammar\n
+|a=1979-05-27Z\x1e|grammar\n
+|a=07:32:00.\x1e|grammar\n
+# Arrays and tables in braces.
+|a=[1,[],{b=1,},]\nc={\n x.y=1,\n x.z=2 }\x1e|{ =a [ 2 1 [ ] { =b 2 1 } ] =c { =x { =y 2 1 =z 2 2 } } } \n
+|a=[,]\x1e|grammar\n
+|a=[1 2]\x1e|grammar\n
+|a={b=1,,}\x1e|grammar\n
+|a=[1\x1e|grammar\n
+|a={b=1,b=2}\x1e|name\n
+|a={b=1}\na.c=2\x1e|name\n
+|a={b=1}\n[a.c]\x1e|name\n
+|a=[{b=1}]\n[[a]]\x1e|name\n
+# Heads: a table that another head named may have its own once.
+|[a.b]\nx=1\n[a]\ny=2\x1e|{ =a { =b { =x 2 1 } =y 2 2 } } \n
+|[a]\n[a]\x1e|name\n
+|[a]\nb=1\n[a.b]\x1e|name\n
+|[a.b]\n[a]\nb.c=1\x1e|name\n
+|[a]\nb.c=1\n[a.b]\x1e|name\n
+|[a]\nb.c=1\n[a.b.d]\x1e|{ =a { =b { =c 2 1 =d { } } } } \n
+# A dotted key may add to a table that only the head of another named.
+|[a.b.c]\n[a]\nb.x=1\x1e|{ =a { =b { =c { } =x 2 1 } } } \n
+|[a]\nb.c=1\n[x]\n[a]\nb.d=1\x1e|name\n
+# Arrays of tables.
+|[[a]]\nx=1\n[a.b]\ny=1\n[[a]]\n[a.b]\ny=2\x1e|{ =a [ { =x 2 1 =b { =y 2 1 } } { =b { =y 2 2 } } ] } \n
+|[a]\n[[a]]\x1e|name\n
+|[[a]]\n[a]\x1e|name\n
+# A dotted key does not reach into one.
+|[[a.b]]\n[a]\nb.y=2\x1e|name\n
+|[[a.b]]\n[a]\nb.y.z=2\x1e|name\n
+|[ [a]]\x1e|grammar\n
+|[[a] ]\x1e|grammar\n
+|[a]b=1\x1e|grammar\n
+|[]\x1e|grammar\n
+|[ a . 'b' ]\x1e|{ =a { =b { } } } \n
+# Bytes that are no text.
+|a="\xff"\x1e|grammar\n
+|# \x00\x1e|grammar\n
+|a="\x7f"\x1e|grammar\n
+|a='\xc3\xa9'\x1e|{ =a 1 %c3%a9 } \n
+# Eighty arrays one in another, and one more.
+|a=[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\x1e|{ =a [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ [ ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] } \n
+|a=[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\x1e|grammar\n

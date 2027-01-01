@@ -1,0 +1,649 @@
+# The texts of up to 160 bytes of toml-test 2.1.0 for TOML 1.1 (https://github.com/toml-lang/toml-test,
+# MIT, LICENSE-MIT-toml-test): each answer was compared with the one of that set, whose form is another.
+# The same format as cases.txt.
+|double-comma-01 = [1,,2]\n\x1e|grammar\n
+|double-comma-02 = [1,2,,]\n\x1e|grammar\n
+|[[tab.arr]]\n[tab]\narr.val1=1\n\x1e|name\n
+|a = [{ b = 1 }]\n\n# Cannot extend tables within static arrays\n# https://github.com/toml-lang/toml/issues/908\n[a.c]\nfoo = 1\n\x1e|name\n
+|arrr = [true false]\n\x1e|grammar\n
+|wrong = [ 1 2 3 ]\n\x1e|grammar\n
+|no-close-01 = [ 1, 2, 3\n\x1e|grammar\n
+|no-close-02 = [1,\n\x1e|grammar\n
+|no-close-03 = [42 #]\n\x1e|grammar\n
+|no-close-04 = [{ key = 42\n\x1e|grammar\n
+|no-close-05 = [{ key = 42}\n\x1e|grammar\n
+|no-close-06 = [{ key = 42 #}]\n\x1e|grammar\n
+|no-close-07 = [{ key = 42} #]\n\x1e|grammar\n
+|no-close-08 = [\n\x1e|grammar\n
+|no-close-table-01 = [{ key = 42\n\x1e|grammar\n
+|no-close-table-02 = [{ key = 42 #\n\x1e|grammar\n
+|no-close-table-03 = [1,{a=1]\n\x1e|grammar\n
+|no-close-table-04 = [1,{2]\n\x1e|grammar\n
+|no-comma-01 = [true false]\n\x1e|grammar\n
+|no-comma-02 = [ 1 2 3 ]\n\x1e|grammar\n
+|no-comma-03 = [ 1 #,]\n\x1e|grammar\n
+|only-comma-01 = [,]\n\x1e|grammar\n
+|only-comma-02 = [,,]\n\x1e|grammar\n
+|# INVALID TOML DOC\nfruit = []\n\n[[fruit]] # Not allowed\n\x1e|name\n
+|array = [\n  "Is there life after an array separator?", No\n  "Entry"\n]\n\x1e|grammar\n
+|array = [\n  "Is there life before an array separator?" No,\n  "Entry"\n]\n\x1e|grammar\n
+|array = [\n  "Entry 1",\n  I don't belong,\n  "Entry 2",\n]\n\x1e|grammar\n
+|almost-false            = fals\n\x1e|grammar\n
+|almost-false-with-extra = falsify\n\x1e|grammar\n
+|almost-true             = tru\n\x1e|grammar\n
+|almost-true-with-extra  = truthy\n\x1e|grammar\n
+|capitalized-false        = False\n\x1e|grammar\n
+|capitalized-true         = True\n\x1e|grammar\n
+|just-f                  = f\n\x1e|grammar\n
+|just-t                  = t\n\x1e|grammar\n
+|mixed-case              = valid   = False\n\x1e|grammar\n
+|mixed-case-false        = falsE\n\x1e|grammar\n
+|mixed-case-true         = trUe\n\x1e|grammar\n
+|starting-same-false     = falsey\n\x1e|grammar\n
+|starting-same-true      = truer\n\x1e|grammar\n
+|wrong-case-false        = FALSE\n\x1e|grammar\n
+|wrong-case-true         = TRUE\n\x1e|grammar\n
+|# The following line contains a single carriage return control character\x0d\n\x0d\x1e|grammar\n
+|bare-formfeed     = \x0c\n\x1e|grammar\n
+|bare-null         = "some value" \x00\n\x1e|grammar\n
+|bare-vertical-tab = \x0b\n\x1e|grammar\n
+|comment-cr   = "Carriage return in comment" # \x0da=1\n\x1e|grammar\n
+|comment-del  = "0x7f"   # \x7f\n\x1e|grammar\n
+|comment-ff   = "0x7f"   # \x0c\n\x1e|grammar\n
+|comment-lf   = "ctrl-P" # \x10\n\x1e|grammar\n
+|comment-null = "null"   # \x00\n\x1e|grammar\n
+|comment-us   = "ctrl-_" # \x1f\n\x1e|grammar\n
+|linetab-number-01 = 1\x0b\n\x1e|grammar\n
+|linetab-number-02 = 1.5\x0b\n\x1e|grammar\n
+|linetab-number-03 = 0xff\x0b\n\x1e|grammar\n
+|linetab-number-04 = +inf\x0b\n\x1e|grammar\n
+|multi-cr   = """null\x0d"""\n\x1e|grammar\n
+|multi-del  = """null\x7f"""\n\x1e|grammar\n
+|multi-lf   = """null\x10"""\n\x1e|grammar\n
+|multi-null = """null\x00"""\n\x1e|grammar\n
+|multi-us   = """null\x1f"""\n\x1e|grammar\n
+|\x0c\x1e|grammar\n
+|\x00\x1e|grammar\n
+|\x0b\x1e|grammar\n
+|rawmulti-cr   = '''null\x0d'''\n\x1e|grammar\n
+|rawmulti-del  = '''null\x7f'''\n\x1e|grammar\n
+|rawmulti-lf   = '''null\x10'''\n\x1e|grammar\n
+|rawmulti-null = '''null\x00'''\n\x1e|grammar\n
+|rawmulti-us   = '''null\x1f'''\n\x1e|grammar\n
+|rawstring-cr   = 'null\x0d'\n\x1e|grammar\n
+|rawstring-del  = 'null\x7f'\n\x1e|grammar\n
+|rawstring-lf   = 'null\x10'\n\x1e|grammar\n
+|rawstring-null = 'null\x00'\n\x1e|grammar\n
+|rawstring-us   = 'null\x1f'\n\x1e|grammar\n
+|string-bs   = "backspace\x08"\n\x1e|grammar\n
+|string-cr   = "null\x0d"\n\x1e|grammar\n
+|string-del  = "null\x7f"\n\x1e|grammar\n
+|string-lf   = "null\x10"\n\x1e|grammar\n
+|string-null = "null\x00"\n\x1e|grammar\n
+|string-us   = "null\x1f"\n\x1e|grammar\n
+|foo = 1997-09-00T09:09:09.09Z\n\x1e|grammar\n
+|"not a leap year" = 2100-02-29T15:15:15Z\n\x1e|grammar\n
+|"only 28 or 29 days in february" = 1988-02-30T15:15:15Z\n\x1e|grammar\n
+|# time-hour       = 2DIGIT  ; 00-23\nd = 2006-01-01T24:00:00-00:00\n\x1e|grammar\n
+|# No leading zero on year allowed.\nd = 02026-05-07\n\x1e|grammar\n
+|# No leading zero on year allowed.\nd = 02026-05-07T14:15:16Z\n\x1e|grammar\n
+|# date-mday       = 2DIGIT  ; 01-28, 01-29, 01-30, 01-31 based on\n#                           ; month/year\nd = 2006-01-32T00:00:00-00:00\n\x1e|grammar\n
+|# date-mday       = 2DIGIT  ; 01-28, 01-29, 01-30, 01-31 based on\n#                           ; month/year\nd = 2006-01-00T00:00:00-00:00\n\x1e|grammar\n
+|# time-minute     = 2DIGIT  ; 00-59\nd = 2006-01-01T00:60:00-00:00\n\x1e|grammar\n
+|# date-month      = 2DIGIT  ; 01-12\nd = 2006-13-01T00:00:00-00:00\n\x1e|grammar\n
+|# date-month      = 2DIGIT  ; 01-12\nd = 2007-00-01T00:00:00-00:00\n\x1e|grammar\n
+|foo = 1997-09-0909:09:09\n\x1e|grammar\n
+|# Month "7" instead of "07"; the leading zero is required.\nno-leads = 1987-7-05T17:45:00Z\n\x1e|grammar\n
+|# Month "7" instead of "07"; the leading zero is required.\nno-leads = 1987-7-05T17:45:00Z\n\x1e|grammar\n
+|# Day "5" instead of "05"; the leading zero is required.\nwith-milli = 1987-07-5T17:45:00.12Z\n\x1e|grammar\n
+|# No "t" or "T" between the date and time.\nno-t = 1987-07-0517:45:00Z\n\x1e|grammar\n
+|foo = 199709-09\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.09+09:9\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.09+\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.09+0909\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.09+09\n\x1e|grammar\n
+|# Hour must be 00-24\nd = 1985-06-18 17:04:07+25:00\n\x1e|grammar\n
+|d = 1985-06-18 17:04:07+12:60\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.09+09:9\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.09+\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.09+0909\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.09+09\n\x1e|grammar\n
+|foo = T\n\x1e|grammar\n
+|foo = TZ\n\x1e|grammar\n
+|foo = T.\n\x1e|grammar\n
+|# time-second     = 2DIGIT  ; 00-58, 00-59, 00-60 based on leap second\n#                           ; rules\nd = 2006-01-01T00:00:61-00:00\n\x1e|grammar\n
+|foo = 1997-09-09T09:09:09.\n\x1e|grammar\n
+|foo = 2016-09-09T09:09:09.Z\n\x1e|grammar\n
+|# Leading 0 is always required.\nd = 2023-10-01T1:32:00Z\n\x1e|grammar\n
+|sign=2020-01-01x\n\x1e|grammar\n
+|# Maximum RFC3399 year is 9999.\nd = 10000-01-01\n\x1e|grammar\n
+|# Maximum RFC3399 year is 9999.\nd = 10000-01-01 00:00:00z\n\x1e|grammar\n
+|# Invalid codepoint U+D800 : \xed\xa0\x80\n\x1e|grammar\n
+|# https://github.com/marzer/tomlplusplus/issues/100\nfl =[ [[[[[[[[[[[[[[[6\x80\x86\x00\x00\x00-6\xc2\x9f \x00\x1e|grammar\n
+|# \xc3\n\x1e|grammar\n
+|# The following line contains an invalid UTF-8 sequence.\nbad = """\xc3"""\n\x1e|grammar\n
+|# The following line contains an invalid UTF-8 sequence.\nbad = '''\xc3'''\n\x1e|grammar\n
+|# The following line contains an invalid UTF-8 sequence.\nbad = "\xc3"\n\x1e|grammar\n
+|# The following line contains an invalid UTF-8 sequence.\nbad = '\xc3'\n\x1e|grammar\n
+|# Contains UTF-8 BOM between = and 1\na=\xef\xbb\xbf1\n\x1e|grammar\n
+|\xef\xbb\xbf\xef\xbb\xbf# Contains two UTF-8 BOMS at the start\na=1\n\x1e|grammar\n
+|\xef\xbb\xbf\xef\xbb\xbfa=1\n# Contains two UTF-8 BOMS at the start\n\x1e|grammar\n
+|# First on next line is U+3000 IDEOGRAPHIC SPACE\n\xe3\x80\x80foo = "bar"\n\x1e|grammar\n
+|\xfe\xff\x00#\x00 \x00U\x00T\x00F\x00-\x001\x006\x00 \x00w\x00i\x00t\x00h\x00 \x00B\x00O\x00M\x00\n\x1e|grammar\n
+|\x00#\x00 \x00U\x00T\x00F\x00-\x001\x006\x00 \x00w\x00i\x00t\x00h\x00o\x00u\x00t\x00 \x00B\x00O\x00M\x00\n\x1e|grammar\n
+|\x00k\x00 \x00=\x00 \x00"\x00v\x00"\x00\n\x1e|grammar\n
+|arabic-zero-01 = 1.\xd9\xa0\n\x1e|grammar\n
+|arabic-zero-02 = \xd9\xa0\n\x1e|grammar\n
+|arabic-zero-03 = 1e\xd9\xa0\n\x1e|grammar\n
+|arabic-zero-04 = +\xd9\xa0\n\x1e|grammar\n
+|double-dot-01 = 0..1\n\x1e|grammar\n
+|double-dot-02 = 0.1.2\n\x1e|grammar\n
+|exp-dot-01 = 1e2.3\n\x1e|grammar\n
+|exp-dot-02 = 1.e2\n\x1e|grammar\n
+|exp-dot-03 = 3.e+20\n\x1e|grammar\n
+|exp-double-e-01 = 1ee2\n\x1e|grammar\n
+|exp-double-e-02 = 1e2e3\n\x1e|grammar\n
+|exp-double-us = 1e__23\n\x1e|grammar\n
+|exp-leading-us = 1e_23\n\x1e|grammar\n
+|exp-trailing-us = 1e23_\n\x1e|grammar\n
+|exp-trailing-us-01 = 1_e2\n\x1e|grammar\n
+|exp-trailing-us-02 = 1.2_e2\n\x1e|grammar\n
+|v = Inf\n\x1e|grammar\n
+|inf-incomplete-01 = in\n\x1e|grammar\n
+|inf-incomplete-02 = +in\n\x1e|grammar\n
+|inf-incomplete-03 = -in\n\x1e|grammar\n
+|inf_underscore = in_f\n\x1e|grammar\n
+|leading-dot = .12345\n\x1e|grammar\n
+|leading-dot-neg = -.12345\n\x1e|grammar\n
+|leading-dot-plus = +.12345\n\x1e|grammar\n
+|leading-us = _1.2\n\x1e|grammar\n
+|leading-zero = 03.14\n\x1e|grammar\n
+|leading-zero-neg = -03.14\n\x1e|grammar\n
+|leading-zero-plus = +03.14\n\x1e|grammar\n
+|v = NaN\n\x1e|grammar\n
+|nan-incomplete-01 = na\n\x1e|grammar\n
+|nan-incomplete-02 = +na\n\x1e|grammar\n
+|nan-incomplete-03 = -na\n\x1e|grammar\n
+|nan_underscore = na_n\n\x1e|grammar\n
+|trailing-dot = 1.\n\x1e|grammar\n
+|trailing-point = 1.\n\x1e|grammar\n
+|a = 1.\nb = 2\n\x1e|grammar\n
+|trailing-dot-min = -1.\n\x1e|grammar\n
+|trailing-dot-plus = +1.\n\x1e|grammar\n
+|trailing-exp = 0.0E\n\x1e|grammar\n
+|trailing-exp-dot =  0.e\n\x1e|grammar\n
+|trailing-exp-minus = 0.0e-\n\x1e|grammar\n
+|trailing-exp-plus = 0.0e+\n\x1e|grammar\n
+|trailing-us = 1.2_\n\x1e|grammar\n
+|trailing-us-exp-1 = 1_e2\n\x1e|grammar\n
+|trailing-us-exp-2 = 1.2_e2\n\x1e|grammar\n
+|us-after-dot = 1._2\n\x1e|grammar\n
+|us-before-dot = 1_.2\n\x1e|grammar\n
+|tbl = { a = 1, [b] }\n\x1e|grammar\n
+|t = {x=3,,y=4}\n\x1e|grammar\n
+|# Duplicate keys within an inline table are invalid\na={b=1, b=2}\n\x1e|name\n
+|table1 = { table2.dupe = 1, table2.dupe = 2 }\n\x1e|name\n
+|tbl = { fruit = { apple.color = "red" }, fruit.apple.texture = { smooth = true } }\n\n\x1e|name\n
+|tbl = { a.b = "a_b", a.b.c = "a_b_c" }\n\x1e|name\n
+|t = {,}\n\x1e|grammar\n
+|t = {,\n}\n\x1e|grammar\n
+|t = {\n,\n}\n\x1e|grammar\n
+|a={\n\x1e|grammar\n
+|a={b=1\n\x1e|grammar\n
+|t = {x = 3 y = 4}\n\x1e|grammar\n
+|arrr = { comma-missing = true valid-toml = false }\n\x1e|grammar\n
+|a.b=0\n# Since table "a" is already defined, it can't be replaced by an inline table.\na={}\n\x1e|name\n
+|a={}\n# Inline tables are immutable and can't be extended\n[a.b]\n\x1e|name\n
+|a = { b = 1 }\na.b = 2\n\x1e|name\n
+|inline-t = { nest = {} }\n\n[[inline-t.nest]]\n\x1e|name\n
+|inline-t = { nest = {} }\n\n[inline-t.nest]\n\x1e|name\n
+|a = { b = 1, b.c = 2 }\n\x1e|name\n
+|tab = { inner.table = [{}], inner.table.val = "bad" }\x1e|name\n
+|tab = { inner = { dog = "best" }, inner.cat = "worst" }\x1e|name\n
+|[tab.nested]\ninline-t = { nest = {} }\n\n[tab]\nnested.inline-t.nest = 2\n\x1e|name\n
+|arabic-zero-01 = 1\xd9\xa0\n\x1e|grammar\n
+|arabic-zero-02 = 1_0\xd9\xa0\n\x1e|grammar\n
+|arabic-zero-03 = \xd9\xa0.1\n\x1e|grammar\n
+|arabic-zero-04 = \xd9\xa0e0\n\x1e|grammar\n
+|capital-bin = 0B0\n\x1e|grammar\n
+|capital-hex = 0X1\n\x1e|grammar\n
+|capital-oct = 0O0\n\x1e|grammar\n
+|double-sign-nex = --99\n\x1e|grammar\n
+|double-sign-plus = ++99\n\x1e|grammar\n
+|double-us = 1__23\n\x1e|grammar\n
+|incomplete-bin = 0b\n\x1e|grammar\n
+|incomplete-hex = 0x\n\x1e|grammar\n
+|incomplete-oct = 0o\n\x1e|grammar\n
+|invalid-bin = 0b0012\n\x1e|grammar\n
+|invalid-hex-01 = 0xaafz\n\x1e|grammar\n
+|invalid-hex-02 = 0xgabba00f1\n\x1e|grammar\n
+|a = 0x-1\n\x1e|grammar\n
+|invalid-oct = 0o778\n\x1e|grammar\n
+|leading-us = _123\n\x1e|grammar\n
+|leading-us-bin = _0b1\n\x1e|grammar\n
+|leading-us-hex = _0x1\n\x1e|grammar\n
+|leading-us-oct = _0o1\n\x1e|grammar\n
+|leading-zero-01 = 01\n\x1e|grammar\n
+|leading-zero-02 = 00\n\x1e|grammar\n
+|leading-zero-03 = 0_0\n\x1e|grammar\n
+|leading-zero-sign-01 = -01\n\x1e|grammar\n
+|leading-zero-sign-02 = +01\n\x1e|grammar\n
+|leading-zero-sign-03 = +0_1\n\x1e|grammar\n
+|negative-bin = -0b11010110\n\x1e|grammar\n
+|negative-hex = -0xff\n\x1e|grammar\n
+|negative-oct = -0o755\n\x1e|grammar\n
+|positive-bin = +0b11010110\n\x1e|grammar\n
+|positive-hex = +0xff\n\x1e|grammar\n
+|positive-oct = +0o755\n\x1e|grammar\n
+|answer = 42 the ultimate answer?\n\x1e|grammar\n
+|trailing-us = 123_\n\x1e|grammar\n
+|trailing-us-bin = 0b1_\n\x1e|grammar\n
+|trailing-us-hex = 0x1_\n\x1e|grammar\n
+|trailing-us-oct = 0o1_\n\x1e|grammar\n
+|us-after-bin = 0b_1\n\x1e|grammar\n
+|us-after-hex = 0x_1\n\x1e|grammar\n
+|us-after-oct = 0o_1\n\x1e|grammar\n
+|[[agencies]] owner = "S Cjelli"\n\x1e|grammar\n
+|[error] this = "should not be here"\n\x1e|grammar\n
+|first = "Tom" last = "Preston-Werner" # INVALID\n\x1e|grammar\n
+|! = 123\n\x1e|grammar\n
+|bare!key = 123\n\x1e|grammar\n
+|. = 1\n\x1e|grammar\n
+|.. = 1\n\x1e|grammar\n
+|a = false\na.b = true\n\x1e|name\n
+|# Defined a.b as int\na.b = 1\n# Tries to access it as table: error\na.b.c = 2\n\x1e|name\n
+|name = "Tom"\nname = "Pradyun"\n\x1e|name\n
+|dupe = false\ndupe = true\n\x1e|name\n
+|spelling   = "favorite"\n"spelling" = "favourite"\n\x1e|name\n
+|spelling   = "favorite"\n'spelling' = "favourite"\n\x1e|name\n
+|a        = 1\n"\x5cu0061" = 1\n\x1e|name\n
+|"a'b"      = 1\n"a\x5cu0027b" = 2\n\x1e|name\n
+|"" = 1\n"" = 2\n\x1e|name\n
+|arr = [1]\narr = [2]\n\x1e|name\n
+|tbl = {k=1}\ntbl = {kk=2}\n\x1e|name\n
+| = 1\n\x1e|grammar\n
+|"backslash is the last char\x5c\n\x1e|grammar\n
+|\x5cu00c0 = "latin capital letter A with grave"\n\x1e|grammar\n
+|a# = 1\n\x1e|grammar\n
+|"""key""" = 1\n\x1e|grammar\n
+|'''key''' = 1\n\x1e|grammar\n
+|"""key""" = """v"""\n\x1e|grammar\n
+|'''key''' = '''v'''\n\x1e|grammar\n
+|barekey\n   = 1\n\x1e|grammar\n
+|"quoted\nkey" = 1\n\x1e|grammar\n
+|'quoted\nkey' = 1\n\x1e|grammar\n
+|"""long\nkey""" = 1\n\x1e|grammar\n
+|'''long\nkey''' = 1\n\x1e|grammar\n
+|key =\n1\n\x1e|grammar\n
+|a = 1 b = 2\n\x1e|grammar\n
+|0=0r=false\n\x1e|grammar\n
+|0=""o=""m=""r=""00="0"q="""0"""e="""0"""\n\x1e|grammar\n
+|[[0000l0]]\n0="0"[[0000l0]]\n0="0"[[0000l0]]\n0="0"l="0"\n\x1e|grammar\n
+|0=[0]00=[0,0,0]t=["0","0","0"]s=[1000-00-00T00:00:00Z,2000-00-00T00:00:00Z]\n\x1e|grammar\n
+|0=0r0=0r=false\n\x1e|grammar\n
+|0=0r0=0r=falsefal=false\n\x1e|grammar\n
+|1.1\n\x1e|grammar\n
+|1\n\x1e|grammar\n
+|""\n\x1e|grammar\n
+|[abc = 1\n\x1e|grammar\n
+|partial"quoted" = 5\n\x1e|grammar\n
+|"key = x\n\x1e|grammar\n
+|"key\n\x1e|grammar\n
+|[\n\x1e|grammar\n
+|a b = 1\n\x1e|grammar\n
+|# Tab literal between a and b below.\n"a" "b" = 1\n\x1e|grammar\n
+|\xce\xbc = "greek small letter mu"\n\x1e|grammar\n
+|[a]\n[xyz = 5\n[b]\n\x1e|grammar\n
+|.key = 1\n\x1e|grammar\n
+|# Tab literal between a and b below.\na\x09b = 1\n\x1e|grammar\n
+|# Tab literal between a and b below.\n"a"\x09"b" = 1\n\x1e|grammar\n
+|key= = 1\n\x1e|grammar\n
+|a==1\n\x1e|grammar\n
+|a=b=1\n\x1e|grammar\n
+|key\n\x1e|grammar\n
+|key = \n\x1e|grammar\n
+|"key"\n\x1e|grammar\n
+|"key" = \n\x1e|grammar\n
+|fs.fw\n\x1e|grammar\n
+|fs.fw =\n\x1e|grammar\n
+|fs.\n\x1e|grammar\n
+|foo = 1997-09-9\n\x1e|grammar\n
+|"not a leap year" = 2100-02-29\n\x1e|grammar\n
+|"only 28 or 29 days in february" = 1988-02-30\n\n\x1e|grammar\n
+|# date-mday       = 2DIGIT  ; 01-28, 01-29, 01-30, 01-31 based on\n#                           ; month/year\nd = 2006-01-32\n\x1e|grammar\n
+|# date-mday       = 2DIGIT  ; 01-28, 01-29, 01-30, 01-31 based on\n#                           ; month/year\nd = 2006-01-00\n\x1e|grammar\n
+|# date-month      = 2DIGIT  ; 01-12\nd = 2006-13-01\n\x1e|grammar\n
+|# date-month      = 2DIGIT  ; 01-12\nd = 2007-00-01\n\x1e|grammar\n
+|# Month "7" instead of "07"; the leading zero is required.\nno-leads = 1987-7-05\n\x1e|grammar\n
+|# Day "5" instead of "05"; the leading zero is required.\nwith-milli = 1987-07-5\n\x1e|grammar\n
+|# Date cannot end with trailing T\nd = 2006-01-30T\n\x1e|grammar\n
+|# Maximum RFC3399 year is 9999.\nd = 10000-01-01\n\x1e|grammar\n
+|foo = 199-09-09\n\x1e|grammar\n
+|"not a leap year" = 2100-02-29T15:15:15\n\x1e|grammar\n
+|"only 28 or 29 days in february" = 1988-02-30T15:15:15\n\n\x1e|grammar\n
+|# time-hour       = 2DIGIT  ; 00-23\nd = 2006-01-01T24:00:00\n\x1e|grammar\n
+|# date-mday       = 2DIGIT  ; 01-28, 01-29, 01-30, 01-31 based on\n#                           ; month/year\nd = 2006-01-32T00:00:00\n\x1e|grammar\n
+|# date-mday       = 2DIGIT  ; 01-28, 01-29, 01-30, 01-31 based on\n#                           ; month/year\nd = 2006-01-00T00:00:00\n\x1e|grammar\n
+|# time-minute     = 2DIGIT  ; 00-59\nd = 2006-01-01T00:60:00\n\x1e|grammar\n
+|# date-month      = 2DIGIT  ; 01-12\nd = 2006-13-01T00:00:00\n\x1e|grammar\n
+|# date-month      = 2DIGIT  ; 01-12\nd = 2007-00-01T00:00:00\n\x1e|grammar\n
+|# Month "7" instead of "07"; the leading zero is required.\nno-leads = 1987-7-05T17:45:00\n\x1e|grammar\n
+|# Day "5" instead of "05"; the leading zero is required.\nwith-milli = 1987-07-5T17:45:00.12\n\x1e|grammar\n
+|# No "t" or "T" between the date and time.\nno-t = 1987-07-0517:45:00\n\x1e|grammar\n
+|# time-second     = 2DIGIT  ; 00-58, 00-59, 00-60 based on leap second\n#                           ; rules\nd = 2006-01-01T00:00:61\n\x1e|grammar\n
+|# Leading 0 is always required.\nd = 2023-10-01T1:32:00Z\n\x1e|grammar\n
+|# Maximum RFC3399 year is 9999.\nd = 10000-01-01 00:00:00\n\x1e|grammar\n
+|# time-hour       = 2DIGIT  ; 00-23\nd = 24:00:00\n\x1e|grammar\n
+|# time-minute     = 2DIGIT  ; 00-59\nd = 00:60:00\n\x1e|grammar\n
+|# time-second     = 2DIGIT  ; 00-58, 00-59, 00-60 based on leap second\n#                           ; rules\nd = 00:00:61\n\x1e|grammar\n
+|# Leading 0 is always required.\nd = 1:32:00\n\x1e|grammar\n
+|# Leading 0 is always required.\nd = 01:32:0\n\x1e|grammar\n
+|t = 12:13:14.\n\x1e|grammar\n
+|t = 12:13:14..\n\x1e|grammar\n
+|key = # INVALID\n\x1e|grammar\n
+|[product]\ntype = { name = "Nail" }\ntype.edible = false  # INVALID\n\x1e|name\n
+|[product]\ntype.name = "Nail"\ntype = { edible = false }  # INVALID\n\x1e|name\n
+|naughty = "\x5cxAg"\n\x1e|grammar\n
+|no_concat = "first" "second"\n\x1e|grammar\n
+|invalid-escape = "This string has a bad \x5ca escape character."\n\x1e|grammar\n
+|invalid-escape = "This string has a bad \x5c  escape character."\n\n\x1e|grammar\n
+|backslash = "\x5c"\n\x1e|grammar\n
+|a = "a \x5c\x5c\x5c b"\n\x1e|grammar\n
+|a = "a \x5c\x5c\x5c\x5c\x5c b"\n\x1e|grammar\n
+|bad-hex-esc-01 = "\x5cx0g"\n\x1e|grammar\n
+|bad-hex-esc-02 = "\x5cxG0"\n\x1e|grammar\n
+|bad-hex-esc-03 = "\x5cx"\n\x1e|grammar\n
+|bad-hex-esc-04 = "\x5cx 50"\n\x1e|grammar\n
+|bad-hex-esc-5 = "\x5cx 50"\n\x1e|grammar\n
+|multi = "first line\nsecond line"\n\x1e|grammar\n
+|invalid-escape = "This string has a bad \x5c/ escape character."\n\x1e|grammar\n
+|bad-uni-esc-01 = "val\x5cue"\n\x1e|grammar\n
+|bad-uni-esc-02 = "val\x5cUx"\n\x1e|grammar\n
+|bad-uni-esc-03 = "val\x5cU0000000"\n\x1e|grammar\n
+|bad-uni-esc-04 = "val\x5cU0000"\n\x1e|grammar\n
+|bad-uni-esc-05 = "val\x5cUgggggggg"\n\x1e|grammar\n
+|bad-uni-esc-06 = "This string contains a non scalar unicode codepoint \x5cuD801"\n\x1e|grammar\n
+|bad-uni-esc-07 = "\x5cuabag"\n\x1e|grammar\n
+|bad-uni-esc-ml-01 = """val\x5cue"""\n\x1e|grammar\n
+|bad-uni-esc-ml-02 = """val\x5cUx"""\n\x1e|grammar\n
+|bad-uni-esc-ml-03 = """val\x5cU0000000"""\n\x1e|grammar\n
+|bad-uni-esc-ml-04 = """val\x5cU0000"""\n\x1e|grammar\n
+|bad-uni-esc-ml-05 = """val\x5cUgggggggg"""\n\x1e|grammar\n
+|bad-uni-esc-ml-06 = """This string contains a non scalar unicode codepoint \x5cuD801"""\n\x1e|grammar\n
+|bad-uni-esc-ml-07 = """\x5cuabag"""\n\x1e|grammar\n
+|a = """\x5cUFFFFFFFF"""\n\x1e|grammar\n
+|a = """\x5cU00D80000"""\n\x1e|grammar\n
+|str5 = """Here are three quotation marks: """."""\n\x1e|grammar\n
+|a = """\x5c@"""\n\x1e|grammar\n
+|a = "\x5cUFFFFFFFF"\n\x1e|grammar\n
+|a = "\x5cU00D80000"\n\x1e|grammar\n
+|a = "\x5c@"\n\x1e|grammar\n
+|a = '''6 apostrophes: ''''''\n\n\x1e|grammar\n
+|a = '''15 apostrophes: ''''''''''''''''''\n\x1e|grammar\n
+|name = value\n\x1e|grammar\n
+|name = [value]\n\x1e|grammar\n
+|name = { key = value }\n\x1e|grammar\n
+|k = """t\x5ca"""\n\n\x1e|grammar\n
+|# \x5c<Space> is not a valid escape.\nk = """t\x5c t"""\n\x1e|grammar\n
+|# \x5c<Space> is not a valid escape.\nk = """t\x5c """\n\n\x1e|grammar\n
+|backslash = """\x5c"""\n\x1e|grammar\n
+|a = """\n  foo \x5c \x5cn\n  bar"""\n\x1e|grammar\n
+|bee = """\nhee \x5c\n\ngee \x5c   """\n\x1e|grammar\n
+|invalid = '''\n    this will fail\n\x1e|grammar\n
+|x='''\n\x1e|grammar\n
+|not-closed= '''\ndiibaa\nblibae ete\neteta\n\x1e|grammar\n
+|bee = '''\nhee\ngee ''\n\x1e|grammar\n
+|invalid = """\n    this will fail\n\x1e|grammar\n
+|x="""\n\x1e|grammar\n
+|not-closed= """\ndiibaa\nblibae ete\neteta\n\x1e|grammar\n
+|bee = """\nhee\ngee ""\n\x1e|grammar\n
+|bee = """\nhee\ngee\x5c\x09 \n\x1e|grammar\n
+|a = """6 quotes: """"""\n\x1e|grammar\n
+|no-ending-quote = "One time, at band camp\n\x1e|grammar\n
+|"a-string".must-be = "closed\n\x1e|grammar\n
+|no-ending-quote = 'One time, at band camp\n\x1e|grammar\n
+|'a-string'.must-be = 'closed\n\x1e|grammar\n
+|# No newline at end\nno-ending-quote = "One time, at band camp\x1e|grammar\n
+|# No newline at end\n"a-string".must-be = "closed\x1e|grammar\n
+|# No newline at end\nno-ending-quote = 'One time, at band camp\x1e|grammar\n
+|# No newline at end\n'a-string'.must-be = 'closed\x1e|grammar\n
+|# Newlines are not allowed in "-strings.\na = "\n"\n\x1e|grammar\n
+|# Newlines are not allowed in '-strings.\na = '\n'\n\x1e|grammar\n
+|s = a"\n\x1e|grammar\n
+|a = [a"]\n\x1e|grammar\n
+|s = a'\n\x1e|grammar\n
+|a = [a']\n\x1e|grammar\n
+|a = a"""\n\x1e|grammar\n
+|a = [a"""]\n\x1e|grammar\n
+|a = a'''\n\x1e|grammar\n
+|a = [a''']\n\x1e|grammar\n
+|string = "Is there life after strings?" No.\n\x1e|grammar\n
+|bad-ending-quote = "double and single'\n\x1e|grammar\n
+|[[a.b]]\n\n[a]\nb.y = 2\n\x1e|name\n
+|[dependencies.foo]\nversion = "0.16"\n\n[dependencies]\nlibc = "0.2"\n\n[dependencies]\nrand = "0.3.14"\n\x1e|name\n
+|a.b.c = 1\na.b = 2\n\x1e|name\n
+|a = 1\na.b = 2\n\x1e|name\n
+|a = {k1 = 1, k1.name = "joe"}\n\x1e|name\n
+|[a.b.c]\nz = 9\n\n[[totally_unrelated]]\nx = 123\n\n[a]\nb.c.t = "this should NOT be allowed"\n\x1e|name\n
+|[[]]\nname = "Born to Run"\n\x1e|grammar\n
+|[[albums]\nname = "Born to Run"\n\x1e|grammar\n
+|[[closing-bracket.missing]\nblaa=2\n\x1e|grammar\n
+|[[a\n[[b]]\n\x1e|grammar\n
+|[[a\nb = 2\n\x1e|grammar\n
+|[[a]\n\x1e|grammar\n
+|[[a]x\n\x1e|grammar\n
+|[!]\nk = 123\n\x1e|grammar\n
+|[bare!key]\nk = 123\n\x1e|grammar\n
+|[.]\nk = 1\n\x1e|grammar\n
+|[..]\nk = 1\n\x1e|grammar\n
+|[a]\nb = 1\n\n[a]\nc = 2\n\x1e|name\n
+|[fruit]\ntype = "apple"\n\n[fruit.type]\napple = "yes"\n\x1e|name\n
+|[fruit]\napple.color = "red"\n\n[[fruit.apple]]\n\x1e|name\n
+|[fruit]\napple.color = "red"\n\n[fruit.apple] # INVALID\n\x1e|name\n
+|[fruit]\napple.taste.sweet = true\n\n[fruit.apple.taste] # INVALID\n\x1e|name\n
+|[tbl]\n[[tbl]]\n\x1e|name\n
+|[[tbl]]\n[tbl]\n\x1e|name\n
+|[a]\nb = { c = 2, d = {} }\n[a.b]\nc = 2\n\x1e|name\n
+|[a]\nfoo="bar"\n[a.b]\nfoo="bar"\n[a]\n\x1e|name\n
+|a = []\n[[a.b]]\n\x1e|name\n
+|[a]\n[a.b]\n[a.b]\n\x1e|name\n
+|[a]\n[a.b]\nc = 1\n[a.b]\nc = 2\n\x1e|name\n
+|[a.b]\n[a]\n[a.b]\n\x1e|name\n
+|[a.b]\nc = 1\n[a]\n[a.b]\nc = 2\n\x1e|name\n
+|[]\n\x1e|grammar\n
+|[naughty..naughty]\n\x1e|grammar\n
+|[name=bad]\n\x1e|grammar\n
+|[ [table]]\n\x1e|grammar\n
+|["""tbl"""]\nk = 1\n\x1e|grammar\n
+|['''tbl''']\nk = 1\n\x1e|grammar\n
+|[a]b]\nzyx = 42\n\x1e|grammar\n
+|[a[b]\nzyx = 42\n\x1e|grammar\n
+|[tbl\n]\nk = 1\n\x1e|grammar\n
+|["tbl\n"]\nk = 1\n\x1e|grammar\n
+|["tbl"\n]\nk = 1\n\x1e|grammar\n
+|[tbl.\n]\nk = 1\n\x1e|grammar\n
+|[tbl\n.sub]\nk = 1\n\x1e|grammar\n
+|[where will it end\nname = value\n\n\x1e|grammar\n
+|[closing-bracket.missing\xc3\xb6\nblaa=2\n\x1e|grammar\n
+|["where will it end]\nname = value\n\n\x1e|grammar\n
+|[\n\x1e|grammar\n
+|[fwfw.wafw\n\x1e|grammar\n
+|[a\n[b]\n[c\n[d]\n\x1e|grammar\n
+|[']\n\x1e|grammar\n
+|[''']\n\x1e|grammar\n
+|["where will it end""]\nname = value\n\x1e|grammar\n
+|[[parent-table.arr]]\n[parent-table]\nnot-arr = 1\narr = 2\n\x1e|name\n
+|a=true\n[[a]]\n\x1e|name\n
+|a=1\n[a.b.c.d]\n\x1e|name\n
+|# Define b as int, and try to use it as a table: error\n[a]\nb = 1\n\n[a.b]\nc = 2\n\x1e|name\n
+|# Define t2 as a table via dotted key in [t1] block, and then redefine [t1.t2]\n[t1]\nt2.t3.v = 0\n[t1.t2]\n\x1e|name\n
+|# Define t2.t3 as a table via dotted key in [t1] block, and then redefine [t1.t2.t3]\n[t1]\nt2.t3.v = 0\n[t1.t2.t3]\n\x1e|name\n
+|[[table] ]\n\x1e|grammar\n
+|[a.b]\n[a]\n[a]\n\x1e|name\n
+|[error] this shouldn't be here\n\x1e|grammar\n
+|[a.]\n\x1e|grammar\n
+|[invalid key]\n\x1e|grammar\n
+|[key#group]\nanswer = 42\n\x1e|grammar\n
+|[[arr]]\n[arr.subtab]\nval=1\n\n[[arr]]\n[arr.subtab]\nval=2\n\x1e|{ =arr [ { =subtab { =val 2 1 } } { =subtab { =val 2 2 } } ] } \n
+|a = [true, false]\n\x1e|{ =a [ 4 true 4 false ] } \n
+|thevoid = [[[[[]]]]]\n\x1e|{ =thevoid [ [ [ [ [ ] ] ] ] ] } \n
+|mixed = [[1, 2], ["a", "b"], [1.1, 2.1]]\n\x1e|{ =mixed [ [ 2 1 2 2 ] [ 1 a 1 b ] [ 2 f1.1 2 f2.1 ] ] } \n
+|arrays-and-ints =  [1, ["Arrays are not integers."]]\n\x1e|{ =arrays-and-ints [ 2 1 [ 1 Arrays%20are%20not%20integers. ] ] } \n
+|ints-and-floats = [1, 1.1]\n\x1e|{ =ints-and-floats [ 2 1 2 f1.1 ] } \n
+|strings-and-ints = ["hi", 42]\n\x1e|{ =strings-and-ints [ 1 hi 2 42 ] } \n
+|nest = [["a"], ["b"]]\n\x1e|{ =nest [ [ 1 a ] [ 1 b ] ] } \n
+|nest = [\n\x09[\n\x09\x09["a"],\n\x09\x09[1, 2, [3]]\n\x09]\n]\n\x1e|{ =nest [ [ [ 1 a ] [ 2 1 2 2 [ 2 3 ] ] ] ] } \n
+|a = [ { b = {} } ]\n\x1e|{ =a [ { =b { } } ] } \n
+|ints = [1,2,3]\n\x1e|{ =ints [ 2 1 2 2 2 3 ] } \n
+|[[parent-table.arr]]\n[[parent-table.arr]]\n[parent-table]\nnot-arr = 1\n\x1e|{ =parent-table { =arr [ { } { } ] =not-arr 2 1 } } \n
+|title = [\n"Client: \x5c"XXXX\x5c", Job: XXXX",\n"Code: XXXX"\n]\n\x1e|{ =title [ 1 Client:%20"XXXX",%20Job:%20XXXX 1 Code:%20XXXX ] } \n
+|title = [ " \x5c", ",]\n\x1e|{ =title [ 1 %20",%20 ] } \n
+|title = [\n"Client: XXXX, Job: XXXX",\n"Code: XXXX"\n]\n\x1e|{ =title [ 1 Client:%20XXXX,%20Job:%20XXXX 1 Code:%20XXXX ] } \n
+|title = [\n"""Client: XXXX,\nJob: XXXX""",\n"Code: XXXX"\n]\n\x1e|{ =title [ 1 Client:%20XXXX,%0aJob:%20XXXX 1 Code:%20XXXX ] } \n
+|string_array = [ "all", 'strings', """are the same""", '''type''']\n\x1e|{ =string_array [ 1 all 1 strings 1 are%20the%20same 1 type ] } \n
+|foo = [ { bar="\x5c"{{baz}}\x5c""} ]\n\x1e|{ =foo [ { =bar 1 "{{baz}}" } ] } \n
+|arr-1 = [1,]\n\narr-2 = [2,3,]\n\narr-3 = [4,\n]\n\narr-4 = [\n\x095,\n\x096,\n]\n\x1e|{ =arr-1 [ 2 1 ] =arr-2 [ 2 2 2 3 ] =arr-3 [ 2 4 ] =arr-4 [ 2 5 2 6 ] } \n
+|t = true\nf = false\n\x1e|{ =t 4 true =f 4 false } \n
+|inf=inf#infinity\nnan=nan#not a number\ntrue=true#true\nfalse=false#false\n\x1e|{ =inf 2 finf =nan 2 fnan =true 4 true =false 4 false } \n
+|# This is a full-line comment\nkey = "value" # This is a comment at the end of a line\n\x1e|{ =key 1 value } \n
+|# This is a full-line comment\nkey = "value" # This is a comment at the end of a line\n\x1e|{ =key 1 value } \n
+|# single comment without any eol characters\x1e|{ } \n
+|# ~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf\n\x1e|{ } \n
+|space = 1987-07-05 17:45:00Z\n\n# ABNF is case-insensitive, both "Z" and "z" must be supported.\nlower = 1987-07-05t17:45:00z\n\x1e|{ =space 3 1987-07-05%2017:45:00Z =lower 3 1987-07-05t17:45:00z } \n
+|s = '2020-01-01x'\n\x1e|{ =s 1 2020-01-01x } \n
+|local = 1987-07-05T17:45:00\nmilli = 1977-12-21T10:32:00.555\nspace = 1987-07-05 17:45:00\n\x1e|{ =local 3 1987-07-05T17:45:00 =milli 3 1977-12-21T10:32:00.555 =space 3 1987-07-05%2017:45:00 } \n
+|bestdayever = 1987-07-05\n\x1e|{ =bestdayever 3 1987-07-05 } \n
+|besttimeever = 17:45:00\nmilliseconds = 10:32:00.555\n\x1e|{ =besttimeever 3 17:45:00 =milliseconds 3 10:32:00.555 } \n
+|utc1  = 1987-07-05T17:45:56.123Z\nutc2  = 1987-07-05T17:45:56.6Z\nwita1 = 1987-07-05T17:45:56.123+08:00\nwita2 = 1987-07-05T17:45:56.6+08:00\n\x1e|{ =utc1 3 1987-07-05T17:45:56.123Z =utc2 3 1987-07-05T17:45:56.6Z =wita1 3 1987-07-05T17:45:56.123+08:00 =wita2 3 1987-07-05T17:45:56.6+08:00 } \n
+|utc  = 1987-07-05T17:45:56Z\npdt  = 1987-07-05T17:45:56-05:00\nnzst = 1987-07-05T17:45:56+12:00\nnzdt = 1987-07-05T17:45:56+13:00  # DST\n\x1e|{ =utc 3 1987-07-05T17:45:56Z =pdt 3 1987-07-05T17:45:56-05:00 =nzst 3 1987-07-05T17:45:56+12:00 =nzdt 3 1987-07-05T17:45:56+13:00 } \n
+|\x0d\n\x1e|{ } \n
+|\n\x1e|{ } \n
+|\x1e|{ } \n
+| \x1e|{ } \n
+|\x09\x1e|{ } \n
+|best-day-ever = 1987-07-05T17:45:00Z\n\n[numtheory]\nboring = false\nperfection = [6, 28, 496]\n\x1e|{ =best-day-ever 3 1987-07-05T17:45:00Z =numtheory { =boring 4 false =perfection [ 2 6 2 28 2 496 ] } } \n
+|pi = 3.14\npospi = +3.14\nnegpi = -3.14\nzero-intpart = 0.123\nleading-zero-fractional = 0.0123\n\x1e|{ =pi 2 f3.14 =pospi 2 f+3.14 =negpi 2 f-3.14 =zero-intpart 2 f0.123 =leading-zero-fractional 2 f0.0123 } \n
+|longpi = 3.141592653589793\nneglongpi = -3.141592653589793\n\x1e|{ =longpi 2 f3.141592653589793 =neglongpi 2 f-3.141592653589793 } \n
+|# Maximum and minimum safe natural numbers.\nmax_float =  9_007_199_254_740_991.0\nmin_float = -9_007_199_254_740_991.0\n\x1e|{ =max_float 2 f9_007_199_254_740_991.0 =min_float 2 f-9_007_199_254_740_991.0 } \n
+|before = 3_141.5927\nafter = 3141.592_7\nexponent = 3e1_4\n\x1e|{ =before 2 f3_141.5927 =after 2 f3141.592_7 =exponent 2 f3e1_4 } \n
+|zero = 0.0\nsigned-pos = +0.0\nsigned-neg = -0.0\nexponent = 0e0\nexponent-two-0 = 0e00\nexponent-signed-pos = +0e0\nexponent-signed-neg = -0e0\n\x1e|{ =zero 2 f0.0 =signed-pos 2 f+0.0 =signed-neg 2 f-0.0 =exponent 2 f0e0 =exponent-two-0 2 f0e00 =exponent-signed-pos 2 f+0e0 =exponent-signed-neg 2 f-0e0 } \n
+|[a.b.c]\nanswer = 42\n\n[a]\nbetter = 43\n\x1e|{ =a { =b { =c { =answer 2 42 } } =better 2 43 } } \n
+|[a]\nbetter = 43\n\n[a.b.c]\nanswer = 42\n\x1e|{ =a { =better 2 43 =b { =c { =answer 2 42 } } } } \n
+|[a.b.c]\nanswer = 42\n\x1e|{ =a { =b { =c { =answer 2 42 } } } } \n
+|# "No newlines are allowed between the curly braces unless they are valid within\n# a value"\n\na = { a = [\n]}\n\x1e|{ =a { =a [ ] } } \n
+|b = { a = [\n\x09\x091,\n\x09\x092,\n\x09], b = [\n\x09\x093,\n\x09\x094,\n\x09]}\n\x1e|{ =b { =a [ 2 1 2 2 ] =b [ 2 3 2 4 ] } } \n
+|a = {a = true, b = false}\n\x1e|{ =a { =a 4 true =b 4 false } } \n
+|black = { python=">3.6", version=">=18.9b0", allow_prereleases=true }\n\x1e|{ =black { =python 1 >3.6 =version 1 >=18.9b0 =allow_prereleases 4 true } } \n
+|a = {   a.b  =  1   }\nb = {   "a"."b"  =  1   }\nc = {   a   .   b  =  1   }\nd = {   'a'   .   "b"  =  1   }\ne = {a.b=1}\n\x1e|{ =a { =a { =b 2 1 } } =b { =a { =b 2 1 } } =c { =a { =b 2 1 } } =d { =a { =b 2 1 } } =e { =a { =b 2 1 } } } \n
+|many.dots.here.dot.dot.dot = {a.b.c = 1, a.b.d = 2}\n\x1e|{ =many { =dots { =here { =dot { =dot { =dot { =a { =b { =c 2 1 =d 2 2 } } } } } } } } } \n
+|[tbl]\na.b.c = {d.e=1}\n\n[tbl.x]\na.b.c = {d.e=1}\n\x1e|{ =tbl { =a { =b { =c { =d { =e 2 1 } } } } =x { =a { =b { =c { =d { =e 2 1 } } } } } } } \n
+|[[arr]]\nt = {a.b=1}\nT = {a.b=1}\n\n[[arr]]\nt = {a.b=2}\nT = {a.b=2}\n\x1e|{ =arr [ { =t { =a { =b 2 1 } } =T { =a { =b 2 1 } } } { =t { =a { =b 2 2 } } =T { =a { =b 2 2 } } } ] } \n
+|arr-1 = [{a.b = 1}]\narr-2 = ["str", {a.b = 1}]\n\narr-3 = [{a.b = 1}, {a.b = 2}]\narr-4 = ["str", {a.b = 1}, {a.b = 2}]\n\x1e|{ =arr-1 [ { =a { =b 2 1 } } ] =arr-2 [ 1 str { =a { =b 2 1 } } ] =arr-3 [ { =a { =b 2 1 } } { =a { =b 2 2 } } ] =arr-4 [ 1 str { =a { =b 2 1 } } { =a { =b 2 2 } } ] } \n
+|top.dot.dot = [\n\x09{dot.dot.dot = 1},\n\x09{dot.dot.dot = 2},\n]\n\x1e|{ =top { =dot { =dot [ { =dot { =dot { =dot 2 1 } } } { =dot { =dot { =dot 2 2 } } } ] } } } \n
+|arr = [\n\x09{a.b = [{c.d = 1}]}\n]\n\x1e|{ =arr [ { =a { =b [ { =c { =d 2 1 } } ] } } ] } \n
+|tbl_multiline = { a = 1, b = """\nmultiline\n""", c = """and yet\nanother line""", d = 4 }\n\x1e|{ =tbl_multiline { =a 2 1 =b 1 multiline%0a =c 1 and%20yet%0aanother%20line =d 2 4 } } \n
+|# Maximum and minimum safe float64 natural numbers. Mainly here for\n# -int-as-float.\nmax_int =  9_007_199_254_740_991\nmin_int = -9_007_199_254_740_991\n\x1e|{ =max_int 2 9007199254740991 =min_int 2 -9007199254740991 } \n
+|answer = 42\nposanswer = +42\nneganswer = -42\nzero = 0\n\x1e|{ =answer 2 42 =posanswer 2 42 =neganswer 2 -42 =zero 2 0 } \n
+|bin1 = 0b11010110\nbin2 = 0b1_0_1\n\noct1 = 0o01234567\noct2 = 0o755\noct3 = 0o7_6_5\n\nhex1 = 0xDEADBEEF\nhex2 = 0xdeadbeef\nhex3 = 0xdead_beef\nhex4 = 0x00987\n\x1e|{ =bin1 2 214 =bin2 2 5 =oct1 2 342391 =oct2 2 493 =oct3 2 501 =hex1 2 3735928559 =hex2 2 3735928559 =hex3 2 3735928559 =hex4 2 2439 } \n
+|# int64 "should" be supported, but is not mandatory. It's fine to skip this\n# test.\nint64-max     = 9223372036854775807\nint64-max-neg = -9223372036854775808\n\x1e|{ =int64-max 2 9223372036854775807 =int64-max-neg 2 -9223372036854775808 } \n
+|kilo = 1_000\nx = 1_1_1_1\n\x1e|{ =kilo 2 1000 =x 2 1111 } \n
+|d1 = 0\nd2 = +0\nd3 = -0\n\nh1 = 0x0\nh2 = 0x00\nh3 = 0x00000\n\no1 = 0o0\na2 = 0o00\na3 = 0o00000\n\nb1 = 0b0\nb2 = 0b00\nb3 = 0b00000\n\x1e|{ =d1 2 0 =d2 2 0 =d3 2 0 =h1 2 0 =h2 2 0 =h3 2 0 =o1 2 0 =a2 2 0 =a3 2 0 =b1 2 0 =b2 2 0 =b3 2 0 } \n
+|name.first = "Arthur"\n"name".'last' = "Dent"\n\nmany.dots.dot.dot.dot = 42\n\x1e|{ =name { =first 1 Arthur =last 1 Dent } =many { =dots { =dot { =dot { =dot 2 42 } } } } } \n
+|top.key = 1\n\n[tbl]\na.b.c = 42.666\n\n[a.few.dots]\npolka.dot = "again?"\npolka.dance-with = "Dot"\n\n\x1e|{ =top { =key 2 1 } =tbl { =a { =b { =c 2 f42.666 } } } =a { =few { =dots { =polka { =dot 1 again? =dance-with 1 Dot } } } } } \n
+|top.key = 1\n\n[[arr]]\na.b.c=1\na.b.d=2\n\n[[arr]]\na.b.c=3\na.b.d=4\n\n\x1e|{ =top { =key 2 1 } =arr [ { =a { =b { =c 2 1 =d 2 2 } } } { =a { =b { =c 2 3 =d 2 4 } } } ] } \n
+|''.x = "empty.x"\nx."" = "x.empty"\n[a]\n"".'' = "empty.empty"\n\x1e|{ = { =x 1 empty.x } =x { = 1 x.empty } =a { = { = 1 empty.empty } } } \n
+|"" = "blank"\n\x1e|{ = 1 blank } \n
+|'' = "blank"\n\x1e|{ = 1 blank } \n
+|''=0\n\x1e|{ = 2 0 } \n
+|tbl-1     = {"" = 1}\ntbl-2     = {"" = {"" = 1}}\narr-tbl-1 = [{"" = 2}]\narr-tbl-2 = [[{"" = 2}]]\n\x1e|{ =tbl-1 { = 2 1 } =tbl-2 { = { = 2 1 } } =arr-tbl-1 [ { = 2 2 } ] =arr-tbl-2 [ [ { = 2 2 } ] ] } \n
+|tbl-1     = {\n\x09"" = 1,\n}\ntbl-2 = {\n\x09"" = {\n\x09\x09"" = 1,\n\x09},\n}\narr-tbl-1 = [\n\x09{\n\x09\x09"" = 2,\n\x09},\n]\narr-tbl-2 = [\n\x09[\n\x09\x09{\n\x09\x09\x09"" = 2,\n\x09\x09},\n\x09],\n]\n\x1e|{ =tbl-1 { = 2 1 } =tbl-2 { = { = 2 1 } } =arr-tbl-1 [ { = 2 2 } ] =arr-tbl-2 [ [ { = 2 2 } ] ] } \n
+|answer=42\n\x1e|{ =answer 2 42 } \n
+|1     = true\n\x1e|{ =1 4 true } \n
+|1.2   = true\n\x1e|{ =1 { =2 4 true } } \n
+|0123  = true\n\x1e|{ =0123 4 true } \n
+|01.23 = true\n\x1e|{ =01 { =23 4 true } } \n
+|23.01 = true\n\x1e|{ =23 { =01 4 true } } \n
+|-1    = true\n\x1e|{ =-1 4 true } \n
+|-01   = true\n\x1e|{ =-01 4 true } \n
+|1  = 'one'\n01 = 'zero one'\n\x1e|{ =1 1 one =01 1 zero%20one } \n
+|plain = 1\n"with.dot" = 2\n\n[plain_table]\nplain = 3\n"with.dot" = 4\n\n[table.withdot]\nplain = 5\n"key.with.dots" = 6\n"escaped\x5cu002edot" = 7\n\x1e|{ =plain 2 1 =with.dot 2 2 =plain_table { =plain 2 3 =with.dot 2 4 } =table { =withdot { =plain 2 5 =key.with.dots 2 6 =escaped.dot 2 7 } } } \n
+|# Keep whitespace inside quotes keys at all positions.\n"a b"   = 1\n" c d " = 2\n"  much \x09\x09  whitespace  \x09\x5cn  \x5cr\x5cn  " = 3\n\n[ " tbl " ]\n"\x5cttab\x5cttab\x5ct" = "tab"\n\x1e|{ =a%20b 2 1 =%20c%20d%20 2 2 =%20%20much%20%09%09%20%20whitespace%20%20%09%0a%20%20%0d%0a%20%20 2 3 =%20tbl%20 { =%09tab%09tab%09 1 tab } } \n
+|"=~!@$^&*()_+-`1234567890[]\x7c/?><.,;:'=" = 1\n\x1e|{ ==~!@$^&*()_+-`1234567890[]\x7c/?><.,;:'= 2 1 } \n
+|false = false\ntrue = 1\ninf = 100000000\nnan = "ceci n'est pas un nombre"\n\n\x1e|{ =false 4 false =true 2 1 =inf 2 100000000 =nan 1 ceci%20n'est%20pas%20un%20nombre } \n
+|0=0\n\x1e|{ =0 2 0 } \n
+|os = "DOS"\x0d\nnewline = "crlf"\x0d\n\x1e|{ =os 1 DOS =newline 1 crlf } \n
+|os = "unix"\nnewline = "lf"\n\x1e|{ =os 1 unix =newline 1 lf } \n
+|# This is a full-line comment\nkey = "value"  # This is a comment at the end of a line\nanother = "# This is not a comment"\n\x1e|{ =key 1 value =another 1 #%20This%20is%20not%20a%20comment } \n
+|key = "value"\n\x1e|{ =key 1 value } \n
+|# RECOMMENDED\n\napple.type = "fruit"\napple.skin = "thin"\napple.color = "red"\n\norange.type = "fruit"\norange.skin = "thick"\norange.color = "orange"\n\x1e|{ =apple { =type 1 fruit =skin 1 thin =color 1 red } =orange { =type 1 fruit =skin 1 thick =color 1 orange } } \n
+|3.14159 = "pi"\n\x1e|{ =3 { =14159 1 pi } } \n
+|str = "I'm a string. \x5c"You can quote me\x5c". Name\x5ctJos\x5cxE9\x5cnLocation\x5ctSF."\n\x1e|{ =str 1 I'm%20a%20string.%20"You%20can%20quote%20me".%20Name%09Jos%c3%a9%0aLocation%09SF. } \n
+|str1 = """\nRoses are red\nViolets are blue"""\n\x1e|{ =str1 1 Roses%20are%20red%0aViolets%20are%20blue } \n
+|regex2 = '''I [dw]on't need \x5cd{2} apples'''\nlines  = '''\nThe first newline is\ntrimmed in literal strings.\n   All other whitespace\n   is preserved.\n'''\n\x1e|{ =regex2 1 I%20[dw]on't%20need%20\x5cd{2}%20apples =lines 1 The%20first%20newline%20is%0atrimmed%20in%20literal%20strings.%0a%20%20%20All%20other%20whitespace%0a%20%20%20is%20preserved.%0a } \n
+|int1 = +99\nint2 = 42\nint3 = 0\nint4 = -17\n\x1e|{ =int1 2 99 =int2 2 42 =int3 2 0 =int4 2 -17 } \n
+|int5 = 1_000\nint6 = 5_349_221\nint7 = 53_49_221  # Indian number system grouping\nint8 = 1_2_3_4_5  # VALID but discouraged\n\x1e|{ =int5 2 1000 =int6 2 5349221 =int7 2 5349221 =int8 2 12345 } \n
+|# fractional\nflt1 = +1.0\nflt2 = 3.1415\nflt3 = -0.01\n\n# exponent\nflt4 = 5e+22\nflt5 = 1e06\nflt6 = -2E-2\n\n# both\nflt7 = 6.626e-34\n\x1e|{ =flt1 2 f+1.0 =flt2 2 f3.1415 =flt3 2 f-0.01 =flt4 2 f5e+22 =flt5 2 f1e06 =flt6 2 f-2E-2 =flt7 2 f6.626e-34 } \n
+|flt8 = 224_617.445_991_228\n\x1e|{ =flt8 2 f224_617.445_991_228 } \n
+|bool1 = true\nbool2 = false\n\x1e|{ =bool1 4 true =bool2 4 false } \n
+|odt1 = 1979-05-27T07:32:00Z\nodt2 = 1979-05-27T00:32:00-07:00\nodt3 = 1979-05-27T00:32:00.5-07:00\nodt4 = 1979-05-27T00:32:00.999-07:00\n\x1e|{ =odt1 3 1979-05-27T07:32:00Z =odt2 3 1979-05-27T00:32:00-07:00 =odt3 3 1979-05-27T00:32:00.5-07:00 =odt4 3 1979-05-27T00:32:00.999-07:00 } \n
+|odt4 = 1979-05-27 07:32:00Z\n\x1e|{ =odt4 3 1979-05-27%2007:32:00Z } \n
+|odt5 = 1979-05-27 07:32Z\nodt6 = 1979-05-27 07:32-07:00\n\x1e|{ =odt5 3 1979-05-27%2007:32Z =odt6 3 1979-05-27%2007:32-07:00 } \n
+|key = "value"\nbare_key = "value"\nbare-key = "value"\n1234 = "value"\n\x1e|{ =key 1 value =bare_key 1 value =bare-key 1 value =1234 1 value } \n
+|ldt1 = 1979-05-27T07:32:00\nldt2 = 1979-05-27T07:32:00.5\nldt3 = 1979-05-27T00:32:00.999\n\x1e|{ =ldt1 3 1979-05-27T07:32:00 =ldt2 3 1979-05-27T07:32:00.5 =ldt3 3 1979-05-27T00:32:00.999 } \n
+|ldt3 = 1979-05-27T07:32\n\x1e|{ =ldt3 3 1979-05-27T07:32 } \n
+|ld1 = 1979-05-27\n\x1e|{ =ld1 3 1979-05-27 } \n
+|lt1 = 07:32:00\nlt2 = 00:32:00.5\nlt3 = 00:32:00.999\n\x1e|{ =lt1 3 07:32:00 =lt2 3 00:32:00.5 =lt3 3 00:32:00.999 } \n
+|lt3 = 07:32\n\x1e|{ =lt3 3 07:32 } \n
+|integers2 = [\n  1, 2, 3\n]\n\nintegers3 = [\n  1,\n  2, # this is ok\n]\n\x1e|{ =integers2 [ 2 1 2 2 2 3 ] =integers3 [ 2 1 2 2 ] } \n
+|[table]\n\x1e|{ =table { } } \n
+|[table-1]\nkey1 = "some string"\nkey2 = 123\n\n[table-2]\nkey1 = "another string"\nkey2 = 456\n\x1e|{ =table-1 { =key1 1 some%20string =key2 2 123 } =table-2 { =key1 1 another%20string =key2 2 456 } } \n
+|[dog."tater.man"]\ntype.name = "pug"\n\x1e|{ =dog { =tater.man { =type { =name 1 pug } } } } \n
+|"127.0.0.1" = "value"\n"character encoding" = "value"\n"\xca\x8e\xc7\x9d\xca\x9e" = "value"\n'key2' = "value"\n'quoted "value"' = "value"\n\x1e|{ =127.0.0.1 1 value =character%20encoding 1 value =%ca%8e%c7%9d%ca%9e 1 value =key2 1 value =quoted%20"value" 1 value } \n
+|[a.b.c]            # this is best practice\n[ d.e.f ]          # same as [d.e.f]\n[ g .  h  . i ]    # same as [g.h.i]\n[ j . "\xca\x9e" . 'l' ]  # same as [j."\xca\x9e".'l']\n\x1e|{ =a { =b { =c { } } } =d { =e { =f { } } } =g { =h { =i { } } } =j { =%ca%9e { =l { } } } } \n
+|# [x] you\n# [x.y] don't\n# [x.y.z] need these\n[x.y.z.w] # for this to work\n\n[x] # defining a super-table afterward is ok\n\x1e|{ =x { =y { =z { =w { } } } } } \n
+|# VALID BUT DISCOURAGED\n[fruit.apple]\n[animal]\n[fruit.orange]\n\x1e|{ =fruit { =apple { } =orange { } } =animal { } } \n
+|# RECOMMENDED\n[fruit.apple]\n[fruit.orange]\n[animal]\n\x1e|{ =fruit { =apple { } =orange { } } =animal { } } \n
+|# Top-level table begins.\nname = "Fido"\nbreed = "pug"\n\n# Top-level table ends.\n[owner]\nname = "Regina Dogman"\nmember_since = 1999-08-04\n\x1e|{ =name 1 Fido =breed 1 pug =owner { =name 1 Regina%20Dogman =member_since 3 1999-08-04 } } \n
+|[product]\ntype = { name = "Nail" }\n# type.edible = false  # INVALID\n\x1e|{ =product { =type { =name 1 Nail } } } \n
+|[product]\ntype.name = "Nail"\n# type = { edible = false }  # INVALID\n\x1e|{ =product { =type { =name 1 Nail } } } \n
+|[[product]]\nname = "Hammer"\nsku = 738594937\n\n[[product]]  # empty table within the array\n\n[[product]]\nname = "Nail"\nsku = 284758393\n\ncolor = "gray"\n\x1e|{ =product [ { =name 1 Hammer =sku 2 738594937 } { } { =name 1 Nail =sku 2 284758393 =color 1 gray } ] } \n
+|points = [ { x = 1, y = 2, z = 3 },\n           { x = 7, y = 8, z = 9 },\n           { x = 2, y = 4, z = 8 } ]\n\x1e|{ =points [ { =x 2 1 =y 2 2 =z 2 3 } { =x 2 7 =y 2 8 =z 2 9 } { =x 2 2 =y 2 4 =z 2 8 } ] } \n
+|name = "Orange"\nphysical.color = "orange"\nphysical.shape = "round"\nsite."google.com" = true\n\x1e|{ =name 1 Orange =physical { =color 1 orange =shape 1 round } =site { =google.com 4 true } } \n
+|fruit.name = "banana"       # this is best practice\nfruit. color = "yellow"     # same as fruit.color\nfruit . flavor = "banana"   # same as fruit.flavor\n\x1e|{ =fruit { =name 1 banana =color 1 yellow =flavor 1 banana } } \n
+|# This makes the key "fruit" into a table.\nfruit.apple.smooth = true\n\n# So then you can add to the table "fruit" like so:\nfruit.orange = 2\n\x1e|{ =fruit { =apple { =smooth 4 true } =orange 2 2 } } \n
+|# VALID BUT DISCOURAGED\n\napple.type = "fruit"\norange.type = "fruit"\n\napple.skin = "thin"\norange.skin = "thick"\n\napple.color = "red"\norange.color = "orange"\n\x1e|{ =apple { =type 1 fruit =skin 1 thin =color 1 red } =orange { =type 1 fruit =skin 1 thick =color 1 orange } } \n
+|# Escape "\ntest = "\x5c"one\x5c""\n\x1e|{ =test 1 "one" } \n
+|# Escape \x5c and then "\ntest = "\x5c\x5c\x5c"one"\n\x1e|{ =test 1 \x5c"one } \n
+|# Escape \x5c four times and then "\ntest = "\x5c\x5c\x5c\x5c\x5c\x5c\x5c\x5c\x5c"one"\n\x1e|{ =test 1 \x5c\x5c\x5c\x5c"one } \n
+|answer = ""\n\x1e|{ =answer 1  } \n
+|beee = """\nheeee\ngeeee\x5c  \n\n\n      """\n\x1e|{ =beee 1 heeee%0ageeee } \n
+|esc = "\x5ce There is no escape! \x5ce"\n\x1e|{ =esc 1 %1b%20There%20is%20no%20escape!%20%1b } \n
+|answer = "\x5c\x5cx64"\n\x1e|{ =answer 1 \x5cx64 } \n
+|# The following line should be an unescaped backslash followed by a Windows\x0d\n# newline sequence ("\x5cr\x5cn")\x0d\n0="""\x5c\x0d\n"""\x0d\n\x1e|{ =0 1  } \n
+|nl_mid = "val\x5cnue"\nnl_end = """value\x5cn"""\n\nlit_nl_end = '''value\x5cn'''\nlit_nl_mid = 'val\x5cnue'\nlit_nl_uni = 'val\x5cue'\n\x1e|{ =nl_mid 1 val%0aue =nl_end 1 value%0a =lit_nl_end 1 value\x5cn =lit_nl_mid 1 val\x5cnue =lit_nl_uni 1 val\x5cue } \n
+|empty = ''\n\x1e|{ =empty 1  } \n
+|answer = "You are not drinking enough whisky."\n\x1e|{ =answer 1 You%20are%20not%20drinking%20enough%20whisky. } \n
+|pound = "We see no # comments here."\npoundcomment = "But there are # some comments here." # Did I # mess you up?\n\x1e|{ =pound 1 We%20see%20no%20#%20comments%20here. =poundcomment 1 But%20there%20are%20#%20some%20comments%20here. } \n
+|[[a]]\n\x1e|{ =a [ { } ] } \n
+|# Silly thing to do, but valid.\n\n[['']]\na = 1\n[['']]\na = 2\n\x1e|{ = [ { =a 2 1 } { =a 2 2 } ] } \n
+|[[albums.songs]]\nname = "Glory Days"\n\x1e|{ =albums { =songs [ { =name 1 Glory%20Days } ] } } \n
+|[[a.b]]\nx = 1\n\n[a]\ny = 2\n\x1e|{ =a { =b [ { =x 2 1 } ] =y 2 2 } } \n
+|[[people]]\nfirst_name = "Bruce"\nlast_name = "Springsteen"\n\x1e|{ =people [ { =first_name 1 Bruce =last_name 1 Springsteen } ] } \n
+|[[a]]\n    [[a.b]]\n        [a.b.c]\n            d = "val0"\n    [[a.b]]\n        [a.b.c]\n            d = "val1"\n\x1e|{ =a [ { =b [ { =c { =d 1 val0 } } { =c { =d 1 val1 } } ] } ] } \n
+|[fruit]\napple.color = "red"\n\n[[fruit.apple.seeds]]\nsize = 2\n\x1e|{ =fruit { =apple { =color 1 red =seeds [ { =size 2 2 } ] } } } \n
+|[a]\n\x1e|{ =a { } } \n
+|['']\nx = 1\n\n["".a]\nx = 2\n\n[a.'']\nx = 3\n\x1e|{ = { =x 2 1 =a { =x 2 2 } } =a { = { =x 2 3 } } } \n
+|[true]\n\n[false]\n\n[inf]\n\n[nan]\n\n\n\x1e|{ =true { } =false { } =inf { } =nan { } } \n
+|[true]\nk = 1\n\n[false]\nk = 2\n\n[inf]\nk = 3\n\n[nan]\nk = 4\n\x1e|{ =true { =k 2 1 } =false { =k 2 2 } =inf { =k 2 3 } =nan { =k 2 4 } } \n
+|[a.b.c]\n[a."b.c"]\n[a.'d.e']\n[a.' x ']\n[ d.e.f ]\n[ g . h . i ]\n[ j . "\xca\x9e" . 'l' ]\n\n[x.1.2]\n\x1e|{ =a { =b { =c { } } =b.c { } =d.e { } =%20x%20 { } } =d { =e { =f { } } } =g { =h { =i { } } } =j { =%ca%9e { =l { } } } =x { =1 { =2 { } } } } \n
+|[a.b.c]\nkey = 1\n\n[a."b.c"]\nkey = 2\n\n[a.'d.e']\nkey = 3\n\n[a.' x ']\nkey = 4\n\n[ d.e.f ]\nkey = 5\n\n[ g . h . i ]\nkey = 6\n\n[ j . "\xca\x9e" . 'l' ]\nkey = 7\n\n[x.1.2]\nkey = 8\n\x1e|{ =a { =b { =c { =key 2 1 } } =b.c { =key 2 2 } =d.e { =key 2 3 } =%20x%20 { =key 2 4 } } =d { =e { =f { =key 2 5 } } } =g { =h { =i { =key 2 6 } } } =j { =%ca%9e { =l { =key 2 7 } } } =x { =1 { =2 { =key 2 8 } } } } \n
+|# No newline at end of file.\n[table]\x1e|{ =table { } } \n
+|# No newline at end of file.\n[table]\na=1\x1e|{ =table { =a 2 1 } } \n
+|[a]\nkey = 1\n\n# a.extend is a key inside the "a" table.\n[a.extend]\nkey = 2\n\n[a.extend.more]\nkey = 3\n\x1e|{ =a { =key 2 1 =extend { =key 2 2 =more { =key 2 3 } } } } \n
+|[a]\n[a.b]\n\x1e|{ =a { =b { } } } \n
+|["valid key"]\n\x1e|{ =valid%20key { } } \n
+|['a']\n[a.'"b"']\n[a.'"b"'.c]\nanswer = 42 \n\x1e|{ =a { ="b" { =c { =answer 2 42 } } } } \n
+|["key#group"]\nanswer = 42\n\x1e|{ =key#group { =answer 2 42 } } \n
+|['a']\n[a.'b']\n[a.'b'.c]\nanswer = 42 \n\x1e|{ =a { =b { =c { =answer 2 42 } } } } \n
+|# [x] you\n# [x.y] don't\n# [x.y.z] need these\n[x.y.z.w] # for this to work\n[x] # defining a super-table afterwards is ok\n\x1e|{ =x { =y { =z { =w { } } } } } \n
+|# [x] you\n# [x.y] don't\n# [x.y.z] need these\n[x.y.z.w] # for this to work\na = 1\nb = 2\n[x] # defining a super-table afterwards is ok\nc = 3\nd = 4\n\x1e|{ =x { =y { =z { =w { =a 2 1 =b 2 2 } } } =c 2 3 =d 2 4 } } \n

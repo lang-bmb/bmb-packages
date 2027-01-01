@@ -1,0 +1,918 @@
+#[summary("The grammar of TOML 1.1: where a value, a pair, a line ends, and the nodes that say what stands where")]
+mod toml_tape {
+    #[summary("What stands at a place of the text: its kind, its bytes, and the index of the node after it and all that is in it. Kinds: 1 a string, 2 a number, 3 a date or a time, 4 `true` or `false`, 5 an array, 6 a table in braces, 7 a pair (the next node is its value), 8 a head `[..]`, 9 a head `[[..]]`")]
+    struct Node { kind: u8, start: usize, end: usize, next: usize }
+
+    #[summary("Where the part of the key after the one that ends at `e` begins, 0 when no dot follows")]
+    #[effects(pure)]
+    #[uses(dotted, is, toml_scan::is_blank_to, toml_scan::moved, toml_scan::upto)]
+    fn after_dot(t: &[u8], e: usize) -> (r: usize)
+        requires toml_scan::upto(t, e),
+        ensures is_dotted(t, e, r),
+    {
+        let b: usize = toml_scan::blank_end(t, e);
+        if b < t.len() && t[b] == b'.' {
+            return toml_scan::blank_end(t, b + 1);
+        }
+        0
+    }
+
+    #[summary("Where the value of the pair at `i` begins, 0 when no key and `=` stand there")]
+    #[effects(pure)]
+    #[uses(given, is, is_key_to, toml_scan::ended, toml_scan::is_blank_to, toml_scan::moved, toml_scan::upto)]
+    fn after_key(t: &[u8], i: usize) -> (r: usize)
+        requires toml_scan::upto(t, i),
+        ensures is_given(t, i, r),
+    {
+        let e: usize = key_end(t, i);
+        if e == 0 {
+            return 0;
+        }
+        let b: usize = toml_scan::blank_end(t, e);
+        if b < t.len() && t[b] == b'=' {
+            return toml_scan::blank_end(t, b + 1);
+        }
+        0
+    }
+
+    #[summary("How many bytes the head at `j` begins with: two `[` for a table of an array, one for a table")]
+    spec fn bars(t: &[u8], j: usize) -> usize {
+        if is(t, j + 1, 91) {
+            2
+        } else {
+            1
+        }
+    }
+
+    #[summary("Where the text begins, past a byte order mark and white space")]
+    spec fn begin(t: &[u8]) -> usize {
+        if toml_scan::word3(t, 0, 239, 187, 191) {
+            space_to(t, 3)
+        } else {
+            space_to(t, 0)
+        }
+    }
+
+    #[summary("Nothing but spaces and a comment stands between `e` and the end of its line")]
+    spec fn closed(t: &[u8], e: usize) -> bool {
+        note_to(t, e) == t.len() || toml_scan::eol(t, note_to(t, e)) > 0
+    }
+
+    #[effects(pure)]
+    #[uses(shut)]
+    fn closer(k: u8) -> (r: u8)
+        ensures is_shut(k, r),
+    {
+        if k == 5 {
+            return b']';
+        }
+        b'}'
+    }
+
+    #[summary("Whether nothing but spaces and a comment stands between `e` and the end of its line")]
+    #[effects(pure)]
+    #[uses(closed, is, note_to, toml_scan::is_blank_to, toml_scan::is_eol, toml_scan::is_plain_to, toml_scan::moved, toml_scan::upto)]
+    fn closes(t: &[u8], e: usize) -> (r: bool)
+        requires toml_scan::upto(t, e),
+        ensures is_closed(t, e, r),
+    {
+        let mut b: usize = toml_scan::blank_end(t, e);
+        if b < t.len() && t[b] == b'#' {
+            b = toml_scan::plain_end(t, b);
+        }
+        b == t.len() || toml_scan::eol_len(t, b) > 0
+    }
+
+    #[summary("How deep arrays and tables may stand one in another")]
+    spec fn depth() -> usize {
+        80
+    }
+
+    #[summary("Where the part after the one that ends at `e` begins, past a dot with spaces around it; 0 when no dot follows")]
+    spec fn dotted(t: &[u8], e: usize) -> usize {
+        if is(t, toml_scan::blank_to(t, e), 46) {
+            toml_scan::blank_to(t, toml_scan::blank_to(t, e) + 1)
+        } else {
+            0
+        }
+    }
+
+    #[summary("Where the value of the pair at `i` begins: past the key, an `=` and the spaces around it; 0 when they are not there")]
+    spec fn given(t: &[u8], i: usize) -> usize {
+        if key_to(t, i) != 0 && is(t, toml_scan::blank_to(t, key_to(t, i)), 61) {
+            toml_scan::blank_to(t, toml_scan::blank_to(t, key_to(t, i)) + 1)
+        } else {
+            0
+        }
+    }
+
+    #[summary("The text from `b` is read up to `j`")]
+    spec fn gone(v: &[Node], t: &[u8], b: usize, j: usize) -> bool {
+        b <= j && j <= t.len() && lines(v, 0, t, b, v.len(), j) && lined(t, b) == lined(t, j)
+    }
+
+    #[summary("Reads the head at `j` into `v`: where it ends, 0 when none is there")]
+    #[effects(alloc)]
+    #[uses(bars, head_key, head_shut, head_to, headed, is, is_key_to, line, line_to, same, toml_scan::ended, toml_scan::is_blank_to, toml_scan::moved, toml_scan::upto)]
+    fn head(t: &[u8], j: usize, v: &mut Vec<Node>) -> (r: usize)
+        requires is(t, j, 91),
+        ensures headed(old(v).as_slice(), v.as_slice(), t, j, r),
+    {
+        let two: bool = j + 1 < t.len() && t[j + 1] == b'[';
+        let n: usize = if two {
+            2
+        } else {
+            1
+        };
+        let k: usize = toml_scan::blank_end(t, j + n);
+        let e: usize = key_end(t, k);
+        if e == 0 {
+            return 0;
+        }
+        let s: usize = toml_scan::blank_end(t, e);
+        if s >= t.len() || t[s] != b']' {
+            return 0;
+        }
+        if two && (s + 1 >= t.len() || t[s + 1] != b']') {
+            return 0;
+        }
+        let m: usize = v.len();
+        v.push(Node { kind: 7 + n as u8, start: k, end: e, next: m + 1 });
+        s + n
+    }
+
+    #[summary("Where the key of the head at `j` begins, past its `[` or `[[` and spaces")]
+    spec fn head_key(t: &[u8], j: usize) -> usize {
+        toml_scan::blank_to(t, j + bars(t, j))
+    }
+
+    #[summary("Where the brackets after the key of the head at `j` begin, past spaces")]
+    spec fn head_shut(t: &[u8], j: usize) -> usize {
+        toml_scan::blank_to(t, key_to(t, head_key(t, j)))
+    }
+
+    #[summary("Where the head at `j` ends, as many `]` after its key as `[` before it; 0 when none is there")]
+    spec fn head_to(t: &[u8], j: usize) -> usize {
+        if key_to(t, head_key(t, j)) == 0 || !is(t, head_shut(t, j), 93) {
+            0
+        } else if bars(t, j) == 1 {
+            head_shut(t, j) + 1
+        } else if is(t, head_shut(t, j) + 1, 93) {
+            head_shut(t, j) + 2
+        } else {
+            0
+        }
+    }
+
+    #[summary("`r` is the end of the line at `j`, and the nodes that `v` has more than `u` are the line")]
+    spec fn headed(u: &[Node], v: &[Node], t: &[u8], j: usize, r: usize) -> bool {
+        r == line_to(t, j) && same(u, v, 0, u.len()) && (r == 0 || j < r && r <= t.len() && u.len() < v.len() && line(v, u.len(), t, j) && v[u.len()].next == v.len())
+    }
+
+    #[summary("Node `a` is the value at `i`, and the nodes up to its `next` are what is in it")]
+    spec fn held(v: &[Node], a: usize, t: &[u8], i: usize, d: usize) -> bool
+        decreases 3 * (t.len() - i),
+    {
+        a < v.len() && i < t.len() && v[a].start == i && v[a].end == value_to(t, i, d) && v[a].kind == kind_of(t, i) && a < v[a].next && v[a].next <= v.len() && (if kind_of(t, i) < 5 { v[a].next == a + 1 } else { d > 0 && i < space_to(t, i + 1) && space_to(t, i + 1) <= t.len() && 0 < v[a].end && v[a].end <= t.len() && run(v, a + 1, t, space_to(t, i + 1), d - 1, kind_of(t, i), v[a].next, v[a].end - 1) })
+    }
+
+    #[summary("A value stays one while its nodes do")]
+    #[uses(held, same)]
+    proof fn held_kept(v: &[Node], w: &[Node], a: usize, t: &[u8], i: usize, d: usize)
+        requires held(v, a, t, i, d), same(v, w, a, v[a].next),
+        ensures held(w, a, t, i, d), w[a].next == v[a].next,
+        decreases 3 * (t.len() - i),
+    {
+        if kind_of(t, i) >= 5 {
+            run_kept(v, w, a + 1, t, space_to(t, i + 1), d - 1, kind_of(t, i), v[a].next, v[a].end - 1);
+        }
+    }
+
+    #[summary("The byte `b` stands at `i`")]
+    spec fn is(t: &[u8], i: usize, b: u8) -> bool {
+        i < t.len() && t[i] == b
+    }
+
+    spec fn is_closed(t: &[u8], e: usize, r: bool) -> bool {
+        r == closed(t, e)
+    }
+
+    spec fn is_dotted(t: &[u8], e: usize, r: usize) -> bool {
+        r == dotted(t, e) && (r == 0 || e < r && r <= t.len())
+    }
+
+    spec fn is_given(t: &[u8], i: usize, r: usize) -> bool {
+        r == given(t, i) && (r == 0 || i < r && r <= t.len())
+    }
+
+    spec fn is_key_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == key_to(t, i)
+    }
+
+    spec fn is_kind(t: &[u8], i: usize, k: u8) -> bool {
+        k == kind_of(t, i) && 1 <= k && k <= 6
+    }
+
+    spec fn is_leaf_to(t: &[u8], i: usize, k: u8, r: usize) -> bool {
+        r == leaf_to(t, i, k)
+    }
+
+    spec fn is_part_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == part_to(t, i)
+    }
+
+    spec fn is_shut(k: u8, r: u8) -> bool {
+        r == shut(k)
+    }
+
+    spec fn is_space_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == space_to(t, i)
+    }
+
+    #[summary("The end of the key at `i`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(is_dotted, is_part_to, key_to, toml_scan::ended, toml_scan::upto)]
+    fn key_end(t: &[u8], i: usize) -> (r: usize)
+        requires toml_scan::upto(t, i),
+        ensures toml_scan::ended(t, i, r), is_key_to(t, i, r),
+    {
+        let mut j: usize = i;
+        loop
+            invariant i <= j, j <= t.len(), key_to(t, i) == key_to(t, j),
+            decreases t.len() - j,
+        {
+            let e: usize = part_end(t, j);
+            if e == 0 {
+                return 0;
+            }
+            let n: usize = after_dot(t, e);
+            if n == 0 {
+                return e;
+            }
+            j = n;
+        }
+    }
+
+    #[summary("Where the key at `i` ends, all its parts; 0 when none is there")]
+    spec fn key_to(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if part_to(t, i) <= i || part_to(t, i) > t.len() {
+            0
+        } else if dotted(t, part_to(t, i)) <= i || dotted(t, part_to(t, i)) > t.len() {
+            part_to(t, i)
+        } else {
+            key_to(t, dotted(t, part_to(t, i)))
+        }
+    }
+
+    #[summary("The kind of the value that the bytes at `i` can begin")]
+    #[effects(pure)]
+    #[uses(is, kind_of, toml_scan::at, toml_scan::is_date, toml_scan::upto)]
+    fn kind_at(t: &[u8], i: usize) -> (r: u8)
+        requires toml_scan::at(t, i),
+        ensures is_kind(t, i, r),
+    {
+        let b: u8 = t[i];
+        if b == b'[' {
+            return 5;
+        }
+        if b == b'{' {
+            return 6;
+        }
+        if b == b'"' || b == b'\'' {
+            return 1;
+        }
+        if b == b't' || b == b'f' {
+            return 4;
+        }
+        if t.len() - i > 2 && t[i + 2] == b':' || toml_scan::has_date(t, i) {
+            return 3;
+        }
+        2
+    }
+
+    #[summary("The kind of the value that the bytes at `i` can begin")]
+    spec fn kind_of(t: &[u8], i: usize) -> u8 {
+        if is(t, i, 91) {
+            5
+        } else if is(t, i, 123) {
+            6
+        } else if is(t, i, 34) || is(t, i, 39) {
+            1
+        } else if is(t, i, 116) || is(t, i, 102) {
+            4
+        } else if is(t, i + 2, 58) || toml_scan::date(t, i) {
+            3
+        } else {
+            2
+        }
+    }
+
+    #[summary("The end of the value of kind `k` at `i`, one with nothing in it; 0 when none is there")]
+    #[effects(pure)]
+    #[uses(is, leaf_to, string_to, toml_scan::at, toml_scan::ended, toml_scan::is_basic_to, toml_scan::is_lines_to, toml_scan::is_literal_to, toml_scan::is_moment_to, toml_scan::is_number_to, toml_scan::is_three, toml_scan::is_time_to, toml_scan::three, toml_scan::upto, toml_scan::word3, truth_to)]
+    fn leaf_end(t: &[u8], i: usize, k: u8) -> (r: usize)
+        requires toml_scan::at(t, i), 1 <= k, k <= 4,
+        ensures toml_scan::ended(t, i, r), is_leaf_to(t, i, k, r),
+    {
+        let b: u8 = t[i];
+        if k == 1 {
+            if toml_scan::has_three(t, i, b) {
+                return toml_scan::lines_end(t, i + 3, b);
+            }
+            if b == b'"' {
+                return toml_scan::basic_end(t, i + 1);
+            }
+            return toml_scan::literal_end(t, i + 1);
+        }
+        let n: usize = t.len() - i;
+        if k == 4 {
+            if n > 3 && b == b't' && t[i + 1] == b'r' && t[i + 2] == b'u' && t[i + 3] == b'e' {
+                return i + 4;
+            }
+            if n > 4 && b == b'f' && t[i + 1] == b'a' && t[i + 2] == b'l' && t[i + 3] == b's' && t[i + 4] == b'e' {
+                return i + 5;
+            }
+            return 0;
+        }
+        if k == 2 {
+            return toml_scan::number_end(t, i);
+        }
+        if n > 2 && t[i + 2] == b':' {
+            return toml_scan::time_end(t, i);
+        }
+        toml_scan::moment_end(t, i)
+    }
+
+    #[summary("Where the value of kind `k` at `i` ends, one with nothing in it; 0 when none is there")]
+    spec fn leaf_to(t: &[u8], i: usize, k: u8) -> usize {
+        if i >= t.len() {
+            0
+        } else if k == 1 {
+            string_to(t, i)
+        } else if k == 4 {
+            truth_to(t, i)
+        } else if k == 2 {
+            toml_scan::number_to(t, i)
+        } else if is(t, i + 2, 58) {
+            toml_scan::time_to(t, i)
+        } else {
+            toml_scan::moment_to(t, i)
+        }
+    }
+
+    #[summary("Node `c` is the head or the pair at `j`, with the nodes of its value. The start and the end of a head are those of its key")]
+    spec fn line(v: &[Node], c: usize, t: &[u8], j: usize) -> bool {
+        if is(t, j, 91) {
+            c < v.len() && v[c].kind == 7 + bars(t, j) && v[c].start == head_key(t, j) && v[c].end == key_to(t, head_key(t, j)) && v[c].next == c + 1
+        } else {
+            one(v, c, t, j, depth(), 6)
+        }
+    }
+
+    #[summary("Reads the head or the pair at `j` into `v`: where it ends, 0 when neither is there")]
+    #[effects(alloc)]
+    #[uses(depth, headed, is, line, line_to, paired, toml_scan::at, toml_scan::upto)]
+    fn line_end(t: &[u8], j: usize, v: &mut Vec<Node>) -> (r: usize)
+        requires toml_scan::at(t, j),
+        ensures headed(old(v).as_slice(), v.as_slice(), t, j, r),
+    {
+        if t[j] == b'[' {
+            return head(t, j, v);
+        }
+        pair(t, j, 80, v)
+    }
+
+    #[summary("Where the head or the pair at `j` ends, 0 when neither is there")]
+    spec fn line_to(t: &[u8], j: usize) -> usize {
+        if is(t, j, 91) {
+            head_to(t, j)
+        } else {
+            one_to(t, j, depth(), 6)
+        }
+    }
+
+    #[summary("The text from `j`, past white space, is lines of TOML to its end: each a head or a pair")]
+    spec fn lined(t: &[u8], j: usize) -> bool
+        decreases t.len() - j,
+    {
+        if j >= t.len() {
+            j == t.len()
+        } else {
+            j < line_to(t, j) && closed(t, line_to(t, j)) && j < space_to(t, line_to(t, j)) && lined(t, space_to(t, line_to(t, j)))
+        }
+    }
+
+    #[summary("The nodes from `c` to `e` are the lines from `j` to `z`, in the order of the text, and no line is left out")]
+    spec fn lines(v: &[Node], c: usize, t: &[u8], j: usize, e: usize, z: usize) -> bool
+        decreases t.len() - j,
+    {
+        if c >= e {
+            c == e && j == z
+        } else {
+            j < t.len() && line(v, c, t, j) && c < v[c].next && v[c].next <= e && j < line_to(t, j) && closed(t, line_to(t, j)) && j < space_to(t, line_to(t, j)) && space_to(t, line_to(t, j)) <= t.len() && lines(v, v[c].next, t, space_to(t, line_to(t, j)), e, z)
+        }
+    }
+
+    #[summary("The lines read stay so while their nodes do")]
+    #[uses(line, lines, same)]
+    proof fn lines_kept(v: &[Node], w: &[Node], c: usize, t: &[u8], j: usize, e: usize, z: usize)
+        requires lines(v, c, t, j, e, z), same(v, w, c, e),
+        ensures lines(w, c, t, j, e, z),
+        decreases t.len() - j,
+    {
+        if c < e {
+            if !is(t, j, 91) {
+                one_kept(v, w, c, t, j, depth(), 6);
+            }
+            lines_kept(v, w, v[c].next, t, space_to(t, line_to(t, j)), e, z);
+        }
+    }
+
+    #[summary("One more line after those read")]
+    #[uses(lines)]
+    proof fn lines_on(v: &[Node], c: usize, t: &[u8], j: usize, m: usize, y: usize, z: usize)
+        requires lines(v, c, t, j, m, y), m < v.len(), y < t.len(), line(v, m, t, y), v[m].next == v.len(), y < line_to(t, y), closed(t, line_to(t, y)), y < z, z <= t.len(), z == space_to(t, line_to(t, y)),
+        ensures lines(v, c, t, j, v.len(), z),
+        decreases t.len() - j,
+    {
+        if c < m {
+            lines_on(v, v[c].next, t, space_to(t, line_to(t, j)), m, y, z);
+        } else {
+            assert(lines(v, v.len(), t, z, v.len(), z));
+        }
+    }
+
+    #[summary("Reads one line more: where the next begins, 0 when none is there")]
+    #[effects(alloc)]
+    #[uses(gone, headed, is_closed, is_space_to, lined, same, toml_scan::at, toml_scan::moved, toml_scan::upto, went)]
+    fn more(t: &[u8], b: usize, j: usize, v: &mut Vec<Node>) -> (r: usize)
+        requires gone(v.as_slice(), t, b, j), toml_scan::at(t, j),
+        ensures went(v.as_slice(), t, b, j, r),
+    {
+        let m: usize = v.len();
+        let e: usize = line_end(t, j, v);
+        if e == 0 || !closes(t, e) {
+            return 0;
+        }
+        let z: usize = space_end(t, e);
+        proof {
+            lines_kept(old(v).as_slice(), v.as_slice(), 0, t, b, m, j);
+            lines_on(v.as_slice(), 0, t, b, m, j, z);
+        }
+        z
+    }
+
+    #[summary("Writes into node `m` where its pair ends")]
+    #[effects(pure)]
+    #[uses(held, one, one_to, same)]
+    fn name(t: &[u8], j: usize, e: usize, m: usize, g: usize, d: usize, v: &mut Vec<Node>) -> ()
+        requires m + 1 < v.len(), j < t.len(), g == given(t, j), j < g, g <= t.len(), e == value_to(t, g, d), held(v.as_slice(), m + 1, t, g, d), v[m + 1].next == v.len(),
+        ensures same(old(v).as_slice(), v.as_slice(), 0, m), one(v.as_slice(), m, t, j, d, 6), v[m].next == v.len(),
+    {
+        let n: usize = v.len();
+        v[m] = Node { kind: 7, start: j, end: e, next: n };
+        proof {
+            held_kept(old(v).as_slice(), v.as_slice(), m + 1, t, g, d);
+        }
+    }
+
+    #[summary("Where the text goes on after the comma that follows what ends at `e`")]
+    spec fn next_at(t: &[u8], e: usize) -> usize {
+        space_to(t, space_to(t, e) + 1)
+    }
+
+    #[summary("Where the spaces and the comment after what ends at `e` end")]
+    spec fn note_to(t: &[u8], e: usize) -> usize {
+        if is(t, toml_scan::blank_to(t, e), 35) {
+            toml_scan::plain_to(t, toml_scan::blank_to(t, e))
+        } else {
+            toml_scan::blank_to(t, e)
+        }
+    }
+
+    #[summary("The nodes from `c` are what an array or a table holds at `j`: a value, or the node of a pair and that of its value")]
+    spec fn one(v: &[Node], c: usize, t: &[u8], j: usize, d: usize, k: u8) -> bool
+        decreases 3 * (t.len() - j) + 1,
+    {
+        if j >= t.len() {
+            false
+        } else if k == 5 {
+            held(v, c, t, j, d)
+        } else {
+            c + 1 < v.len() && v[c].kind == 7 && v[c].start == j && v[c].end == one_to(t, j, d, k) && v[c].next == v[c + 1].next && j < given(t, j) && given(t, j) <= t.len() && held(v, c + 1, t, given(t, j), d)
+        }
+    }
+
+    #[uses(held, one, same)]
+    proof fn one_kept(v: &[Node], w: &[Node], c: usize, t: &[u8], j: usize, d: usize, k: u8)
+        requires one(v, c, t, j, d, k), same(v, w, c, v[c].next),
+        ensures one(w, c, t, j, d, k), w[c].next == v[c].next,
+        decreases 3 * (t.len() - j) + 1,
+    {
+        if k == 5 {
+            held_kept(v, w, c, t, j, d);
+        } else {
+            held_kept(v, w, c + 1, t, given(t, j), d);
+        }
+    }
+
+    #[summary("Where what an array or a table holds at `j` ends: a value, or a pair")]
+    spec fn one_to(t: &[u8], j: usize, d: usize, k: u8) -> usize
+        decreases 3 * (t.len() - j) + 1,
+    {
+        if j >= t.len() {
+            0
+        } else if k == 5 {
+            value_to(t, j, d)
+        } else if given(t, j) <= j {
+            0
+        } else {
+            value_to(t, given(t, j), d)
+        }
+    }
+
+    #[summary("Reads the pair at `j` into `v`: where it ends, 0 when none is there")]
+    #[effects(alloc)]
+    #[uses(is_given, one, one_to, paired, put, same, toml_scan::upto)]
+    fn pair(t: &[u8], j: usize, d: usize, v: &mut Vec<Node>) -> (r: usize)
+        requires toml_scan::upto(t, j),
+        ensures paired(old(v).as_slice(), v.as_slice(), t, j, d, r),
+        decreases 3 * d + 1,
+    {
+        let g: usize = after_key(t, j);
+        if g == 0 {
+            return 0;
+        }
+        let m: usize = v.len();
+        v.push(Node { kind: 7, start: j, end: g, next: m + 1 });
+        let e: usize = value(t, g, d, v);
+        if e == 0 {
+            return 0;
+        }
+        name(t, j, e, m, g, d, v);
+        e
+    }
+
+    #[summary("`r` is the end of the pair at `j`, and the nodes that `v` has more than `u` are the pair")]
+    spec fn paired(u: &[Node], v: &[Node], t: &[u8], j: usize, d: usize, r: usize) -> bool {
+        r == one_to(t, j, d, 6) && same(u, v, 0, u.len()) && (r == 0 || j < r && r <= t.len() && u.len() < v.len() && one(v, u.len(), t, j, d, 6) && v[u.len()].next == v.len())
+    }
+
+    #[summary("The end of the part of a key at `i`, 0 when none is there")]
+    #[effects(pure)]
+    #[uses(is, part_to, toml_scan::ended, toml_scan::is_bare_to, toml_scan::is_basic_to, toml_scan::is_literal_to, toml_scan::moved, toml_scan::upto)]
+    fn part_end(t: &[u8], i: usize) -> (r: usize)
+        requires toml_scan::upto(t, i),
+        ensures toml_scan::ended(t, i, r), is_part_to(t, i, r),
+    {
+        if i < t.len() && t[i] == b'"' {
+            return toml_scan::basic_end(t, i + 1);
+        }
+        if i < t.len() && t[i] == b'\'' {
+            return toml_scan::literal_end(t, i + 1);
+        }
+        let e: usize = toml_scan::bare_end(t, i);
+        if e == i {
+            return 0;
+        }
+        e
+    }
+
+    #[summary("Where the part of a key at `i` ends: a string on one line, or letters, digits, `_` and `-`; 0 when none is there")]
+    spec fn part_to(t: &[u8], i: usize) -> usize {
+        if is(t, i, 34) {
+            toml_scan::basic_to(t, i + 1)
+        } else if is(t, i, 39) {
+            toml_scan::literal_to(t, i + 1)
+        } else if toml_scan::bare_to(t, i) <= i {
+            0
+        } else {
+            toml_scan::bare_to(t, i)
+        }
+    }
+
+    #[summary("`r` is the end of the value at `i`, and the nodes that `v` has more than `u` are the value")]
+    spec fn put(u: &[Node], v: &[Node], t: &[u8], i: usize, d: usize, r: usize) -> bool {
+        r == value_to(t, i, d) && same(u, v, 0, u.len()) && (r == 0 || i < r && r <= t.len() && u.len() < v.len() && held(v, u.len(), t, i, d) && v[u.len()].next == v.len())
+    }
+
+    #[summary("The nodes of the text `t`, none when it is not lines of TOML")]
+    #[effects(alloc)]
+    #[uses(begin, gone, is_space_to, lined, lines, tape, toml_scan::at, toml_scan::moved, toml_scan::upto, toml_scan::word3, went)]
+    fn read(t: &[u8]) -> (r: Option<Vec<Node>>)
+        ensures tape(t, &r),
+    {
+        let mut o: usize = 0;
+        if t.len() > 2 && t[0] == 239 && t[1] == 187 && t[2] == 191 {
+            o = 3;
+        }
+        let b: usize = space_end(t, o);
+        let mut v: Vec<Node> = Vec::new();
+        let mut j: usize = b;
+        while j < t.len()
+            invariant b == begin(t), gone(v.as_slice(), t, b, j),
+            decreases t.len() - j,
+        {
+            let n: usize = more(t, b, j, &mut v);
+            if n == 0 {
+                return None;
+            }
+            j = n;
+        }
+        Some(v)
+    }
+
+    #[summary("Where an array or a table ends whose text goes on at `j`, past white space: what it holds stands between commas, and a comma may come last; 0 when it does not end")]
+    spec fn rest_to(t: &[u8], j: usize, d: usize, k: u8) -> usize
+        decreases 3 * (t.len() - j) + 2,
+    {
+        if j >= t.len() {
+            0
+        } else if t[j] == shut(k) {
+            j + 1
+        } else if one_to(t, j, d, k) <= j || one_to(t, j, d, k) > t.len() {
+            0
+        } else if space_to(t, one_to(t, j, d, k)) >= t.len() {
+            0
+        } else if t[space_to(t, one_to(t, j, d, k))] == shut(k) {
+            space_to(t, one_to(t, j, d, k)) + 1
+        } else if t[space_to(t, one_to(t, j, d, k))] != 44 || next_at(t, one_to(t, j, d, k)) <= j {
+            0
+        } else {
+            rest_to(t, next_at(t, one_to(t, j, d, k)), d, k)
+        }
+    }
+
+    #[summary("The nodes from `c` to `e` are what an array or a table holds from `j` to `z`, in the order of the text, and nothing is left out")]
+    spec fn run(v: &[Node], c: usize, t: &[u8], j: usize, d: usize, k: u8, e: usize, z: usize) -> bool
+        decreases 3 * (t.len() - j) + 2,
+    {
+        if c >= e {
+            c == e && j == z
+        } else {
+            j < t.len() && t[j] != shut(k) && one(v, c, t, j, d, k) && c < v[c].next && v[c].next <= e && j < one_to(t, j, d, k) && space_to(t, one_to(t, j, d, k)) < t.len() && (if t[space_to(t, one_to(t, j, d, k))] == shut(k) { v[c].next == e && z == space_to(t, one_to(t, j, d, k)) } else { t[space_to(t, one_to(t, j, d, k))] == 44 && j < next_at(t, one_to(t, j, d, k)) && next_at(t, one_to(t, j, d, k)) <= t.len() && run(v, v[c].next, t, next_at(t, one_to(t, j, d, k)), d, k, e, z) })
+        }
+    }
+
+    #[summary("What an array holds stays so while its nodes do")]
+    #[uses(run, same)]
+    proof fn run_kept(v: &[Node], w: &[Node], c: usize, t: &[u8], j: usize, d: usize, k: u8, e: usize, z: usize)
+        requires run(v, c, t, j, d, k, e, z), same(v, w, c, e),
+        ensures run(w, c, t, j, d, k, e, z),
+        decreases 3 * (t.len() - j) + 2,
+    {
+        if c < e {
+            one_kept(v, w, c, t, j, d, k);
+            if t[space_to(t, one_to(t, j, d, k))] != shut(k) {
+                run_kept(v, w, v[c].next, t, next_at(t, one_to(t, j, d, k)), d, k, e, z);
+            }
+        }
+    }
+
+    #[summary("What goes on where the nodes end goes on from the first")]
+    #[uses(run)]
+    proof fn run_on(v: &[Node], c: usize, t: &[u8], j: usize, d: usize, k: u8, m: usize, y: usize, e: usize, z: usize)
+        requires run(v, c, t, j, d, k, m, y), run(v, m, t, y, d, k, e, z), m <= e,
+        ensures run(v, c, t, j, d, k, e, z),
+        decreases 3 * (t.len() - j) + 2,
+    {
+        if c < m && t[space_to(t, one_to(t, j, d, k))] != shut(k) {
+            run_on(v, v[c].next, t, next_at(t, one_to(t, j, d, k)), d, k, m, y, e, z);
+        }
+    }
+
+    #[summary("One that the nodes end with, with the comma after it or the closing byte")]
+    #[uses(run)]
+    proof fn run_one(v: &[Node], m: usize, t: &[u8], j: usize, d: usize, k: u8, z: usize)
+        requires one(v, m, t, j, d, k), m < v.len(), j < t.len(), t[j] != shut(k), v[m].next == v.len(), j < one_to(t, j, d, k), space_to(t, one_to(t, j, d, k)) < t.len(), j < z, z <= t.len(), if t[space_to(t, one_to(t, j, d, k))] == shut(k) { z == space_to(t, one_to(t, j, d, k)) } else { t[space_to(t, one_to(t, j, d, k))] == 44 && z == next_at(t, one_to(t, j, d, k)) },
+        ensures run(v, m, t, j, d, k, v.len(), z),
+    {
+        assert(run(v, v.len(), t, z, d, k, v.len(), z));
+    }
+
+    #[summary("The nodes from `a` to `n` are the same in both")]
+    spec fn same(v: &[Node], w: &[Node], a: usize, n: usize) -> bool {
+        n <= v.len() && n <= w.len() && (forall|k: usize| a <= k && k < n ==> #[trigger] w[k] == v[k])
+    }
+
+    #[summary("Writes into node `a` where the array or the table that ends at `j` ends")]
+    #[effects(pure)]
+    #[uses(held, rest_to, same, sealed, so, value_to)]
+    fn seal(t: &[u8], i: usize, j: usize, k: u8, a: usize, d: usize, v: &mut Vec<Node>) -> ()
+        requires a < v.len(), i < j, j < t.len(), t[j] == shut(k), k == kind_of(t, i), k >= 5, d > 0, i < space_to(t, i + 1), space_to(t, i + 1) <= t.len(), so(v.as_slice(), a + 1, t, space_to(t, i + 1), d - 1, k, j),
+        ensures sealed(old(v).as_slice(), v.as_slice(), a, t, i, d),
+    {
+        let n: usize = v.len();
+        v[a] = Node { kind: k, start: i, end: j + 1, next: n };
+        proof {
+            run_kept(old(v).as_slice(), v.as_slice(), a + 1, t, space_to(t, i + 1), d - 1, k, n, j);
+        }
+    }
+
+    #[summary("The array or the table at `i` is whole: node `a` and what follows it")]
+    spec fn sealed(u: &[Node], v: &[Node], a: usize, t: &[u8], i: usize, d: usize) -> bool {
+        same(u, v, 0, a) && held(v, a, t, i, d) && v[a].next == v.len()
+    }
+
+    #[summary("The byte that closes an array (kind 5) or a table in braces (kind 6)")]
+    spec fn shut(k: u8) -> u8 {
+        if k == 5 {
+            93
+        } else {
+            125
+        }
+    }
+
+    #[summary("The text from `j` is still to be read into the array or the table of kind `k` whose text began at `b`, past the nodes from `c`")]
+    spec fn so(v: &[Node], c: usize, t: &[u8], b: usize, d: usize, k: u8, j: usize) -> bool {
+        c <= v.len() && b <= j && j <= t.len() && run(v, c, t, b, d, k, v.len(), j) && rest_to(t, b, d, k) == rest_to(t, j, d, k)
+    }
+
+    #[summary("The end of the white space, the line ends and the comments from `i`")]
+    #[effects(pure)]
+    #[uses(space_to, toml_scan::is_eol, toml_scan::is_plain_to, toml_scan::moved, toml_scan::upto)]
+    fn space_end(t: &[u8], i: usize) -> (r: usize)
+        requires toml_scan::upto(t, i),
+        ensures toml_scan::moved(t, i, r), is_space_to(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < t.len()
+            invariant i <= j, j <= t.len(), space_to(t, i) == space_to(t, j),
+            decreases t.len() - j,
+        {
+            if t[j] == b' ' || t[j] == b'\t' {
+                j = j + 1;
+            } else {
+                let n: usize = toml_scan::eol_len(t, j);
+                if n > 0 {
+                    j = j + n;
+                } else if t[j] == b'#' {
+                    let e: usize = toml_scan::plain_end(t, j);
+                    if e == j {
+                        return j;
+                    }
+                    j = e;
+                } else {
+                    return j;
+                }
+            }
+        }
+        j
+    }
+
+    #[summary("Where the white space, the line ends and the comments from `i` end")]
+    spec fn space_to(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i >= t.len() {
+            i
+        } else if t[i] == 32 || t[i] == 9 {
+            space_to(t, i + 1)
+        } else if toml_scan::eol(t, i) > 0 && i + toml_scan::eol(t, i) <= t.len() {
+            space_to(t, i + toml_scan::eol(t, i))
+        } else if t[i] == 35 && i < toml_scan::plain_to(t, i) && toml_scan::plain_to(t, i) <= t.len() {
+            space_to(t, toml_scan::plain_to(t, i))
+        } else {
+            i
+        }
+    }
+
+    #[summary("Reads what an array or a table holds at `j`, and the comma after it")]
+    #[effects(alloc)]
+    #[uses(is_given, is_shut, is_space_to, next_at, one, one_to, put, rest_to, run, same, so, stepped, toml_scan::moved, toml_scan::upto)]
+    fn step(t: &[u8], c: usize, b: usize, j: usize, d: usize, k: u8, v: &mut Vec<Node>) -> (r: usize)
+        requires so(v.as_slice(), c, t, b, d, k, j), j < t.len(), t[j] != shut(k), k == 5 || k == 6,
+        ensures stepped(old(v).as_slice(), v.as_slice(), c, t, b, d, k, j, r),
+        decreases 3 * d + 2,
+    {
+        let m: usize = v.len();
+        let mut e: usize = 0;
+        if k == 5 {
+            e = value(t, j, d, v);
+        } else {
+            e = pair(t, j, d, v);
+        }
+        if e == 0 {
+            return 0;
+        }
+        let s: usize = space_end(t, e);
+        if s >= t.len() {
+            return 0;
+        }
+        let mut z: usize = s;
+        if t[s] == b',' {
+            z = space_end(t, s + 1);
+        } else if t[s] != closer(k) {
+            return 0;
+        }
+        proof {
+            run_kept(old(v).as_slice(), v.as_slice(), c, t, b, d, k, m, j);
+            run_one(v.as_slice(), m, t, j, d, k, z);
+            run_on(v.as_slice(), c, t, b, d, k, m, j, v.len(), z);
+        }
+        z
+    }
+
+    #[summary("What follows `j` is read: `r` is where the text goes on, past a comma or at the closing byte; 0 when there is none")]
+    spec fn stepped(u: &[Node], v: &[Node], c: usize, t: &[u8], b: usize, d: usize, k: u8, j: usize, r: usize) -> bool {
+        same(u, v, 0, u.len()) && (if r == 0 { rest_to(t, b, d, k) == 0 } else { j < r && so(v, c, t, b, d, k, r) })
+    }
+
+    #[summary("Where the string at `i` ends: three quotes begin one of several lines; 0 when it does not end")]
+    spec fn string_to(t: &[u8], i: usize) -> usize {
+        if toml_scan::three(t, i, t[i]) {
+            toml_scan::lines_to(t, i + 3, t[i])
+        } else if t[i] == 34 {
+            toml_scan::basic_to(t, i + 1)
+        } else {
+            toml_scan::literal_to(t, i + 1)
+        }
+    }
+
+    #[summary("`r` are the nodes of `t`, none when it is not lines of TOML")]
+    spec fn tape(t: &[u8], r: &Option<Vec<Node>>) -> bool {
+        match r {
+            None => !lined(t, begin(t)),
+            Some(v) => lined(t, begin(t)) && lines(v.as_slice(), 0, t, begin(t), v.len(), t.len()),
+        }
+    }
+
+    #[summary("`true` or `false` at `i`: where it ends, 0 when neither is there")]
+    spec fn truth_to(t: &[u8], i: usize) -> usize {
+        if toml_scan::word3(t, i, 116, 114, 117) && is(t, i + 3, 101) {
+            i + 4
+        } else if toml_scan::word3(t, i, 102, 97, 108) && is(t, i + 3, 115) && is(t, i + 4, 101) {
+            i + 5
+        } else {
+            0
+        }
+    }
+
+    #[summary("Reads the value at `i` into `v`: where it ends, 0 when none is there")]
+    #[effects(alloc)]
+    #[uses(held, is_kind, is_leaf_to, is_shut, is_space_to, put, rest_to, run, same, sealed, so, stepped, toml_scan::at, toml_scan::ended, toml_scan::moved, toml_scan::upto, value_to)]
+    fn value(t: &[u8], i: usize, d: usize, v: &mut Vec<Node>) -> (r: usize)
+        requires toml_scan::upto(t, i),
+        ensures put(old(v).as_slice(), v.as_slice(), t, i, d, r),
+        decreases 3 * d,
+    {
+        if i >= t.len() {
+            return 0;
+        }
+        let k: u8 = kind_at(t, i);
+        let a: usize = v.len();
+        if k < 5 {
+            let e: usize = leaf_end(t, i, k);
+            v.push(Node { kind: k, start: i, end: e, next: a + 1 });
+            return e;
+        }
+        if d == 0 {
+            return 0;
+        }
+        v.push(Node { kind: k, start: i, end: i, next: a + 1 });
+        let b: usize = space_end(t, i + 1);
+        let q: u8 = closer(k);
+        let mut j: usize = b;
+        while j < t.len() && t[j] != q
+            invariant i < b, a < v.len(), same(old(v).as_slice(), v.as_slice(), 0, a), so(v.as_slice(), a + 1, t, b, d - 1, k, j),
+            decreases t.len() - j,
+        {
+            let n: usize = step(t, a + 1, b, j, d - 1, k, v);
+            if n == 0 {
+                return 0;
+            }
+            j = n;
+        }
+        if j >= t.len() {
+            return 0;
+        }
+        seal(t, i, j, k, a, d, v);
+        j + 1
+    }
+
+    #[summary("Where the value at `i` ends, when no more than `d` arrays and tables are open one in another; 0 when none is there")]
+    spec fn value_to(t: &[u8], i: usize, d: usize) -> usize
+        decreases 3 * (t.len() - i),
+    {
+        if i >= t.len() {
+            0
+        } else if kind_of(t, i) < 5 {
+            leaf_to(t, i, kind_of(t, i))
+        } else if d == 0 || space_to(t, i + 1) <= i {
+            0
+        } else {
+            rest_to(t, space_to(t, i + 1), d - 1, kind_of(t, i))
+        }
+    }
+
+    #[summary("One line more is read, or the text is not lines of TOML")]
+    spec fn went(v: &[Node], t: &[u8], b: usize, j: usize, r: usize) -> bool {
+        if r == 0 {
+            !lined(t, b)
+        } else {
+            j < r && gone(v, t, b, r)
+        }
+    }
+}

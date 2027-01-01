@@ -1,0 +1,320 @@
+#[summary("The text that a string or a part of a key of TOML stands for: its characters, with the escapes read")]
+mod toml_text {
+    #[summary("The UTF-8 bytes of `c` stand in `u` at `k`")]
+    spec fn coded(u: &[u8], k: usize, c: u32) -> bool {
+        k + wide(c) <= u.len() && (if c < 128 { u[k] == c } else if c < 2048 { u[k] == 192 + c / 64 && u[k + 1] == 128 + c % 64 } else if c < 65536 { u[k] == 224 + c / 4096 && u[k + 1] == 128 + c / 64 % 64 && u[k + 2] == 128 + c % 64 } else { u[k] == 240 + c / 262144 && u[k + 1] == 128 + c / 4096 % 64 && u[k + 2] == 128 + c / 64 % 64 && u[k + 3] == 128 + c % 64 })
+    }
+
+    #[uses(coded, from, wide)]
+    proof fn coded_kept(w: &[u8], u: &[u8], k: usize, c: u32)
+        requires coded(w, k, c), from(w, u),
+        ensures coded(u, k, c),
+    {}
+
+    #[summary("The character of the escape at `j`")]
+    #[effects(pure)]
+    #[uses(point, std::json::scalar, toml_scan::esc, toml_scan::hex4, toml_scan::hex_value_is, toml_scan::is_of4, toml_scan::lettered, toml_scan::scalar)]
+    fn escape(t: &[u8], j: usize) -> (r: u32)
+        requires toml_scan::at(t, j), toml_scan::esc(t, j) > 0,
+        ensures is_point(t, j, r),
+    {
+        let e: u8 = t[j + 1];
+        if e == b'u' {
+            return toml_scan::read4(t, j + 2);
+        }
+        if e == b'U' {
+            return 65536 * toml_scan::read4(t, j + 2) + toml_scan::read4(t, j + 6);
+        }
+        if e == b'x' {
+            return 16 * toml_scan::hex_value(t[j + 2]) + toml_scan::hex_value(t[j + 3]);
+        }
+        if e == b'b' {
+            return 8;
+        }
+        if e == b't' {
+            return 9;
+        }
+        if e == b'n' {
+            return 10;
+        }
+        if e == b'f' {
+            return 12;
+        }
+        if e == b'r' {
+            return 13;
+        }
+        if e == b'e' {
+            return 27;
+        }
+        e as u32
+    }
+
+    #[summary("Where the text of the string at `a` begins: past its quotes, and past a line end right after three of them")]
+    spec fn first(t: &[u8], a: usize) -> usize {
+        if toml_scan::three(t, a, t[a]) {
+            a + 3 + toml_scan::eol(t, a + 3)
+        } else {
+            a + 1
+        }
+    }
+
+    #[summary("`u` goes on from `w`")]
+    spec fn from(w: &[u8], u: &[u8]) -> bool {
+        w.len() <= u.len() && (forall|k: usize| k < w.len() ==> #[trigger] u[k] == w[k])
+    }
+
+    #[summary("What stands at `j` is given at `k`: an escape as the UTF-8 bytes of its character, every other byte as itself")]
+    spec fn given(u: &[u8], k: usize, t: &[u8], j: usize, q: u8) -> bool {
+        if q != 34 || t[j] != 92 {
+            k < u.len() && u[k] == t[j]
+        } else if toml_scan::esc(t, j) > 0 {
+            0 <= point(t, j) && point(t, j) < 1114112 && coded(u, k, point(t, j))
+        } else {
+            true
+        }
+    }
+
+    #[uses(coded, from, given)]
+    proof fn given_kept(w: &[u8], u: &[u8], k: usize, t: &[u8], j: usize, q: u8)
+        requires given(w, k, t, j, q), from(w, u), j < t.len(),
+        ensures given(u, k, t, j, q),
+    {
+        if q == 34 && t[j] == 92 && toml_scan::esc(t, j) > 0 {
+            coded_kept(w, u, k, point(t, j));
+        }
+    }
+
+    #[summary("How many bytes of text what stands at `j` gives")]
+    spec fn gives(t: &[u8], j: usize, q: u8) -> usize {
+        if q != 34 || t[j] != 92 {
+            1
+        } else if toml_scan::esc(t, j) > 0 {
+            wide(point(t, j))
+        } else {
+            0
+        }
+    }
+
+    spec fn is_point(t: &[u8], j: usize, r: u32) -> bool {
+        r == point(t, j) && std::json::scalar(r)
+    }
+
+    spec fn is_trim_to(t: &[u8], i: usize, r: usize) -> bool {
+        r == trim_to(t, i)
+    }
+
+    #[summary("The text from `j`, read one escape or byte after another, comes to `e`")]
+    spec fn lands(t: &[u8], j: usize, q: u8, e: usize) -> bool
+        decreases t.len() - j,
+    {
+        if j >= e || j >= t.len() {
+            j == e
+        } else {
+            j < past(t, j, q) && lands(t, past(t, j, q), q, e)
+        }
+    }
+
+    #[summary("Where the quotes that end the string from `a` to `e` begin")]
+    spec fn last(t: &[u8], a: usize, e: usize) -> usize {
+        if toml_scan::three(t, a, t[a]) {
+            e - 3
+        } else {
+            e - 1
+        }
+    }
+
+    #[summary("Reads what stands at `j`, and gives where the text goes on")]
+    #[effects(alloc)]
+    #[uses(coded, from, given, gives, is_point, is_trim_to, lands, past, so, std::json::coded, std::json::kept, toml_scan::at, toml_scan::is_esc, toml_scan::moved, toml_scan::upto, went, wide)]
+    fn next(t: &[u8], a: usize, q: u8, j: usize, e: usize, u: &mut Vec<u8>) -> (r: usize)
+        requires so(u.as_slice(), t, a, q, j, e), j < e, e <= t.len(),
+        ensures went(u.as_slice(), t, a, q, j, e, r),
+    {
+        let mut z: usize = j + 1;
+        if q != b'"' || t[j] != b'\\' {
+            u.push(t[j]);
+        } else {
+            let n: usize = toml_scan::esc_len(t, j);
+            if n > 0 {
+                let c: u32 = escape(t, j);
+                std::json::push_utf8(u, c);
+                z = j + n;
+            } else {
+                z = trim_end(t, j + 1);
+            }
+        }
+        proof {
+            says_on(old(u).as_slice(), u.as_slice(), 0, t, a, q, old(u).len(), j);
+        }
+        z
+    }
+
+    #[summary("Where the text goes on after what stands at `j`: between `\"` an escape is one, and so is a backslash at the end of a line with the white space after it; every other byte is one")]
+    spec fn past(t: &[u8], j: usize, q: u8) -> usize {
+        if q != 34 || t[j] != 92 {
+            j + 1
+        } else if toml_scan::esc(t, j) > 0 {
+            j + toml_scan::esc(t, j)
+        } else {
+            trim_to(t, j + 1)
+        }
+    }
+
+    #[summary("The character of the escape at `j`")]
+    spec fn point(t: &[u8], j: usize) -> u32 {
+        if t[j + 1] == 117 {
+            toml_scan::of4(t, j + 2)
+        } else if t[j + 1] == 85 {
+            65536 * toml_scan::of4(t, j + 2) + toml_scan::of4(t, j + 6)
+        } else if t[j + 1] == 120 {
+            16 * toml_scan::hex_of(t[j + 2]) + toml_scan::hex_of(t[j + 3])
+        } else if t[j + 1] == 98 {
+            8
+        } else if t[j + 1] == 116 {
+            9
+        } else if t[j + 1] == 110 {
+            10
+        } else if t[j + 1] == 102 {
+            12
+        } else if t[j + 1] == 114 {
+            13
+        } else if t[j + 1] == 101 {
+            27
+        } else {
+            t[j + 1] as u32
+        }
+    }
+
+    #[summary("The bytes of `u` from `k` to `m` are what the text from `j` to `e` says between quotes `q`")]
+    spec fn says(u: &[u8], k: usize, t: &[u8], j: usize, q: u8, m: usize, e: usize) -> bool
+        decreases t.len() - j,
+    {
+        if j >= e || j >= t.len() {
+            j == e && k == m
+        } else {
+            given(u, k, t, j, q) && 0 <= gives(t, j, q) && k + gives(t, j, q) <= u.len() && j < past(t, j, q) && past(t, j, q) <= t.len() && says(u, k + gives(t, j, q), t, past(t, j, q), q, m, e)
+        }
+    }
+
+    #[summary("What is said stays said when the text grows, and one more is said at its end")]
+    #[uses(from, gives, says, wide)]
+    proof fn says_on(w: &[u8], u: &[u8], k: usize, t: &[u8], j: usize, q: u8, m: usize, y: usize)
+        requires says(w, k, t, j, q, m, y), from(w, u), y < t.len(), given(u, m, t, y, q), m + gives(t, y, q) == u.len(), y < past(t, y, q), past(t, y, q) <= t.len(),
+        ensures says(u, k, t, j, q, m + gives(t, y, q), past(t, y, q)),
+        decreases t.len() - j,
+    {
+        if j < y {
+            given_kept(w, u, k, t, j, q);
+            says_on(w, u, k + gives(t, j, q), t, past(t, j, q), q, m, y);
+        }
+    }
+
+    #[summary("The text between quotes `q` from `a` is read up to `j`")]
+    spec fn so(u: &[u8], t: &[u8], a: usize, q: u8, j: usize, e: usize) -> bool {
+        a <= j && j <= t.len() && says(u, 0, t, a, q, u.len(), j) && lands(t, a, q, e) == lands(t, j, q, e)
+    }
+
+    #[summary("The text of the string that stands from `a` to `e`, quotes and all; none when it does not stand there")]
+    #[effects(alloc)]
+    #[uses(first, last, string_told, told, toml_scan::is_eol, toml_scan::is_three, toml_scan::three, toml_scan::upto)]
+    fn string(t: &[u8], a: usize, e: usize) -> (r: Option<Vec<u8>>)
+        requires a < e, e <= t.len(),
+        ensures string_told(t, a, e, &r),
+    {
+        let q: u8 = t[a];
+        let mut i: usize = a + 1;
+        let mut j: usize = e - 1;
+        if toml_scan::has_three(t, a, q) {
+            i = a + 3 + toml_scan::eol_len(t, a + 3);
+            if e < 3 {
+                return None;
+            }
+            j = e - 3;
+        }
+        if i > j {
+            return None;
+        }
+        tell(t, i, j, q)
+    }
+
+    #[summary("`r` is the text of the string that stands from `a` to `e`, quotes and all")]
+    spec fn string_told(t: &[u8], a: usize, e: usize, r: &Option<Vec<u8>>) -> bool {
+        match r {
+            None => first(t, a) > last(t, a, e) || !lands(t, first(t, a), t[a], last(t, a, e)),
+            Some(u) => says(u.as_slice(), 0, t, first(t, a), t[a], u.len(), last(t, a, e)),
+        }
+    }
+
+    #[summary("What the text from `a` to `e` says between quotes `q`: with a `\"` an escape is its character, and a backslash at the end of a line leaves out the white space after it")]
+    #[effects(alloc)]
+    #[uses(lands, says, so, told, went)]
+    fn tell(t: &[u8], a: usize, e: usize, q: u8) -> (r: Option<Vec<u8>>)
+        requires a <= e, e <= t.len(),
+        ensures told(t, a, e, q, &r),
+    {
+        let mut u: Vec<u8> = Vec::new();
+        let mut j: usize = a;
+        while j < e
+            invariant so(u.as_slice(), t, a, q, j, e),
+            decreases t.len() - j,
+        {
+            j = next(t, a, q, j, e, &mut u);
+        }
+        if j > e {
+            return None;
+        }
+        Some(u)
+    }
+
+    #[summary("`r` is what the text from `a` to `e` says between quotes `q`, none when an escape does not end before `e`")]
+    spec fn told(t: &[u8], a: usize, e: usize, q: u8, r: &Option<Vec<u8>>) -> bool {
+        match r {
+            None => !lands(t, a, q, e),
+            Some(u) => says(u.as_slice(), 0, t, a, q, u.len(), e),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(trim_to)]
+    fn trim_end(t: &[u8], i: usize) -> (r: usize)
+        requires toml_scan::upto(t, i),
+        ensures toml_scan::moved(t, i, r), is_trim_to(t, i, r),
+    {
+        let mut j: usize = i;
+        while j < t.len() && (t[j] == b' ' || t[j] == b'\t' || t[j] == b'\n' || t[j] == b'\r')
+            invariant i <= j, j <= t.len(), trim_to(t, i) == trim_to(t, j),
+            decreases t.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("Where the white space and the line ends from `i` end: what a backslash at the end of a line leaves out")]
+    spec fn trim_to(t: &[u8], i: usize) -> usize
+        decreases t.len() - i,
+    {
+        if i < t.len() && (t[i] == 32 || t[i] == 9 || t[i] == 10 || t[i] == 13) {
+            trim_to(t, i + 1)
+        } else {
+            i
+        }
+    }
+
+    spec fn went(u: &[u8], t: &[u8], a: usize, q: u8, j: usize, e: usize, r: usize) -> bool {
+        j < r && so(u, t, a, q, r, e)
+    }
+
+    #[summary("How many bytes the character `c` takes")]
+    spec fn wide(c: u32) -> usize {
+        if c < 128 {
+            1
+        } else if c < 2048 {
+            2
+        } else if c < 65536 {
+            3
+        } else {
+            4
+        }
+    }
+}

@@ -1,0 +1,102 @@
+# Texts drawn at random that the origin reads with the same outcome (toml 1.2.3), with its answers.
+# Made by tests/reference; the same format as cases.txt.
+|'b' = {a=1}\n["a"]\n[""]\n"".1.c = 1979-05-27\x1e|{ =b { =a 2 1 } =a { } = { = { =1 { =c 3 1979-05-27 } } } } \n
+|b = [{a=1},{b=2}]\n[c.1]\n'b'."" = {a=1}\n[["\x5cu0061"."\x5cu0061".'b']]\n"" . "" = {a=1}\n[[c.b.c]]\x1e|{ =b [ { =a 2 1 } { =b 2 2 } ] =c { =1 { =b { = { =a 2 1 } } } =b { =c [ { } ] } } =a { =a { =b [ { = { = { =a 2 1 } } } ] } } } \n
+|[a.a.b]\n"a"."\x5cu0061" = 1\n"".b.c = "x"\n[[a.a.1]]\n"".b = [{a=1},{b=2}]\n["a".a]\x1e|{ =a { =a { =b { =a { =a 2 1 } = { =b { =c 1 x } } } =1 [ { = { =b [ { =a 2 1 } { =b 2 2 } ] } } ] } } } \n
+|1 . 'b' = {}\n"" . 'b' . "" = {a={b=1}}\n["\x5cu0061"."\x5cu0061"]\n"\x5cu0061" = true\n["a"]\x1e|{ =1 { =b { } } = { =b { = { =a { =b 2 1 } } } } =a { =a { =a 4 true } } } \n
+|[""]\n'b'.1 = {a={b=1}}\n'b' . b = true\n[[1."a".""]]\n"a" = 1\x1e|{ = { =b { =1 { =a { =b 2 1 } } =b 4 true } } =1 { =a { = [ { =a 2 1 } ] } } } \n
+|[[arr]]\n[arr.subtab]\nval=1\n\n[[arr]]\n[arr.subtab]\nval=2\n\x1e|{ =arr [ { =subtab { =val 2 1 } } { =subtab { =val 2 2 } } ] } \n
+|delta-2 = "\x5cU000003B4"\n[a.b.cZ.d]\x1e|{ =delta-2 1 %ce%b4 =a { =b { =cZ { =d { } } } } } \n
+|a."a".c = [{a=1},{b=2}]\n["a" . 'b' . "a"]\n'b'."" = [{a=1},{b=2}]\n[['b']]\n[""]\n"a" = 07:32\x1e|{ =a { =a { =c [ { =a 2 1 } { =b 2 2 } ] } =b { =a { =b { = [ { =a 2 1 } { =b 2 2 } ] } } } } =b [ { } ] = { =a 3 07:32 } } \n
+|b . 'b' = true\n1 . b . "\x5cu0061" = [{a=1},{b=2}]\n"" = {a=1}\x1e|{ =b { =b 4 true } =1 { =b { =a [ { =a 2 1 } { =b 2 2 } ] } } = { =a 2 1 } } \n
+|[["a" . "\x5cu0061" . "a"]]\na . "a" = [{a=1},{b=2}]\n["a" . a]\x1e|{ =a { =a { =a [ { =a { =a [ { =a 2 1 } { =b 2 2 } ] } } ] } } } \n
+|"" . 1 = {a.b=1,a.c=2}\n[[1.b]]\n[b.a]\x1e|{ = { =1 { =a { =b 2 1 =c 2 2 } } } =1 { =b [ { } ] } =b { =a { } } } \n
+|[['b'.'b']]\n[["" . "\x5cu0061" . b]]\n"a"."a"."a" = [1,2]\nb = [1,2]\x1e|{ =b { =b [ { } ] } = { =a { =b [ { =a { =a { =a [ 2 1 2 2 ] } } =b [ 2 1 2 2 ] } ] } } } \n
+|"a".""."" = 1979-05-27\n[[1]]\n[["a" . 1]]\na . b . c = 07:32\n[[""]]\nb.1."a" = 1\x1e|{ =a { = { = 3 1979-05-27 } =1 [ { =a { =b { =c 3 07:32 } } } ] } =1 [ { } ] = [ { =b { =1 { =a 2 1 } } } ] } \n
+|[1]\n"\x5cu0061" . "a" = 1979-05-27\x1e|{ =1 { =a { =a 3 1979-05-27 } } } \n
+|# later. (Although, `[albums]` could be.)\x1e|{ } \n
+|        [a.b.c]\npoint       = { x = 1,y = 2 }\x1e|{ =a { =b { =c { =point { =x 2 1 =y 2 2 } } } } } \n
+|"\x5cu0061"."" = {a.b=1,a.c=2}\x1e|{ =a { = { =a { =b 2 1 =c 2 2 } } } } \n
+|[""]\n[["a".'b'.a]]\na = {a=1}\n[c]\n1 = {a=1}\x1e|{ = { } =a { =b { =a [ { =a { =a 2 1 } } ] } } =c { =1 { =a 2 1 } } } \n
+|# NOTE: t0his file includes some litera'l tab characters.\x1e|{ } \n
+|#      https://github.com/toml-lang/toml/pull/859\n[a.b]\na=1\x1e|{ =a { =b { =a 2 1 } } } \n
+|[["" . 'b']]\na = {a.b=1,a.c=2}\n[[1 . "a" . a]]\n[1.c]\n[1]\x1e|{ = { =b [ { =a { =a { =b 2 1 =c 2 2 } } } ] } =1 { =a { =a [ { } ] } =c { } } } \n
+|false = false\ntrue = 1\ninf = 100000000\nnan = "ceci n'est pas un nombre"\n\n\x1e|{ =false 4 false =true 2 1 =inf 2 100000000 =nan 1 ceci%20n'est%20pas%20un%20nombre } \n
+|[['b']]\n"a" . 1 = {a={b=1}}\nb."\x5cu0061" = [1,2]\n"\x5cu0061" . c . "" = 1979-05-27\n[[c."a"]]\n[a]\x1e|{ =b [ { =a { =1 { =a { =b 2 1 } } =c { = 3 1979-05-27 } } =b { =a [ 2 1 2 2 ] } } ] =c { =a [ { } ] } =a { } } \n
+|[["a"]]\n[[1]]\n["\x5cu0061"."\x5cu0061"."a"]\x1e|{ =a [ { =a { =a { } } } ] =1 [ { } ] } \n
+|[[b . b]]\n"a".b.a = 1979-05-27\n"\x5cu0061"."" = 07:32\nc = {a=1}\x1e|{ =b { =b [ { =a { =b { =a 3 1979-05-27 } = 3 07:32 } =c { =a 2 1 } } ] } } \n
+|"" = {a={b=1}}\nc = {}\n"a".'b' = {a.b=1,a.c=2}\x1e|{ = { =a { =b 2 1 } } =c { } =a { =b { =a { =b 2 1 =c 2 2 } } } } \n
+|# Newlines are not al"wed in "-strings.\none = """}"one quote""""\x1e|{ =one 1 }"one%20quote" } \n
+|1."a"."\x5cu0061" = {a=1}\n1 . 1 = {a=1}\n[""]\x1e|{ =1 { =a { =a { =a 2 1 } } =1 { =a 2 1 } } = { } } \n
+|c = {a.b=1,a.c=2}\n"\x5cu0061"."\x5cu0061".c = 1979-05-27\n[[b]]\nc . a = 07:32\x1e|{ =c { =a { =b 2 1 =c 2 2 } } =a { =a { =c 3 1979-05-27 } } =b [ { =c { =a 3 07:32 } } ] } \n
+|b = [{a=1},{b=2}]\n[c.b.'b']\x1e|{ =b [ { =a 2 1 } { =b 2 2 } ] =c { =b { =b { } } } } \n
+|'b' = {a={b=1}}\n[a]\n[""]\na = 1979-05-27\x1e|{ =b { =a { =b 2 1 } } =a { } = { =a 3 1979-05-27 } } \n
+|# This is a full-line comment\nkey = "value" # This is a comment at the end of a line\n\x1e|{ =key 1 value } \n
+|plain = 1\n"with.dot" = 2\n\n[plain_table]\nplain = 3\n"with.dot" = 4\n\n[table.withdot]\nplain = 5\n"key.with.dots" = 6\n"escaped\x5cu002edot" = 7\n\x1e|{ =plain 2 1 =with.dot 2 2 =plain_table { =plain 2 3 =with.dot 2 4 } =table { =withdot { =plain 2 5 =key.with.dots 2 6 =escaped.dot 2 7 } } } \n
+|a.c.1 = {a.b=1,a.c=2}\n["\x5cu0061".a]\x1e|{ =a { =c { =1 { =a { =b 2 1 =c 2 2 } } } =a { } } } \n
+|\nescaped_string = "\x5cu0000 \x5cu0008 \x5cu000c \x5cU00000041 \x5cu007f \x5cu0080 \x5cu00ff \x5cud7ff \x5cue000 \x5cuffff \x5cU00010000 \x5cU0010ffff"\nnot_escaped_string = '\x5cu0000 \x5cu0008 \x5cu000c \x5cU00000041 \x5cu007f \x5cu0080 \x5cu00ff \x5cud7ff \x5cue000 \x5cuffff \x5cU00010000 \x5cU0010ffff'\n\nbasic_string = "~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf"\nliteral_string = '~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf'\n\x1e|{ =escaped_string 1 %00%20%08%20%0c%20A%20%7f%20%c2%80%20%c3%bf%20%ed%9f%bf%20%ee%80%80%20%ef%bf%bf%20%f0%90%80%80%20%f4%8f%bf%bf =not_escaped_string 1 \x5cu0000%20\x5cu0008%20\x5cu000c%20\x5cU00000041%20\x5cu007f%20\x5cu0080%20\x5cu00ff%20\x5cud7ff%20\x5cue000%20\x5cuffff%20\x5cU00010000%20\x5cU0010ffff =basic_string 1 ~%20%c2%80%20%c3%bf%20%ed%9f%bf%20%ee%80%80%20%ef%bf%bf%20%f0%90%80%80%20%f4%8f%bf%bf =literal_string 1 ~%20%c2%80%20%c3%bf%20%ed%9f%bf%20%ee%80%80%20%ef%bf%bf%20%f0%90%80%80%20%f4%8f%bf%bf } \n
+|c."a" = {a.b=1,a.c=2}\n[""]\n[[a . a]]\n[1]\n["a".""]\x1e|{ =c { =a { =a { =b 2 1 =c 2 2 } } } = { } =a { =a [ { } ] = { } } =1 { } } \n
+|[a]\na.b = 2\nml-basic = """\xc9\x91 \xe2\x82\xac \xf0\x90\xab\xb1 \xc9\x91\xe2\x82\xac\xf0\x90\xab\xb1"""\x1e|{ =a { =a { =b 2 2 } =ml-basic 1 %c9%91%20%e2%82%ac%20%f0%90%ab%b1%20%c9%91%e2%82%ac%f0%90%ab%b1 } } \n
+|arr-4 = ["s\x5cU0001F600tr", {a.b = 1}, {a.b = 2}]\x1e|{ =arr-4 [ 1 s%f0%9f%98%80tr { =a { =b 2 1 } } { =a { =b 2 2 } } ] } \n
+|[b . b]\n["\x5cu0061".1.c]\n'b' = "x"\n""."\x5cu0061" = [1,2]\x1e|{ =b { =b { } } =a { =1 { =c { =b 1 x = { =a [ 2 1 2 2 ] } } } } } \n
+|'b' = "x"\n[a]\n1 . "a" = 07:32\n"" = {a={b=1}}\x1e|{ =b 1 x =a { =1 { =a 3 07:32 } = { =a { =b 2 1 } } } } \n
+|a . 1 = {}\n[b]\n1.a = {a=1}\x1e|{ =a { =1 { } } =b { =1 { =a { =a 2 1 } } } } \n
+|c."\x5cu0061"."a" = {a={b=1}}\n[["\x5cu0061".c]]\na.b.a = {a=1}\n1 = {}\nc = [1,2]\x1e|{ =c { =a { =a { =a { =b 2 1 } } } } =a { =c [ { =a { =b { =a { =a 2 1 } } } =1 { } =c [ 2 1 2 2 ] } ] } } \n
+|'b'.'b'.1 = [{a=1},{b=2}]\n[["a" . c]]\x1e|{ =b { =b { =1 [ { =a 2 1 } { =b 2 2 } ] } } =a { =c [ { } ] } } \n
+|[["\x5cu0061".b]]\n[c]\n[[c . "a" . c]]\n'b' = [{a=1},{b=2}]\x1e|{ =a { =b [ { } ] } =c { =a { =c [ { =b [ { =a 2 1 } { =b 2 2 } ] } ] } } } \n
+|[[1]]\n'b'.a = true\n[a.b]\n'b' . "" = {a={b=1}}\n[c . b . a]\x1e|{ =1 [ { =b { =a 4 true } } ] =a { =b { =b { = { =a { =b 2 1 } } } } } =c { =b { =a { } } } } \n
+|"a"."\x5cu0061"."" = 1\n'b'.'b' = [{a=1},{b=2}]\n"".c = 1979-05-27\x1e|{ =a { =a { = 2 1 } } =b { =b [ { =a 2 1 } { =b 2 2 } ] } = { =c 3 1979-05-27 } } \n
+|a.1 = [1,2]\n1 . c = {a.b=1,a.c=2}\n["a".c]\nb = {a=1}\n1 = {a=1}\n"\x5cu0061" . b = 1979-05-27\x1e|{ =a { =1 [ 2 1 2 2 ] =c { =b { =a 2 1 } =1 { =a 2 1 } =a { =b 3 1979-05-27 } } } =1 { =c { =a { =b 2 1 =c 2 2 } } } } \n
+|# On a Unix system, the above multi-line string will most likely be the same as:\nstr2 = "Roses are red\x5cnViolets are blue"\n\n# On a Windows system, it will most likely be equivalent to:\nstr3 = "Roses are red\x5cr\x5cnViolets are blue"\n\x1e|{ =str2 1 Roses%20are%20red%0aViolets%20are%20blue =str3 1 Roses%20are%20red%0d%0aViolets%20are%20blue } \n
+|arrays-and-ints =  [1, ["Arrays are not integers."]]\n\x1e|{ =arrays-and-ints [ 2 1 [ 1 Arrays%20are%20not%20integers. ] ] } \n
+|["\x5cu0061"]\n['b' . 'b']\n[a."".c]\n""."a" = 1\n1 = [{a=1},{b=2}]\x1e|{ =a { = { =c { = { =a 2 1 } =1 [ { =a 2 1 } { =b 2 2 } ] } } } =b { =b { } } } \n
+|# Note: this file contains literal tab characters.\n\n# Space are ignored, and key parts can be quoted.\ncount.a       = 1\ncount . b     = 2\n"count"."c"   = 3\n"count" . "d" = 4\n'count'.'e'   = 5\n'count' . 'f' = 6\n"count".'g'   = 7\n"count" . 'h' = 8\ncount.'i'     = 9\ncount \x09.\x09 'j'\x09   = 10\n"count".k     = 11\n"count" . l   = 12\n\x1e|{ =count { =a 2 1 =b 2 2 =c 2 3 =d 2 4 =e 2 5 =f 2 6 =g 2 7 =h 2 8 =i 2 9 =j 2 10 =k 2 11 =l 2 12 } } \n
+|[["a" . a]]\na.c.'b' = 07:32\n['b']\n1.1.1 = 1979-05-27\x1e|{ =a { =a [ { =a { =c { =b 3 07:32 } } } ] } =b { =1 { =1 { =1 3 1979-05-27 } } } } \n
+|# A newline immediately following the op\x5cening delimiter will be trimmed.\n[fruit]\x1e|{ =fruit { } } \n
+|arr-1 = [1,]\n\narr-2 = [2,3,]\n\narr-3 = [4,\n]\n\narr-4 = [\n\x095,\n\x096,\n]\n\x1e|{ =arr-1 [ 2 1 ] =arr-2 [ 2 2 2 3 ] =arr-3 [ 2 4 ] =arr-4 [ 2 5 2 6 ] } \n
+|[[c."a"."\x5cu0061"]]\n"\x5cu0061".c."a" = "x"\x1e|{ =c { =a { =a [ { =a { =c { =a 1 x } } } ] } } } \n
+|c . "\x5cu0061" = {a=1}\n[[""]]\na = [1,2]\x1e|{ =c { =a { =a 2 1 } } = [ { =a [ 2 1 2 2 ] } ] } \n
+|# VALID BUT DISCOURAGED\n\napple.type = "fruit"\norange.type = "fruit"\n\napple.skin = "thin"\norange.skin = "thick"\n\napple.color = "red"\norange.color = "orange"\n\x1e|{ =apple { =type 1 fruit =skin 1 thin =color 1 red } =orange { =type 1 fruit =skin 1 thick =color 1 orange } } \n
+|["\x5cu0061".b.'b']\na.c = "x"\n[[a.a]]\x1e|{ =a { =b { =b { =a { =c 1 x } } } =a [ { } ] } } \n
+|[[b]]\na = 1979-05-27\n['b' . 'b']\x1e|{ =b [ { =a 3 1979-05-27 =b { } } ] } \n
+|b.'b'."" = [1,2]\n[["\x5cu0061"]]\x1e|{ =b { =b { = [ 2 1 2 2 ] } } =a [ { } ] } \n
+|['b' . c . ""]\n1.b = {a.b=1,a.c=2}\x1e|{ =b { =c { = { =1 { =b { =a { =b 2 1 =c 2 2 } } } } } } } \n
+|# No newline at end of file.\nb.c.t = "this should NOT be :lowed"\x1e|{ =b { =c { =t 1 this%20should%20NOT%20be%20:lowed } } } \n
+|["a"]\n1.1 = 1979-05-27\n"a" = 1979-05-27\n[1."a"]\x1e|{ =a { =1 { =1 3 1979-05-27 } =a 3 1979-05-27 } =1 { =a { } } } \n
+|[[1.'b']]\n[['b']]\n"\x5cu0061" . 1 = [{a=1},{b=2}]\n[["\x5cu0061" . 1]]\n"\x5cu0061".a.c = 1\x1e|{ =1 { =b [ { } ] } =b [ { =a { =1 [ { =a 2 1 } { =b 2 2 } ] } } ] =a { =1 [ { =a { =a { =c 2 1 } } } ] } } \n
+|c.a = 07:32\n[[1.b.a]]\n"a" = "x"\n[["a" . c . "\x5cu0061"]]\n'b'."\x5cu0061".'b' = [1,2]\x1e|{ =c { =a 3 07:32 } =1 { =b { =a [ { =a 1 x } ] } } =a { =c { =a [ { =b { =a { =b [ 2 1 2 2 ] } } } ] } } } \n
+|[[c . 'b']]\n"\x5cu0061" = 1979-05-27\n["a".c.""]\n[b.'b'.'b']\x1e|{ =c { =b [ { =a 3 1979-05-27 } ] } =a { =c { = { } } } =b { =b { =b { } } } } \n
+|utc1  = 1987-07-05T17:45:56.123Z\nutc2  = 1987-07-05T17:45:56.6Z\nwita1 = 1987-07-05T17:45:56.123+08:00\nwita2 = 1987-07-05T17:45:56.6+08:00\n\x1e|{ =utc1 3 1987-07-05T17:45:56.123Z =utc2 3 1987-07-05T17:45:56.6Z =wita1 3 1987-07-05T17:45:56.123+08:00 =wita2 3 1987-07-05T17:45:56.6+08:00 } \n
+|title = [\n"Client: XXXX, Job: XXXX",\n"Code: XXXX"\n]\n\x1e|{ =title [ 1 Client:%20XXXX,%20Job:%20XXXX 1 Code:%20XXXX ] } \n
+|"a" = {a.b=1,a.c=2}\nc = {a.b=1,a.c=2}\x1e|{ =a { =a { =b 2 1 =c 2 2 } } =c { =a { =b 2 1 =c 2 2 } } } \n
+|"" = 1979-05-27\n[[b."a"]]\nb . 1 . 'b' = 07:32\x1e|{ = 3 1979-05-27 =b { =a [ { =b { =1 { =b 3 07:32 } } } ] } } \n
+|b.'b'."" = {a=1}\n[1 . ""]\x1e|{ =b { =b { = { =a 2 1 } } } =1 { = { } } } \n
+|c = [1,2]\n"\x5cu0061"."a" = 1\n1 = {a.b=1,a.c=2}\x1e|{ =c [ 2 1 2 2 ] =a { =a 2 1 } =1 { =a { =b 2 1 =c 2 2 } } } \n
+|[['b' . a]]\nc . "\x5cu0061" . "\x5cu0061" = [{a=1},{b=2}]\nb.a.1 = 07:32\na."a".a = [1,2]\x1e|{ =b { =a [ { =c { =a { =a [ { =a 2 1 } { =b 2 2 } ] } } =b { =a { =1 3 07:32 } } =a { =a { =a [ 2 1 2 2 ] } } } ] } } \n
+|c = [{a=1},{b=2}]\na.c.a = 1979-05-27\n["a"."a".'b']\n"\x5cu0061"."a" = 07:32\x1e|{ =c [ { =a 2 1 } { =b 2 2 } ] =a { =c { =a 3 1979-05-27 } =a { =b { =a { =a 3 07:32 } } } } } \n
+|[a.b.'b']\na."a" = {a.b=1,a.c=2}\n"" = {a.b=1,a.c=2}\n[['b'.a.b]]\x1e|{ =a { =b { =b { =a { =a { =a { =b 2 1 =c 2 2 } } } = { =a { =b 2 1 =c 2 2 } } } } } =b { =a { =b [ { } ] } } } \n
+|[[a . "" . ""]]\n[['b']]\n[c . 1]\x1e|{ =a { = { = [ { } ] } } =b [ { } ] =c { =1 { } } } \n
+|[["a"]]\n[c . b]\n["".1.c]\n"\x5cu0061".b = [1,2]\x1e|{ =a [ { } ] =c { =b { } } = { =1 { =c { =a { =b [ 2 1 2 2 ] } } } } } \n
+|"a" = [{a=1},{b=2}]\n[[c.'b'.b]]\x1e|{ =a [ { =a 2 1 } { =b 2 2 } ] =c { =b { =b [ { } ] } } } \n
+|\n"\x5cu0000" = "null"\n'\x5cu0000' = "different key"\n"\x5cu0008 \x5cu000c \x5cU00000041 \x5cu007f \x5cu0080 \x5cu00ff \x5cud7ff \x5cue000 \x5cuffff \x5cU00010000 \x5cU0010ffff" = "escaped key"\n\n"~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf" = "basic key"\n'l ~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf' = "literal key"\n\x1e|{ =%00 1 null =\x5cu0000 1 different%20key =%08%20%0c%20A%20%7f%20%c2%80%20%c3%bf%20%ed%9f%bf%20%ee%80%80%20%ef%bf%bf%20%f0%90%80%80%20%f4%8f%bf%bf 1 escaped%20key =~%20%c2%80%20%c3%bf%20%ed%9f%bf%20%ee%80%80%20%ef%bf%bf%20%f0%90%80%80%20%f4%8f%bf%bf 1 basic%20key =l%20~%20%c2%80%20%c3%bf%20%ed%9f%bf%20%ee%80%80%20%ef%bf%bf%20%f0%90%80%80%20%f4%8f%bf%bf 1 literal%20key } \n
+|[['b']]\n["" . "\x5cu0061" . c]\n['b'.b]\n["a".1]\n'b' = {}\x1e|{ =b [ { =b { } } ] = { =a { =c { } } } =a { =1 { =b { } } } } \n
+|# [fr'it.apple.taste]  # INVALID\x1e|{ } \n
+|['b'.a]\n[[c."\x5cu0061"]]\n[[1]]\n["a" . "a"]\x1e|{ =b { =a { } } =c { =a [ { } ] } =1 [ { } ] =a { =a { } } } \n
+|[a . c]\n[a."a".1]\na.1 = 1979-05-27\x1e|{ =a { =c { } =a { =1 { =a { =1 3 1979-05-27 } } } } } \n
+|1.1 = true\n[c.a.'b']\n"\x5cu0061" . 'b' = {a={b=1}}\x1e|{ =1 { =1 4 true } =c { =a { =b { =a { =b { =a { =b 2 1 } } } } } } } \n
+|"\x5cu0061".1."\x5cu0061" = {a=1}\n["a"."a"]\nb."\x5cu0061" = "x"\na = [{a=1},{b=2}]\n[[1]]\x1e|{ =a { =1 { =a { =a 2 1 } } =a { =b { =a 1 x } =a [ { =a 2 1 } { =b 2 2 } ] } } =1 [ { } ] } \n
+|answer = "You are not drinking enough whisky."\n\x1e|{ =answer 1 You%20are%20not%20drinking%20enough%20whisky. } \n
+|empty-1 = """"""\n\n# A newline immediately following the opening delimiter will be trimmed.\nempty-2 = """\n"""\n\n# \x5c at the end of line trims newlines as well; note that last \x5c is followed by\n# two spaces, which are ignored.\nempty-3 = """\x5c\n    """\nempty-4 = """\x5c\n   \x5c\n   \x5c  \n   """\n\n\x1e|{ =empty-1 1  =empty-2 1  =empty-3 1  =empty-4 1  } \n
+|["a".'b']\na . b = {a.b=1,a.c=2}\n1 = {a=1}\nb . 'b' = "x"\n[['b']]\x1e|{ =a { =b { =a { =b { =a { =b 2 1 =c 2 2 } } } =1 { =a 2 1 } =b { =b 1 x } } } =b [ { } ] } \n
+|"\x5cu0061" . 'b' = [{a=1},{b=2}]\n"a".1 = true\nc.a = {a=1}\x1e|{ =a { =b [ { =a 2 1 } { =b 2 2 } ] =1 4 true } =c { =a { =a 2 1 } } } \n
+|strings-and-ints = ["hi", 42]\n\x1e|{ =strings-and-ints [ 1 hi 2 42 ] } \n
+|integers2 = [\n  1, 2, 3\n]\n\nintegers3 = [\n  1,\n  2, # this is ok\n]\n\x1e|{ =integers2 [ 2 1 2 2 2 3 ] =integers3 [ 2 1 2 2 ] } \n
+|[c]\n"a".b = 1\n[b . a]\n[a.a]\n[1 . "a" . 1]\x1e|{ =c { =a { =b 2 1 } } =b { =a { } } =a { =a { } } =1 { =a { =1 { } } } } \n
+|[1]\na . 1 = [1,2]\n"a" . "" = {a=1}\nb . 1 = 1979-05-27\x1e|{ =1 { =a { =1 [ 2 1 2 2 ] = { =a 2 1 } } =b { =1 3 1979-05-27 } } } \n
+|# This is a full-li.e comment\ntwo = """""two quotes"""""\x1e|{ =two 1 ""two%20quotes"" } \n
+|a = {a.b=1,a.c=2}\n['b'.a]\x1e|{ =a { =a { =b 2 1 =c 2 2 } } =b { =a { } } } \n
+|""."\x5cu0061" = [1,2]\n[a]\na = true\n"" = 1979-05-27\n[['b'."\x5cu0061".'b']]\x1e|{ = { =a [ 2 1 2 2 ] } =a { =a 4 true = 3 1979-05-27 } =b { =a { =b [ { } ] } } } \n
+|"" = {}\n"\x5cu0061".1 = [{a=1},{b=2}]\x1e|{ = { } =a { =1 [ { =a 2 1 } { =b 2 2 } ] } } \n
+|answer = 42\nposanswer = +42\nneganswer = -42\nzero = 0\n\x1e|{ =answer 2 42 =posanswer 2 42 =neganswer 2 -42 =zero 2 0 } \n
+|["\x5cu0061".a]\n[a . 1]\n[b.c."\x5cu0061"]\n[['b' . "" . a]]\x1e|{ =a { =a { } =1 { } } =b { =c { =a { } } = { =a [ { } ] } } } \n
+|[c.'b'.""]\n'b' . b = {}\n1 = {a.b=1,a.c=2}\n['b']\x1e|{ =c { =b { = { =b { =b { } } =1 { =a { =b 2 1 =c 2 2 } } } } } =b { } } \n
