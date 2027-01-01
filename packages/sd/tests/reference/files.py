@@ -1,64 +1,17 @@
 #!/usr/bin/env python3
-"""Checks what the program does to files: the cases of the origin's own tests, and then steps that fail.
+"""Checks what the program does to files: the cases of the origin's own tests, and then steps that fail (`tools/reference/faults.py`).
 
-usage: files.py SD
-
-For the second part the system refuses each step of changing a file, one after the other, or the program is killed there.
-A library put in front of the C library (built here with cc) counts the calls that touch files. The call of
-a given number fails with "no space left", writes half and fails from then on, or kills the program.
-Whatever happens, the old bytes or the new ones must stand whole in the file, or the old ones in the copy
-beside it, and only an end with 0 may mean that the file is changed."""
-import collections
+usage: files.py SD"""
+import importlib.util
 import os
 import subprocess
 import sys
 import tempfile
 
-CODE = r"""
-#define _GNU_SOURCE
-#include <dlfcn.h>
-#include <errno.h>
-#include <signal.h>
-#include <stdarg.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/types.h>
-#include <unistd.h>
-static int seen = 0;
-static int hit(void) {
-  const char *n = getenv("FAULT_AT"), *h = getenv("FAULT_HOW");
-  if (!n || !h) return 0;
-  int at = atoi(n), now = ++seen;
-  if (h[0] == 'k' && now == at) kill(getpid(), SIGKILL);
-  if (h[0] == 'e') return now == at;
-  if (h[0] == 'a') return now >= at;
-  return 0;
-}
-#define NEXT(t, f) ((t)dlsym(RTLD_NEXT, f))
-typedef ssize_t (*W)(int, const void *, size_t);
-ssize_t write(int fd, const void *b, size_t n) {
-  if (fd > 2 && hit()) {
-    if (n > 1) NEXT(W, "write")(fd, b, n / 2);
-    errno = ENOSPC; return -1;
-  }
-  return NEXT(W, "write")(fd, b, n);
-}
-typedef int (*O)(const char *, int, ...);
-int open(const char *p, int f, ...) {
-  va_list v; va_start(v, f); int m = va_arg(v, int); va_end(v);
-  if (strstr(p, "fault") && hit()) { errno = EIO; return -1; }
-  return NEXT(O, "open")(p, f, m);
-}
-int open64(const char *p, int f, ...) {
-  va_list v; va_start(v, f); int m = va_arg(v, int); va_end(v);
-  if (strstr(p, "fault") && hit()) { errno = EIO; return -1; }
-  return NEXT(O, "open64")(p, f, m);
-}
-typedef int (*C)(int);
-int close(int fd) { if (fd > 2 && hit()) { NEXT(C, "close")(fd); errno = EIO; return -1; } return NEXT(C, "close")(fd); }
-typedef int (*U)(const char *);
-int unlink(const char *p) { if (hit()) { errno = EIO; return -1; } return NEXT(U, "unlink")(p); }
-"""
+HERE = os.path.dirname(os.path.abspath(__file__))
+SPEC = importlib.util.spec_from_file_location("faults", f"{HERE}/../../../../tools/reference/faults.py")
+faults = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(faults)
 
 
 def plain(sd):
@@ -110,46 +63,8 @@ def main():
     sd = os.path.abspath(sys.argv[1])
     wrong = plain(sd)
     print("plain cases: %d bad" % wrong)
-    with tempfile.TemporaryDirectory(prefix="fault-") as d:
-        with open(d + "/f.c", "w") as f:
-            f.write(CODE)
-        subprocess.run(["cc", "-shared", "-fPIC", "-o", d + "/f.so", d + "/f.c", "-ldl"], check=True)
-        old, new = b"one foo two\n" * 900, b"one barbaz two\n" * 900
-        name, copy = d + "/fault.txt", d + "/fault.txt.sd-old"
-        runs = bad = 0
-        ends = collections.Counter()
-        for how in ("error", "all", "kill"):
-            for at in range(1, 200):
-                with open(name, "wb") as f:
-                    f.write(old)
-                os.chmod(name, 0o751)
-                env = dict(os.environ, LD_PRELOAD=d + "/f.so", FAULT_AT=str(at), FAULT_HOW=how)
-                p = subprocess.run([sd, "foo", "barbaz", name], env=env, capture_output=True)
-                with open(name, "rb") as f:
-                    now = f.read()
-                kept = None
-                if os.path.exists(copy):
-                    with open(copy, "rb") as f:
-                        kept = f.read()
-                    os.remove(copy)
-                runs += 1
-                ends[(how, p.returncode, 'old' if now == old else 'new' if now == new else 'part', kept is not None)] += 1
-                fine = os.stat(name).st_mode & 0o777 == 0o751
-                fine = fine and (now == old or kept == old or now == new)
-                if p.returncode == 0:
-                    fine = fine and now == new and kept is None
-                elif p.returncode == 1:
-                    told = b".sd-old" in p.stderr
-                    fine = fine and p.stderr != b"" and (now == old or told) and (kept is None or told)
-                if not fine:
-                    bad += 1
-                    print(how, at, p.returncode, now == old, now == new, kept and len(kept), p.stderr)
-                if p.returncode == 0 and how != "error" or p.returncode == 0 and at > 20:
-                    break
-        for k, n in sorted(ends.items(), key=str):
-            print("%s: end %d, the file is %s, copy %s: %d" % (*k, n))
-        print("%d runs, %d bad" % (runs, bad))
-        sys.exit(1 if bad or wrong else 0)
+    bad = faults.sweep(lambda name: [sd, "foo", "barbaz", name], b"one foo two\n" * 900, b"one barbaz two\n" * 900, [".sd-old"])
+    sys.exit(1 if bad or wrong else 0)
 
 
 main()

@@ -1,0 +1,117 @@
+#[summary("Changes a file made for it, whose old and new bytes are the two lines read, and says what stands on the disk then. With arguments, `change FILE ENDING NEW` and `keep FILE ENDING` do that to a file that is there")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn content(path: &str) -> () {
+        match std::fs::read(path) {
+            Ok(x) => { print_str("["); print_bytes(x.as_slice()); print_str("]"); },
+            Err(e) => { print_str("none"); },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn given(a: &[String]) -> ()
+        requires a.len() >= 4,
+    {
+        let old_bytes: Vec<u8> = match std::fs::read(a[2].as_str()) {
+            Ok(x) => x,
+            Err(e) => { eprint_str(e.message.as_str()); std::process::exit(1); },
+        };
+        let r: Result<(), String> = if a.len() > 4 {
+            rewrite_file::change(a[2].as_str(), a[3].as_str(), old_bytes.as_slice(), a[4].as_bytes())
+        } else {
+            rewrite_file::keep(a[2].as_str(), a[3].as_str(), old_bytes.as_slice())
+        };
+        match r {
+            Ok(u) => {},
+            Err(m) => { eprint_str(m.as_str()); std::process::exit(1); },
+        }
+    }
+
+    #[effects(alloc)]
+    fn joined(a: &str, b: &str) -> String {
+        let mut s: String = String::from(a);
+        s.push_str(b);
+        s
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let a: Vec<String> = std::env::args();
+        if a.len() >= 4 {
+            given(a.as_slice());
+            return;
+        }
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut k: usize = 0;
+        while k < s.len() && s[k] != 10
+            invariant k <= s.len(),
+            decreases s.len() - k,
+        {
+            k = k + 1;
+        }
+        if k < s.len() {
+            steps(&s[0..k], &s[k + 1..s.len()]);
+        }
+    }
+
+    #[effects(io)]
+    fn said(what: &str, r: &Result<(), String>) -> () {
+        print_str(what);
+        match r {
+            Ok(u) => { print_str(" ok "); },
+            Err(m) => { print_str(" refused "); },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn steps(x: &[u8], y: &[u8]) -> () {
+        let mut dir: String = String::from("/tmp/bmb-rewrite-file-");
+        std::num::push_u64(&mut dir, std::time::monotonic_ms());
+        match std::fs::create_dir_all(dir.as_str()) {
+            Ok(u) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let f: String = joined(dir.as_str(), "/f");
+        let old_f: String = joined(f.as_str(), ".old");
+        let kept_f: String = joined(f.as_str(), ".orig");
+        let none_f: String = joined(dir.as_str(), "/no/f");
+        match std::fs::write(f.as_str(), x) {
+            Ok(u1) => {},
+            Err(e1) => { std::process::exit(2); },
+        }
+        let r1: Result<(), String> = rewrite_file::keep(f.as_str(), ".orig", x);
+        said("keep", &r1);
+        content(kept_f.as_str());
+        let r2: Result<(), String> = rewrite_file::change(f.as_str(), ".old", x, y);
+        said(" change", &r2);
+        content(f.as_str());
+        print_str(" copy ");
+        content(old_f.as_str());
+        let r3: Result<(), String> = rewrite_file::keep(f.as_str(), ".orig", y);
+        said(" keep", &r3);
+        content(kept_f.as_str());
+        let r4: Result<(), String> = rewrite_file::change(f.as_str(), ".orig", y, x);
+        said(" change", &r4);
+        content(f.as_str());
+        let r5: Result<(), String> = rewrite_file::change(none_f.as_str(), ".old", x, y);
+        said(" change", &r5);
+        content(none_f.as_str());
+        print_str("\n");
+        match std::fs::remove_file(f.as_str()) {
+            Ok(u2) => {},
+            Err(e2) => { print_str("left\n"); },
+        }
+        match std::fs::remove_file(kept_f.as_str()) {
+            Ok(u3) => {},
+            Err(e3) => { print_str("left\n"); },
+        }
+        match std::fs::remove_dir(dir.as_str()) {
+            Ok(u4) => {},
+            Err(e4) => { print_str("left\n"); },
+        }
+    }
+}

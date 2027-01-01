@@ -41,7 +41,7 @@ mod main {
         if std::bytes::eq(w.text.as_slice(), s.as_slice()) {
             return true;
         }
-        match sd_file::change(path, s.as_slice(), w.text.as_slice()) {
+        match rewrite_file::change(path, ".sd-old", s.as_slice(), w.text.as_slice()) {
             Ok(u) => true,
             Err(m) => { about(path, m.as_str()); false },
         }

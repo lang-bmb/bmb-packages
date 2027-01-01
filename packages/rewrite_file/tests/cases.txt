@@ -1,0 +1,4 @@
+# The old bytes, a line end and the new ones | what stands on the disk after each step
+|one\ntwo|keep ok [one] change ok [two] copy none keep ok [two] change refused [two] change refused none\n
+|a\n|keep ok [a] change ok [] copy none keep ok [] change refused [] change refused none\n
+|\n\x00b|keep ok [] change ok [\x00b] copy none keep ok [\x00b] change refused [\x00b] change refused none\n

@@ -1,0 +1,32 @@
+{
+  "name": "rewrite_file",
+  "version": "0.1.0",
+  "summary": "Changes what a file holds so that at each step the old bytes stand whole, in the file or in a copy beside it",
+  "licence": "MIT",
+  "units": [
+    "rewrite_file"
+  ],
+  "deps": {
+    "std": [
+      "bytes"
+    ]
+  },
+  "origin": {
+    "crate": "sd",
+    "version": "1.0.0",
+    "repository": "https://github.com/chmln/sd",
+    "commit": "eb51bdf11e8bde87e9d983730209c7a147e39fb0",
+    "licence": "MIT"
+  },
+  "tests": [
+    {
+      "units": [
+        "driver"
+      ],
+      "cases": [
+        "cases.txt"
+      ],
+      "format": "args|stdin|stdout"
+    }
+  ]
+}
