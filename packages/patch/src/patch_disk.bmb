@@ -1,0 +1,188 @@
+#[summary("Puts a plan on the disk: all of it, or, when a step fails, what was done is undone")]
+mod patch_disk {
+    #[summary("A step that was done: a file got another name; a file was made; the bytes of one were changed; one that is to go stands aside")]
+    enum Done { Moved(String, String), Made(String), Changed(String, Vec<u8>, Vec<u8>), Aside(String) }
+
+    #[summary("What became of one file: the step that undoes it, none when nothing was to do, and the copy of the old one that is left, if any")]
+    struct Written { step: Option<Done>, copy: Option<String> }
+
+    #[effects(alloc)]
+    fn aside(path: &str) -> String {
+        joined(path, ".patch-gone")
+    }
+
+    #[summary("Takes the steps back, the last one first. What could not be taken back is said behind the message")]
+    #[effects(alloc, io, nondet)]
+    fn back(done: Vec<Done>, m: String, whole: bool) -> String {
+        let mut s: String = m;
+        let n: usize = s.len();
+        let mut v: Vec<Done> = done;
+        let mut left: usize = v.len();
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            match v.pop() {
+                None => {},
+                Some(d) => { match &d { Done::Moved(a, b) => { renamed(b.as_str(), a.as_str(), &mut s); }, Done::Made(p) => { match std::fs::remove_file(p.as_str()) { Ok(u) => {}, Err(e) => { s.push_str("; this new file could not be removed again: "); s.push_str(p.as_str()); }, } }, Done::Changed(q, x, y) => { match rewrite_file::change(q.as_str(), ".patch-old", y.as_slice(), x.as_slice()) { Ok(c) => { match c { None => {}, Some(o) => { s.push_str("; this copy is left, which is not needed any more: "); s.push_str(o.as_str()); }, } }, Err(e1) => { s.push_str("; "); s.push_str(q.as_str()); s.push_str(" could not be changed back: "); s.push_str(e1.why.as_str()); }, } }, Done::Aside(g) => { let t: String = aside(g.as_str()); renamed(t.as_str(), g.as_str(), &mut s); }, } },
+            }
+        }
+        if whole && s.len() == n {
+            s.push_str("; every file is as it was");
+        }
+        s
+    }
+
+    #[effects(alloc)]
+    fn bytes(t: &[u8]) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(t);
+        v
+    }
+
+    #[summary("Does the whole plan. On a refusal the files hold what they held, or the message says which do not")]
+    #[effects(alloc, io, nondet)]
+    fn commit(m: &patch_plan::Plan) -> Result<(), String> {
+        let mut done: Vec<Done> = Vec::new();
+        let mut left: String = String::new();
+        for i in 0..m.moves.len() {
+            let a: usize = m.moves[i].from;
+            let b: usize = m.moves[i].to;
+            if a < m.places.len() && b < m.places.len() {
+                match rename(m.places[a].path.as_str(), m.places[b].path.as_str()) {
+                    Ok(u) => { done.push(Done::Moved(copied(m.places[a].path.as_str()), copied(m.places[b].path.as_str()))); },
+                    Err(e) => { return Err(back(done, e, true)); },
+                }
+            }
+        }
+        for k in 0..m.places.len() {
+            match write(&m.places[k]) {
+                Ok(d) => { match d.step { None => {}, Some(x) => { done.push(x); }, } match d.copy { None => {}, Some(c) => { left.push_str(" "); left.push_str(c.as_str()); }, } },
+                Err(e1) => { return Err(back(done, e1.why, e1.whole)); },
+            }
+        }
+        for j in 0..m.places.len() {
+            if patch_plan::is_there(&m.places[j].held) && !patch_plan::is_there(&m.places[j].now) {
+                let t: String = aside(m.places[j].path.as_str());
+                match rename(m.places[j].path.as_str(), t.as_str()) {
+                    Ok(u2) => { done.push(Done::Aside(copied(m.places[j].path.as_str()))); },
+                    Err(e2) => { return Err(back(done, e2, true)); },
+                }
+            }
+        }
+        for n in 0..m.places.len() {
+            if patch_plan::is_there(&m.places[n].held) && !patch_plan::is_there(&m.places[n].now) {
+                let g: String = aside(m.places[n].path.as_str());
+                match std::fs::remove_file(g.as_str()) {
+                    Ok(u3) => {},
+                    Err(e3) => { left.push_str(" "); left.push_str(g.as_str()); },
+                }
+            }
+        }
+        if left.len() > 0 {
+            return Err(joined("the patch is applied, but these copies of old files could not be removed:", left.as_str()));
+        }
+        Ok(())
+    }
+
+    #[effects(alloc)]
+    fn copied(s: &str) -> String {
+        String::from(s)
+    }
+
+    #[effects(alloc)]
+    fn failed(path: &str, m: &str) -> rewrite_file::Failed {
+        rewrite_file::Failed { why: said(path, m), whole: true }
+    }
+
+    #[summary("Makes the directories that the name lies in")]
+    #[effects(alloc, io)]
+    fn holder(path: &str) -> Result<(), String> {
+        let s: Vec<u8> = patch_read::owned(path);
+        let mut k: usize = s.len();
+        while k > 0 && s[k - 1] != b'/'
+            invariant k <= s.len(),
+            decreases k,
+        {
+            k = k - 1;
+        }
+        if k == 0 {
+            return Ok(());
+        }
+        let d: String = std::utf8::from_utf8_lossy(&s[0..k]);
+        match std::fs::create_dir_all(d.as_str()) {
+            Ok(u) => Ok(()),
+            Err(e) => Err(said(d.as_str(), e.message.as_str())),
+        }
+    }
+
+    #[effects(alloc)]
+    fn joined(a: &str, b: &str) -> String {
+        let mut s: String = String::from(a);
+        s.push_str(b);
+        s
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn make(path: &str, w: &[u8]) -> Result<Written, rewrite_file::Failed> {
+        match holder(path) {
+            Ok(u) => {},
+            Err(m) => { return Err(rewrite_file::Failed { why: m, whole: true }); },
+        }
+        match std::fs::write_new(path, w) {
+            Ok(u1) => if rewrite_file::holds(path, w) { Ok(Written { step: Some(Done::Made(copied(path))), copy: None }) } else { Err(unmade(path, "the file does not hold what was written")) },
+            Err(e) => if e.code == 17 { Err(failed(path, "there is such a file already")) } else { Err(unmade(path, e.message.as_str())) },
+        }
+    }
+
+    #[summary("Gives a file a name that no file has")]
+    #[effects(alloc, io, nondet)]
+    fn rename(a: &str, b: &str) -> Result<(), String> {
+        holder(b)?;
+        match std::fs::symlink_metadata(b) {
+            Ok(x) => { return Err(said(b, "there is such a file already")); },
+            Err(e) => {},
+        }
+        match std::fs::rename(a, b) {
+            Ok(u) => Ok(()),
+            Err(e1) => Err(said(a, e1.message.as_str())),
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn renamed(a: &str, b: &str, s: &mut String) -> () {
+        match std::fs::rename(a, b) {
+            Ok(u) => {},
+            Err(e) => { s.push_str("; "); s.push_str(a); s.push_str(" could not get its name back: "); s.push_str(b); },
+        }
+    }
+
+    #[effects(alloc)]
+    fn said(path: &str, m: &str) -> String {
+        let mut s: String = String::from(path);
+        s.push_str(": ");
+        s.push_str(m);
+        s
+    }
+
+    #[summary("Removes what was written of a new file")]
+    #[effects(alloc, io)]
+    fn unmade(path: &str, m: &str) -> rewrite_file::Failed {
+        let mut s: String = said(path, m);
+        let mut whole: bool = true;
+        match std::fs::remove_file(path) {
+            Ok(u) => {},
+            Err(e) => { if e.code != 2 { whole = false; s.push_str("; what was written of it may stand there"); } },
+        }
+        rewrite_file::Failed { why: s, whole: whole }
+    }
+
+    #[summary("Makes the file or changes it, when it is to hold something else")]
+    #[effects(alloc, io, nondet)]
+    fn write(p: &patch_plan::Place) -> Result<Written, rewrite_file::Failed> {
+        match &p.now {
+            None => Ok(Written { step: None, copy: None }),
+            Some(w) => match &p.held { None => make(p.path.as_str(), w.as_slice()), Some(h) => { if std::bytes::eq(h.as_slice(), w.as_slice()) { return Ok(Written { step: None, copy: None }); } match rewrite_file::change(p.path.as_str(), ".patch-old", h.as_slice(), w.as_slice()) { Ok(c) => Ok(Written { step: Some(Done::Changed(copied(p.path.as_str()), bytes(h.as_slice()), bytes(w.as_slice()))), copy: c }), Err(f) => Err(rewrite_file::Failed { why: said(p.path.as_str(), f.why.as_str()), whole: f.whole }), } }, },
+        }
+    }
+}

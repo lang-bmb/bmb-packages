@@ -1,0 +1,79 @@
+#[summary("Which names a patch may have: those that stay below the directory where it is applied, and touch nothing that git keeps for itself")]
+mod patch_path {
+    #[summary("A part of the name ends at i")]
+    spec fn ends(s: &[u8], i: usize) -> bool {
+        i == s.len() || i < s.len() && s[i] == 47
+    }
+
+    #[effects(pure)]
+    #[uses(ends)]
+    fn is_end(s: &[u8], i: usize) -> (r: bool)
+        ensures r == ends(s, i),
+    {
+        i == s.len() || i < s.len() && s[i] == b'/'
+    }
+
+    #[summary("Whether the name is one that a patch may have")]
+    #[effects(pure)]
+    #[uses(stays)]
+    fn is_inside(s: &[u8]) -> (r: bool)
+        ensures r == stays(s),
+    {
+        if s.len() == 0 || s.len() > 1000000000 || s[s.len() - 1] == b'/' {
+            return false;
+        }
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant i <= s.len(), 0 < s.len(), s.len() <= 1000000000, s[s.len() - 1] != 47, forall|j: usize| j < i ==> #[trigger] s[j] != 0 && !leaves(s, j),
+            decreases s.len() - i,
+        {
+            if s[i] == 0 || is_leaving(s, i) {
+                return false;
+            }
+            i = i + 1;
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(ends, leaves)]
+    fn is_leaving(s: &[u8], i: usize) -> (r: bool)
+        requires i < s.len(), s.len() <= 1000000000,
+        ensures r == leaves(s, i),
+    {
+        if i > 0 && s[i - 1] != b'/' {
+            return false;
+        }
+        if is_end(s, i) {
+            return true;
+        }
+        if s[i] != b'.' {
+            return false;
+        }
+        is_end(s, i + 1) || s[i + 1] == b'.' && is_end(s, i + 2) || s.len() - i >= 4 && is_letter(s[i + 1], b'g') && is_letter(s[i + 2], b'i') && is_letter(s[i + 3], b't') && is_end(s, i + 4)
+    }
+
+    #[effects(pure)]
+    #[uses(letter)]
+    fn is_letter(c: u8, x: u8) -> (r: bool)
+        requires 97 <= x, x <= 122,
+        ensures r == letter(c, x),
+    {
+        c == x || c == x - 32
+    }
+
+    #[summary("A part of the name begins at i that is empty, `.`, `..` or `.git` in letters of any size")]
+    spec fn leaves(s: &[u8], i: usize) -> bool {
+        (i == 0 || s[i - 1] == 47) && (ends(s, i) || s[i] == 46 && (ends(s, i + 1) || s[i + 1] == 46 && ends(s, i + 2) || i + 4 <= s.len() && letter(s[i + 1], 103) && letter(s[i + 2], 105) && letter(s[i + 3], 116) && ends(s, i + 4)))
+    }
+
+    #[summary("c is the small letter x or its capital")]
+    spec fn letter(c: u8, x: u8) -> bool {
+        c == x || c == x - 32
+    }
+
+    #[summary("The name is not empty, no part of it is empty, `.`, `..` or `.git`, and no byte is 0. So it does not begin with a `/`, and as a text it names something below the directory")]
+    spec fn stays(s: &[u8]) -> bool {
+        0 < s.len() && s.len() <= 1000000000 && s[s.len() - 1] != 47 && (forall|j: usize| j < s.len() ==> #[trigger] s[j] != 0 && !leaves(s, j))
+    }
+}

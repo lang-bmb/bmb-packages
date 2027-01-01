@@ -1,0 +1,21 @@
+{
+  "name": "patch",
+  "version": "0.1.0",
+  "summary": "A program that applies the changes of a patch to the files below a directory, all of them or none, each file whole at every step",
+  "licence": "MIT",
+  "units": ["main", "patch_args", "patch_back", "patch_disk", "patch_path", "patch_plan", "patch_read"],
+  "deps": {
+    "std": ["bytes", "num", "str", "utf8"],
+    "packages": {
+      "diffy": { "path": "../diffy", "version": "0.1.0" },
+      "lexopt": { "path": "../lexopt", "version": "0.1.0" },
+      "rewrite_file": { "path": "../rewrite_file", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "patch": "main"
+  }
+}

@@ -1,0 +1,82 @@
+#[summary("Turns changes around, so that they lead from the new text to the old one")]
+mod patch_back {
+    #[summary("What is done to the file when the changes are taken back; none for a copy, for nothing says that it was not there on its own")]
+    #[effects(alloc)]
+    fn file(f: &patch_read::File) -> Option<patch_read::File> {
+        let kind: patch_read::Kind = match &f.kind {
+            patch_read::Kind::Change => patch_read::Kind::Change,
+            patch_read::Kind::Create => patch_read::Kind::Delete,
+            patch_read::Kind::Delete => patch_read::Kind::Create,
+            patch_read::Kind::Move => patch_read::Kind::Move,
+            patch_read::Kind::Copy => { return None; },
+        };
+        Some(patch_read::File { kind: kind, old_name: String::from(f.new_name.as_str()), new_name: String::from(f.old_name.as_str()), line: f.line, start: f.start, end: f.end, first: f.first, mode: f.mode })
+    }
+
+    #[summary("The head of a hunk with its two ranges in the other order")]
+    #[effects(alloc)]
+    fn head(l: &[u8], w: &mut Vec<u8>) -> () {
+        let n: usize = l.len();
+        let mut a: usize = 4;
+        while a < n && l[a] != b' '
+            invariant 4 <= a, n == l.len(),
+            decreases n - a,
+        {
+            a = a + 1;
+        }
+        if a >= n || n - a < 2 {
+            w.extend_from_slice(l);
+            return;
+        }
+        let mut b: usize = a + 2;
+        while b < n && l[b] != b' '
+            invariant a + 2 <= b, n == l.len(),
+            decreases n - b,
+        {
+            b = b + 1;
+        }
+        if b >= n {
+            w.extend_from_slice(l);
+            return;
+        }
+        w.extend_from_slice(b"@@ -");
+        w.extend_from_slice(&l[a + 2..b]);
+        w.extend_from_slice(b" +");
+        w.extend_from_slice(&l[4..a]);
+        w.extend_from_slice(&l[b..n]);
+    }
+
+    #[summary("The hunks h turned around")]
+    #[effects(alloc)]
+    fn hunks(h: &[u8]) -> Vec<u8> {
+        let mut w: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        let mut left: usize = 0;
+        let mut right: usize = 0;
+        while i < h.len()
+            invariant i <= h.len(),
+            decreases h.len() - i,
+        {
+            let e: usize = patch_read::after(h, i);
+            let c: u8 = h[i];
+            if left == 0 && right == 0 && c == b'@' {
+                match patch_read::counts(h, i) {
+                    None => {},
+                    Some(x) => { left = x.old_lines; right = x.new_lines; },
+                }
+                head(&h[i..e], &mut w);
+            } else {
+                w.push(if c == b'-' { b'+' } else if c == b'+' { b'-' } else { c });
+                w.extend_from_slice(&h[i + 1..e]);
+                if c != b'+' && c != b'\\' && left > 0 {
+                    left = left - 1;
+                }
+                if c != b'-' && c != b'\\' && right > 0 {
+                    right = right - 1;
+                }
+            }
+            i = e;
+        }
+        w
+    }
+}

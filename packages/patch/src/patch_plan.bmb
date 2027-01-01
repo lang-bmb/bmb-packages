@@ -1,0 +1,141 @@
+#[summary("What the files will hold after the changes, worked out before any of them is touched")]
+mod patch_plan {
+    #[summary("Files that get another name: from, to, by the numbers of their places")]
+    struct Move { from: usize, to: usize }
+
+    #[summary("A file by its name: what it held at first, what it holds once the files are moved, and what it is to hold; none when there is no such file")]
+    struct Place { path: String, before: Option<Vec<u8>>, held: Option<Vec<u8>>, now: Option<Vec<u8>> }
+
+    struct Plan { places: Vec<Place>, moves: Vec<Move> }
+
+    #[summary("A file that the changes name is known: what it holds, none when there is none")]
+    #[effects(alloc)]
+    fn add(m: &mut Plan, path: &str, t: Option<Vec<u8>>) -> () {
+        let a: Option<Vec<u8>> = copied(&t);
+        let b: Option<Vec<u8>> = copied(&t);
+        m.places.push(Place { path: String::from(path), before: t, held: a, now: b });
+    }
+
+    #[summary("The text with the hunks applied, which stand in h; why not, when not. `first` is the line of the first hunk")]
+    #[effects(alloc)]
+    fn applied(t: &[u8], h: &[u8], first: usize) -> Result<Vec<u8>, patch_read::Wrong> {
+        if h.len() == 0 {
+            let mut same: Vec<u8> = Vec::new();
+            same.extend_from_slice(t);
+            return Ok(same);
+        }
+        let m: diffy::Patch = match diffy::read(h) {
+            Ok(x) => x,
+            Err(n) => { return Err(wrong(sum(first, n, 1), "these changes can not be read")); },
+        };
+        match diffy::apply(t, h, &m) {
+            Ok(y) => Ok(y.text),
+            Err(s) => { let at: usize = if s.hunk < m.hunks.len() { m.hunks[s.hunk].head } else { 0 }; Err(wrong(sum(first, at, 0), "the lines of this change do not stand in the file, or not behind those of the change before it")) },
+        }
+    }
+
+    #[effects(alloc)]
+    fn copied(t: &Option<Vec<u8>>) -> Option<Vec<u8>> {
+        match t {
+            None => None,
+            Some(x) => { let mut v: Vec<u8> = Vec::new(); v.extend_from_slice(x.as_slice()); Some(v) },
+        }
+    }
+
+    #[effects(pure)]
+    fn is_there(t: &Option<Vec<u8>>) -> bool {
+        match t {
+            None => false,
+            Some(x) => true,
+        }
+    }
+
+    #[effects(alloc)]
+    fn none() -> Plan {
+        Plan { places: Vec::new(), moves: Vec::new() }
+    }
+
+    #[summary("The number of the place with this name, or how many there are")]
+    #[effects(pure)]
+    fn of(m: &Plan, path: &str) -> (r: usize)
+        ensures r <= m.places.len(),
+    {
+        for i in 0..m.places.len() {
+            if m.places[i].path.as_str() == path {
+                return i;
+            }
+        }
+        m.places.len()
+    }
+
+    #[summary("Does what the patch says of one file, whose hunks are h. The places of both names are in the plan")]
+    #[effects(alloc)]
+    fn step(m: &mut Plan, f: &patch_read::File, old_path: &str, new_path: &str, h: &[u8]) -> Result<(), patch_read::Wrong> {
+        let a: usize = of(m, old_path);
+        let b: usize = of(m, new_path);
+        if a >= m.places.len() || b >= m.places.len() {
+            return Err(wrong(f.line, "this file is not known"));
+        }
+        let fresh: bool = match &f.kind {
+            patch_read::Kind::Change => false,
+            patch_read::Kind::Create => true,
+            patch_read::Kind::Delete => false,
+            patch_read::Kind::Move => false,
+            patch_read::Kind::Copy => false,
+        };
+        let other: bool = match &f.kind {
+            patch_read::Kind::Change => false,
+            patch_read::Kind::Create => true,
+            patch_read::Kind::Delete => false,
+            patch_read::Kind::Move => true,
+            patch_read::Kind::Copy => true,
+        };
+        if other && is_there(&m.places[b].now) {
+            return Err(wrong(f.line, "there is such a file already"));
+        }
+        let copy: bool = match &f.kind {
+            patch_read::Kind::Change => false,
+            patch_read::Kind::Create => false,
+            patch_read::Kind::Delete => false,
+            patch_read::Kind::Move => false,
+            patch_read::Kind::Copy => true,
+        };
+        let old_text: Vec<u8> = if fresh {
+            Vec::new()
+        } else {
+            let t: Option<Vec<u8>> = if copy && is_there(&m.places[a].before) {
+                copied(&m.places[a].before)
+            } else {
+                copied(&m.places[a].now)
+            };
+            match t {
+                None => { return Err(wrong(f.line, "there is no such file")); },
+                Some(x) => x,
+            }
+        };
+        let w: Vec<u8> = applied(old_text.as_slice(), h, f.first)?;
+        match &f.kind {
+            patch_read::Kind::Change => { m.places[b].now = Some(w); },
+            patch_read::Kind::Create => { m.places[b].now = Some(w); },
+            patch_read::Kind::Delete => { if w.len() > 0 { return Err(wrong(f.line, "the file is to be removed, but holds more than the patch takes out")); } m.places[a].now = None; },
+            patch_read::Kind::Move => { if is_there(&m.places[b].held) { return Err(wrong(f.line, "the file is to get the name of one that the same patch removes")); } if is_there(&m.places[a].held) { let t1: Option<Vec<u8>> = copied(&m.places[a].held); m.places[b].held = t1; m.places[a].held = None; m.moves.push(Move { from: a, to: b }); } m.places[a].now = None; m.places[b].now = Some(w); },
+            patch_read::Kind::Copy => { m.places[b].now = Some(w); },
+        }
+        Ok(())
+    }
+
+    #[summary("a + b - less, 0 when that is none")]
+    #[effects(pure)]
+    fn sum(a: usize, b: usize, less: usize) -> usize {
+        if a > 1000000000000000000 || b > 1000000000000000000 || less > b {
+            a
+        } else {
+            a + (b - less)
+        }
+    }
+
+    #[effects(alloc)]
+    fn wrong(line: usize, why: &str) -> patch_read::Wrong {
+        patch_read::Wrong { line: line, why: String::from(why) }
+    }
+}

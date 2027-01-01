@@ -42,8 +42,8 @@ mod main {
             return true;
         }
         match rewrite_file::change(path, ".sd-old", s.as_slice(), w.text.as_slice()) {
-            Ok(u) => true,
-            Err(m) => { about(path, m.as_str()); false },
+            Ok(c) => { match c { None => true, Some(name) => { let m: String = rewrite_file::left(name.as_str()); about(path, m.as_str()); false }, } },
+            Err(f) => { about(path, f.why.as_str()); false },
         }
     }
 

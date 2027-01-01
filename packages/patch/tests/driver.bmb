@@ -1,0 +1,136 @@
+#[summary("Applies a patch to files that stand in the question: `N` or `-N`, where the sign takes the patch back, then the name and the bytes of each file, each ended by a byte 31, then a byte 30 and the patch. Writes each file of the plan and what it holds then, or `!`, the line and why")]
+mod driver {
+    #[effects(pure)]
+    fn kind(k: &patch_read::Kind) -> patch_read::Kind {
+        match k {
+            patch_read::Kind::Change => patch_read::Kind::Change,
+            patch_read::Kind::Create => patch_read::Kind::Create,
+            patch_read::Kind::Delete => patch_read::Kind::Delete,
+            patch_read::Kind::Move => patch_read::Kind::Move,
+            patch_read::Kind::Copy => patch_read::Kind::Copy,
+        }
+    }
+
+    #[effects(alloc)]
+    fn known(m: &mut patch_plan::Plan, s: &[u8], parts: usize, path: &str) -> bool {
+        if !patch_path::is_inside(path.as_bytes()) {
+            return false;
+        }
+        if patch_plan::of(m, path) < m.places.len() {
+            return true;
+        }
+        let mut k: usize = 1;
+        while k < parts && parts < 1000000
+            decreases parts - k,
+        {
+            let n: Vec<u8> = part(s, k);
+            if std::bytes::eq(n.as_slice(), path.as_bytes()) {
+                patch_plan::add(m, path, Some(part(s, k + 1)));
+                return true;
+            }
+            k = k + 2;
+        }
+        patch_plan::add(m, path, None);
+        true
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut parts: usize = 0;
+        for i in 0..s.len()
+            invariant parts <= i,
+        {
+            if s[i] == 31 {
+                parts = parts + 1;
+            } else if s[i] == 30 {
+                work(&s[0..i], parts, &s[i + 1..s.len()]);
+                return;
+            }
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn no(w: &patch_read::Wrong) -> () {
+        let mut o: String = String::from("! ");
+        std::num::push_u64(&mut o, w.line as u64);
+        o.push_str(" ");
+        o.push_str(w.why.as_str());
+        print_str(o.as_str());
+    }
+
+    #[effects(alloc)]
+    fn part(s: &[u8], k: usize) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        let mut n: usize = 0;
+        for i in 0..s.len()
+            invariant n <= i,
+        {
+            if s[i] == 31 {
+                n = n + 1;
+            } else if n == k {
+                v.push(s[i]);
+            }
+        }
+        v
+    }
+
+    #[effects(alloc, io)]
+    fn work(s: &[u8], parts: usize, p: &[u8]) -> () {
+        let o: Vec<u8> = part(s, 0);
+        let back: bool = o.len() > 0 && o[0] == b'-';
+        let strip: usize = if o.len() > 0 && o[o.len() - 1] >= b'0' && o[o.len() - 1] <= b'9' {
+            (o[o.len() - 1] - b'0') as usize
+        } else {
+            1
+        };
+        let v: Vec<patch_read::File> = match patch_read::read(p, strip) {
+            Ok(x) => x,
+            Err(w) => { no(&w); return; },
+        };
+        if v.len() == 0 {
+            print_str("! nothing");
+            return;
+        }
+        let mut m: patch_plan::Plan = patch_plan::none();
+        for i in 0..v.len() {
+            let k: usize = if back {
+                v.len() - 1 - i
+            } else {
+                i
+            };
+            let mut h: Vec<u8> = Vec::new();
+            if v[k].start <= v[k].end && v[k].end <= p.len() {
+                h.extend_from_slice(&p[v[k].start..v[k].end]);
+            }
+            let f: patch_read::File = if back {
+                h = patch_back::hunks(h.as_slice());
+                match patch_back::file(&v[k]) {
+                    None => { print_str("! a copy"); return; },
+                    Some(g) => g,
+                }
+            } else {
+                patch_read::File { kind: kind(&v[k].kind), old_name: String::from(v[k].old_name.as_str()), new_name: String::from(v[k].new_name.as_str()), line: v[k].line, start: v[k].start, end: v[k].end, first: v[k].first, mode: v[k].mode }
+            };
+            if !known(&mut m, s, parts, f.old_name.as_str()) || !known(&mut m, s, parts, f.new_name.as_str()) {
+                print_str("! a name");
+                return;
+            }
+            match patch_plan::step(&mut m, &f, f.old_name.as_str(), f.new_name.as_str(), h.as_slice()) {
+                Ok(u) => {},
+                Err(e) => { no(&e); return; },
+            }
+        }
+        for j in 0..m.places.len() {
+            print_str(m.places[j].path.as_str());
+            match &m.places[j].now {
+                None => { print_str(" gone\n"); },
+                Some(t) => { print_str(" ["); print_bytes(t.as_slice()); print_str("]\n"); },
+            }
+        }
+    }
+}

@@ -1,4 +1,5 @@
 # The category of a number, or the ranges of a name: how many, how many characters they hold, the first and the last | by what the origin says of every code point
+|sum\n|152 78 123 152 201 90 168 220 119 189 247 79 146 195 99 214 141 147 19 184 133 238 35 101 2 66 243 170 244 94 119 18 \n
 |0\n|Cc\n
 |1\n|Cc\n
 |65\n|Lu\n

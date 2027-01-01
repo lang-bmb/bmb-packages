@@ -1,0 +1,180 @@
+#[summary("Applies a patch to the files below a directory: every change in it or none. It ends with 0, with 1 when the patch does not fit, and with 2 when it can not be read or the disk refuses; a file is changed only with an end of 0, or the message says so")]
+mod main {
+    #[effects(alloc)]
+    fn full(dir: &str, path: &str) -> String {
+        if dir.len() == 0 {
+            return String::from(path);
+        }
+        let mut s: String = String::from(dir);
+        s.push_str("/");
+        s.push_str(path);
+        s
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn input(name: &str) -> Option<Vec<u8>> {
+        let mut s: Vec<u8> = Vec::new();
+        if name == "-" {
+            match std::io::read_to_end(&mut s) {
+                Ok(n) => {},
+                Err(e) => { tell("standard input", e.message.as_str()); return None; },
+            }
+            return Some(s);
+        }
+        match std::fs::read(name) {
+            Ok(x) => Some(x),
+            Err(e1) => { tell(name, e1.message.as_str()); None },
+        }
+    }
+
+    #[summary("Whether a directory that the name lies in, below the one where the patch is applied, is a symbolic link, which may lead elsewhere; or the file itself is one or is no file")]
+    #[effects(alloc, io, nondet)]
+    fn is_led(dir: &str, path: &str) -> bool {
+        let s: Vec<u8> = patch_read::owned(path);
+        for i in 0..s.len() {
+            if s[i] == b'/' {
+                let p: String = std::utf8::from_utf8_lossy(&s[0..i]);
+                let f: String = full(dir, p.as_str());
+                match std::fs::symlink_metadata(f.as_str()) {
+                    Ok(m) => { if !m.is_dir { return true; } },
+                    Err(e) => { return false; },
+                }
+            }
+        }
+        let g: String = full(dir, path);
+        match std::fs::symlink_metadata(g.as_str()) {
+            Ok(m1) => !m1.is_file,
+            Err(e1) => false,
+        }
+    }
+
+    #[summary("Reads the file that a name means, when it was not read before. False, and it was said why, when it may not be touched")]
+    #[effects(alloc, io, nondet)]
+    fn known(m: &mut patch_plan::Plan, dir: &str, path: &str, line: usize) -> bool {
+        if !patch_path::is_inside(path.as_bytes()) {
+            return refuse(line, path, "a patch may only name files below the directory, and not those of git");
+        }
+        let f: String = full(dir, path);
+        if patch_plan::of(m, f.as_str()) < m.places.len() {
+            return true;
+        }
+        if is_led(dir, path) {
+            return refuse(line, path, "the way there leads over a symbolic link, or this is no plain file");
+        }
+        match std::fs::read(f.as_str()) {
+            Ok(t) => { patch_plan::add(m, f.as_str(), Some(t)); true },
+            Err(e) => { if e.code != 2 && e.code != 20 { return refuse(line, path, e.message.as_str()); } patch_plan::add(m, f.as_str(), None); true },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let o: patch_args::Options = match patch_args::read(std::env::args()) {
+            Ok(x) => x,
+            Err(m) => { tell("the command line", m.as_str()); std::process::exit(2); },
+        };
+        if o.help {
+            print_str("usage: patch [-p N] [-R] [--check] [-d DIRECTORY] [PATCH]\nApplies the changes of the patch, or of standard input, to the files below the directory: all of them, or none.\n  -p N        take N parts off each name (1)\n  -R          take the changes back\n  --check     change nothing, only say whether the patch fits\n  -d DIR      where the files are\n");
+            return;
+        }
+        std::process::exit(run(&o));
+    }
+
+    #[effects(alloc, io)]
+    fn refuse(line: usize, path: &str, m: &str) -> bool {
+        let mut s: String = String::from("line ");
+        std::num::push_u64(&mut s, line as u64);
+        s.push_str(" of the patch, ");
+        s.push_str(path);
+        tell(s.as_str(), m);
+        false
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn run(o: &patch_args::Options) -> i32 {
+        let t: Vec<u8> = match input(o.file.as_str()) {
+            None => { return 2; },
+            Some(x) => x,
+        };
+        let v: Vec<patch_read::File> = match patch_read::read(t.as_slice(), o.strip) {
+            Ok(y) => y,
+            Err(w) => { refuse(w.line, "which can not be read", w.why.as_str()); return 2; },
+        };
+        if v.len() == 0 {
+            tell(o.file.as_str(), "there is no change of a file in it");
+            return 2;
+        }
+        let mut m: patch_plan::Plan = patch_plan::none();
+        let mut lines: String = String::new();
+        for i in 0..v.len() {
+            let k: usize = if o.back {
+                v.len() - 1 - i
+            } else {
+                i
+            };
+            if !step(&mut m, o, &v[k], t.as_slice(), &mut lines) {
+                return 1;
+            }
+        }
+        if !o.check {
+            match patch_disk::commit(&m) {
+                Ok(u) => {},
+                Err(e) => { tell(o.file.as_str(), e.as_str()); return 2; },
+            }
+        }
+        print_str(lines.as_str());
+        0
+    }
+
+    #[summary("Works one file of the patch into the plan, and says what becomes of it")]
+    #[effects(alloc, io, nondet)]
+    fn step(m: &mut patch_plan::Plan, o: &patch_args::Options, f: &patch_read::File, t: &[u8], lines: &mut String) -> bool {
+        if f.start > f.end || f.end > t.len() {
+            return false;
+        }
+        if o.back {
+            let g: patch_read::File = match patch_back::file(f) {
+                None => { return refuse(f.line, f.new_name.as_str(), "a copy can not be taken back"); },
+                Some(x) => x,
+            };
+            let h: Vec<u8> = patch_back::hunks(&t[f.start..f.end]);
+            return work(m, o.dir.as_str(), &g, h.as_slice(), lines);
+        }
+        work(m, o.dir.as_str(), f, &t[f.start..f.end], lines)
+    }
+
+    #[effects(io)]
+    fn tell(what: &str, m: &str) -> () {
+        eprint_str("error: ");
+        eprint_str(what);
+        eprint_str(": ");
+        eprint_str(m);
+        eprint_str("\n");
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn work(m: &mut patch_plan::Plan, dir: &str, f: &patch_read::File, h: &[u8], lines: &mut String) -> bool {
+        if !known(m, dir, f.old_name.as_str(), f.line) || !known(m, dir, f.new_name.as_str(), f.line) {
+            return false;
+        }
+        let a: String = full(dir, f.old_name.as_str());
+        let b: String = full(dir, f.new_name.as_str());
+        match patch_plan::step(m, f, a.as_str(), b.as_str(), h) {
+            Ok(u) => {},
+            Err(w) => { return refuse(w.line, f.new_name.as_str(), w.why.as_str()); },
+        }
+        match &f.kind {
+            patch_read::Kind::Change => { lines.push_str("changed "); },
+            patch_read::Kind::Create => { lines.push_str("new "); },
+            patch_read::Kind::Delete => { lines.push_str("removed "); },
+            patch_read::Kind::Move => { lines.push_str("moved "); lines.push_str(f.old_name.as_str()); lines.push_str(" to "); },
+            patch_read::Kind::Copy => { lines.push_str("copied "); lines.push_str(f.old_name.as_str()); lines.push_str(" to "); },
+        }
+        lines.push_str(f.new_name.as_str());
+        if f.mode {
+            lines.push_str(", its mode is left as it is");
+        }
+        lines.push_str("\n");
+        true
+    }
+}

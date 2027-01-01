@@ -1,4 +1,4 @@
-#[summary("Reads a name or a number and writes what the package says of it; for `all` the category of every code point, two bytes each")]
+#[summary("Reads a name or a number and writes what the package says of it; for `all` the category of every code point, two bytes each, and for `sum` the SHA-256 of that")]
 mod driver {
     #[effects(alloc, io)]
     fn about(c: u32) -> () {
@@ -28,6 +28,10 @@ mod driver {
             s.len()
         };
         let w: String = std::utf8::from_utf8_lossy(&s[0..n]);
+        if w.as_str() == "sum" {
+            sum();
+            return;
+        }
         if w.as_str() == "all" {
             every();
             return;
@@ -67,5 +71,28 @@ mod driver {
         put(&mut o, &v[0]);
         put(&mut o, &v[v.len() - 1]);
         print_str(o.as_str());
+    }
+
+    #[effects(alloc, io)]
+    #[uses(std::sha256::msg_ok)]
+    fn sum() -> () {
+        let mut o: Vec<u8> = Vec::new();
+        for c in 0..1114112 {
+            match unicode_category::get(c as u32) {
+                None => {},
+                Some(r) => { if r.kind < 30 { let w: String = unicode_category::abbreviation(r.kind); if w.len() == 2 { o.extend_from_slice(w.as_bytes()); } } },
+            }
+        }
+        if o.len() > 4194304 {
+            return;
+        }
+        let h: [u8; 32] = std::sha256::digest(&o[0..o.len()]);
+        let mut t: String = String::new();
+        for i in 0..h.len() {
+            std::num::push_u64(&mut t, h[i] as u64);
+            t.push(' ');
+        }
+        t.push('\n');
+        print_str(t.as_str());
     }
 }

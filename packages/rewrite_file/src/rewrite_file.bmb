@@ -1,19 +1,22 @@
 #[summary("Changes what a file holds so that at each step the old bytes stand whole in the file or in a copy beside it")]
 mod rewrite_file {
+    #[summary("Why a file was not changed, and whether it holds the old bytes. When not, the message names the copy that does")]
+    struct Failed { why: String, whole: bool }
+
     #[summary("Puts the old bytes back, and takes the copy away only when they are there")]
     #[effects(alloc, io, nondet)]
-    fn back(path: &str, copy: &str, old_bytes: &[u8], m: String) -> String {
+    fn back(path: &str, copy: &str, old_bytes: &[u8], m: String) -> Failed {
         let put: bool = match std::fs::write(path, old_bytes) {
             Ok(u) => holds(path, old_bytes),
             Err(e) => false,
         };
         if put {
-            return undone(copy, m);
+            return refused(copy, m);
         }
         let mut s: String = m;
         s.push_str("; the file may be damaged, and the old one stands whole in ");
         s.push_str(copy);
-        s
+        Failed { why: s, whole: false }
     }
 
     #[effects(alloc)]
@@ -23,16 +26,16 @@ mod rewrite_file {
         s
     }
 
-    #[summary("Puts the new bytes in the file, which holds the old ones. While it works, a copy of the old ones stands beside the file, its name the file's with this ending; a file of that name is not written over. The file is written in place, so that its mode and the links to it stay. On a refusal the file holds the old bytes, or the message names the copy that does")]
+    #[summary("Puts the new bytes in the file, which holds the old ones. While it works, a copy of the old ones stands beside the file, its name the file's with this ending; a file of that name is not written over. The file is written in place, so that its mode and the links to it stay. When the copy could not be taken away again its name is given, and the file holds the new bytes")]
     #[effects(alloc, io, nondet)]
-    fn change(path: &str, ending: &str, old_bytes: &[u8], new_bytes: &[u8]) -> Result<(), String> {
+    fn change(path: &str, ending: &str, old_bytes: &[u8], new_bytes: &[u8]) -> Result<Option<String>, Failed> {
         let copy: String = beside(path, ending);
         match std::fs::write_new(copy.as_str(), old_bytes) {
             Ok(u) => {},
-            Err(e1) => { if e1.code == 17 { return Err(named("there is a copy already, which a run that was cut off may have left: ", copy.as_str())); } return Err(undone(copy.as_str(), said("no copy could be made: ", &e1))); },
+            Err(e1) => { if e1.code == 17 { return Err(Failed { why: named("there is a copy already, which a run that was cut off may have left: ", copy.as_str()), whole: true }); } return Err(refused(copy.as_str(), said("no copy could be made: ", &e1))); },
         }
         if !holds(copy.as_str(), old_bytes) {
-            return Err(undone(copy.as_str(), String::from("the copy does not hold what was written")));
+            return Err(refused(copy.as_str(), String::from("the copy does not hold what was written")));
         }
         match std::fs::write(path, new_bytes) {
             Ok(u1) => {},
@@ -42,8 +45,8 @@ mod rewrite_file {
             return Err(back(path, copy.as_str(), old_bytes, String::from("the file does not hold what was written")));
         }
         match std::fs::remove_file(copy.as_str()) {
-            Ok(u2) => Ok(u2),
-            Err(e3) => Err(named("the file is changed, but this copy of the old one could not be removed: ", copy.as_str())),
+            Ok(u2) => Ok(None),
+            Err(e3) => Ok(Some(copy)),
         }
     }
 
@@ -74,11 +77,24 @@ mod rewrite_file {
         }
     }
 
+    #[summary("What to say when the file is changed and this copy is left")]
+    #[effects(alloc)]
+    fn left(copy: &str) -> String {
+        named("the file is changed, but this copy of the old one could not be removed: ", copy)
+    }
+
     #[effects(alloc)]
     fn named(m: &str, path: &str) -> String {
         let mut s: String = String::from(m);
         s.push_str(path);
         s
+    }
+
+    #[summary("The file was not touched, or holds its old bytes again: the copy goes")]
+    #[effects(alloc, io)]
+    fn refused(copy: &str, m: String) -> Failed {
+        let s: String = undone(copy, m);
+        Failed { why: s, whole: true }
     }
 
     #[effects(alloc)]

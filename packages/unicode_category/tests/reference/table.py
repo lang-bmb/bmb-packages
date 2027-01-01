@@ -3,6 +3,7 @@
 
 usage: table.py ALL > ../../src/unicode_category_rows.bmb
        table.py ALL --cases > ../cases.txt"""
+import hashlib
 import sys
 
 NAMES = ["Cc", "Cf", "Cn", "Co", "Cs", "Ll", "Lm", "Lo", "Lt", "Lu", "Mc", "Me", "Mn", "Nd", "Nl", "No", "Pc", "Pd", "Pe", "Pf", "Pi", "Po", "Ps", "Sc", "Sk", "Sm", "So", "Zl", "Zp", "Zs"]
@@ -28,10 +29,12 @@ def runs(table, name):
 
 def main():
     with open(sys.argv[1]) as f:
-        table = rows(f.read())
+        data = f.read()
+    table = rows(data)
     if len(sys.argv) > 2:
         print("# The category of a number, or the ranges of a name: how many, how many characters they hold, the first and the last | by what the origin says of every code point")
         near = sorted({x for c, _ in table[:: len(table) // 60] for x in (c - 1, c, c + 1) if x >= 0} | {0, 65, 0xD7FF, 0xD800, 0xDFFF, 0xE000, 0x10FFFF})
+        print("|sum\\n|%s \\n" % " ".join(str(b) for b in hashlib.sha256(data.encode()).digest()))
         for c in near:
             print("|%d\\n|%s\\n" % (c, [k for s, k in table if s <= c][-1]))
         print("|1114112\\n|none\\n")

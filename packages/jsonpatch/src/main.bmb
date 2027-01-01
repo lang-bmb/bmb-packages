@@ -60,8 +60,8 @@ mod main {
         }
         let new_bytes: Vec<u8> = whole(w.as_bytes(), t.marked);
         match rewrite_file::change(name, ".jsonpatch-old", old_bytes.as_slice(), new_bytes.as_slice()) {
-            Ok(u1) => 0,
-            Err(m1) => fail(name, m1.as_str()),
+            Ok(c) => { match c { None => 0, Some(copy) => { let m1: String = rewrite_file::left(copy.as_str()); fail(name, m1.as_str()) }, } },
+            Err(f) => fail(name, f.why.as_str()),
         }
     }
 

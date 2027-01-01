@@ -1,0 +1,472 @@
+#[summary("Takes a text with the changes of many files apart (the unified form, as `git diff` and `diff -u` write it): for each file its names, what is done to it, and where its hunks stand")]
+mod patch_read {
+    struct Counts { old_lines: usize, new_lines: usize }
+
+    #[summary("The changes of one file: its names before and after, the first line of its part of the text, counted from 1, and its hunks, which stand in the bytes start..end and begin at line `first`, none when start is end. `mode` when its mode is to be another one")]
+    struct File { kind: Kind, old_name: String, new_name: String, line: usize, start: usize, end: usize, first: usize, mode: bool }
+
+    #[summary("What is done to a file: its text is changed, or it is new, gone, moved or copied")]
+    enum Kind { Change, Create, Delete, Move, Copy }
+
+    struct Num { n: usize, end: usize }
+
+    #[summary("What was read of the file whose part began last")]
+    struct Open { git: bool, named: bool, line: usize, both: String, old_name: Option<String>, new_name: Option<String>, from: Option<String>, to: Option<String>, fresh: bool, gone: bool, copy: bool, mode: bool, start: usize, end: usize, first: usize }
+
+    #[summary("Why the text can not be read, and at which line")]
+    struct Wrong { line: usize, why: String }
+
+    #[summary("Where the line behind the one at i begins")]
+    #[effects(pure)]
+    fn after(t: &[u8], i: usize) -> (r: usize)
+        requires i <= t.len(),
+        ensures i <= r, r <= t.len(), i < t.len() ==> i < r,
+    {
+        let e: usize = line_end(t, i);
+        if e < t.len() {
+            e + 1
+        } else {
+            e
+        }
+    }
+
+    #[summary("The name without its first n parts, each up to a `/`; none when it has not so many")]
+    #[effects(alloc)]
+    fn bare(name: &str, n: usize) -> Option<String> {
+        let s: Vec<u8> = owned(name);
+        let mut i: usize = 0;
+        let mut left: usize = n;
+        while left > 0
+            invariant i <= s.len(),
+            decreases left,
+        {
+            left = left - 1;
+            while i < s.len() && s[i] != b'/'
+                invariant i <= s.len(),
+                decreases s.len() - i,
+            {
+                i = i + 1;
+            }
+            while i < s.len() && s[i] == b'/'
+                invariant i <= s.len(),
+                decreases s.len() - i,
+            {
+                i = i + 1;
+            }
+        }
+        if i >= s.len() {
+            return None;
+        }
+        word(&s[i..s.len()])
+    }
+
+    #[summary("t[i..] begins with s")]
+    #[effects(pure)]
+    fn begins(t: &[u8], i: usize, s: &[u8]) -> (r: bool)
+        ensures r ==> i <= t.len() && s.len() <= t.len() - i,
+    {
+        if i > t.len() || s.len() > t.len() - i {
+            return false;
+        }
+        for k in 0..s.len()
+            invariant i <= t.len(), s.len() <= t.len() - i,
+        {
+            if t[i + k] != s[k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(alloc)]
+    fn blank(line: usize) -> Open {
+        Open { git: false, named: false, line: line, both: String::new(), old_name: None, new_name: None, from: None, to: None, fresh: false, gone: false, copy: false, mode: false, start: 0, end: 0, first: 0 }
+    }
+
+    #[summary("The name that both halves of `a/NAME b/NAME` have behind their first parts, empty when there is none")]
+    #[effects(alloc)]
+    fn both(t: &[u8], strip: usize) -> String {
+        let n: usize = t.len();
+        if n > 0 && t[0] == b'"' {
+            let mut k: usize = 1;
+            while k < n && t[k] != b'"'
+                invariant 1 <= k, k <= n, n == t.len(),
+                decreases n - k,
+            {
+                k = if t[k] == b'\\' && n - k > 1 {
+                    k + 2
+                } else {
+                    k + 1
+                };
+            }
+            if n - k < 2 {
+                return String::new();
+            }
+            return or_empty(stripped(named(&t[0..k + 1]), strip));
+        }
+        if n < 3 || n % 2 == 0 || t[n / 2] != b' ' {
+            return String::new();
+        }
+        let a: String = or_empty(stripped(named(&t[0..n / 2]), strip));
+        let b: String = or_empty(stripped(named(&t[n / 2 + 1..n]), strip));
+        if a == b {
+            a
+        } else {
+            String::new()
+        }
+    }
+
+    #[summary("The file that was read, put behind the others")]
+    #[effects(alloc)]
+    fn close(o: Open, out: &mut Vec<File>) -> Result<(), Wrong> {
+        let line: usize = o.line;
+        let hunks: bool = o.start < o.end;
+        let moved: bool = is_some(&o.from) && is_some(&o.to);
+        if !hunks && !o.git {
+            return Ok(());
+        }
+        let a: String = or_empty(if moved { o.from } else { o.old_name });
+        let b: String = or_empty(if moved { o.to } else { o.new_name });
+        let kind: Kind = if moved && o.copy {
+            Kind::Copy
+        } else if moved {
+            Kind::Move
+        } else if o.fresh || hunks && a.len() == 0 && b.len() > 0 {
+            Kind::Create
+        } else if o.gone || hunks && b.len() == 0 && a.len() > 0 {
+            Kind::Delete
+        } else {
+            Kind::Change
+        };
+        if !hunks && !moved && !o.fresh && !o.gone && !o.mode {
+            return Err(Wrong { line: line, why: String::from("nothing is said of what becomes of this file") });
+        }
+        let one: String = if a.len() == 0 && b.len() == 0 {
+            o.both
+        } else if a.len() == 0 || b.len() > 0 && b.len() <= a.len() {
+            copied(b.as_str())
+        } else {
+            copied(a.as_str())
+        };
+        if one.len() == 0 {
+            return Err(Wrong { line: line, why: String::from("the file has no name here") });
+        }
+        out.push(File { kind: kind, old_name: if moved { a } else { copied(one.as_str()) }, new_name: if moved { b } else { one }, line: line, start: o.start, end: o.end, first: o.first, mode: o.mode });
+        Ok(())
+    }
+
+    #[effects(alloc)]
+    fn copied(s: &str) -> String {
+        String::from(s)
+    }
+
+    #[summary("The counts of the head of a hunk, `@@ -A,B +C,D @@`: how many old lines and how many new ones it has")]
+    #[effects(pure)]
+    fn counts(t: &[u8], i: usize) -> Option<Counts> {
+        if !begins(t, i, b"@@ -") {
+            return None;
+        }
+        let a: Num = number(t, i + 4)?;
+        let mut old_lines: usize = 1;
+        let mut k: usize = a.end;
+        if k < t.len() && t[k] == b',' {
+            let b: Num = number(t, k + 1)?;
+            old_lines = b.n;
+            k = b.end;
+        }
+        if !begins(t, k, b" +") {
+            return None;
+        }
+        let c: Num = number(t, k + 2)?;
+        let mut new_lines: usize = 1;
+        k = c.end;
+        if k < t.len() && t[k] == b',' {
+            let d: Num = number(t, k + 1)?;
+            new_lines = d.n;
+            k = d.end;
+        }
+        if !begins(t, k, b" @@") {
+            return None;
+        }
+        Some(Counts { old_lines: old_lines, new_lines: new_lines })
+    }
+
+    #[summary("The name on a line, up to a tab; none when it is `/dev/null` or can not be read")]
+    #[effects(alloc)]
+    fn first(t: &[u8]) -> Option<String> {
+        let mut k: usize = 0;
+        while k < t.len() && t[k] != b'\t'
+            invariant k <= t.len(),
+            decreases t.len() - k,
+        {
+            k = k + 1;
+        }
+        match named(&t[0..k]) {
+            None => None,
+            Some(s) => if s.as_str() == "/dev/null" { None } else { Some(s) },
+        }
+    }
+
+    #[summary("Where the hunk ends whose head stands at i, and at which line; none when it is not whole")]
+    #[effects(pure)]
+    fn hunk(t: &[u8], i: usize, line: usize) -> (r: Option<Num>)
+        requires i <= t.len(), line <= i + 1,
+        ensures match r { None => true, Some(x) => i < x.end && x.end <= t.len() && x.n <= x.end + 1, },
+    {
+        let c: Counts = counts(t, i)?;
+        let mut left: usize = c.old_lines;
+        let mut right: usize = c.new_lines;
+        let mut k: usize = after(t, i);
+        let mut n: usize = line;
+        if k == i {
+            return None;
+        }
+        n = n + 1;
+        while k < t.len() && (left > 0 || right > 0 || t[k] == b'\\')
+            invariant i < k, k <= t.len(), n <= k + 1,
+            decreases t.len() - k,
+        {
+            let b: u8 = t[k];
+            if b == b'-' && left > 0 {
+                left = left - 1;
+            } else if b == b'+' && right > 0 {
+                right = right - 1;
+            } else if (b == b' ' || b == b'\n') && left > 0 && right > 0 {
+                left = left - 1;
+                right = right - 1;
+            } else if b != b'\\' {
+                return None;
+            }
+            k = after(t, k);
+            n = n + 1;
+        }
+        if left > 0 || right > 0 {
+            return None;
+        }
+        Some(Num { n: n, end: k })
+    }
+
+    #[effects(pure)]
+    fn is_some(x: &Option<String>) -> bool {
+        match x {
+            None => false,
+            Some(s) => true,
+        }
+    }
+
+    #[summary("Where the line from i on ends: before its newline, or at the end of the text")]
+    #[effects(pure)]
+    fn line_end(t: &[u8], i: usize) -> (r: usize)
+        requires i <= t.len(),
+        ensures i <= r, r <= t.len(),
+    {
+        let mut k: usize = i;
+        while k < t.len() && t[k] != b'\n'
+            invariant i <= k, k <= t.len(),
+            decreases t.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("A name as it is written: in quotes with the escapes of C, or plain")]
+    #[effects(alloc)]
+    fn named(t: &[u8]) -> Option<String> {
+        let n: usize = t.len();
+        if n < 2 || t[0] != b'"' || t[n - 1] != b'"' {
+            return word(t);
+        }
+        let mut v: Vec<u8> = Vec::new();
+        let mut k: usize = 1;
+        while k < n - 1
+            invariant n == t.len(), 2 <= n, 1 <= k,
+            decreases n - k,
+        {
+            let mut c: u8 = t[k];
+            if c == b'\\' && n - k > 2 {
+                k = k + 1;
+                c = t[k];
+                if c >= b'0' && c <= b'3' && n - k > 3 && t[k + 1] >= b'0' && t[k + 1] <= b'7' && t[k + 2] >= b'0' && t[k + 2] <= b'7' {
+                    c = (c - b'0') * 64 + (t[k + 1] - b'0') * 8 + (t[k + 2] - b'0');
+                    k = k + 2;
+                } else if c == b'n' {
+                    c = b'\n';
+                } else if c == b't' {
+                    c = b'\t';
+                } else if c == b'r' {
+                    c = b'\r';
+                } else if c == b'a' {
+                    c = 7;
+                } else if c == b'b' {
+                    c = 8;
+                } else if c == b'v' {
+                    c = 11;
+                } else if c == b'f' {
+                    c = 12;
+                } else if c != b'"' && c != b'\\' {
+                    return None;
+                }
+            }
+            v.push(c);
+            k = k + 1;
+        }
+        match String::from_utf8(v) {
+            Ok(s) => Some(s),
+            Err(e) => None,
+        }
+    }
+
+    #[summary("The names on the two lines before the first hunk")]
+    #[effects(alloc)]
+    fn names(o: &mut Open, a: &[u8], b: &[u8], strip: usize) -> bool {
+        let x: Option<String> = first(a);
+        let y: Option<String> = first(b);
+        let old_there: bool = is_some(&x);
+        let new_there: bool = is_some(&y);
+        o.old_name = stripped(x, strip);
+        o.new_name = stripped(y, strip);
+        is_some(&o.old_name) == old_there && is_some(&o.new_name) == new_there
+    }
+
+    #[summary("The number at i, and where it ends; none when there is none or it is too long")]
+    #[effects(pure)]
+    fn number(t: &[u8], i: usize) -> (r: Option<Num>)
+        ensures match r { None => true, Some(x) => i < x.end && x.end <= t.len(), },
+    {
+        let mut k: usize = i;
+        let mut n: usize = 0;
+        while k < t.len() && t[k] >= b'0' && t[k] <= b'9'
+            invariant i <= k, n <= 1000000000000000000, k > i ==> k <= t.len(),
+            decreases t.len() - k,
+        {
+            if n >= 100000000000000000 {
+                return None;
+            }
+            n = n * 10 + (t[k] - b'0') as usize;
+            k = k + 1;
+        }
+        if k == i {
+            return None;
+        }
+        Some(Num { n: n, end: k })
+    }
+
+    #[effects(alloc)]
+    fn or_empty(x: Option<String>) -> String {
+        match x {
+            None => String::new(),
+            Some(s) => s,
+        }
+    }
+
+    #[effects(alloc)]
+    fn owned(s: &str) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(s.as_bytes());
+        v
+    }
+
+    #[summary("The changes of all files in the text, in its order. What stands between them is passed over. `strip` is how many parts of each name are not meant, as `-p` says")]
+    #[effects(alloc)]
+    fn read(t: &[u8], strip: usize) -> Result<Vec<File>, Wrong> {
+        let mut out: Vec<File> = Vec::new();
+        let mut o: Open = blank(1);
+        let mut i: usize = 0;
+        let mut line: usize = 1;
+        while i < t.len()
+            invariant i <= t.len(), line <= i + 1,
+            decreases t.len() - i,
+        {
+            let e: usize = line_end(t, i);
+            let second: usize = after(t, i);
+            let third: usize = after(t, second);
+            if begins(t, i, b"diff --git ") && i + 11 <= e {
+                close(o, &mut out)?;
+                o = blank(line);
+                o.git = true;
+                o.both = both(&t[i + 11..e], strip);
+            } else if begins(t, i, b"@@ -") {
+                if o.start == o.end && !o.named {
+                    return Err(Wrong { line: line, why: String::from("these changes stand behind no name of a file") });
+                }
+                match hunk(t, i, line) {
+                    None => { return Err(Wrong { line: line, why: String::from("these changes are not whole: their lines are not as many as their first line says") }); },
+                    Some(x) => { o.end = x.end; i = x.end; line = x.n; continue; },
+                }
+            } else if begins(t, i, b"--- ") && begins(t, second, b"+++ ") && begins(t, third, b"@@ -") {
+                if !o.git || o.named {
+                    close(o, &mut out)?;
+                    o = blank(line);
+                }
+                let f: usize = line_end(t, second);
+                if i + 4 > e || second + 4 > f || !names(&mut o, &t[i + 4..e], &t[second + 4..f], strip) {
+                    return Err(Wrong { line: line, why: String::from("these names of files can not be read, or have fewer parts than -p takes away") });
+                }
+                o.named = true;
+                o.start = third;
+                o.end = third;
+                o.first = line + 2;
+                i = third;
+                line = line + 2;
+                continue;
+            } else if o.git && !o.named && !said(&mut o, &t[i..e], strip) {
+                return Err(Wrong { line: line, why: String::from("this is the change of a file that is no text") });
+            }
+            i = second;
+            line = line + 1;
+        }
+        close(o, &mut out)?;
+        Ok(out)
+    }
+
+    #[summary("What a line between `diff --git` and the hunks says. False when the change can not be made from a text")]
+    #[effects(alloc)]
+    fn said(o: &mut Open, l: &[u8], strip: usize) -> bool {
+        let less: usize = if strip > 0 {
+            strip - 1
+        } else {
+            0
+        };
+        if begins(l, 0, b"GIT binary patch") || begins(l, 0, b"Binary files ") {
+            return false;
+        }
+        if begins(l, 0, b"new mode ") {
+            o.mode = true;
+        } else if begins(l, 0, b"new file mode ") {
+            o.fresh = true;
+            o.mode = !begins(l, 0, b"new file mode 100644");
+        } else if begins(l, 0, b"deleted file mode ") {
+            o.gone = true;
+        } else if begins(l, 0, b"rename from ") {
+            o.from = stripped(named(&l[12..l.len()]), less);
+        } else if begins(l, 0, b"rename to ") {
+            o.to = stripped(named(&l[10..l.len()]), less);
+        } else if begins(l, 0, b"copy from ") {
+            o.copy = true;
+            o.from = stripped(named(&l[10..l.len()]), less);
+        } else if begins(l, 0, b"copy to ") {
+            o.copy = true;
+            o.to = stripped(named(&l[8..l.len()]), less);
+        }
+        true
+    }
+
+    #[effects(alloc)]
+    fn stripped(x: Option<String>, strip: usize) -> Option<String> {
+        match x {
+            None => None,
+            Some(s) => bare(s.as_str(), strip),
+        }
+    }
+
+    #[effects(alloc)]
+    fn word(t: &[u8]) -> Option<String> {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(t);
+        match String::from_utf8(v) {
+            Ok(s) => Some(s),
+            Err(e) => None,
+        }
+    }
+}

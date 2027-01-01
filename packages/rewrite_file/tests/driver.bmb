@@ -1,6 +1,14 @@
 #[summary("Changes a file made for it, whose old and new bytes are the two lines read, and says what stands on the disk then. With arguments, `change FILE ENDING NEW` and `keep FILE ENDING` do that to a file that is there")]
 mod driver {
     #[effects(alloc, io, nondet)]
+    fn change(path: &str, ending: &str, x: &[u8], y: &[u8]) -> Result<(), String> {
+        match rewrite_file::change(path, ending, x, y) {
+            Ok(c) => { match c { None => Ok(()), Some(name) => Err(rewrite_file::left(name.as_str())), } },
+            Err(f) => Err(f.why),
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
     fn content(path: &str) -> () {
         match std::fs::read(path) {
             Ok(x) => { print_str("["); print_bytes(x.as_slice()); print_str("]"); },
@@ -17,7 +25,7 @@ mod driver {
             Err(e) => { eprint_str(e.message.as_str()); std::process::exit(1); },
         };
         let r: Result<(), String> = if a.len() > 4 {
-            rewrite_file::change(a[2].as_str(), a[3].as_str(), old_bytes.as_slice(), a[4].as_bytes())
+            change(a[2].as_str(), a[3].as_str(), old_bytes.as_slice(), a[4].as_bytes())
         } else {
             rewrite_file::keep(a[2].as_str(), a[3].as_str(), old_bytes.as_slice())
         };
@@ -86,7 +94,7 @@ mod driver {
         let r1: Result<(), String> = rewrite_file::keep(f.as_str(), ".orig", x);
         said("keep", &r1);
         content(kept_f.as_str());
-        let r2: Result<(), String> = rewrite_file::change(f.as_str(), ".old", x, y);
+        let r2: Result<(), String> = change(f.as_str(), ".old", x, y);
         said(" change", &r2);
         content(f.as_str());
         print_str(" copy ");
@@ -94,10 +102,10 @@ mod driver {
         let r3: Result<(), String> = rewrite_file::keep(f.as_str(), ".orig", y);
         said(" keep", &r3);
         content(kept_f.as_str());
-        let r4: Result<(), String> = rewrite_file::change(f.as_str(), ".orig", y, x);
+        let r4: Result<(), String> = change(f.as_str(), ".orig", y, x);
         said(" change", &r4);
         content(f.as_str());
-        let r5: Result<(), String> = rewrite_file::change(none_f.as_str(), ".old", x, y);
+        let r5: Result<(), String> = change(none_f.as_str(), ".old", x, y);
         said(" change", &r5);
         content(none_f.as_str());
         print_str("\n");

@@ -1,0 +1,78 @@
+#[summary("The command line")]
+mod patch_args {
+    #[summary("`strip`: how many parts of each name are not meant; `back`: to take the changes back; `check`: to change nothing; `dir`: where the files are; `file`: the patch, `-` for standard input")]
+    struct Options { strip: usize, back: bool, check: bool, help: bool, dir: String, file: String }
+
+    #[effects(pure)]
+    fn long(s: &str) -> u8 {
+        if s == "strip" {
+            b'p'
+        } else if s == "reverse" {
+            b'R'
+        } else if s == "check" || s == "dry-run" {
+            b'n'
+        } else if s == "directory" {
+            b'd'
+        } else if s == "help" {
+            b'h'
+        } else {
+            b'?'
+        }
+    }
+
+    #[effects(alloc)]
+    fn read(args: Vec<String>) -> Result<Options, String> {
+        let mut o: Options = Options { strip: 1, back: false, check: false, help: false, dir: String::new(), file: String::from("-") };
+        let mut p: lexopt::Parser = lexopt::from_iter(args);
+        let mut named: bool = false;
+        let mut left: usize = 16777216;
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            let c: u8 = match lexopt::next(&mut p) {
+                Ok(a) => { match a { None => { return Ok(o); }, Some(x) => { match x { lexopt::Arg::Short(s) => short(s), lexopt::Arg::Long(l) => long(l.as_str()), lexopt::Arg::Value(v) => { if named { return Err(String::from("only one patch can be given")); } named = true; o.file = v; b' ' }, } }, } },
+                Err(e) => { return Err(lexopt::message(&e)); },
+            };
+            if c == b'p' || c == b'd' {
+                let y: String = match lexopt::value(&mut p) {
+                    Ok(z) => z,
+                    Err(e1) => { return Err(lexopt::message(&e1)); },
+                };
+                if c == b'd' {
+                    o.dir = y;
+                } else {
+                    match std::num::parse_u64(y.as_str()) {
+                        None => { return Err(String::from("what stands behind -p is no number")); },
+                        Some(n) => { o.strip = n as usize; },
+                    }
+                }
+            } else if c == b'R' {
+                o.back = true;
+            } else if c == b'n' {
+                o.check = true;
+            } else if c == b'h' {
+                o.help = true;
+                return Ok(o);
+            } else if c != b' ' {
+                return Err(String::from("there is an option that is not known"));
+            }
+        }
+        Err(String::from("there are too many arguments"))
+    }
+
+    #[effects(pure)]
+    fn short(c: char) -> u8 {
+        if c == 'p' {
+            b'p'
+        } else if c == 'R' {
+            b'R'
+        } else if c == 'd' {
+            b'd'
+        } else if c == 'h' {
+            b'h'
+        } else {
+            b'?'
+        }
+    }
+}
