@@ -1,0 +1,51 @@
+#[summary("Given `start` or `continue` and a number p, prints the parts of the 65,536 characters from p * 65536 on that may begin a name, or stand in one: each part as its first and its last character")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        if args.len() != 3 {
+            std::process::exit(2);
+        }
+        let first: bool = args[1].as_str() == "start";
+        let p: u64 = match std::num::parse_u64(args[2].as_str()) {
+            None => 17,
+            Some(x) => x,
+        };
+        if p > 16 {
+            std::process::exit(2);
+        }
+        let from: u32 = (p * 65536) as u32;
+        let mut out: String = String::new();
+        let mut open: bool = false;
+        let mut a: u32 = 0;
+        let mut b: u32 = 0;
+        for n in from..from + 65536 {
+            let yes: bool = match char::from_u32(n) {
+                None => false,
+                Some(c) => if first { unicode_ident::is_xid_start(c) } else { unicode_ident::is_xid_continue(c) },
+            };
+            if yes && !open {
+                a = n;
+            }
+            if open && !yes {
+                put(&mut out, a, b);
+            }
+            b = n;
+            open = yes;
+        }
+        if open {
+            put(&mut out, a, b);
+        }
+        print_str(out.as_str());
+    }
+
+    #[effects(alloc)]
+    fn put(out: &mut String, a: u32, b: u32) -> () {
+        if out.len() > 0 {
+            out.push_str(" ");
+        }
+        std::num::push_u64(out, a as u64);
+        out.push_str("-");
+        std::num::push_u64(out, b as u64);
+    }
+}
