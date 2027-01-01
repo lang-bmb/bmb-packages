@@ -274,6 +274,37 @@ impl Table {
         Some(out)
     }
 
+    /// Rows that begin with a text: the same with a number there, and the
+    /// texts.
+    fn texts(&self) -> Option<(Table, Vec<Vec<u8>>)> {
+        let mut keys = Vec::new();
+        let mut rows = Vec::new();
+        for (i, r) in self.rows.iter().enumerate() {
+            let Value::Tuple(r) = r else {
+                return None;
+            };
+            let Value::Text(k) = r.first()? else {
+                return None;
+            };
+            keys.push(k.clone().into_bytes());
+            let mut r = r.clone();
+            r[0] = Value::Int(i as i128);
+            rows.push(Value::Tuple(r));
+        }
+        let mut types = self.types.clone();
+        types[0] = "u32".into();
+        Some((
+            Table {
+                name: self.name.clone(),
+                line: self.line,
+                rows,
+                types,
+                counts: self.counts.clone(),
+            },
+            keys,
+        ))
+    }
+
     /// One line on what the table is.
     pub fn shape(&self) -> String {
         let n = self.rows.len();
@@ -371,10 +402,13 @@ impl Tables {
     /// each column.
     pub fn unit(&self, t: &Table, unit: &str, default: Option<&str>) -> Result<String, String> {
         if default == Some("by_key") {
-            return self.columns(t, unit, true);
+            return match t.texts() {
+                Some((rest, keys)) => self.columns(&rest, unit, true, Some(&keys)),
+                None => self.columns(t, unit, true, None),
+            };
         }
         let Some(ranges) = t.ranges() else {
-            return self.columns(t, unit, false);
+            return self.columns(t, unit, false, None);
         };
         let ty = t.types.get(2).map_or("bool", String::as_str);
         let (kind, mut constants) = self.column(ty)?;
@@ -437,8 +471,15 @@ impl Tables {
     }
 
     /// One array for each column. With `keyed` the first column is strictly
-    /// rising, and `find` gives the row of a key.
-    fn columns(&self, t: &Table, unit: &str, keyed: bool) -> Result<String, String> {
+    /// rising, and `find` gives the row of a key. The keys may be `texts`;
+    /// the first column then only numbers the rows.
+    fn columns(
+        &self,
+        t: &Table,
+        unit: &str,
+        keyed: bool,
+        texts: Option<&[Vec<u8>]>,
+    ) -> Result<String, String> {
         // A row that is an array is that many rows; one that is a tuple is one.
         let mut flat = Vec::new();
         let mut per_row = 1;
@@ -508,22 +549,49 @@ impl Tables {
             if per_row < 2 || keys.windows(2).any(|w| w[0] >= w[1]) {
                 return Err("the first column does not rise from row to row".into());
             }
-            let fill = |s: &str| s.replace("@KEY", key).replace("@COUNT", &n.to_string());
-            let parts = KEYED.split("===\n");
-            let names = ["among", "find", "is_found", "is_key", "key_at", "row_of"];
+            let size = texts.map_or(0, |t| t.iter().map(Vec::len).sum());
+            let fill = |s: &str| {
+                s.replace("@KEY", key)
+                    .replace("@COUNT", &n.to_string())
+                    .replace("@SIZE", &size.to_string())
+            };
+            let (parts, names) = match texts {
+                None => (KEYED, KEYED_NAMES),
+                Some(_) => (TEXTS, TEXTS_NAMES),
+            };
             body.retain(|b| !b.0.ends_with("value_0") && b.0 != "value_0_at");
             body.extend(
                 names
-                    .iter()
-                    .zip(parts)
+                    .split(' ')
+                    .zip(parts.split("===\n"))
                     .map(|(n, p)| (n.to_string(), fill(p))),
             );
             head.retain(|h| !h.contains(" VALUES_0:"));
-            let keys: Vec<String> = keys.iter().map(i128::to_string).collect();
-            head.push(format!(
-                "    const KEYS: [{key}; {n}] = [{}];\n",
-                keys.join(", ")
-            ));
+            let list = |v: Vec<String>| v.join(", ");
+            if let Some(texts) = texts {
+                if texts.windows(2).any(|w| w[0] >= w[1]) {
+                    return Err("the first column does not rise from row to row".into());
+                }
+                let mut at = 0;
+                let mut starts = vec![at.to_string()];
+                for t in texts {
+                    at += t.len();
+                    starts.push(at.to_string());
+                }
+                let bytes = texts.concat().iter().map(u8::to_string).collect();
+                head.push(format!(
+                    "    const STARTS: [u32; {}] = [{}];\n",
+                    n + 1,
+                    list(starts)
+                ));
+                head.push(format!(
+                    "    const TEXT: [u8; {size}] = [{}];\n",
+                    list(bytes)
+                ));
+            } else {
+                let keys = list(keys.iter().map(i128::to_string).collect());
+                head.push(format!("    const KEYS: [{key}; {n}] = [{keys}];\n"));
+            }
             what.push_str(", found by the first of each row");
         }
         head.sort();
@@ -539,6 +607,7 @@ impl Tables {
 }
 
 /// The functions that find a row by its key, each under its name.
+const KEYED_NAMES: &str = "among find is_found is_key key_at row_of";
 const KEYED: &str = "    #[summary(\"The last of the rows a..b whose key is not above c, by halves; a when there is none\")]
     spec fn among(c: @KEY, a: usize, b: usize) -> usize
         decreases b - a,
@@ -596,6 +665,185 @@ const KEYED: &str = "    #[summary(\"The last of the rows a..b whose key is not 
 ===
     spec fn row_of(c: @KEY) -> usize {
         among(c, 0, @COUNT)
+    }
+";
+
+/// The same where the keys are texts, which lie in one array end to end.
+const TEXTS_NAMES: &str =
+    "among find is_found is_key is_key_to is_up_to letter letter_at row_of same size size_at start start_at up_to";
+const TEXTS: &str = "    #[summary(\"The last of the rows lo..hi whose key is not above a..b of s, by halves; lo when there is none\")]
+    spec fn among(s: &[u8], a: usize, b: usize, lo: usize, hi: usize) -> usize
+        decreases hi - lo,
+    {
+        if hi <= lo || hi - lo <= 1 {
+            lo
+        } else if is_up_to(lo + (hi - lo) / 2, s, a, b, 0) {
+            among(s, a, b, lo + (hi - lo) / 2, hi)
+        } else {
+            among(s, a, b, lo, lo + (hi - lo) / 2)
+        }
+    }
+===
+    #[summary(\"The row whose key is a..b of s\")]
+    #[effects(pure)]
+    #[uses(among, is_found, row_of)]
+    fn find(s: &[u8], a: usize, b: usize) -> (r: Option<usize>)
+        requires a <= b, b <= s.len(),
+        ensures is_found(r, s, a, b),
+    {
+        let mut lo: usize = 0;
+        let mut hi: usize = @COUNT;
+        while hi - lo > 1
+            invariant lo < hi, hi <= @COUNT, among(s, a, b, lo, hi) == row_of(s, a, b),
+            decreases hi - lo,
+        {
+            let m: usize = lo + (hi - lo) / 2;
+            if up_to(m, s, a, b) {
+                lo = m;
+            } else {
+                hi = m;
+            }
+        }
+        if same(lo, s, a, b) {
+            Some(lo)
+        } else {
+            None
+        }
+    }
+===
+    spec fn is_found(r: Option<usize>, s: &[u8], a: usize, b: usize) -> bool {
+        match r {
+            None => !is_key(row_of(s, a, b), s, a, b),
+            Some(i) => i < @COUNT && i == row_of(s, a, b) && is_key(i, s, a, b),
+        }
+    }
+===
+    #[summary(\"The key of the row i is a..b of s\")]
+    spec fn is_key(i: usize, s: &[u8], a: usize, b: usize) -> bool {
+        size_at(i) == b - a && is_key_to(i, s, a, b)
+    }
+===
+    spec fn is_key_to(i: usize, s: &[u8], a: usize, b: usize) -> bool {
+        forall|j: usize| a <= j && j < b ==> letter_at(i, j - a) == #[trigger] s[j]
+    }
+===
+    #[summary(\"The key of the row i, from its letter k on, is not above what is left of a..b of s\")]
+    spec fn is_up_to(i: usize, s: &[u8], a: usize, b: usize, k: usize) -> bool
+        decreases b - a - k,
+    {
+        if k >= size_at(i) {
+            true
+        } else if k >= b - a {
+            false
+        } else if letter_at(i, k) != s[a + k] {
+            letter_at(i, k) < s[a + k]
+        } else {
+            is_up_to(i, s, a, b, k + 1)
+        }
+    }
+===
+    #[summary(\"The letter k of the key of the row i\")]
+    #[effects(pure)]
+    #[uses(letter_at)]
+    fn letter(i: usize, k: usize) -> (r: u8)
+        requires i < @COUNT, k < 4294967296,
+        ensures r == letter_at(i, k),
+    {
+        let j: usize = start(i) as usize + k;
+        if j < @SIZE {
+            TEXT[j]
+        } else {
+            0
+        }
+    }
+===
+    spec fn letter_at(i: usize, k: usize) -> u8 {
+        if start_at(i) + k < @SIZE {
+            TEXT[start_at(i) + k]
+        } else {
+            0
+        }
+    }
+===
+    spec fn row_of(s: &[u8], a: usize, b: usize) -> usize {
+        among(s, a, b, 0, @COUNT)
+    }
+===
+    #[effects(pure)]
+    #[uses(is_key, is_key_to)]
+    fn same(i: usize, s: &[u8], a: usize, b: usize) -> (r: bool)
+        requires i < @COUNT, a <= b, b <= s.len(),
+        ensures r == is_key(i, s, a, b),
+    {
+        if size(i) != b - a {
+            return false;
+        }
+        for j in a..b
+            invariant size_at(i) == b - a, size_at(i) < 4294967296, is_key_to(i, s, a, j),
+        {
+            if letter(i, j - a) != s[j] {
+                return false;
+            }
+        }
+        true
+    }
+===
+    #[summary(\"How many letters the key of the row i has\")]
+    #[effects(pure)]
+    #[uses(size_at)]
+    fn size(i: usize) -> (r: usize)
+        requires i < @COUNT,
+        ensures r == size_at(i), r < 4294967296,
+    {
+        let a: u32 = start(i);
+        let b: u32 = start(i + 1);
+        if a <= b {
+            (b - a) as usize
+        } else {
+            0
+        }
+    }
+===
+    spec fn size_at(i: usize) -> usize {
+        if start_at(i) <= start_at(i + 1) {
+            start_at(i + 1) - start_at(i)
+        } else {
+            0
+        }
+    }
+===
+    #[effects(pure)]
+    #[uses(start_at)]
+    fn start(i: usize) -> (r: u32)
+        requires i <= @COUNT,
+        ensures r == start_at(i),
+    {
+        STARTS[i]
+    }
+===
+    spec fn start_at(i: usize) -> usize {
+        STARTS[i]
+    }
+===
+    #[effects(pure)]
+    #[uses(is_up_to)]
+    fn up_to(i: usize, s: &[u8], a: usize, b: usize) -> (r: bool)
+        requires i < @COUNT, a <= b, b <= s.len(),
+        ensures r == is_up_to(i, s, a, b, 0),
+    {
+        let n: usize = size(i);
+        let mut k: usize = 0;
+        while k < n && k < b - a
+            invariant n == size_at(i), n < 4294967296, a <= b, b <= s.len(), is_up_to(i, s, a, b, k) == is_up_to(i, s, a, b, 0),
+            decreases n - k,
+        {
+            let x: u8 = letter(i, k);
+            if x != s[a + k] {
+                return x < s[a + k];
+            }
+            k = k + 1;
+        }
+        k >= n
     }
 ";
 

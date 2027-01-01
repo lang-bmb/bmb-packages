@@ -88,3 +88,18 @@ fn rows_are_found_by_a_rising_first_column() {
     );
     assert!(t.unit(t.find("N").unwrap(), "u", Some("by_key")).is_err());
 }
+
+#[test]
+fn rows_are_found_by_a_rising_text() {
+    let t = read(r#"const M: &[(&str, u32)] = &[("a", 5), ("ab", 7), ("b;", 9)]; const N: [(&str, u8); 2] = [("b", 1), ("ab", 1)];"#).unwrap();
+    let u = t.unit(t.find("M").unwrap(), "u", Some("by_key")).unwrap();
+    for l in [
+        "const STARTS: [u32; 4] = [0, 1, 3, 5];",
+        "const TEXT: [u8; 5] = [97, 97, 98, 98, 59];",
+        "fn find(s: &[u8], a: usize, b: usize) -> (r: Option<usize>)",
+    ] {
+        assert!(u.contains(l), "{l}{u}");
+    }
+    assert!(!u.contains('@'), "{u}");
+    assert!(t.unit(t.find("N").unwrap(), "u", Some("by_key")).is_err());
+}

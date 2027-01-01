@@ -1,0 +1,596 @@
+#[summary("Text in and out of HTML: `encode` writes what a place cannot hold as `&lt;` or `&#x27;`, `decode` reads such references, as a browser does or exactly")]
+mod html_escape {
+    #[summary("What browsers take the numbers 128 to 159 for (Windows-1252)")]
+    const OLD: [u32; 32] = [8364, 129, 8218, 402, 8222, 8230, 8224, 8225, 710, 8240, 352, 8249, 338, 141, 381, 143, 144, 8216, 8217, 8220, 8221, 8226, 8211, 8212, 732, 8482, 353, 8250, 339, 157, 382, 376];
+
+    #[summary("What a reference says: one or two characters, 0 for no second. It ends at end; none when that is where it begins")]
+    struct Found { end: usize, one: u32, two: u32 }
+
+    #[summary("How references are read. Exact: with their semicolon, the others stay as they are. Text and Attribute: as browsers read a page, where old names need none")]
+    enum Manner { Exact, Text, Attribute }
+
+    #[summary("Where the text will stand: between tags (Text, Minimal without `>`), in an attribute with one kind of quotes or either, in one without quotes, or in any but that (Safe)")]
+    enum Place { Minimal, Text, Double, Single, Quoted, Safe, Unquoted }
+
+    #[summary("The first n elements of t are the first n bytes of x")]
+    spec fn agree(p: &Place, x: &[u8], t: &[u8], n: usize) -> bool {
+        place(t, n) == offset(p, x, n) && is_simple(t, n) && (forall|k: usize| k < n ==> said(t, place(t, k)) == #[trigger] x[k])
+    }
+
+    #[uses(is_at, keeps, moves)]
+    proof fn all_kept(p: &Place, x: &[u8], s: &[u8], t: &[u8])
+        requires keeps(p, s, t),
+        ensures moves(p, x, s, t),
+    {}
+
+    #[uses(agree, can_hold, is_at, is_simple, is_written, offset, place, stands)]
+    proof fn all_read(p: &Place, x: &[u8], t: &[u8], n: usize)
+        requires is_written(p, x, t, x.len()), can_hold(p, x), n <= x.len(),
+        ensures agree(p, x, t, n),
+        decreases n,
+    {
+        if n > 0 {
+            all_read(p, x, t, n - 1);
+            piece_read(p, x[n - 1], t, offset(p, x, n - 1));
+        }
+    }
+
+    #[summary("The value of a digit, at most 99")]
+    #[effects(pure)]
+    fn any_value(b: u8) -> (r: u32)
+        ensures r <= 99,
+    {
+        if b >= 97 && b <= 102 {
+            b as u32 - 87
+        } else {
+            value_of(b)
+        }
+    }
+
+    #[summary("`decode` has the bytes that the place writes as numbers: all but the controls, which an attribute without quotes alone writes")]
+    spec fn can_hold(p: &Place, x: &[u8]) -> bool {
+        forall|k: usize| k < x.len() && is_marked(p, #[trigger] x[k]) ==> is_plain(x[k])
+    }
+
+    #[effects(alloc)]
+    fn decode(t: &str, m: &Manner) -> String {
+        text(decode_bytes(t.as_bytes(), m))
+    }
+
+    #[summary("The bytes that t says, with each reference read")]
+    #[effects(alloc)]
+    #[uses(is_kept, is_plain, is_read, is_said, is_simple, place, said, short, width)]
+    fn decode_bytes(t: &[u8], m: &Manner) -> (r: Vec<u8>)
+        ensures is_read(t, r.as_slice(), t.len()),
+    {
+        let mut o: Vec<u8> = Vec::with_capacity(t.len());
+        let mut i: usize = 0;
+        while i < t.len()
+            invariant i <= t.len(), is_read(t, o.as_slice(), i),
+            decreases t.len() - i,
+        {
+            if t[i] == 38 {
+                let f: Found = reference(t, i, m);
+                if f.end > i {
+                    push_char(&mut o, f.one);
+                    if f.two > 0 {
+                        push_char(&mut o, f.two);
+                    }
+                    i = f.end;
+                } else {
+                    o.push(38);
+                    i = i + 1;
+                }
+            } else {
+                o.push(t[i]);
+                i = i + 1;
+            }
+        }
+        o
+    }
+
+    #[summary("The digit v in base 16")]
+    spec fn digit(v: u8) -> u8 {
+        if v < 10 {
+            48 + v
+        } else {
+            55 + v
+        }
+    }
+
+    #[effects(alloc)]
+    fn encode(x: &str, p: &Place) -> String {
+        text(encode_bytes(x.as_bytes(), p))
+    }
+
+    #[summary("The text x as the place holds it")]
+    #[effects(alloc)]
+    #[uses(is_written, offset)]
+    fn encode_bytes(x: &[u8], p: &Place) -> (r: Vec<u8>)
+        ensures is_written(p, x, r.as_slice(), x.len()),
+    {
+        let mut o: Vec<u8> = Vec::with_capacity(x.len());
+        for i in 0..x.len()
+            invariant is_written(p, x, o.as_slice(), i),
+        {
+            push_next(&mut o, p, x, i);
+        }
+        o
+    }
+
+    #[effects(pure)]
+    #[uses(digit)]
+    fn hex(v: u8) -> (r: u8)
+        requires v < 16,
+        ensures r == digit(v),
+    {
+        if v < 10 {
+            48 + v
+        } else {
+            55 + v
+        }
+    }
+
+    #[summary("What the byte k of x is written with is where it should be")]
+    spec fn is_at(p: &Place, x: &[u8], t: &[u8], k: usize) -> bool {
+        0 <= offset(p, x, k) && offset(p, x, k) <= t.len() && stands(p, x[k], t, offset(p, x, k))
+    }
+
+    #[effects(pure)]
+    fn is_exact(m: &Manner) -> bool {
+        match m {
+            Manner::Exact => true,
+            Manner::Text => false,
+            Manner::Attribute => false,
+        }
+    }
+
+    #[summary("t begins with s")]
+    spec fn is_kept(s: &[u8], t: &[u8]) -> bool {
+        s.len() <= t.len() && (forall|j: usize| j < s.len() ==> #[trigger] t[j] == s[j])
+    }
+
+    #[summary("The place cannot hold the byte b as it is")]
+    spec fn is_marked(p: &Place, b: u8) -> bool {
+        match p {
+            Place::Minimal => b == 38 || b == 60,
+            Place::Text => is_sign(b),
+            Place::Double => is_sign(b) || b == 34,
+            Place::Single => is_sign(b) || b == 39,
+            Place::Quoted => is_sign(b) || b == 34 || b == 39,
+            Place::Safe => is_sign(b) || b == 34 || b == 39 || b == 47,
+            Place::Unquoted => b < 128 && !is_word(b),
+        }
+    }
+
+    #[summary("t has at o what b is written with")]
+    spec fn is_piece(p: &Place, b: u8, t: &[u8], o: usize) -> bool {
+        if !is_marked(p, b) {
+            t[o] == b
+        } else if b == 38 {
+            t[o] == 38 && t[o + 1] == 97 && t[o + 2] == 109 && t[o + 3] == 112 && t[o + 4] == 59
+        } else if b == 60 {
+            t[o] == 38 && t[o + 1] == 108 && t[o + 2] == 116 && t[o + 3] == 59
+        } else if b == 62 {
+            t[o] == 38 && t[o + 1] == 103 && t[o + 2] == 116 && t[o + 3] == 59
+        } else if b == 34 {
+            t[o] == 38 && t[o + 1] == 113 && t[o + 2] == 117 && t[o + 3] == 111 && t[o + 4] == 116 && t[o + 5] == 59
+        } else {
+            t[o] == 38 && t[o + 1] == 35 && t[o + 2] == 120 && t[o + 3] == digit(b / 16) && t[o + 4] == digit(b % 16) && t[o + 5] == 59
+        }
+    }
+
+    #[summary("What a number of two digits says by itself in every manner: a letter or sign of ASCII, or one of the spaces")]
+    spec fn is_plain(v: u32) -> bool {
+        32 <= v && v < 128 || v == 9 || v == 10 || v == 12 || v == 13
+    }
+
+    #[summary("When t is n elements of which each says one byte, v is what the first of them say, and they end at i")]
+    spec fn is_read(t: &[u8], v: &[u8], i: usize) -> bool {
+        forall|n: usize| #[trigger] place(t, n) == t.len() && is_simple(t, n) ==> v.len() <= n && i == place(t, v.len()) && is_said(t, v)
+    }
+
+    #[summary("v is what the first elements of t say, one byte for each")]
+    spec fn is_said(t: &[u8], v: &[u8]) -> bool {
+        forall|k: usize| k < v.len() ==> #[trigger] v[k] == said(t, place(t, k))
+    }
+
+    spec fn is_same(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && (forall|k: usize| k < b.len() ==> #[trigger] a[k] == b[k])
+    }
+
+    spec fn is_sign(b: u8) -> bool {
+        b == 38 || b == 60 || b == 62
+    }
+
+    #[summary("No `&` among the first n elements but in a reference that `encode` writes")]
+    spec fn is_simple(t: &[u8], n: usize) -> bool {
+        forall|k: usize| k < n ==> #[trigger] place(t, k) < t.len() && (t[place(t, k)] == 38 ==> short(t, place(t, k)).end > place(t, k))
+    }
+
+    spec fn is_word(b: u8) -> bool {
+        48 <= b && b <= 57 || 65 <= b && b <= 90 || 97 <= b && b <= 122
+    }
+
+    #[effects(pure)]
+    fn is_word_at(t: &[u8], i: usize) -> (r: bool)
+        ensures r ==> i < t.len(),
+    {
+        i < t.len() && (t[i] >= 48 && t[i] <= 57 || t[i] >= 65 && t[i] <= 90 || t[i] >= 97 && t[i] <= 122)
+    }
+
+    #[summary("t is the first n bytes of x, each written for the place")]
+    spec fn is_written(p: &Place, x: &[u8], t: &[u8], n: usize) -> bool {
+        t.len() == offset(p, x, n) && (forall|k: usize| k < n ==> #[trigger] is_at(p, x, t, k))
+    }
+
+    #[summary("What is written in s is written in t, at the same place")]
+    spec fn keeps(p: &Place, s: &[u8], t: &[u8]) -> bool {
+        s.len() <= t.len() && (forall|b: u8, o: usize| #[trigger] stands(p, b, s, o) ==> stands(p, b, t, o))
+    }
+
+    #[effects(pure)]
+    #[uses(is_marked, is_sign, is_word)]
+    fn marked(p: &Place, b: u8) -> (r: bool)
+        ensures r == is_marked(p, b),
+    {
+        let sign: bool = b == 38 || b == 60 || b == 62;
+        match p {
+            Place::Minimal => b == 38 || b == 60,
+            Place::Text => sign,
+            Place::Double => sign || b == 34,
+            Place::Single => sign || b == 39,
+            Place::Quoted => sign || b == 34 || b == 39,
+            Place::Safe => sign || b == 34 || b == 39 || b == 47,
+            Place::Unquoted => b < 128 && !(b >= 48 && b <= 57 || b >= 65 && b <= 90 || b >= 97 && b <= 122),
+        }
+    }
+
+    #[summary("The character that the number v says: itself, or none when it is refused or 0 for a wrong one")]
+    #[effects(pure)]
+    fn meant(v: u32, exact: bool) -> Option<u32> {
+        let wrong: bool = v > 1114111 || v >= 55296 && v <= 57343;
+        if exact {
+            if wrong || v < 32 && v != 9 && v != 10 && v != 12 && v != 13 {
+                return None;
+            }
+            return Some(v);
+        }
+        if wrong || v == 0 {
+            return Some(65533);
+        }
+        if v >= 128 && v < 160 {
+            return Some(OLD[v as usize - 128]);
+        }
+        Some(v)
+    }
+
+    spec fn moves(p: &Place, x: &[u8], s: &[u8], t: &[u8]) -> bool {
+        forall|k: usize| #[trigger] is_at(p, x, s, k) ==> is_at(p, x, t, k)
+    }
+
+    #[summary("The reference by name at i: the longest name that the text has there. Only the old names stand without a semicolon, and in an attribute not before a letter, a digit or `=`")]
+    #[effects(pure)]
+    fn named(t: &[u8], i: usize, m: &Manner) -> (r: Found)
+        requires i < t.len(),
+        ensures i <= r.end, r.end <= t.len(),
+    {
+        let none: Found = Found { end: i, one: 0, two: 0 };
+        let a: usize = i + 1;
+        let mut b: usize = a;
+        while is_word_at(t, b) && b - a < 32
+            invariant a <= b, b <= t.len(),
+            decreases t.len() - b,
+        {
+            b = b + 1;
+        }
+        if b < t.len() && t[b] == 59 {
+            match html_escape_names::find(t, a, b + 1) {
+                None => {},
+                Some(k) => { return Found { end: b + 1, one: html_escape_names::value_1(k), two: html_escape_names::value_2(k) }; },
+            }
+        }
+        let strict: bool = match m {
+            Manner::Exact => { return none; },
+            Manner::Text => false,
+            Manner::Attribute => true,
+        };
+        while b > a + 1
+            invariant a <= b, b <= t.len(),
+            decreases b,
+        {
+            match html_escape_names::find(t, a, b) {
+                None => {},
+                Some(k) => { if strict && (is_word_at(t, b) || b < t.len() && t[b] == 61) { return none; } return Found { end: b, one: html_escape_names::value_1(k), two: html_escape_names::value_2(k) }; },
+            }
+            b = b - 1;
+        }
+        none
+    }
+
+    #[summary("The reference `&#..` at i, whose digits begin at a")]
+    #[effects(pure)]
+    fn number(t: &[u8], i: usize, a: usize, base: u32, exact: bool) -> (r: Found)
+        requires i <= a, a <= t.len(), base <= 16,
+        ensures i <= r.end, r.end <= t.len(),
+    {
+        let none: Found = Found { end: i, one: 0, two: 0 };
+        let mut v: u32 = 0;
+        let mut k: usize = a;
+        while k < t.len() && any_value(t[k]) < base
+            invariant a <= k, k <= t.len(), v <= 1114112, base <= 16,
+            decreases t.len() - k,
+        {
+            v = v * base + any_value(t[k]);
+            if v > 1114112 {
+                v = 1114112;
+            }
+            k = k + 1;
+        }
+        let closed: bool = k < t.len() && t[k] == 59;
+        if k == a || exact && !closed {
+            return none;
+        }
+        match meant(v, exact) {
+            None => none,
+            Some(c) => Found { end: if closed { k + 1 } else { k }, one: c, two: 0 },
+        }
+    }
+
+    #[summary("How many bytes the first k of x are written with")]
+    spec fn offset(p: &Place, x: &[u8], k: usize) -> usize
+        decreases k,
+    {
+        if k <= 0 {
+            0
+        } else {
+            offset(p, x, k - 1) + size(p, x[k - 1])
+        }
+    }
+
+    #[summary("What b is written with is one element, and says b")]
+    #[uses(digit, is_marked, is_piece, is_plain, is_sign, is_word, said, short, size, stands, value, width)]
+    proof fn piece_read(p: &Place, b: u8, t: &[u8], o: usize)
+        requires stands(p, b, t, o), is_marked(p, b) ==> is_plain(b),
+        ensures o < t.len(), width(t, o) == size(p, b), said(t, o) == b, t[o] == 38 ==> short(t, o).end > o,
+    {}
+
+    #[summary("Where the element k begins")]
+    spec fn place(t: &[u8], k: usize) -> usize
+        decreases k,
+    {
+        if k <= 0 {
+            0
+        } else {
+            place(t, k - 1) + width(t, place(t, k - 1))
+        }
+    }
+
+    #[summary("Appends b as the place holds it")]
+    #[effects(alloc)]
+    #[uses(digit, is_kept, is_marked, is_piece, is_sign, keeps, size, stands)]
+    fn push(o: &mut Vec<u8>, p: &Place, b: u8) -> ()
+        ensures o.len() == old(o).len() + size(p, b), keeps(p, old(o).as_slice(), o.as_slice()), stands(p, b, o.as_slice(), old(o).len()),
+    {
+        if !marked(p, b) {
+            o.push(b);
+            return;
+        }
+        o.push(38);
+        if b == 38 {
+            o.push(97);
+            o.push(109);
+            o.push(112);
+        } else if b == 60 {
+            o.push(108);
+            o.push(116);
+        } else if b == 62 {
+            o.push(103);
+            o.push(116);
+        } else if b == 34 {
+            o.push(113);
+            o.push(117);
+            o.push(111);
+            o.push(116);
+        } else {
+            o.push(35);
+            o.push(120);
+            o.push(hex(b / 16));
+            o.push(hex(b % 16));
+        }
+        o.push(59);
+    }
+
+    #[summary("Appends the character c in UTF-8")]
+    #[effects(alloc)]
+    #[uses(is_kept)]
+    fn push_char(o: &mut Vec<u8>, c: u32) -> ()
+        ensures is_kept(old(o).as_slice(), o.as_slice()), c < 128 ==> o.len() == old(o).len() + 1 && o[old(o).len()] == c,
+    {
+        if c < 128 {
+            o.push(c as u8);
+        } else if c < 2048 {
+            o.push((192 + c / 64) as u8);
+            o.push((128 + c % 64) as u8);
+        } else if c < 65536 {
+            o.push((224 + c / 4096) as u8);
+            o.push((128 + c / 64 % 64) as u8);
+            o.push((128 + c % 64) as u8);
+        } else {
+            o.push((240 + c / 262144 % 8) as u8);
+            o.push((128 + c / 4096 % 64) as u8);
+            o.push((128 + c / 64 % 64) as u8);
+            o.push((128 + c % 64) as u8);
+        }
+    }
+
+    #[summary("Appends the byte k of x as the place holds it")]
+    #[effects(alloc)]
+    #[uses(is_at, is_written, moves, offset, stands)]
+    fn push_next(o: &mut Vec<u8>, p: &Place, x: &[u8], k: usize) -> ()
+        requires k < x.len(), is_written(p, x, o.as_slice(), k),
+        ensures is_written(p, x, o.as_slice(), k + 1),
+    {
+        push(o, p, x[k]);
+        proof {
+            all_kept(p, x, old(o).as_slice(), o.as_slice());
+        }
+    }
+
+    #[summary("The reference that begins with the `&` at i")]
+    #[effects(pure)]
+    #[uses(short)]
+    fn reference(t: &[u8], i: usize, m: &Manner) -> (r: Found)
+        requires i < t.len(),
+        ensures i <= r.end, r.end <= t.len(), short(t, i).end > i ==> r == short(t, i),
+    {
+        let s: Found = short_at(t, i);
+        if s.end > i {
+            return s;
+        }
+        if i + 1 == t.len() {
+            return s;
+        }
+        if t[i + 1] != 35 {
+            return named(t, i, m);
+        }
+        if i + 2 < t.len() && (t[i + 2] == 120 || t[i + 2] == 88) {
+            return number(t, i, i + 3, 16, is_exact(m));
+        }
+        number(t, i, i + 2, 10, is_exact(m))
+    }
+
+    #[summary("Proved, not run: what is written for a place is read back as it was, in every manner")]
+    #[effects(alloc)]
+    #[uses(agree, is_read, is_said, is_same, is_simple, is_written)]
+    fn round_trip(x: &[u8], p: &Place, m: &Manner) -> (r: Vec<u8>)
+        requires can_hold(p, x),
+        ensures is_same(r.as_slice(), x),
+    {
+        let t: Vec<u8> = encode_bytes(x, p);
+        let v: Vec<u8> = decode_bytes(t.as_slice(), m);
+        proof {
+            all_read(p, x, t.as_slice(), x.len());
+        }
+        v
+    }
+
+    #[summary("What the element at i says")]
+    spec fn said(t: &[u8], i: usize) -> u32 {
+        if short(t, i).end > i {
+            short(t, i).one
+        } else {
+            t[i]
+        }
+    }
+
+    #[summary("The reference at i when it is one that `encode` writes, else one that ends at i")]
+    spec fn short(t: &[u8], i: usize) -> Found {
+        if i + 3 < t.len() && t[i] == 38 && t[i + 1] == 108 && t[i + 2] == 116 && t[i + 3] == 59 {
+            Found { end: i + 4, one: 60, two: 0 }
+        } else if i + 3 < t.len() && t[i] == 38 && t[i + 1] == 103 && t[i + 2] == 116 && t[i + 3] == 59 {
+            Found { end: i + 4, one: 62, two: 0 }
+        } else if i + 4 < t.len() && t[i] == 38 && t[i + 1] == 97 && t[i + 2] == 109 && t[i + 3] == 112 && t[i + 4] == 59 {
+            Found { end: i + 5, one: 38, two: 0 }
+        } else if i + 5 < t.len() && t[i] == 38 && t[i + 1] == 113 && t[i + 2] == 117 && t[i + 3] == 111 && t[i + 4] == 116 && t[i + 5] == 59 {
+            Found { end: i + 6, one: 34, two: 0 }
+        } else if i + 5 < t.len() && t[i] == 38 && t[i + 1] == 35 && t[i + 2] == 120 && value(t[i + 3]) < 16 && value(t[i + 4]) < 16 && t[i + 5] == 59 && is_plain(value(t[i + 3]) * 16 + value(t[i + 4])) {
+            Found { end: i + 6, one: value(t[i + 3]) * 16 + value(t[i + 4]), two: 0 }
+        } else {
+            Found { end: i, one: 0, two: 0 }
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_plain, short)]
+    fn short_at(t: &[u8], i: usize) -> (r: Found)
+        requires i < t.len(),
+        ensures r == short(t, i), r.end <= t.len(),
+    {
+        let n: usize = t.len() - i;
+        if t[i] == 38 && n > 3 {
+            let a: u8 = t[i + 1];
+            let b: u8 = t[i + 2];
+            let c: u8 = t[i + 3];
+            if c == 59 && b == 116 && a == 108 {
+                return Found { end: i + 4, one: 60, two: 0 };
+            }
+            if c == 59 && b == 116 && a == 103 {
+                return Found { end: i + 4, one: 62, two: 0 };
+            }
+            if n > 4 && a == 97 && b == 109 && c == 112 && t[i + 4] == 59 {
+                return Found { end: i + 5, one: 38, two: 0 };
+            }
+            if n > 5 && t[i + 5] == 59 {
+                if a == 113 && b == 117 && c == 111 && t[i + 4] == 116 {
+                    return Found { end: i + 6, one: 34, two: 0 };
+                }
+                let h: u32 = value_of(c);
+                let l: u32 = value_of(t[i + 4]);
+                let v: u32 = h * 16 + l;
+                if a == 35 && b == 120 && h < 16 && l < 16 && (v >= 32 && v < 128 || v == 9 || v == 10 || v == 12 || v == 13) {
+                    return Found { end: i + 6, one: v, two: 0 };
+                }
+            }
+        }
+        Found { end: i, one: 0, two: 0 }
+    }
+
+    #[summary("How many bytes b is written with")]
+    spec fn size(p: &Place, b: u8) -> usize {
+        if !is_marked(p, b) {
+            1
+        } else if b == 60 || b == 62 {
+            4
+        } else if b == 38 {
+            5
+        } else {
+            6
+        }
+    }
+
+    #[summary("What b is written with is in t at o, whole")]
+    spec fn stands(p: &Place, b: u8, t: &[u8], o: usize) -> bool {
+        o + size(p, b) <= t.len() && is_piece(p, b, t, o)
+    }
+
+    #[summary("The text with the bytes v, which are UTF-8")]
+    #[effects(alloc)]
+    fn text(v: Vec<u8>) -> String {
+        std::utf8::from_utf8_lossy(v.as_slice())
+    }
+
+    #[summary("The value of a digit in base 16 as `encode` writes one, 99 for another byte")]
+    spec fn value(b: u8) -> u32 {
+        if 48 <= b && b <= 57 {
+            b - 48
+        } else if 65 <= b && b <= 70 {
+            b - 55
+        } else {
+            99
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(value)]
+    fn value_of(b: u8) -> (r: u32)
+        ensures r == value(b), r <= 99,
+    {
+        if b >= 48 && b <= 57 {
+            b as u32 - 48
+        } else if b >= 65 && b <= 70 {
+            b as u32 - 55
+        } else {
+            99
+        }
+    }
+
+    #[summary("How many bytes the element at i has: a reference that `encode` writes, or a byte")]
+    spec fn width(t: &[u8], i: usize) -> usize {
+        if short(t, i).end > i {
+            short(t, i).end - i
+        } else {
+            1
+        }
+    }
+}

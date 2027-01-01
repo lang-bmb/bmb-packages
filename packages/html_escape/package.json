@@ -1,0 +1,17 @@
+{
+  "name": "html_escape",
+  "version": "0.1.0",
+  "summary": "Text in and out of HTML: what a place cannot hold is written as a reference, and references are read as browsers read them; what is written is proved to be read back",
+  "licence": "MIT",
+  "units": ["html_escape", "html_escape_names"],
+  "deps": { "std": ["utf8"], "packages": {} },
+  "origin": {
+    "crate": "html-escape",
+    "version": "0.3.1",
+    "repository": "https://github.com/magiclen/html-escape",
+    "licence": "MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ]
+}
