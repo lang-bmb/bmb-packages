@@ -1,0 +1,146 @@
+#[summary("Reads asks, each up to a byte 30, and writes the answer to each. The lines are `o` to open a token, or nothing to sign, the key, the time with a word for the seconds by which clocks may differ, who it is for, who gave it, and then the token, or the claims to sign")]
+mod driver {
+    #[effects(pure)]
+    fn after(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures i <= r, r <= s.len(), i < s.len() ==> i < r,
+    {
+        if i < s.len() {
+            i + 1
+        } else {
+            i
+        }
+    }
+
+    #[effects(alloc)]
+    fn cut(s: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires a <= b, b <= s.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(&s[a..b]);
+        v
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 && a <= i {
+                one(&mut out, &s[a..i]);
+                out.push(30);
+                a = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[summary("What time says: `+` it holds, `=` it has no end, `?` a time is none, `>` it is over, `<` it has not begun, `-` nobody asked")]
+    #[effects(pure)]
+    fn mark(k: &jsonwebtoken::Token, t: &[u8]) -> u8 {
+        let m: usize = stop(t, 0, t.len(), 32);
+        match number(&t[0..m]) {
+            None => 45,
+            Some(now) => { let slack: i64 = match number(&t[after(t, m)..t.len()]) { None => 0, Some(w) => w, }; match jsonwebtoken::judge(jsonwebtoken::date(&k.claims, "exp"), jsonwebtoken::date(&k.claims, "nbf"), now, slack) { jsonwebtoken::Verdict::Holds => 43, jsonwebtoken::Verdict::Endless => 61, jsonwebtoken::Verdict::Bad => 63, jsonwebtoken::Verdict::Ended => 62, jsonwebtoken::Verdict::Early => 60, } },
+        }
+    }
+
+    #[summary("The number in s, none when it is no number below 2^59")]
+    #[effects(pure)]
+    fn number(s: &[u8]) -> (r: Option<i64>)
+        ensures match r { None => true, Some(n) => 0 <= n && n < 1152921504606846976, },
+    {
+        match std::num::parse_i64_bytes(s) {
+            None => None,
+            Some(n) => if n >= 0 && n < 576460752303423488 { Some(n) } else { None },
+        }
+    }
+
+    #[effects(alloc)]
+    fn one(out: &mut Vec<u8>, s: &[u8]) -> () {
+        let a1: usize = stop(s, 0, s.len(), 10);
+        let b0: usize = after(s, a1);
+        let b1: usize = stop(s, b0, s.len(), 10);
+        let c0: usize = after(s, b1);
+        let c1: usize = stop(s, c0, s.len(), 10);
+        let d0: usize = after(s, c1);
+        let d1: usize = stop(s, d0, s.len(), 10);
+        let e0: usize = after(s, d1);
+        let e1: usize = stop(s, e0, s.len(), 10);
+        let t0: usize = after(s, e1);
+        if s.len() >= 288230376151711744 {
+            return;
+        }
+        if b0 == b1 {
+            out.extend_from_slice(b"key");
+            return;
+        }
+        if a1 == 0 {
+            let g: jsonwebtoken::Signed = jsonwebtoken::sign(&s[t0..s.len()], &s[b0..b1]);
+            if g.said.len() < 2305843009213693952 && g.seal.len() == 43 {
+                out.extend_from_slice(jsonwebtoken::text(&g).as_slice());
+            }
+            return;
+        }
+        match jsonwebtoken::open(&s[t0..s.len()], &s[b0..b1]) {
+            Ok(k) => { let who: String = words(&s[d0..d1]); let by: String = words(&s[e0..e1]); told(out, &k, &s[c0..c1], who.as_str(), by.as_str()); },
+            Err(f) => why(out, &f),
+        }
+    }
+
+    #[summary("Where the byte b stands in s from i up to n, or n")]
+    #[effects(pure)]
+    fn stop(s: &[u8], i: usize, n: usize, b: u8) -> (r: usize)
+        requires i <= n, n <= s.len(),
+        ensures i <= r, r <= n,
+    {
+        let mut k: usize = i;
+        while k < n && s[k] != b
+            invariant i <= k, k <= n, n <= s.len(),
+            decreases n - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[effects(alloc)]
+    fn told(out: &mut Vec<u8>, k: &jsonwebtoken::Token, t: &[u8], who: &str, by: &str) -> () {
+        out.extend_from_slice(b"ok ");
+        out.push(mark(k, t));
+        out.push(if jsonwebtoken::claims(&k.claims, "aud", who) { 65 } else { 46 });
+        out.push(if jsonwebtoken::claims(&k.claims, "iss", by) { 73 } else { 46 });
+        out.push(32);
+        out.extend_from_slice(k.claims.text.as_slice());
+    }
+
+    #[effects(alloc)]
+    fn why(out: &mut Vec<u8>, f: &jsonwebtoken::Fault) -> () {
+        match f {
+            jsonwebtoken::Fault::Parts => out.extend_from_slice(b"parts"),
+            jsonwebtoken::Fault::Text => out.extend_from_slice(b"text"),
+            jsonwebtoken::Fault::Head(h) => out.extend_from_slice(b"head"),
+            jsonwebtoken::Fault::Method(m) => out.extend_from_slice(b"method"),
+            jsonwebtoken::Fault::Signature => out.extend_from_slice(b"signature"),
+            jsonwebtoken::Fault::Claims(c) => out.extend_from_slice(b"claims"),
+            jsonwebtoken::Fault::Bare(b) => out.extend_from_slice(b"claims"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn words(s: &[u8]) -> String {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(s);
+        match String::from_utf8(v) {
+            Ok(x) => x,
+            Err(e) => String::new(),
+        }
+    }
+}

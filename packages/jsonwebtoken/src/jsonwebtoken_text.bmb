@@ -1,0 +1,213 @@
+#[summary("The bytes of the three parts of a token as text: base64 with the letters for an address and without padding (RFC 4648, section 5; RFC 7515, section 2), by way of std::base64")]
+mod jsonwebtoken_text {
+    #[summary("u and v are the same bytes")]
+    spec fn alike(u: &[u8], v: &[u8]) -> bool {
+        u.len() == v.len() && (forall|i: usize| i < v.len() ==> u[i] == #[trigger] v[i])
+    }
+
+    #[summary("The plain text t has the bits of u")]
+    #[uses(plainly, six, sixes, stands, std::base64::vz)]
+    proof fn bits(u: &[u8], t: &[u8])
+        requires stands(u, t),
+        ensures sixes(u, t),
+    {}
+
+    #[summary("Byte k of what the text u stands for, from the letters of group k / 3")]
+    spec fn byte(u: &[u8], k: usize) -> u8 {
+        if k % 3 == 0 {
+            std::base64::d0(six(u, 4 * (k / 3)), six(u, 4 * (k / 3) + 1))
+        } else if k % 3 == 1 {
+            std::base64::d1(six(u, 4 * (k / 3) + 1), six(u, 4 * (k / 3) + 2))
+        } else {
+            std::base64::d2(six(u, 4 * (k / 3) + 2), six(u, 4 * (k / 3) + 3))
+        }
+    }
+
+    #[summary("What the plain text t for u decodes to is what u stands for")]
+    #[uses(byte, plainly, reads, sixes, stands, std::base64::dec_byte, std::base64::dec_len, std::base64::decodes, std::base64::pads)]
+    proof fn decoded(u: &[u8], t: &[u8], v: &[u8])
+        requires stands(u, t), sixes(u, t), well(u), std::base64::decodes(t, v),
+        ensures reads(u, v),
+    {}
+
+    #[summary("The plain text t for u is well formed when u is, and only then")]
+    #[uses(plainly, six, stands, std::base64::pads, std::base64::sym, std::base64::val, std::base64::well_formed, well)]
+    proof fn formed(u: &[u8], t: &[u8])
+        requires stands(u, t),
+        ensures std::base64::well_formed(t) == well(u),
+    {}
+
+    #[uses(stands, turns, written)]
+    proof fn joined(t: &[u8], u: &[u8], n: usize)
+        requires turns(t, n), written(t, u, n),
+        ensures stands(u, t),
+    {}
+
+    #[summary("The same letters stand for the same bytes")]
+    #[uses(alike, byte, reads, six, well)]
+    proof fn kept(u: &[u8], v: &[u8], c: &[u8])
+        requires alike(u, v), well(u), reads(u, c),
+        ensures well(v), reads(v, c),
+    {}
+
+    #[summary("The letter of plain base64 for the letter c of a token: 0, which is none, for one that a token does not have")]
+    #[effects(pure)]
+    #[uses(plainly)]
+    fn plain(c: u8) -> (r: u8)
+        ensures r == plainly(c),
+    {
+        if c == b'-' {
+            43
+        } else if c == b'_' {
+            47
+        } else if c == 43 || c == 47 || c == 61 {
+            0
+        } else {
+            c
+        }
+    }
+
+    spec fn plainly(c: u8) -> u8 {
+        if c == 45 {
+            43
+        } else if c == 95 {
+            47
+        } else if c == 43 || c == 47 || c == 61 {
+            0
+        } else {
+            c
+        }
+    }
+
+    #[summary("The bytes that the text u of a token stands for, if it stands for any")]
+    #[effects(alloc)]
+    #[uses(read_as, std::base64::decoded)]
+    fn read(u: &[u8]) -> (r: Option<Vec<u8>>)
+        requires u.len() < 4611686018427387904,
+        ensures read_as(u, r),
+    {
+        let t: Vec<u8> = standard(u);
+        proof {
+            formed(u, t.as_slice());
+            bits(u, t.as_slice());
+        }
+        match std::base64::decode(t.as_slice()) {
+            None => None,
+            Some(v) => { proof { decoded(u, t.as_slice(), v.as_slice()); } Some(v) },
+        }
+    }
+
+    #[summary("r is what u stands for, none when u is no such text")]
+    spec fn read_as(u: &[u8], r: Option<Vec<u8>>) -> bool {
+        match r {
+            None => !well(u),
+            Some(v) => well(u) && reads(u, v.as_slice()),
+        }
+    }
+
+    #[summary("The text u stands for the bytes v")]
+    spec fn reads(u: &[u8], v: &[u8]) -> bool {
+        v.len() == u.len() * 3 / 4 && (forall|k: usize| k < v.len() ==> byte(u, k) == #[trigger] v[k])
+    }
+
+    #[summary("The six bits of letter k of u, 0 past the end")]
+    spec fn six(u: &[u8], k: usize) -> u8 {
+        if k < u.len() {
+            std::base64::val(plainly(u[k]))
+        } else {
+            0
+        }
+    }
+
+    spec fn sixes(u: &[u8], t: &[u8]) -> bool {
+        forall|i: usize| i < t.len() ==> std::base64::vz(#[trigger] t[i]) == six(u, i)
+    }
+
+    #[summary("The plain base64 text for the text u of a token: its letters for the two that an address cannot hold, and the padding")]
+    #[effects(alloc)]
+    #[uses(stands)]
+    fn standard(u: &[u8]) -> (r: Vec<u8>)
+        requires u.len() < 4611686018427387904,
+        ensures stands(u, r.as_slice()),
+    {
+        let n: usize = (u.len() + 3) / 4 * 4;
+        let mut t: Vec<u8> = Vec::with_capacity(n);
+        for i in 0..n
+            invariant n == (u.len() + 3) / 4 * 4, t.len() == i, forall|k: usize| k < i ==> #[trigger] t[k] == (if k < u.len() { plainly(u[k]) } else { 61 }),
+        {
+            t.push(if i < u.len() { plain(u[i]) } else { b'=' });
+        }
+        t
+    }
+
+    #[summary("t is the plain base64 text for u")]
+    spec fn stands(u: &[u8], t: &[u8]) -> bool {
+        t.len() == (u.len() + 3) / 4 * 4 && (forall|k: usize| k < t.len() ==> #[trigger] t[k] == (if k < u.len() { plainly(u[k]) } else { 61 }))
+    }
+
+    #[summary("The letter of a token for the letter c of plain base64")]
+    spec fn tokened(c: u8) -> u8 {
+        if c == 43 {
+            45
+        } else if c == 47 {
+            95
+        } else {
+            c
+        }
+    }
+
+    #[uses(plainly, std::base64::pads, std::base64::sym, std::base64::val, std::base64::well_formed, tokened, turns)]
+    proof fn turned(t: &[u8])
+        requires std::base64::well_formed(t),
+        ensures turns(t, t.len() - std::base64::pads(t)),
+    {}
+
+    #[summary("The first n letters of the plain text t come back from a token's, and the others are its padding")]
+    spec fn turns(t: &[u8], n: usize) -> bool {
+        n <= t.len() && t.len() == (n + 3) / 4 * 4 && (forall|k: usize| k < t.len() ==> #[trigger] t[k] == (if k < n { plainly(tokened(t[k])) } else { 61 }))
+    }
+
+    #[summary("u is a text that stands for bytes: letters of the alphabet, not one alone at the end, and the bits that are left over are zero, so no two texts stand for the same bytes")]
+    spec fn well(u: &[u8]) -> bool {
+        u.len() % 4 != 1 && (forall|i: usize| i < u.len() ==> std::base64::val(plainly(#[trigger] u[i])) < 64) && (u.len() % 4 != 2 || six(u, u.len() - 1) % 16 == 0) && (u.len() % 4 != 3 || six(u, u.len() - 1) % 4 == 0)
+    }
+
+    #[summary("The text of a token that stands for the bytes s")]
+    #[effects(alloc)]
+    #[uses(std::base64::enc_len, std::base64::encoded, std::base64::fits, std::base64::pads, tokened, written)]
+    fn write(s: &[u8]) -> (r: Vec<u8>)
+        requires s.len() < 1152921504606846976,
+        ensures r.len() <= 2 * s.len() + 4, well(r.as_slice()), reads(r.as_slice(), s),
+    {
+        let t: Vec<u8> = std::base64::encode(s);
+        let m: usize = t.len();
+        let n: usize = if m >= 1 && t[m - 1] == b'=' {
+            if m >= 2 && t[m - 2] == b'=' {
+                m - 2
+            } else {
+                m - 1
+            }
+        } else {
+            m
+        };
+        let mut u: Vec<u8> = Vec::with_capacity(n);
+        for i in 0..n
+            invariant n <= t.len(), written(t.as_slice(), u.as_slice(), i),
+        {
+            u.push(if t[i] == 43 { b'-' } else if t[i] == 47 { b'_' } else { t[i] });
+        }
+        proof {
+            turned(t.as_slice());
+            joined(t.as_slice(), u.as_slice(), n);
+            formed(u.as_slice(), t.as_slice());
+            bits(u.as_slice(), t.as_slice());
+            decoded(u.as_slice(), t.as_slice(), s);
+        }
+        u
+    }
+
+    #[summary("u is the first n letters of the plain text t with the letters of a token")]
+    spec fn written(t: &[u8], u: &[u8], n: usize) -> bool {
+        u.len() == n && n <= t.len() && (forall|k: usize| k < n ==> #[trigger] u[k] == tokened(t[k]))
+    }
+}

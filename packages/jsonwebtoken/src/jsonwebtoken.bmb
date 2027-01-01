@@ -1,0 +1,567 @@
+#[summary("JSON Web Tokens (RFC 7519) signed with HMAC-SHA256 (HS256), after the Rust crate jsonwebtoken 12.0.0. open gives the claims of a token only when its last part is the mac of the others under the key and its head names HS256 and nothing else; sign writes a token; times and judge say when a token holds")]
+mod jsonwebtoken {
+    #[summary("A claim that is a time in seconds since 1970: it is not there, it is no time or there twice, or it is this one")]
+    enum Date { None, Bad, At(i64) }
+
+    #[summary("Why a token is refused: it has not three parts, a part is no base64, its head is no JSON, or names another method or asks for something that is not known here, its last part is not the mac, its claims are no JSON, or no object")]
+    enum Fault { Parts, Text, Head(Vec<u8>), Method(Said), Signature, Claims(Vec<u8>), Bare(Said) }
+
+    #[summary("A JSON text and its nodes")]
+    #[invariant(paired)]
+    struct Said { text: Vec<u8>, nodes: std::json::Doc }
+
+    #[summary("A token that was signed: its first two parts with the dot between them, where the second begins, and its last part")]
+    struct Signed { said: Vec<u8>, at: usize, seal: Vec<u8> }
+
+    #[summary("A token that was opened")]
+    struct Token { head: Said, claims: Said }
+
+    #[summary("What the time says about a token: it holds, it does not say until when (`exp`), a time in it is none, it holds no longer, or not yet")]
+    enum Verdict { Holds, Endless, Bad, Ended, Early }
+
+    #[summary("One past the last byte c of t before n, 0 when there is none")]
+    #[effects(pure)]
+    #[uses(past)]
+    fn after(t: &[u8], n: usize, c: u8) -> (r: usize)
+        requires n <= t.len(),
+        ensures r == past(t, n, c), r <= n,
+    {
+        let mut i: usize = n;
+        while i > 0
+            invariant i <= n, n <= t.len(), past(t, n, c) == past(t, i, c),
+            decreases i,
+        {
+            if t[i - 1] == c {
+                return i;
+            }
+            i = i - 1;
+        }
+        0
+    }
+
+    #[effects(alloc)]
+    #[uses(listed, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn among(d: &std::json::Doc, t: &[u8], first: usize, end: usize, w: &str) -> (r: bool)
+        requires std::json::of_text(d, t), end <= d.nodes.len(),
+        ensures listed(d, t, first, end, w, true) ==> r, r ==> listed(d, t, first, end, w, false),
+    {
+        let mut i: usize = first;
+        while i < end
+            invariant end <= d.nodes.len(), listed(d, t, first, end, w, true) ==> listed(d, t, i, end, w, true), listed(d, t, i, end, w, false) ==> listed(d, t, first, end, w, false),
+            decreases end - i,
+        {
+            if words(d, t, i, w) {
+                return true;
+            }
+            i = d.nodes[i].next;
+        }
+        false
+    }
+
+    #[summary("Behind a dot, from a on, s is the text of a token that stands for c")]
+    spec fn begun(s: &[u8], a: usize, c: &[u8]) -> bool {
+        0 < a && a <= s.len() && s[a - 1] == 46 && jsonwebtoken_text::well(&s[a..s.len()]) && jsonwebtoken_text::reads(&s[a..s.len()], c)
+    }
+
+    #[uses(dotless, lies)]
+    proof fn carried(s: &[u8], t: &[u8], a: usize, n: usize)
+        requires dotless(s, a, s.len()), lies(t, 0, s), n <= s.len(),
+        ensures dotless(t, a, n),
+        decreases n,
+    {
+        if a < n {
+            carried(s, t, a, n - 1);
+            assert(s[n - 1] == t[n - 1]);
+        }
+    }
+
+    #[summary("The claim k of c is there once, and it is the text w, or a list with it, written byte for byte")]
+    spec fn claimed(c: &Said, k: &str, w: &str) -> bool {
+        once(c, k) && held(c, std::json::value_of(&c.nodes, c.text.as_slice(), 0, k), w, true)
+    }
+
+    #[summary("Whether the claim k of c is the text w, or a list with it: who a token is for (`aud`), who gave it (`iss`), whom it is about (`sub`). A claim that is there twice is none (RFC 7519, section 4)")]
+    #[effects(alloc)]
+    #[uses(claimed, held, meant, once, paired, single, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::some_node, std::json::stop)]
+    fn claims(c: &Said, k: &str, w: &str) -> (r: bool)
+        ensures claimed(c, k, w) ==> r, r ==> meant(c, k, w),
+    {
+        let v: usize = match c.nodes.member(c.text.as_slice(), 0, k) {
+            None => 0,
+            Some(x) => x,
+        };
+        if v == 0 || !lone(&c.nodes, c.text.as_slice(), c.nodes.nodes[v].next, k) {
+            return false;
+        }
+        words(&c.nodes, c.text.as_slice(), v, w) || c.nodes.nodes[v].kind == 5 && among(&c.nodes, c.text.as_slice(), v + 1, c.nodes.nodes[v].next, w)
+    }
+
+    #[summary("The first n letters of u, a text of a token, have no dot where they stand in t")]
+    #[uses(dotless, lies)]
+    proof fn clear(t: &[u8], a: usize, u: &[u8], n: usize)
+        requires jsonwebtoken_text::well(u), lies(t, a, u), n <= u.len(),
+        ensures dotless(t, a, a + n),
+        decreases n,
+    {
+        if n > 0 {
+            clear(t, a, u, n - 1);
+            letter(u, n - 1);
+        }
+    }
+
+    #[summary("The time that the claim k of c gives")]
+    #[effects(pure)]
+    #[uses(dated, once, paired, single, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::some_node, std::json::stop, timed)]
+    fn date(c: &Said, k: &str) -> (r: Date)
+        ensures dated(c, k, &r),
+    {
+        let v: usize = match c.nodes.member(c.text.as_slice(), 0, k) {
+            None => 0,
+            Some(x) => x,
+        };
+        if v == 0 {
+            return Date::None;
+        }
+        if c.nodes.nodes[v].kind != 3 || !lone(&c.nodes, c.text.as_slice(), c.nodes.nodes[v].next, k) {
+            return Date::Bad;
+        }
+        match whole(&c.text[c.nodes.nodes[v].start..c.nodes.nodes[v].end]) {
+            None => Date::Bad,
+            Some(n) => Date::At(n),
+        }
+    }
+
+    #[summary("r is the time that the claim k of c gives")]
+    spec fn dated(c: &Said, k: &str, r: &Date) -> bool {
+        match r {
+            Date::None => std::json::value_of(&c.nodes, c.text.as_slice(), 0, k) == 0,
+            Date::Bad => std::json::value_of(&c.nodes, c.text.as_slice(), 0, k) != 0 && (!single(c, std::json::value_of(&c.nodes, c.text.as_slice(), 0, k), k) || c.nodes.nodes[std::json::value_of(&c.nodes, c.text.as_slice(), 0, k)].kind != 3 || timed(c, std::json::value_of(&c.nodes, c.text.as_slice(), 0, k), None)),
+            Date::At(x) => once(c, k) && timed(c, std::json::value_of(&c.nodes, c.text.as_slice(), 0, k), Some(*x)),
+        }
+    }
+
+    #[summary("No byte of t from a up to b is a dot")]
+    spec fn dotless(t: &[u8], a: usize, b: usize) -> bool {
+        forall|i: usize| a <= i && i < b ==> #[trigger] t[i] != 46
+    }
+
+    #[uses(jsonwebtoken_text::alike, lies)]
+    proof fn ended(s: &[u8], a: usize, u: &[u8])
+        requires lies(s, a, u), a + u.len() == s.len(),
+        ensures jsonwebtoken_text::alike(u, &s[a..s.len()]),
+    {}
+
+    #[summary("f is true of the token t and the key")]
+    spec fn faulty(t: &[u8], key: &[u8], f: &Fault) -> bool {
+        match f {
+            Fault::Parts => second(t) == 0,
+            Fault::Text => !jsonwebtoken_text::well(&t[0..second(t) - 1]) || !jsonwebtoken_text::well(&t[second(t)..third(t) - 1]),
+            Fault::Head(h) => jsonwebtoken_text::reads(&t[0..second(t) - 1], h.as_slice()) && !std::json::text_is(h.as_slice()),
+            Fault::Method(m) => of_part(&t[0..second(t) - 1], m) && !hs256(&m.nodes, m.text.as_slice()),
+            Fault::Signature => !sealed(key, &t[0..third(t) - 1], &t[third(t)..t.len()]),
+            Fault::Claims(c) => jsonwebtoken_text::reads(&t[second(t)..third(t) - 1], c.as_slice()) && !std::json::text_is(c.as_slice()),
+            Fault::Bare(b) => of_part(&t[second(t)..third(t) - 1], b) && b.nodes.nodes[0].kind != 6,
+        }
+    }
+
+    spec fn held(c: &Said, v: usize, w: &str, plain: bool) -> bool {
+        worded(&c.nodes, c.text.as_slice(), v, w, plain) || c.nodes.nodes[v].kind == 5 && listed(&c.nodes, c.text.as_slice(), v + 1, c.nodes.nodes[v].next, w, plain)
+    }
+
+    #[summary("The head of a token says that it is signed with HS256, once, and asks for nothing that must be understood (`crit`, RFC 7515, section 4.1.11; `b64`, RFC 7797)")]
+    spec fn hs256(d: &std::json::Doc, t: &[u8]) -> bool {
+        d.nodes[0].kind == 6 && names(d, t, std::json::value_of(d, t, 0, "alg")) && std::json::value_of(d, t, 0, "crit") == 0 && std::json::value_of(d, t, 0, "b64") == 0
+    }
+
+    #[summary("The second part has no dot in t either")]
+    #[uses(begun, dotless, lies)]
+    proof fn inner(s: &[u8], t: &[u8], a: usize, c: &[u8])
+        requires begun(s, a, c), lies(t, 0, s),
+        ensures dotless(t, a, s.len()),
+    {
+        whole_part(s, a);
+        clear(s, a, &s[a..s.len()], s.len() - a);
+        carried(s, t, a, s.len());
+    }
+
+    #[summary("Writes u behind what is in out")]
+    #[effects(alloc)]
+    #[uses(lies)]
+    fn join(out: &mut Vec<u8>, u: &[u8]) -> ()
+        requires out.len() + u.len() < 4611686018427387904,
+        ensures out.len() == old(out).len() + u.len(), lies(out.as_slice(), 0, old(out).as_slice()), lies(out.as_slice(), old(out).len(), u),
+    {
+        out.extend_from_slice(u);
+    }
+
+    spec fn joined(r: &Signed, t: &[u8]) -> bool {
+        t.len() == r.said.len() + 1 + r.seal.len() && lies(t, 0, r.said.as_slice()) && t[r.said.len()] == 46 && lies(t, r.said.len() + 1, r.seal.as_slice())
+    }
+
+    #[summary("What the time `now` says about a token that ends at `end` and begins at `from` (judged)")]
+    #[effects(pure)]
+    #[uses(judged)]
+    fn judge(end: Date, from: Date, now: i64, slack: i64) -> (r: Verdict)
+        requires 0 <= now, now < 1152921504606846976, 0 <= slack, slack < 1152921504606846976,
+        ensures r == judged(end, from, now, slack),
+    {
+        match end {
+            Date::None => Verdict::Endless,
+            Date::Bad => Verdict::Bad,
+            Date::At(e) => if e <= now - slack { Verdict::Ended } else { match from { Date::None => Verdict::Holds, Date::Bad => Verdict::Bad, Date::At(f) => if f > now + slack { Verdict::Early } else { Verdict::Holds }, } },
+        }
+    }
+
+    #[summary("What the time `now` says about a token that ends at `end` and begins at `from`, when clocks may differ by `slack` seconds (RFC 7519, sections 4.1.4 and 4.1.5)")]
+    spec fn judged(end: Date, from: Date, now: i64, slack: i64) -> Verdict {
+        match end {
+            Date::None => Verdict::Endless,
+            Date::Bad => Verdict::Bad,
+            Date::At(e) => if e <= now - slack { Verdict::Ended } else { match from { Date::None => Verdict::Holds, Date::Bad => Verdict::Bad, Date::At(f) => if f > now + slack { Verdict::Early } else { Verdict::Holds }, } },
+        }
+    }
+
+    #[summary("Whether the head of a token, d of the text t, says HS256 (hs256)")]
+    #[effects(pure)]
+    #[uses(hs256, names, std::json::after, std::json::doc_sound, std::json::named, std::json::node_pos, std::json::nodes_in, std::json::some_node, std::json::stop, std::json::value_of)]
+    fn known(d: &std::json::Doc, t: &[u8]) -> (r: bool)
+        requires std::json::of_text(d, t),
+        ensures r == hs256(d, t),
+    {
+        if d.kind(0) != 6 {
+            return false;
+        }
+        let c: usize = match d.member(t, 0, "crit") {
+            None => 0,
+            Some(x) => x,
+        };
+        let b: usize = match d.member(t, 0, "b64") {
+            None => 0,
+            Some(z) => z,
+        };
+        let v: usize = match d.member(t, 0, "alg") {
+            None => 0,
+            Some(y) => y,
+        };
+        c == 0 && b == 0 && v != 0 && d.raw_is(t, v, "HS256") && lone(d, t, d.next(v), "alg")
+    }
+
+    #[summary("The last dot before b is the one before a, when there is none between")]
+    #[uses(dotless, past)]
+    proof fn last_dot(t: &[u8], a: usize, b: usize)
+        requires 0 < a, a <= b, b <= t.len(), t[a - 1] == 46, dotless(t, a, b),
+        ensures past(t, b, 46) == a,
+        decreases b - a,
+    {
+        if a < b {
+            last_dot(t, a, b - 1);
+        }
+    }
+
+    #[summary("A text of a token has no dot")]
+    #[uses(jsonwebtoken_text::plainly, jsonwebtoken_text::well, std::base64::val)]
+    proof fn letter(u: &[u8], i: usize)
+        requires jsonwebtoken_text::well(u), i < u.len(),
+        ensures u[i] != 46,
+    {}
+
+    #[summary("The letters of u stand in t from a on")]
+    spec fn lies(t: &[u8], a: usize, u: &[u8]) -> bool {
+        a + u.len() <= t.len() && (forall|i: usize| i < u.len() ==> #[trigger] u[i] == t[a + i])
+    }
+
+    #[summary("One of the nodes of t from i on, each the next of the one before, that lie before `end` is the text w")]
+    spec fn listed(d: &std::json::Doc, t: &[u8], i: usize, end: usize, w: &str, plain: bool) -> bool
+        decreases end - i,
+    {
+        if i >= end {
+            false
+        } else if worded(d, t, i, w, plain) {
+            true
+        } else if d.nodes[i].next <= i {
+            false
+        } else {
+            listed(d, t, d.nodes[i].next, end, w, plain)
+        }
+    }
+
+    #[summary("Whether no member of the whole object d from node c on is written k")]
+    #[effects(pure)]
+    #[uses(std::json::doc_sound, std::json::named, std::json::node_pos, std::json::nodes_in, std::json::under)]
+    fn lone(d: &std::json::Doc, t: &[u8], c: usize, k: &str) -> (r: bool)
+        requires 0 < c, std::json::of_text(d, t),
+        ensures r == (std::json::under(d.nodes.as_slice(), t, c, d.nodes[0].next, k) == 0),
+    {
+        let end: usize = d.nodes[0].next;
+        let mut i: usize = c;
+        while i < end - 1
+            invariant 0 < i, 0 < end, end == d.nodes[0].next, end <= d.nodes.len(), std::json::under(d.nodes.as_slice(), t, c, end, k) == std::json::under(d.nodes.as_slice(), t, i, end, k),
+            decreases end - i,
+        {
+            if d.raw_is(t, i, k) {
+                return false;
+            }
+            i = d.nodes[i + 1].next;
+        }
+        true
+    }
+
+    #[summary("The text u of the mac of m is its seal")]
+    #[uses(hmac::mac_is, jsonwebtoken_text::reads, jsonwebtoken_text::well, sealed)]
+    proof fn mac_text(key: &[u8], m: &[u8], u: &[u8], tag: &[u8])
+        requires hmac::mac_is(key, m, tag), jsonwebtoken_text::well(u), jsonwebtoken_text::reads(u, tag),
+        ensures sealed(key, m, u),
+    {}
+
+    #[summary("The claim k of c is there once, and it is the text w, or a list with it, maybe written with escapes")]
+    spec fn meant(c: &Said, k: &str, w: &str) -> bool {
+        once(c, k) && held(c, std::json::value_of(&c.nodes, c.text.as_slice(), 0, k), w, false)
+    }
+
+    #[summary("Node v is the text HS256, and there is no other `alg` behind it")]
+    spec fn names(d: &std::json::Doc, t: &[u8], v: usize) -> bool {
+        v != 0 && std::json::is_named(d.nodes.as_slice(), t, v, "HS256") && std::json::under(d.nodes.as_slice(), t, d.nodes[v].next, d.nodes[0].next, "alg") == 0
+    }
+
+    #[summary("s is the JSON text that the part u of a token stands for, with its nodes")]
+    spec fn of_part(u: &[u8], s: &Said) -> bool {
+        jsonwebtoken_text::reads(u, s.text.as_slice()) && std::json::of_text(&s.nodes, s.text.as_slice()) && std::json::text_is(s.text.as_slice()) && std::json::tree(s.nodes.nodes.as_slice(), s.text.as_slice())
+    }
+
+    #[summary("The object c has the member k once")]
+    spec fn once(c: &Said, k: &str) -> bool {
+        std::json::value_of(&c.nodes, c.text.as_slice(), 0, k) != 0 && single(c, std::json::value_of(&c.nodes, c.text.as_slice(), 0, k), k)
+    }
+
+    #[summary("Opens the token t: its claims, when it was signed with key")]
+    #[effects(alloc)]
+    #[uses(faulty, hmac::lengths_ok, jsonwebtoken_text::read_as, jsonwebtoken_text::reads, of_part, opened, paired, second, std::json::doc_sound, std::json::node_pos, std::json::of_text, std::json::parsed, std::json::short, third)]
+    fn open(t: &[u8], key: &[u8]) -> (r: Result<Token, Fault>)
+        requires t.len() < 1152921504606846975, 0 < key.len(), key.len() < 2305843009213693952,
+        ensures match r { Ok(k) => opened(t, key, &k), Err(f) => faulty(t, key, &f), },
+    {
+        let q: usize = after(t, t.len(), b'.');
+        if q == 0 {
+            return Err(Fault::Parts);
+        }
+        let p: usize = after(t, q - 1, b'.');
+        if p == 0 {
+            return Err(Fault::Parts);
+        }
+        let head: Vec<u8> = match jsonwebtoken_text::read(&t[0..p - 1]) {
+            None => return Err(Fault::Text),
+            Some(h) => h,
+        };
+        let top: std::json::Doc = match std::json::parse(head.as_slice()) {
+            None => return Err(Fault::Head(head)),
+            Some(d) => d,
+        };
+        if !known(&top, head.as_slice()) {
+            return Err(Fault::Method(Said { text: head, nodes: top }));
+        }
+        if !seals(key, &t[0..q - 1], &t[q..t.len()]) {
+            return Err(Fault::Signature);
+        }
+        let claims: Vec<u8> = match jsonwebtoken_text::read(&t[p..q - 1]) {
+            None => return Err(Fault::Text),
+            Some(c) => c,
+        };
+        let body: std::json::Doc = match std::json::parse(claims.as_slice()) {
+            None => return Err(Fault::Claims(claims)),
+            Some(e) => e,
+        };
+        if body.kind(0) != 6 {
+            return Err(Fault::Bare(Said { text: claims, nodes: body }));
+        }
+        Ok(Token { head: Said { text: head, nodes: top }, claims: Said { text: claims, nodes: body } })
+    }
+
+    #[summary("k is the token t opened with key: its last part is the mac of the others, its head says HS256, and what it holds are the bytes that its first two parts stand for")]
+    spec fn opened(t: &[u8], key: &[u8], k: &Token) -> bool {
+        0 < second(t) && second(t) < third(t) && third(t) <= t.len() && sealed(key, &t[0..third(t) - 1], &t[third(t)..t.len()]) && of_part(&t[0..second(t) - 1], &k.head) && of_part(&t[second(t)..third(t) - 1], &k.claims) && hs256(&k.head.nodes, k.head.text.as_slice()) && k.claims.nodes.nodes[0].kind == 6
+    }
+
+    #[summary("The nodes are those of this text")]
+    spec fn paired(s: &Said) -> bool {
+        std::json::of_text(&s.nodes, s.text.as_slice())
+    }
+
+    #[summary("What stands at the end of s is the text u, so it stands for c as u does")]
+    proof fn part(s: &[u8], a: usize, u: &[u8], c: &[u8])
+        requires lies(s, a, u), a + u.len() == s.len(), jsonwebtoken_text::well(u), jsonwebtoken_text::reads(u, c),
+        ensures jsonwebtoken_text::well(&s[a..s.len()]), jsonwebtoken_text::reads(&s[a..s.len()], c),
+    {
+        ended(s, a, u);
+        jsonwebtoken_text::kept(u, &s[a..s.len()], c);
+    }
+
+    #[summary("The text t of a signed token has its parts where `open` looks for them")]
+    #[uses(begun, joined, lies, sealed, second, signed, third)]
+    proof fn parted(r: &Signed, t: &[u8], key: &[u8], c: &[u8])
+        requires signed(r, key, c), joined(r, t),
+        ensures third(t) == r.said.len() + 1, second(t) == r.at,
+    {
+        clear(t, r.said.len() + 1, r.seal.as_slice(), r.seal.len());
+        last_dot(t, r.said.len() + 1, t.len());
+        inner(r.said.as_slice(), t, r.at, c);
+        last_dot(t, r.at, r.said.len());
+    }
+
+    #[summary("One past the last byte c of t before n, 0 when there is none")]
+    spec fn past(t: &[u8], n: usize, c: u8) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else if t[n - 1] == c {
+            n
+        } else {
+            past(t, n - 1, c)
+        }
+    }
+
+    #[summary("The text u is the HMAC-SHA256 of m under key")]
+    spec fn sealed(key: &[u8], m: &[u8], u: &[u8]) -> bool {
+        jsonwebtoken_text::well(u) && u.len() == 43 && (forall|k: usize| k < 32 ==> jsonwebtoken_text::byte(u, k) == #[trigger] hmac::mac_traced(key, m).tag[k])
+    }
+
+    #[summary("Whether the text u is the HMAC-SHA256 of m under key. Every byte is compared, whichever differs")]
+    #[effects(alloc)]
+    #[uses(hmac::lengths_ok, hmac::mac_is, hmac::same_upto, jsonwebtoken_text::read_as, jsonwebtoken_text::reads, sealed)]
+    fn seals(key: &[u8], m: &[u8], u: &[u8]) -> (r: bool)
+        requires hmac::lengths_ok(key, m), u.len() < 4611686018427387904,
+        ensures r == sealed(key, m, u),
+    {
+        if u.len() != 43 {
+            return false;
+        }
+        match jsonwebtoken_text::read(u) {
+            None => false,
+            Some(v) => { let tag: [u8; 32] = hmac::mac(key, m); hmac::verify_slice(&tag, v.as_slice()) },
+        }
+    }
+
+    #[summary("Where the second part of the token t begins, 0 when it has not two dots")]
+    spec fn second(t: &[u8]) -> usize {
+        if third(t) == 0 {
+            0
+        } else {
+            past(t, third(t) - 1, 46)
+        }
+    }
+
+    #[summary("r is the time that the number s gives: its whole seconds, and none when it has an exponent or does not fit")]
+    spec fn seconds(s: &[u8], r: Option<i64>) -> bool {
+        if past(s, s.len(), 101) != 0 || past(s, s.len(), 69) != 0 {
+            r == None
+        } else if past(s, s.len(), 46) == 0 {
+            std::num::read_i64(r, s)
+        } else {
+            std::num::read_i64(r, &s[0..past(s, s.len(), 46) - 1])
+        }
+    }
+
+    #[summary("The token that says the claims c, a JSON object, signed with key: `text` joins it")]
+    #[effects(alloc)]
+    #[uses(begun, hmac::lengths_ok, signed)]
+    fn sign(c: &[u8], key: &[u8]) -> (r: Signed)
+        requires c.len() < 288230376151711744, 0 < key.len(), key.len() < 2305843009213693952,
+        ensures signed(&r, key, c),
+    {
+        let mut t: Vec<u8> = jsonwebtoken_text::write(b"{\"typ\":\"JWT\",\"alg\":\"HS256\"}");
+        t.push(b'.');
+        let at: usize = t.len();
+        let body: Vec<u8> = jsonwebtoken_text::write(c);
+        join(&mut t, body.as_slice());
+        proof {
+            part(t.as_slice(), at, body.as_slice(), c);
+        }
+        let tag: [u8; 32] = hmac::mac(key, t.as_slice());
+        let seal: Vec<u8> = jsonwebtoken_text::write(&tag);
+        proof {
+            mac_text(key, t.as_slice(), seal.as_slice(), &tag);
+        }
+        Signed { said: t, at: at, seal: seal }
+    }
+
+    #[summary("The second part of r stands for the claims c, and its last is the mac of the others under key")]
+    spec fn signed(r: &Signed, key: &[u8], c: &[u8]) -> bool {
+        begun(r.said.as_slice(), r.at, c) && sealed(key, r.said.as_slice(), r.seal.as_slice())
+    }
+
+    #[summary("Behind node v of the object c there is no member k")]
+    spec fn single(c: &Said, v: usize, k: &str) -> bool {
+        std::json::under(c.nodes.nodes.as_slice(), c.text.as_slice(), c.nodes.nodes[v].next, c.nodes.nodes[0].next, k) == 0
+    }
+
+    #[summary("The text of a signed token: its parts are where it says")]
+    #[effects(alloc)]
+    #[uses(joined, lies)]
+    fn text(r: &Signed) -> (t: Vec<u8>)
+        requires r.said.len() < 2305843009213693952, r.seal.len() == 43,
+        ensures joined(r, t.as_slice()),
+    {
+        let mut v: Vec<u8> = Vec::with_capacity(r.said.len() + 44);
+        join(&mut v, r.said.as_slice());
+        join(&mut v, b".");
+        join(&mut v, r.seal.as_slice());
+        v
+    }
+
+    #[summary("Where the third part of the token t begins, 0 when it has no dot")]
+    spec fn third(t: &[u8]) -> usize {
+        past(t, t.len(), 46)
+    }
+
+    #[summary("Node v of c is a number, and r the time that it gives")]
+    spec fn timed(c: &Said, v: usize, r: Option<i64>) -> bool {
+        c.nodes.nodes[v].kind == 3 && seconds(&c.text[c.nodes.nodes[v].start..c.nodes.nodes[v].end], r)
+    }
+
+    #[summary("The time that the number s gives (seconds)")]
+    #[effects(pure)]
+    #[uses(seconds)]
+    fn whole(s: &[u8]) -> (r: Option<i64>)
+        ensures seconds(s, r),
+    {
+        if after(s, s.len(), b'e') != 0 || after(s, s.len(), b'E') != 0 {
+            return None;
+        }
+        let p: usize = after(s, s.len(), b'.');
+        if p == 0 {
+            std::num::parse_i64_bytes(s)
+        } else {
+            std::num::parse_i64_bytes(&s[0..p - 1])
+        }
+    }
+
+    #[uses(lies)]
+    proof fn whole_part(s: &[u8], a: usize)
+        requires a <= s.len(),
+        ensures lies(s, a, &s[a..s.len()]),
+    {}
+
+    #[summary("Node i of t is the text w: byte for byte when it is `plain`, and with its escapes read when not")]
+    spec fn worded(d: &std::json::Doc, t: &[u8], i: usize, w: &str, plain: bool) -> bool {
+        std::json::is_named(d.nodes.as_slice(), t, i, w) || !plain && d.nodes[i].kind == 4 && std::json::text_ok(t, d.nodes[i].start + 1, d.nodes[i].end - 1) && std::json::is_read(w.as_bytes(), t, d.nodes[i].start + 1, d.nodes[i].end - 1)
+    }
+
+    #[summary("Whether node i of t is the text w")]
+    #[effects(alloc)]
+    #[uses(std::json::doc_sound, std::json::is_read, std::json::named, std::json::node_pos, std::json::nodes_in, std::json::value_text, worded)]
+    fn words(d: &std::json::Doc, t: &[u8], i: usize, w: &str) -> (r: bool)
+        requires std::json::of_text(d, t), i < d.nodes.len(),
+        ensures worded(d, t, i, w, true) ==> r, r ==> worded(d, t, i, w, false),
+    {
+        if d.raw_is(t, i, w) {
+            return true;
+        }
+        if d.nodes[i].start >= d.nodes[i].end {
+            return false;
+        }
+        match d.string_value(t, i) {
+            None => false,
+            Some(x) => x.as_str() == w,
+        }
+    }
+}

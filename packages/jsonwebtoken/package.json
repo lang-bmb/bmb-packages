@@ -1,0 +1,27 @@
+{
+  "name": "jsonwebtoken",
+  "version": "0.1.0",
+  "summary": "JSON Web Tokens (RFC 7519) signed with HS256: the claims of a token only when its last part is proved to be the mac of the others, the times and the names in them, and tokens written",
+  "licence": "MIT",
+  "units": ["jsonwebtoken", "jsonwebtoken_text"],
+  "deps": {
+    "std": ["base64", "json", "num", "sha256", "utf8"],
+    "packages": {
+      "hmac": { "path": "../hmac", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    {
+      "units": ["driver"],
+      "cases": ["cases.txt", "reference.txt"],
+      "format": "args|stdin|stdout"
+    }
+  ],
+  "origin": {
+    "crate": "jsonwebtoken",
+    "version": "12.0.0",
+    "repository": "https://github.com/Keats/jsonwebtoken",
+    "commit": "3b6f68fcd21311143bbeb83e78e3a6001cc15ae5",
+    "licence": "MIT"
+  }
+}

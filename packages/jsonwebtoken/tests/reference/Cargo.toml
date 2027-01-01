@@ -1,0 +1,10 @@
+[package]
+name = "jsonwebtoken-reference"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Answers the lines that tests/driver.bmb reads with the origin crate"
+
+[dependencies]
+jsonwebtoken = { version = "=12.0.0", default-features = false, features = ["rust_crypto"] }
+serde_json = { version = "1", features = ["raw_value"] }

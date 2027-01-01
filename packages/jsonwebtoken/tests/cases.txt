@@ -1,0 +1,87 @@
+# Test cases of the jsonwebtoken package, kept as data, in gotgan's case format.
+#
+# One case per line: ARGS|STDIN|STDOUT. STDIN is an ask for tests/driver.bmb, which says what its
+# lines are. A token that is opened is answered by `ok`, what the time says, `A` when it is for the
+# one who asks and `I` when the one that is named gave it, and its claims.
+#
+# The token that jwt.io shows.
+|o\nyour-256-bit-secret\n\nme\nme\neyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c\x1e|ok -.. {"sub":"1234567890","name":"John Doe","iat":1516239022}\x1e
+# The example of RFC 7515, appendix A.1.
+|o\n\x03#5K+\x0f\xa5\xbc\x83~\x06ew{\xa6\x8fZ\xb3(\xe6\xf0T\xc9(\xa9\x0f\x84\xb2\xd2P.\xbf\xd3\xfbZ\x92\xd2\x06G\xef\x96\x8a\xb4\xc3wb="=.!r\x05.O\x08\xc0\xcd\x9a\xf5g\xd0\x80\xa3\n1300819379\n\njoe\neyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJqb2UiLA0KICJleHAiOjEzMDA4MTkzODAsDQogImh0dHA6Ly9leGFtcGxlLmNvbS9pc19yb290Ijp0cnVlfQ.dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\x1e|ok +.I {"iss":"joe",\x0d\n "exp":1300819380,\x0d\n "http://example.com/is_root":true}\x1e
+# Signed, with a short key, one of a block and one that is hashed first.
+|\nsecret\n\n\n\n{"a":1}\x1e|eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gYunOI\x1e
+|\nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\n\n\n\n{"a":1}\x1e|eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.Md4S6mTMWMhFeR-U6kDbcTNmhPHtk7h_Fi8_E96qN2k\x1e
+|\nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\n\n\n\n{"a":1}\x1e|eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.8kUQ2s8FpS-PWtFQgQvW1BtMypuDq1ZoZyQxIZ57l9M\x1e
+# An empty key is none.
+|\n\n\n\n\n{"a":1}\x1e|key\x1e
+# Another key, a bit of the mac, a shorter one, none.
+|o\nSecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gYunOI\x1e|signature\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gXunOI\x1e|signature\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gYun\x1e|signature\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.\x1e|signature\x1e
+# The last letter of the mac with bits that stand for nothing: one token has one text.
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gYunOJ\x1e|signature\x1e
+# Not three parts.
+|o\nsecret\n\nme\nme\n\x1e|parts\x1e
+|o\nsecret\n\nme\nme\na\x1e|parts\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ\x1e|parts\x1e
+# Four: the first two are one head, which is no base64.
+|o\nsecret\n\nme\nme\na.eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gYunOI\x1e|text\x1e
+# Padding and the letters of plain base64.
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9=.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gYunOI\x1e|text\x1e
+|o\nsecret\n\nme\nme\n+eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gYunOI\x1e|text\x1e
+# Other methods: none, another mac, in small letters, one that is written twice, in a list, with an escape.
+|o\nsecret\n\nme\nme\neyJhbGciOiJub25lIn0.eyJhIjoxfQ.Ok1Nog_LrAHm0qU5thIN-OFT7mo1SOV-IHw2RAUv72M\x1e|method\x1e
+|o\nsecret\n\nme\nme\neyJhbGciOiJIUzM4NCJ9.eyJhIjoxfQ.-a_nNqjuPQVjbUgXIVA1RnJRNZthLexMlfLDrRDcQuc\x1e|method\x1e
+|o\nsecret\n\nme\nme\neyJhbGciOiJoczI1NiJ9.eyJhIjoxfQ.Ptxektj-qoOvhL_Ohvyde3CrzN-evZuKnFTJLxyyq2w\x1e|method\x1e
+|o\nsecret\n\nme\nme\neyJhbGciOiJIUzI1NiIsImFsZyI6Im5vbmUifQ.eyJhIjoxfQ.xV-qsRDYIoaDcnP1-o_lXGukxQp-mLmOmzPxc6efmfo\x1e|method\x1e
+|o\nsecret\n\nme\nme\neyJhbGciOiJub25lIiwiYWxnIjoiSFMyNTYifQ.eyJhIjoxfQ.60vPdQccWkR0VUXW18G7BgVWoUILiVy9XMz1VEoHWRo\x1e|method\x1e
+|o\nsecret\n\nme\nme\neyJhbGciOlsiSFMyNTYiXX0.eyJhIjoxfQ.H8wW-SXnAO8fznNKql8QZNROktGBFh5HdSqM4EPhC-Y\x1e|method\x1e
+|o\nsecret\n\nme\nme\neyJhbGciOiJIU1x1MDAzMjU2In0.eyJhIjoxfQ.jC8twoSXPSAYh_2yg85F4KwzqrdxiuMeXYKsYrQg6d8\x1e|method\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QifQ.eyJhIjoxfQ.WrEoWvMfFjAz6uziR1Q0e96YpR87ijfgl-cemL2G_fQ\x1e|method\x1e
+|o\nsecret\n\nme\nme\nWyJhbGciLCJIUzI1NiJd.eyJhIjoxfQ.k0Dl9fR0OSk8U4WmW3zn7YnJK8FVROBAb5tAY85XqAQ\x1e|method\x1e
+# The token without a mac that libraries have taken.
+|o\nsecret\n\nme\nme\neyJhbGciOiJub25lIn0.eyJhIjoxfQ.\x1e|method\x1e
+# What must be understood is not.
+|o\nsecret\n\nme\nme\neyJhbGciOiJIUzI1NiIsImNyaXQiOlsiZXhwIl0sImV4cCI6MX0.eyJhIjoxfQ.XX5-qQHIPPimnjHd-fOUyuw0CG8TMHkUikGCcrKmU7s\x1e|method\x1e
+|o\nsecret\n\nme\nme\neyJhbGciOiJIUzI1NiIsImI2NCI6ZmFsc2V9.eyJhIjoxfQ.Up6VaPi0ZAm97nVv66CZizqvOVBBjzoY-l-K0efYtmo\x1e|method\x1e
+# Other members of the head are not read.
+|o\nsecret\n\nme\nme\neyJraWQiOiJhIiwiYWxnIjoiSFMyNTYiLCJ4Ijp7ImFsZyI6Im5vbmUifX0.eyJhIjoxfQ.44u9-Qf_pepwUJ7l6KKqOP6DzHgRjR-GRyRReOGhsq4\x1e|ok -.. {"a":1}\x1e
+# A head and claims that are no JSON, and claims that are no object.
+|o\nsecret\n\nme\nme\neyJhbGciOiJIUzI1NiI.eyJhIjoxfQ.X3cItVCsYll5xImL-iA7zFPe19TiOVPR3rE6zJZnleM\x1e|head\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjox.-BUmUc1vEXHSm0lVAQrTBfZji4aPUiIjLh0hk5Mv19U\x1e|claims\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.WzFd.zqwvBhv-BGlQrqo47tlLXxaNoc1HrWvWnmLbkfy9B00\x1e|claims\x1e
+# Times: it ends at 1000.
+|o\nsecret\n999\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjEwMDB9.lC1_Pfb-7Hk1xFR2y7S1kikVSw7FmvOXcucQbfk71DI\x1e|ok +.. {"exp":1000}\x1e
+|o\nsecret\n1000\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjEwMDB9.lC1_Pfb-7Hk1xFR2y7S1kikVSw7FmvOXcucQbfk71DI\x1e|ok >.. {"exp":1000}\x1e
+# With clocks that differ by 60 seconds.
+|o\nsecret\n1059 60\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjEwMDB9.lC1_Pfb-7Hk1xFR2y7S1kikVSw7FmvOXcucQbfk71DI\x1e|ok +.. {"exp":1000}\x1e
+|o\nsecret\n1060 60\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjEwMDB9.lC1_Pfb-7Hk1xFR2y7S1kikVSw7FmvOXcucQbfk71DI\x1e|ok >.. {"exp":1000}\x1e
+# It begins at 500.
+|o\nsecret\n499\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJuYmYiOjUwMCwiZXhwIjoxMDAwfQ.0mr2hVV1zyl6tViJ6qkQjxUULG4GGmz2MwI51Tf5hcM\x1e|ok <.. {"nbf":500,"exp":1000}\x1e
+|o\nsecret\n500\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJuYmYiOjUwMCwiZXhwIjoxMDAwfQ.0mr2hVV1zyl6tViJ6qkQjxUULG4GGmz2MwI51Tf5hcM\x1e|ok +.. {"nbf":500,"exp":1000}\x1e
+|o\nsecret\n440 60\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJuYmYiOjUwMCwiZXhwIjoxMDAwfQ.0mr2hVV1zyl6tViJ6qkQjxUULG4GGmz2MwI51Tf5hcM\x1e|ok +.. {"nbf":500,"exp":1000}\x1e
+|o\nsecret\n439 60\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJuYmYiOjUwMCwiZXhwIjoxMDAwfQ.0mr2hVV1zyl6tViJ6qkQjxUULG4GGmz2MwI51Tf5hcM\x1e|ok <.. {"nbf":500,"exp":1000}\x1e
+# A part of a second does not count.
+|o\nsecret\n999\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjEwMDAuOX0.2uOaed3R3ms0t7kI34DoYERdfNEWQxukJ1ab5cyR8zo\x1e|ok +.. {"exp":1000.9}\x1e
+|o\nsecret\n1000\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjEwMDAuOX0.2uOaed3R3ms0t7kI34DoYERdfNEWQxukJ1ab5cyR8zo\x1e|ok >.. {"exp":1000.9}\x1e
+# No end, and ends that are no times: a text, an exponent, one too large, one that is there twice.
+|o\nsecret\n1\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.9TScd9qkG4hNYAnJ_AxvxktsgJfGSrMEMpes8gYunOI\x1e|ok =.. {"a":1}\x1e
+|o\nsecret\n1\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOiIxMDAwIn0.-pm4dRpR4Sm2C67QBJsfsfH7XGX8rjVdZY-pfW3I75M\x1e|ok ?.. {"exp":"1000"}\x1e
+|o\nsecret\n1\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjFlM30.4QZOkKhxyuC7xhoKWBkcoQ_XfBtkSE5Tsz8xoA5f2mo\x1e|ok ?.. {"exp":1e3}\x1e
+|o\nsecret\n1\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjkyMjMzNzIwMzY4NTQ3NzU4MDh9.p89y88rrJM8V89Xuc-koQzeaKQIc8ljAZfqZNRLI6RY\x1e|ok ?.. {"exp":9223372036854775808}\x1e
+|o\nsecret\n1\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOm51bGx9.8nPAKSBCZLncp6_jwvyvPN1VUGbSa4jiJvLOc9zev8Q\x1e|ok ?.. {"exp":null}\x1e
+|o\nsecret\n1\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjEwMDAsImV4cCI6MjAwMH0.QqBQQnKpGp_DY7DnaRQGGTfRpuPuS9WuOfTpPFi3450\x1e|ok ?.. {"exp":1000,"exp":2000}\x1e
+|o\nsecret\n1\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjksIm5iZiI6IjEifQ.G3Fkroz9jJ1dt3iBqwBVqlgUvdLnEXCB1oP_ZN7AOBs\x1e|ok ?.. {"exp":9,"nbf":"1"}\x1e
+# Before 1970.
+|o\nsecret\n1\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOi01fQ.byd1keNGbvKiOvIPTDEvSDW4llxSHeI45O15EXpGEOE\x1e|ok >.. {"exp":-5}\x1e
+# Who it is for and who gave it: a text or a list with it.
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJtZSIsImlzcyI6InlvdSJ9.3P8EIvrynUZffDjo_ZNCevHhOnyvguXYriQlxhoxl10\x1e|ok -A. {"aud":"me","iss":"you"}\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhdWQiOlsieW91IiwibWUiXSwiaXNzIjoibWUifQ.sedhrdmyYT14xIrmH3T0GG8RoKTrGopvR4a7e1Xwghg\x1e|ok -AI {"aud":["you","me"],"iss":"me"}\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhdWQiOlsieW91IixbIm1lIl0seyJtZSI6MX1dfQ.3lKLHp5qmA9IS_L8Ah-_CIIMb_zl58T9s1wdWBAzmfQ\x1e|ok -.. {"aud":["you",["me"],{"me":1}]}\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJtZSAifQ.bsOJl4Hotx3En6zHEAA9vo1mTvC9rDNZr3VYJ0nICYo\x1e|ok -.. {"aud":"me "}\x1e
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhdWQiOltdfQ.WtchV9-Fu3uiKd6GEtngdbQGKV81LVrBNobEyX-__x0\x1e|ok -.. {"aud":[]}\x1e
+# With escapes, as PHP writes an address.
+|o\nsecret\n\nme\nhttps://a.example\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwczpcL1wvYS5leGFtcGxlIn0.24cTCvL3kc0gJ0YM9SNVIzPuAixoDhwcaenqjM10xYI\x1e|ok -.I {"iss":"https:\x5c/\x5c/a.example"}\x1e
+# There twice is there not at all.
+|o\nsecret\n\nme\nme\neyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJtZSIsImF1ZCI6InlvdSJ9.3vlRQ2MVcTxCkyXc88SABTWi1_kmi_fWAqYe2IHn6YE\x1e|ok -.. {"aud":"me","aud":"you"}\x1e
