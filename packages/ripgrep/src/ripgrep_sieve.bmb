@@ -1,25 +1,25 @@
 #[summary("Passing over the lines that lack letters that every match must have")]
 mod ripgrep_sieve {
-    #[summary("The letters that each match must have, ready to be looked for; on is false when there are none to tell")]
-    struct Sieve { on: bool, finder: memchr_text::Finder }
+    #[summary("The letters that each match must have, ready to be looked for; on is false when there are none to tell. When fold, small letters stand for capitals too, and rare is the place of the byte to go by")]
+    struct Sieve { on: bool, fold: bool, rare: usize, finder: memchr_text::Finder }
 
     #[summary("What needs v needs a copy of it")]
     #[uses(regex_lite_need::needs, std::bytes::same)]
-    proof fn alike(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], t: &[u8])
-        requires std::bytes::same(t, v), regex_lite_need::needs(g, e, v),
-        ensures regex_lite_need::needs(g, e, t),
+    proof fn alike(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], t: &[u8], f: bool)
+        requires std::bytes::same(t, v), regex_lite_need::needs(g, e, v, f),
+        ensures regex_lite_need::needs(g, e, t, f),
         decreases e,
     {
-        if regex_lite_need::reads(g, e, v, 0) {
-            read_alike(g, e, v, t, 0);
+        if regex_lite_need::reads(g, e, v, f, 0) {
+            read_alike(g, e, v, t, f, 0);
         }
         match e {
             regex_lite_re::Re::Empty => {},
             regex_lite_re::Re::Set(x, y) => {},
             regex_lite_re::Re::Look(k) => {},
-            regex_lite_re::Re::Cat(a, b) => { if regex_lite_need::needs(g, &**a, v) { alike(g, &**a, v, t); } if regex_lite_need::needs(g, &**b, v) { alike(g, &**b, v, t); } },
-            regex_lite_re::Re::Alt(a, b) => { if regex_lite_need::needs(g, &**a, v) && regex_lite_need::needs(g, &**b, v) { alike(g, &**a, v, t); alike(g, &**b, v, t); } },
-            regex_lite_re::Re::Plus(x2, r) => { if regex_lite_need::needs(g, &**r, v) { alike(g, &**r, v, t); } },
+            regex_lite_re::Re::Cat(a, b) => { if regex_lite_need::needs(g, &**a, v, f) { alike(g, &**a, v, t, f); } if regex_lite_need::needs(g, &**b, v, f) { alike(g, &**b, v, t, f); } },
+            regex_lite_re::Re::Alt(a, b) => { if regex_lite_need::needs(g, &**a, v, f) && regex_lite_need::needs(g, &**b, v, f) { alike(g, &**a, v, t, f); alike(g, &**b, v, t, f); } },
+            regex_lite_re::Re::Plus(x2, r) => { if regex_lite_need::needs(g, &**r, v, f) { alike(g, &**r, v, t, f); } },
             regex_lite_re::Re::Star(x2, r) => {},
         }
     }
@@ -48,13 +48,13 @@ mod ripgrep_sieve {
 
     #[summary("The sieve was made for these patterns")]
     spec fn fits(rs: &[regex_lite::Regex], w: &Sieve) -> bool {
-        w.on ==> rs.len() == 1 && w.finder.text.len() > 0 && w.finder.text.len() <= 1073741824 && memchr_text::ready(&w.finder) && regex_lite_need::needs(rs[0].prog.ranges.as_slice(), &rs[0].re, w.finder.text.as_slice())
+        w.on ==> rs.len() == 1 && w.rare < w.finder.text.len() && w.finder.text.len() > 0 && w.finder.text.len() <= 1073741824 && memchr_text::ready(&w.finder) && regex_lite_need::needs(rs[0].prog.ranges.as_slice(), &rs[0].re, w.finder.text.as_slice(), w.fold)
     }
 
     #[summary("No line that begins in a..m has a match, for the letters stand nowhere from a on and before z, and each of those lines ends before z")]
     #[uses(bare)]
     proof fn lacking(rs: &[regex_lite::Regex], s: &[u8], w: &Sieve, a: usize, m: usize, z: usize)
-        requires s.len() < 4294967296, w.on, fits(rs, w), 0 <= a, a <= m, m <= s.len(), z == s.len() + 1 || ripgrep::start(s, m) && m <= z, memchr_text::clear(s, w.finder.text.as_slice(), a, z),
+        requires s.len() < 4294967296, w.on, fits(rs, w), 0 <= a, a <= m, m <= s.len(), z == s.len() + 1 || ripgrep::start(s, m) && m <= z, ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, z),
         ensures bare(rs, s, a, m),
     {
         lacks(rs, s, w, a, m, z, m);
@@ -62,7 +62,7 @@ mod ripgrep_sieve {
 
     #[uses(bare, ripgrep::start)]
     proof fn lacks(rs: &[regex_lite::Regex], s: &[u8], w: &Sieve, a: usize, m: usize, z: usize, b: usize)
-        requires s.len() < 4294967296, w.on, fits(rs, w), 0 <= a, a <= b, b <= m, m <= s.len(), z == s.len() + 1 || ripgrep::start(s, m) && m <= z, memchr_text::clear(s, w.finder.text.as_slice(), a, z),
+        requires s.len() < 4294967296, w.on, fits(rs, w), 0 <= a, a <= b, b <= m, m <= s.len(), z == s.len() + 1 || ripgrep::start(s, m) && m <= z, ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, z),
         ensures bare(rs, s, a, b),
         decreases b - a,
     {
@@ -74,77 +74,107 @@ mod ripgrep_sieve {
         }
     }
 
-    spec fn none_upto(l: &[u8], t: &[u8], n: usize) -> bool {
-        forall|k: usize| k < n ==> !#[trigger] regex_lite_need::stands(l, k, t, 0, t.len())
+    #[summary("The first place from a on where the letters stand")]
+    #[effects(pure)]
+    #[uses(memchr_text::found, ripgrep_fold::seen)]
+    fn look(w: &Sieve, s: &[u8], a: usize) -> (r: Option<usize>)
+        requires a <= s.len(), s.len() < 4294967296, w.rare < w.finder.text.len(), w.finder.text.len() <= 1073741824, memchr_text::ready(&w.finder),
+        ensures match r { None => ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, s.len() + 1), Some(p) => a <= p && p < s.len() && ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, p), },
+    {
+        if w.fold {
+            return ripgrep_fold::next(s, w.finder.text.as_slice(), w.rare, a);
+        }
+        let q: Option<usize> = memchr_text::next(&w.finder, s, a);
+        match q {
+            None => { proof { plain(s, w.finder.text.as_slice(), a, s.len() + 1); } None },
+            Some(p) => { proof { plain(s, w.finder.text.as_slice(), a, p); } Some(p) },
+        }
     }
 
-    #[uses(memchr_text::at, memchr_text::clear, memchr_text::here, regex_lite_need::stands)]
-    proof fn not_at(s: &[u8], t: &[u8], a: usize, x: usize, y: usize, z: usize, k: usize)
-        requires 0 <= a, a <= x, x <= y, y <= s.len(), t.len() > 0, y <= z, memchr_text::clear(s, t, a, z), k < y - x,
-        ensures !regex_lite_need::stands(&s[x..y], k, t, 0, t.len()),
+    spec fn none_upto(l: &[u8], t: &[u8], f: bool, n: usize) -> bool {
+        forall|k: usize| k < n ==> !#[trigger] regex_lite_need::stands(l, k, t, f, 0, t.len())
+    }
+
+    #[uses(regex_lite_need::alike, regex_lite_need::stands, ripgrep_fold::gone)]
+    proof fn not_at(s: &[u8], t: &[u8], f: bool, a: usize, x: usize, y: usize, z: usize, k: usize)
+        requires 0 <= a, a <= x, x <= y, y <= s.len(), t.len() > 0, y <= z, ripgrep_fold::gone(s, t, f, a, z), k < y - x,
+        ensures !regex_lite_need::stands(&s[x..y], k, t, f, 0, t.len()),
     {
-        assert(!memchr_text::at(s, t, x + k));
+        assert(!regex_lite_need::stands(s, x + k, t, f, 0, t.len()));
     }
 
     #[uses(none_upto, regex_lite_need::has)]
-    proof fn nowhere(s: &[u8], t: &[u8], a: usize, x: usize, y: usize, z: usize)
-        requires 0 <= a, a <= x, x <= y, y <= s.len(), t.len() > 0, y <= z, memchr_text::clear(s, t, a, z),
-        ensures !regex_lite_need::has(&s[x..y], 0, y - x, t),
+    proof fn nowhere(s: &[u8], t: &[u8], f: bool, a: usize, x: usize, y: usize, z: usize)
+        requires 0 <= a, a <= x, x <= y, y <= s.len(), t.len() > 0, y <= z, ripgrep_fold::gone(s, t, f, a, z),
+        ensures !regex_lite_need::has(&s[x..y], 0, y - x, t, f),
     {
-        nowhere_upto(s, t, a, x, y, z, y - x);
+        nowhere_upto(s, t, f, a, x, y, z, y - x);
     }
 
     #[uses(none_upto)]
-    proof fn nowhere_upto(s: &[u8], t: &[u8], a: usize, x: usize, y: usize, z: usize, n: usize)
-        requires 0 <= a, a <= x, x <= y, y <= s.len(), t.len() > 0, y <= z, memchr_text::clear(s, t, a, z), n <= y - x,
-        ensures none_upto(&s[x..y], t, n),
+    proof fn nowhere_upto(s: &[u8], t: &[u8], f: bool, a: usize, x: usize, y: usize, z: usize, n: usize)
+        requires 0 <= a, a <= x, x <= y, y <= s.len(), t.len() > 0, y <= z, ripgrep_fold::gone(s, t, f, a, z), n <= y - x,
+        ensures none_upto(&s[x..y], t, f, n),
         decreases n,
     {
         if n > 0 {
-            nowhere_upto(s, t, a, x, y, z, n - 1);
-            not_at(s, t, a, x, y, z, n - 1);
+            nowhere_upto(s, t, f, a, x, y, z, n - 1);
+            not_at(s, t, f, a, x, y, z, n - 1);
         }
     }
 
     #[summary("The line that begins at x has no match")]
     #[uses(fits, regex_lite::hit, ripgrep::any)]
     proof fn one(rs: &[regex_lite::Regex], s: &[u8], w: &Sieve, a: usize, x: usize, m: usize, z: usize)
-        requires s.len() < 4294967296, w.on, fits(rs, w), 0 <= a, a <= x, x < m, m <= s.len(), ripgrep::start(s, x), z == s.len() + 1 || ripgrep::start(s, m) && m <= z, memchr_text::clear(s, w.finder.text.as_slice(), a, z),
+        requires s.len() < 4294967296, w.on, fits(rs, w), 0 <= a, a <= x, x < m, m <= s.len(), ripgrep::start(s, x), z == s.len() + 1 || ripgrep::start(s, m) && m <= z, ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, z),
         ensures ripgrep::any(rs, &s[x..ripgrep::stop(s, x)], false),
     {
         ripgrep::reach(s, x);
         if m <= ripgrep::stop(s, x) {
             ripgrep::flat(s, x, m);
         }
-        nowhere(s, w.finder.text.as_slice(), a, x, ripgrep::stop(s, x), z);
-        regex_lite_need::nothing(&rs[0], w.finder.text.as_slice(), &s[x..ripgrep::stop(s, x)]);
+        nowhere(s, w.finder.text.as_slice(), w.fold, a, x, ripgrep::stop(s, x), z);
+        regex_lite_need::nothing(&rs[0], w.finder.text.as_slice(), w.fold, &s[x..ripgrep::stop(s, x)]);
     }
 
     #[summary("The beginning of the first line from a on that may have a match, or the end of s")]
     #[effects(pure)]
-    #[uses(fits, memchr_text::found)]
+    #[uses(fits)]
     fn pass(rs: &[regex_lite::Regex], s: &[u8], a: usize, w: &Sieve) -> (m: usize)
         requires ripgrep::ready(rs), s.len() < 4294967296, w.on, fits(rs, w), a < s.len(), ripgrep::start(s, a),
         ensures a <= m, m <= s.len(), m < s.len() ==> ripgrep::start(s, m), bare(rs, s, a, m),
     {
-        let r: Option<usize> = memchr_text::next(&w.finder, s, a);
+        let r: Option<usize> = look(w, s, a);
         match r {
             None => { proof { lacking(rs, s, w, a, s.len(), s.len() + 1); } s.len() },
             Some(p) => { let b: usize = begin(s, a, p); proof { lacking(rs, s, w, a, b, p); } b },
         }
     }
 
-    #[uses(regex_lite_need::reads, std::bytes::same, std::bytes::same_upto)]
-    proof fn read_alike(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], t: &[u8], a: usize)
-        requires 0 <= a, a <= v.len(), std::bytes::same(t, v), regex_lite_need::reads(g, e, v, a),
-        ensures regex_lite_need::reads(g, e, t, a),
+    #[summary("Letters looked for as they are, in the words of a pattern")]
+    #[uses(memchr_text::at, memchr_text::clear, memchr_text::here, regex_lite_need::alike, regex_lite_need::stands, ripgrep_fold::gone)]
+    proof fn plain(s: &[u8], t: &[u8], a: usize, z: usize)
+        requires 0 <= a, t.len() > 0, memchr_text::clear(s, t, a, z), z <= s.len() + 1,
+        ensures ripgrep_fold::gone(s, t, false, a, z),
+        decreases z - a,
+    {
+        if a < z {
+            plain(s, t, a + 1, z);
+            assert(!memchr_text::at(s, t, a));
+        }
+    }
+
+    #[uses(regex_lite_need::is, regex_lite_need::longer, regex_lite_need::reads, std::bytes::same, std::bytes::same_upto)]
+    proof fn read_alike(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], t: &[u8], f: bool, a: usize)
+        requires 0 <= a, a <= v.len(), std::bytes::same(t, v), regex_lite_need::reads(g, e, v, f, a),
+        ensures regex_lite_need::reads(g, e, t, f, a),
         decreases e,
     {
         match e {
             regex_lite_re::Re::Empty => {},
-            regex_lite_re::Re::Set(x, y) => {},
+            regex_lite_re::Re::Set(x, y) => { regex_lite_need::on(v, t, a); },
             regex_lite_re::Re::Look(k) => {},
-            regex_lite_re::Re::Cat(c, d) => { regex_lite_need::long_is(&**c); within(g, &**c, v, a); read_alike(g, &**c, v, t, a); read_alike(g, &**d, v, t, a + regex_lite_need::long(&**c)); },
+            regex_lite_re::Re::Cat(c, d) => { regex_lite_need::long_is(g, &**c); within(g, &**c, v, f, a); read_alike(g, &**c, v, t, f, a); read_alike(g, &**d, v, t, f, a + regex_lite_need::long(g, &**c)); },
             regex_lite_re::Re::Alt(c, d) => {},
             regex_lite_re::Re::Plus(x2, r) => {},
             regex_lite_re::Re::Star(x2, r) => {},
@@ -176,24 +206,24 @@ mod ripgrep_sieve {
         if rs.len() == 1 {
             match regex_lite_need::needle(&rs[0]) {
                 None => {},
-                Some(v) => { if v.len() <= 1073741824 { let f: memchr_text::Finder = memchr_text::finder(v.as_slice()); proof { alike(rs[0].prog.ranges.as_slice(), &rs[0].re, v.as_slice(), f.text.as_slice()); } return Sieve { on: true, finder: f }; } },
+                Some(v) => { if v.text.len() <= (if v.fold { 64 } else { 1073741824 }) { let f: memchr_text::Finder = memchr_text::finder(v.text.as_slice()); proof { alike(rs[0].prog.ranges.as_slice(), &rs[0].re, v.text.as_slice(), f.text.as_slice(), v.fold); } let h: usize = ripgrep_fold::rare(v.text.as_slice()); return Sieve { on: true, fold: v.fold, rare: h, finder: f }; } },
             }
         }
-        Sieve { on: false, finder: memchr_text::finder(b"") }
+        Sieve { on: false, fold: false, rare: 0, finder: memchr_text::finder(b"") }
     }
 
     #[summary("The letters that e reads lie in v")]
     #[uses(regex_lite_need::long, regex_lite_need::reads)]
-    proof fn within(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], a: usize)
-        requires 0 <= a, a <= v.len(), regex_lite_need::reads(g, e, v, a),
-        ensures 0 <= regex_lite_need::long(e), a + regex_lite_need::long(e) <= v.len(),
+    proof fn within(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], f: bool, a: usize)
+        requires 0 <= a, a <= v.len(), regex_lite_need::reads(g, e, v, f, a),
+        ensures 0 <= regex_lite_need::long(g, e), a + regex_lite_need::long(g, e) <= v.len(),
         decreases e,
     {
         match e {
             regex_lite_re::Re::Empty => {},
-            regex_lite_re::Re::Set(x, y) => {},
+            regex_lite_re::Re::Set(x, y) => { regex_lite_need::held(g, *x, *y, v, f, a); },
             regex_lite_re::Re::Look(k) => {},
-            regex_lite_re::Re::Cat(c, d) => { within(g, &**c, v, a); within(g, &**d, v, a + regex_lite_need::long(&**c)); },
+            regex_lite_re::Re::Cat(c, d) => { within(g, &**c, v, f, a); within(g, &**d, v, f, a + regex_lite_need::long(g, &**c)); },
             regex_lite_re::Re::Alt(c, d) => {},
             regex_lite_re::Re::Plus(x2, r) => {},
             regex_lite_re::Re::Star(x2, r) => {},

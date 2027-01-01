@@ -38,14 +38,14 @@ mod regex_lite_vm {
     #[summary("Follows the attempt that begins at i, unless a match was found")]
     #[effects(alloc)]
     #[uses(formed, late)]
-    fn begin(p: &Prog, s: &[u8], i: usize, t: &mut Set, lo: usize, b: usize, n: usize, c: usize) -> ()
-        requires slight(p, s, i, i, c), came(p, s, i, t, c + t.ids.len()), formed(p), since(t, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), rising(t), late(t, i), full(p, s, i, t, i), pend(p, s, i, t, lo, i, b, n),
-        ensures came(p, s, i, t, c + t.ids.len()), since(t, lo), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), rising(t), late(t, i), full(p, s, i, t, i), pend(p, s, i, t, lo, i + 1, b, n),
+    fn begin(p: &Prog, s: &[u8], i: usize, t: &mut Set, lo: usize, b: usize, n: usize, c: usize, st: &mut Vec<usize>) -> ()
+        requires st.len() == 0, slight(p, s, i, i, c), came(p, s, i, t, c + t.ids.len()), formed(p), since(t, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), rising(t), late(t, i), full(p, s, i, t, i), pend(p, s, i, t, lo, i, b, n),
+        ensures st.len() == 0, came(p, s, i, t, c + t.ids.len()), since(t, lo), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), rising(t), late(t, i), full(p, s, i, t, i), pend(p, s, i, t, lo, i + 1, b, n),
     {
         proof {
             itself(p, s, p.start, i, c + t.ids.len());
         }
-        visit(p, s, i, t, p.start, i, c);
+        visit(p, s, i, t, p.start, i, c, st);
         proof {
             rises(old(t), t, i);
             since_on(old(t), t, i, lo);
@@ -529,9 +529,9 @@ mod regex_lite_vm {
 
     #[effects(alloc)]
     #[uses(came, edge, late, leads, rising, since, slight)]
-    fn one(p: &Prog, s: &[u8], i: usize, h: usize, t: &Set, k: usize, u: &mut Set, y: usize, top: usize, lo: usize, c: usize, d: usize) -> ()
-        requires i < s.len() ==> h == regex_lite_char::hop(s, i), slight(p, s, i, t.from[k], c), leads(p, s, i, t.ids[k], y), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), since(u, lo), i < s.len(), k < t.ids.len(), t.from.len() == t.ids.len(), tidy(t, p.insts.len()), rising(t), late(t, top), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, t.from[k]), y < p.insts.len(),
-        ensures came(p, s, h, u, d + u.ids.len()), since(u, lo), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, t.from[k]), has(u, y, t.from[k]),
+    fn one(p: &Prog, s: &[u8], i: usize, h: usize, t: &Set, k: usize, u: &mut Set, y: usize, top: usize, lo: usize, c: usize, d: usize, st: &mut Vec<usize>) -> ()
+        requires st.len() == 0, i < s.len() ==> h == regex_lite_char::hop(s, i), slight(p, s, i, t.from[k], c), leads(p, s, i, t.ids[k], y), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), since(u, lo), i < s.len(), k < t.ids.len(), t.from.len() == t.ids.len(), tidy(t, p.insts.len()), rising(t), late(t, top), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, t.from[k]), y < p.insts.len(),
+        ensures st.len() == 0, came(p, s, h, u, d + u.ids.len()), since(u, lo), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, t.from[k]), has(u, y, t.from[k]),
     {
         proof {
             regex_lite_char::hops(s, i);
@@ -539,7 +539,7 @@ mod regex_lite_vm {
             reach_on(p, s, p.insts.len(), p.start, t.from[k], t.ids[k], i, y, h, c + t.ids.len());
             reach_more(p, s, p.insts.len(), p.start, t.from[k], y, h, c + t.ids.len() + 1, d + u.ids.len());
         }
-        take(p, s, h, u, y, t.from[k], top, lo, d);
+        take(p, s, h, u, y, t.from[k], top, lo, d, st);
         proof {
             passed_on(p, s, i, t, k, old(u), u, top);
         }
@@ -564,15 +564,15 @@ mod regex_lite_vm {
     #[summary("Follows the entries of t that take the character at i into u, up to the first that matches: its index, or the length of t")]
     #[effects(alloc)]
     #[uses(edge, ends, formed, late, leads, names, over, passed, regex_lite_char::code_or, rising, since, slight, tidy)]
-    fn pass(p: &Prog, s: &[u8], i: usize, q: u32, h: usize, t: &Set, u: &mut Set, top: usize, lo: usize, c: usize, d: usize) -> (z: usize)
-        requires q == regex_lite_char::code_or(s, i), i < h, h <= s.len() + 1, i < s.len() ==> h == regex_lite_char::hop(s, i), top <= i, slight(p, s, i, i, c), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), i <= s.len(), s.len() < 4294967296, tidy(t, p.insts.len()), rising(t), late(t, top), tidy(u, p.insts.len()), u.ids.len() == 0, count(u, u.at.len()) == 0,
-        ensures came(p, s, h, u, d + u.ids.len()), since(u, lo), z <= t.ids.len(), z < t.ids.len() ==> matches_at(p, t.ids[z]), passed(p, s, i, t, z, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, top), full(p, s, h, u, top), i == s.len() ==> u.ids.len() == 0, z < t.ids.len() ==> late(u, t.from[z]),
+    fn pass(p: &Prog, s: &[u8], i: usize, q: u32, h: usize, t: &Set, u: &mut Set, top: usize, lo: usize, c: usize, d: usize, st: &mut Vec<usize>) -> (z: usize)
+        requires st.len() == 0, q == regex_lite_char::code_or(s, i), i < h, h <= s.len() + 1, i < s.len() ==> h == regex_lite_char::hop(s, i), top <= i, slight(p, s, i, i, c), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), i <= s.len(), s.len() < 4294967296, tidy(t, p.insts.len()), rising(t), late(t, top), tidy(u, p.insts.len()), u.ids.len() == 0, count(u, u.at.len()) == 0,
+        ensures st.len() == 0, came(p, s, h, u, d + u.ids.len()), since(u, lo), z <= t.ids.len(), z < t.ids.len() ==> matches_at(p, t.ids[z]), passed(p, s, i, t, z, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, top), full(p, s, h, u, top), i == s.len() ==> u.ids.len() == 0, z < t.ids.len() ==> late(u, t.from[z]),
     {
         for k in 0..t.ids.len()
-            invariant q == regex_lite_char::code_or(s, i), i < h, i < s.len() ==> h == regex_lite_char::hop(s, i), top <= i, slight(p, s, i, i, c), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), since(u, lo), i <= s.len(), tidy(t, p.insts.len()), rising(t), late(t, top), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, top), i == s.len() ==> u.ids.len() == 0, k > 0 ==> late(u, t.from[k - 1]), k == 0 ==> u.ids.len() == 0,
+            invariant st.len() == 0, q == regex_lite_char::code_or(s, i), i < h, i < s.len() ==> h == regex_lite_char::hop(s, i), top <= i, slight(p, s, i, i, c), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), since(u, lo), i <= s.len(), tidy(t, p.insts.len()), rising(t), late(t, top), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, top), i == s.len() ==> u.ids.len() == 0, k > 0 ==> late(u, t.from[k - 1]), k == 0 ==> u.ids.len() == 0,
         {
             match p.insts[t.ids[k]] {
-                Inst::Set(a, b, y) => { if i < s.len() && find_range(p.ranges.as_slice(), a, b, q) { one(p, s, i, h, t, k, u, y, top, lo, c, d); } },
+                Inst::Set(a, b, y) => { if i < s.len() && find_range(p.ranges.as_slice(), a, b, q) { one(p, s, i, h, t, k, u, y, top, lo, c, d, st); } },
                 Inst::Look(w, y) => {},
                 Inst::Split(v, w2) => {},
                 Inst::Fail => {},
@@ -799,6 +799,7 @@ mod regex_lite_vm {
         requires formed(p), lo <= s.len(), s.len() < 4294967296,
         ensures first(p, s, lo, r, n),
     {
+        let mut st: Vec<usize> = Vec::new();
         let mut cur: Set = empty(p.insts.len());
         let mut nxt: Set = empty(p.insts.len());
         let mut i: usize = lo;
@@ -814,7 +815,7 @@ mod regex_lite_vm {
             came_none(p, s, lo, &cur, c);
         }
         loop
-            invariant w < 9223372036854775808, formed(p), c <= 16777217 * i, came(p, s, i, &cur, c + cur.ids.len()), b <= s.len() ==> won(p, s, b, e, x, w), since(&cur, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(&cur, p.insts.len()), count(&cur, cur.at.len()) == cur.ids.len(), tidy(&nxt, p.insts.len()), rising(&cur), pend(p, s, i, &cur, lo, i, b, n), late(&cur, top), full(p, s, i, &cur, top), held(s.len(), lo, i, b, e, top),
+            invariant st.len() == 0, w < 9223372036854775808, formed(p), c <= 16777217 * i, came(p, s, i, &cur, c + cur.ids.len()), b <= s.len() ==> won(p, s, b, e, x, w), since(&cur, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(&cur, p.insts.len()), count(&cur, cur.at.len()) == cur.ids.len(), tidy(&nxt, p.insts.len()), rising(&cur), pend(p, s, i, &cur, lo, i, b, n), late(&cur, top), full(p, s, i, &cur, top), held(s.len(), lo, i, b, e, top),
             decreases s.len() - i,
         {
             if b <= s.len() && cur.ids.len() == 0 {
@@ -825,7 +826,7 @@ mod regex_lite_vm {
                 return Some(Found { from: b, to: e, at: x, steps: w });
             }
             if b > s.len() {
-                begin(p, s, i, &mut cur, lo, b, n, c);
+                begin(p, s, i, &mut cur, lo, b, n, c, &mut st);
             } else {
                 proof {
                     same(&cur);
@@ -840,7 +841,7 @@ mod regex_lite_vm {
                 starts(p);
                 came_none(p, s, h, &nxt, d);
             }
-            let z: usize = pass(p, s, i, q, h, &cur, &mut nxt, top, lo, c, d);
+            let z: usize = pass(p, s, i, q, h, &cur, &mut nxt, top, lo, c, d, &mut st);
             let hit: bool = z < cur.ids.len();
             let a: usize = if hit {
                 cur.from[z]
@@ -888,6 +889,7 @@ mod regex_lite_vm {
         requires formed(p), lo <= s.len(), s.len() < 4294967296,
         ensures here(p, s, lo, r, n),
     {
+        let mut st: Vec<usize> = Vec::new();
         let mut cur: Set = empty(p.insts.len());
         let mut nxt: Set = empty(p.insts.len());
         let mut i: usize = lo;
@@ -901,9 +903,9 @@ mod regex_lite_vm {
             pend_none(p, s, lo, &cur, b, n);
             came_none(p, s, lo, &cur, c);
         }
-        begin(p, s, lo, &mut cur, lo, b, n, c);
+        begin(p, s, lo, &mut cur, lo, b, n, c, &mut st);
         loop
-            invariant w < 9223372036854775808, formed(p), c <= 16777217 * i, came(p, s, i, &cur, c + cur.ids.len()), b == s.len() + 1 || b == lo && e <= s.len() && lo <= e && won(p, s, lo, e, x, w), since(&cur, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(&cur, p.insts.len()), count(&cur, cur.at.len()) == cur.ids.len(), tidy(&nxt, p.insts.len()), rising(&cur), pend(p, s, i, &cur, lo, lo + 1, b, n), late(&cur, lo), full(p, s, i, &cur, lo),
+            invariant st.len() == 0, w < 9223372036854775808, formed(p), c <= 16777217 * i, came(p, s, i, &cur, c + cur.ids.len()), b == s.len() + 1 || b == lo && e <= s.len() && lo <= e && won(p, s, lo, e, x, w), since(&cur, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(&cur, p.insts.len()), count(&cur, cur.at.len()) == cur.ids.len(), tidy(&nxt, p.insts.len()), rising(&cur), pend(p, s, i, &cur, lo, lo + 1, b, n), late(&cur, lo), full(p, s, i, &cur, lo),
             decreases s.len() - i,
         {
             if cur.ids.len() == 0 {
@@ -921,7 +923,7 @@ mod regex_lite_vm {
                 starts(p);
                 came_none(p, s, h, &nxt, d);
             }
-            let z: usize = pass(p, s, i, q, h, &cur, &mut nxt, lo, lo, c, d);
+            let z: usize = pass(p, s, i, q, h, &cur, &mut nxt, lo, lo, c, d, &mut st);
             let hit: bool = z < cur.ids.len();
             let a: usize = if hit {
                 lo
@@ -1057,14 +1059,14 @@ mod regex_lite_vm {
     #[summary("Follows the attempt f to y at the next place")]
     #[effects(alloc)]
     #[uses(late)]
-    fn take(p: &Prog, s: &[u8], i: usize, u: &mut Set, y: usize, f: usize, top: usize, lo: usize, c: usize) -> ()
-        requires slight(p, s, i, f, c), came(p, s, i, u, c + u.ids.len()), reach(p, s, p.insts.len(), p.start, f, y, i, c + u.ids.len()), formed(p), since(u, lo), lo <= f, tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), f <= top, full(p, s, i, u, top), y < p.insts.len(),
-        ensures came(p, s, i, u, c + u.ids.len()), since(u, lo), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), full(p, s, i, u, top), stays(old(u), u), has(u, y, f),
+    fn take(p: &Prog, s: &[u8], i: usize, u: &mut Set, y: usize, f: usize, top: usize, lo: usize, c: usize, st: &mut Vec<usize>) -> ()
+        requires st.len() == 0, slight(p, s, i, f, c), came(p, s, i, u, c + u.ids.len()), reach(p, s, p.insts.len(), p.start, f, y, i, c + u.ids.len()), formed(p), since(u, lo), lo <= f, tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), f <= top, full(p, s, i, u, top), y < p.insts.len(),
+        ensures st.len() == 0, came(p, s, i, u, c + u.ids.len()), since(u, lo), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), full(p, s, i, u, top), stays(old(u), u), has(u, y, f),
     {
         proof {
             full_by(p, s, i, u, top, f);
         }
-        visit(p, s, i, u, y, f, c);
+        visit(p, s, i, u, y, f, c, st);
         proof {
             rises(old(u), u, f);
             since_on(old(u), u, f, lo);
@@ -1082,12 +1084,11 @@ mod regex_lite_vm {
     #[summary("Visits what the instruction x leads to at the place i without taking a character, for the attempt that began at f")]
     #[effects(alloc)]
     #[uses(come, fresh, grown, met, moved, named, on)]
-    fn visit(p: &Prog, s: &[u8], i: usize, t: &mut Set, x: usize, f: usize, c: usize) -> ()
-        requires slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), reach(p, s, p.insts.len(), p.start, f, x, i, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), x < p.insts.len(), full(p, s, i, t, f),
-        ensures came(p, s, i, t, c + t.ids.len()), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), full(p, s, i, t, f), grown(old(t), t), fresh(t, old(t).ids.len(), f), has(t, x, f),
+    fn visit(p: &Prog, s: &[u8], i: usize, t: &mut Set, x: usize, f: usize, c: usize, st: &mut Vec<usize>) -> ()
+        requires st.len() == 0, slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), reach(p, s, p.insts.len(), p.start, f, x, i, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), x < p.insts.len(), full(p, s, i, t, f),
+        ensures st.len() == 0, came(p, s, i, t, c + t.ids.len()), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), full(p, s, i, t, f), grown(old(t), t), fresh(t, old(t).ids.len(), f), has(t, x, f),
     {
         let z: usize = t.ids.len();
-        let mut st: Vec<usize> = Vec::new();
         st.push(x);
         proof {
             opens(p, s, i, t, st.as_slice(), f);
@@ -1097,7 +1098,7 @@ mod regex_lite_vm {
             invariant slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), come(p, s, i, st.as_slice(), f, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), closed(p, s, i, t, st.as_slice(), f), grown(old(t), t), z == old(t).ids.len(), fresh(t, z, f), named(st.as_slice(), p.insts.len()), met(t, st.as_slice(), x, f, f),
             decreases 3 * (p.insts.len() - t.ids.len()) + st.len(),
         {
-            advance(p, s, i, t, &mut st, f, c, z);
+            advance(p, s, i, t, st, f, c, z);
         }
         proof {
             shuts(p, s, i, t, st.as_slice(), f);

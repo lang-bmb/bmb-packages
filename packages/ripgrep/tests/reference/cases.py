@@ -151,3 +151,15 @@ for t in (b'\xc1\x81\n', b'x\xed\xa0\x80\n', b'\xf4\x90\x80\x80A\n', b'a\xff\nA\
     for p in ('A', '^A', 'a', '[A-Z]'):
         for o in ('-c', '-o', '-rX'):
             case([o, '-e', p], t)
+
+# Letters looked for before the lines are read: as they are, in both cases, and of more than one byte
+Q = random.Random(122)
+A = ['a', 'A', 'b', 'B', 'k', 'K', 's', 'z', 'Z', 'x', ' ', '1', '@', '[', '`', '{', '한', '글', '핝', '😀', '\u00a1', '\u00e1']
+def word(n): return ''.join(Q.choice(A) for _ in range(n))
+for _ in range(320):
+    lines = [word(Q.randrange(0, 12)) for _ in range(Q.randrange(1, 9))]
+    line = Q.choice(lines); i = Q.randrange(len(line) + 1); lit = line[i:i + Q.randrange(1, 6)] or 'a'
+    if Q.random() < .5: lit = ''.join(c.swapcase() if c.isascii() and Q.random() < .5 else c for c in lit)
+    lit = re.escape(lit).replace('\\@', '@').replace('\\`', '`').replace('\\ ', ' ')
+    p = Q.choice(['{}', '(?i){}', '(?i)x*{}', '({})+b?', '(?i)[ab]{}', 'a|{}', '{}.' + Q.choice('abx1'), '(?i:{})' + Q.choice('abx1'), '(?i)^{}', '(?i)(?:{}|ab)', '{}$']).replace('{}', lit)
+    case(Q.sample(['-n', '-o', '-v', '-c'], Q.randrange(0, 3)) + ['-e', p], '\n'.join(lines) + Q.choice(['', '\n']))

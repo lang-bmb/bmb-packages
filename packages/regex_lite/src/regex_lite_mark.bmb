@@ -102,12 +102,20 @@ mod regex_lite_mark {
 
     #[summary("Puts y at the end of the row")]
     #[effects(alloc)]
-    #[uses(regex_lite_vm::grown, row)]
+    #[uses(regex_lite_vm::grown, regex_lite_vm::has, regex_lite_vm::keeps, regex_lite_vm::seen, regex_lite_vm::tidy, row)]
     fn enter(p: &regex_lite_vm::Prog, s: &[u8], i: usize, v: &Vec<Mark>, t: &mut regex_lite_vm::Set, n: &mut Vec<usize>, y: usize, m: usize, d: usize, c: usize) -> ()
         requires regex_lite_vm::tidy(t, t.at.len()), y < t.at.len(), t.at[y] >= t.ids.len() || t.ids[t.at[y]] != y, regex_lite_vm::count(t, t.at.len()) == t.ids.len(), d <= c, good(p, s, v.as_slice(), m, y, i, d), row(p, s, v.as_slice(), t, n.as_slice(), i, c),
         ensures regex_lite_vm::tidy(t, old(t).at.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), t.ids.len() == old(t).ids.len() + 1, row(p, s, v.as_slice(), t, n.as_slice(), i, c),
     {
-        regex_lite_vm::enter(t, y, m);
+        proof {
+            regex_lite_vm::room(t, y, t.at.len());
+        }
+        t.at[y] = t.ids.len();
+        t.ids.push(y);
+        t.from.push(m);
+        proof {
+            regex_lite_vm::count_one(old(t), t, y, t.at.len());
+        }
         n.push(d);
     }
 
@@ -640,8 +648,8 @@ mod regex_lite_mark {
     #[summary("Walks over the match s[lo..hi] as the search did: v gets the marks passed, and the answer is the last one on the way to the match")]
     #[effects(alloc)]
     #[uses(all_fine, good)]
-    fn trace(p: &regex_lite_vm::Prog, s: &[u8], lo: usize, hi: usize, v: &mut Vec<Mark>) -> (m: usize)
-        requires regex_lite_vm::formed(p), lo <= hi, hi <= s.len(), s.len() < 4294967296, v.len() == 0,
+    fn trace(p: &regex_lite_vm::Prog, from: usize, s: &[u8], lo: usize, hi: usize, v: &mut Vec<Mark>) -> (m: usize)
+        requires regex_lite_vm::formed(p), from < p.insts.len(), lo <= hi, hi <= s.len(), s.len() < 4294967296, v.len() == 0,
         ensures m <= v.len(), all_fine(p, s, v.as_slice(), lo, hi, 576460752303423488),
     {
         let mut t: regex_lite_vm::Set = regex_lite_vm::empty(p.insts.len());
@@ -652,7 +660,7 @@ mod regex_lite_mark {
         proof {
             regex_lite_vm::starts(p);
         }
-        let mut c: usize = visit(p, s, lo, v, &mut t, &mut n, p.start, 0, 0, lo, hi, 0);
+        let mut c: usize = visit(p, s, lo, v, &mut t, &mut n, from, 0, 0, lo, hi, 0);
         proof {
             small(p, &t, &t);
         }

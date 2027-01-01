@@ -1,0 +1,129 @@
+#[summary("Looking for a text whose small letters stand for the capitals too")]
+mod ripgrep_fold {
+    #[summary("The other byte that the byte c of the text stands for; c itself when there is none")]
+    #[effects(pure)]
+    fn capital(c: u8) -> (d: u8)
+        ensures d == (if 97 <= c && c <= 122 { c - 32 } else { c }),
+    {
+        if 97 <= c && c <= 122 {
+            c - 32
+        } else {
+            c
+        }
+    }
+
+    #[summary("t stands at no place of s from a on and before b; when f, in small letters or capitals")]
+    spec fn gone(s: &[u8], t: &[u8], f: bool, a: usize, b: usize) -> bool {
+        forall|k: usize| a <= k && k < b ==> !#[trigger] regex_lite_need::stands(s, k, t, f, 0, t.len())
+    }
+
+    #[summary("The first place from a on where t stands in small letters or capitals. h is the place in t of the byte to go by")]
+    #[effects(pure)]
+    #[uses(gone, memchr::first)]
+    fn next(s: &[u8], t: &[u8], h: usize, a: usize) -> (r: Option<usize>)
+        requires h < t.len(), a <= s.len(), s.len() < 4294967296,
+        ensures seen(r, s, t, a),
+    {
+        let c: u8 = t[h];
+        let d: u8 = capital(c);
+        let mut i: usize = a;
+        while i < s.len() && t.len() <= s.len() - i
+            invariant h < t.len(), a <= i, i <= s.len(), s.len() < 4294967296, gone(s, t, true, a, i), c == t[h], d == (if 97 <= c && c <= 122 { c - 32 } else { c }),
+            decreases s.len() - i,
+        {
+            let q: usize = memchr::next2(c, d, s, i + h);
+            proof {
+                over(s, t, h, d, i, q);
+            }
+            let p: usize = q - h;
+            if s.len() - p < t.len() {
+                proof {
+                    short(s, t, p);
+                }
+                return None;
+            }
+            if same(s, p, t) {
+                return Some(p);
+            }
+            i = p + 1;
+        }
+        proof {
+            short(s, t, i);
+        }
+        None
+    }
+
+    #[summary("Where the byte of t does not stand, t does not either")]
+    #[uses(gone, memchr::among, memchr::without, regex_lite_need::alike, regex_lite_need::stands)]
+    proof fn over(s: &[u8], t: &[u8], h: usize, d: u8, i: usize, q: usize)
+        requires h < t.len(), i + h <= q, q <= s.len(), d == (if 97 <= t[h] && t[h] <= 122 { t[h] - 32 } else { t[h] }), memchr::without(s, t[h], d, d, i + h, q),
+        ensures gone(s, t, true, i, q - h),
+        decreases q - i,
+    {
+        if i + h < q {
+            over(s, t, h, d, i + 1, q);
+            assert(!memchr::among(s[i + h], t[h], d, d));
+            if regex_lite_need::stands(s, i, t, true, 0, t.len()) {
+                assert(regex_lite_need::alike(s[i + h], t[h], true));
+            }
+        }
+    }
+
+    #[summary("The place in t of the byte that is the rarest in most texts")]
+    #[effects(pure)]
+    fn rare(t: &[u8]) -> (r: usize)
+        requires t.len() > 0,
+        ensures r < t.len(),
+    {
+        let mut h: usize = 0;
+        for k in 0..t.len()
+            invariant h < t.len(),
+        {
+            if memchr_text::common(t[k]) < memchr_text::common(t[h]) {
+                h = k;
+            }
+        }
+        h
+    }
+
+    #[summary("t stands at i in small letters or capitals")]
+    #[effects(pure)]
+    #[uses(regex_lite_need::alike, regex_lite_need::stands)]
+    fn same(s: &[u8], i: usize, t: &[u8]) -> (r: bool)
+        requires i <= s.len(), t.len() <= s.len() - i,
+        ensures r == regex_lite_need::stands(s, i, t, true, 0, t.len()),
+    {
+        for k in 0..t.len()
+            invariant i <= s.len(), t.len() <= s.len() - i, regex_lite_need::stands(s, i, t, true, 0, k),
+        {
+            let b: u8 = s[i + k];
+            let c: u8 = if b >= 65 && b <= 90 {
+                b + 32
+            } else {
+                b
+            };
+            if c != t[k] {
+                proof {
+                    assert(!regex_lite_need::alike(s[i + k], t[k], true));
+                }
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("r is the first place from a on where t stands in small letters or capitals, or none when there is none")]
+    spec fn seen(r: Option<usize>, s: &[u8], t: &[u8], a: usize) -> bool {
+        match r {
+            None => gone(s, t, true, a, s.len() + 1),
+            Some(p) => a <= p && p + t.len() <= s.len() && regex_lite_need::stands(s, p, t, true, 0, t.len()) && gone(s, t, true, a, p),
+        }
+    }
+
+    #[summary("Where s is shorter than t it does not stand")]
+    #[uses(gone, regex_lite_need::stands)]
+    proof fn short(s: &[u8], t: &[u8], p: usize)
+        requires p + t.len() > s.len(),
+        ensures gone(s, t, true, p, s.len() + 1),
+    {}
+}

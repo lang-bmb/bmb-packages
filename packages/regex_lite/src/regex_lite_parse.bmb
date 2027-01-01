@@ -106,7 +106,7 @@ mod regex_lite_parse {
                 }
                 break;
             } else if c == 124 {
-                alts.push(joined(cats, false));
+                alts.push(spelled(cats, &r.ranges));
                 cats = Vec::new();
                 bump(r, t);
             } else if c == 91 {
@@ -127,7 +127,7 @@ mod regex_lite_parse {
                 cats.push(item(r, a));
             }
         }
-        alts.push(joined(cats, false));
+        alts.push(spelled(cats, &r.ranges));
         Ok(joined(alts, true))
     }
 
@@ -857,6 +857,20 @@ mod regex_lite_parse {
         v < 55296 || 57344 <= v && v <= 1114111
     }
 
+    #[summary("It is one character, or a letter of ASCII in both cases")]
+    #[effects(pure)]
+    fn is_letter(e: &regex_lite_re::Re, g: &[regex_lite_vm::Range]) -> bool {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(x, y) => *x < g.len() && *y <= g.len() && *x < *y && *y - *x <= 2 && g[*x].lo == g[*x].hi && g[*y - 1].lo == g[*y - 1].hi && (*y - *x == 1 || g[*x].lo ^ g[*y - 1].lo == 32),
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(a, b) => false,
+            regex_lite_re::Re::Alt(a, b) => false,
+            regex_lite_re::Re::Plus(w, v) => false,
+            regex_lite_re::Re::Star(w, v) => false,
+        }
+    }
+
     #[effects(pure)]
     fn is_space(c: u32) -> bool {
         9 <= c && c <= 13 || c == 32 || c == 133 || c == 160 || c == 5760 || 8192 <= c && c <= 8202 || c == 8232 || c == 8233 || c == 8239 || c == 8287 || c == 12288
@@ -939,6 +953,17 @@ mod regex_lite_parse {
             return Atom::Many(v);
         }
         Atom::One(c)
+    }
+
+    #[summary("The letters as one item, no more nested than they are")]
+    #[effects(alloc)]
+    fn level(run: Vec<Item>) -> Item {
+        let n: usize = run.len();
+        let mut z: Item = joined(run, false);
+        if n > 1 {
+            z.high = z.high.saturating_sub(1);
+        }
+        z
     }
 
     #[summary("The ranges that the pattern names are there, and it is small enough")]
@@ -1403,6 +1428,45 @@ mod regex_lite_parse {
             Atom::Many(v) => Err(Why::ClassInvalidRangeItem),
             Atom::At(k) => Err(Why::ClassInvalidRangeItem),
         }
+    }
+
+    #[summary("The items one behind the other. Letters that follow each other are put together first: where the tree forks tells nothing else, and a run of letters is then one part of it")]
+    #[effects(alloc)]
+    fn spelled(all: Vec<Item>, g: &Vec<regex_lite_vm::Range>) -> Item {
+        let many: bool = all.len() > 1;
+        let mut rest: Vec<Item> = all;
+        let mut back: Vec<Item> = Vec::new();
+        while rest.len() > 0
+            decreases rest.len(),
+        {
+            back.push(take(&mut rest));
+        }
+        let mut v: Vec<Item> = Vec::new();
+        let mut run: Vec<Item> = Vec::new();
+        while back.len() > 0
+            decreases back.len(),
+        {
+            let x: Item = take(&mut back);
+            if is_letter(&x.re, g.as_slice()) {
+                run.push(x);
+            } else {
+                if run.len() > 0 {
+                    v.push(level(run));
+                    run = Vec::new();
+                }
+                v.push(x);
+            }
+        }
+        if run.len() > 0 {
+            v.push(level(run));
+            run = Vec::new();
+        }
+        let one: bool = v.len() == 1;
+        let mut z: Item = joined(v, false);
+        if many && one {
+            z.high = z.high.saturating_add(1);
+        }
+        z
     }
 
     #[summary("Any number of x, which takes at least one character")]

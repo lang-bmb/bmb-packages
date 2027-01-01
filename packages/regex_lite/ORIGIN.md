@@ -27,7 +27,8 @@
 - **No match is missed** (`found`, `free`): no match begins before the one given, and when none is given there is none. A match can begin where a character begins.
 - **The walk** (`follows`): each `next` gives the first match from where the last one ended; after a match, an empty one at that very place is passed over and the first from the next character on is given.
 - **The groups** (`caught`, `part_at`): what is given for a group lies in the match, and the group's own pattern matches it, by the same meaning `m`. Entry 0 is the match.
-- **Letters that every match has** (`regex_lite_need::has`): `needle` gives a text that every match of the pattern has in it, so a text without it need not be searched. (`size`, by which the longest is chosen, is without a contract: any choice is right.)
+- **Letters that every match has** (`regex_lite_need::has`): `needle` gives a text that every match of the pattern has in it, so a text without it need not be searched. Its characters may be any, not ASCII only. When more is known that way, small letters stand in it for the capitals too (`fold`), as with `(?i)`. (`size`, by which the longest is chosen, is without a contract: any choice is right.)
+- **The pattern without its groups** (`regex_lite_bare`): a pattern with the marks of its groups taken out matches the same parts of a text (`same`). Both are laid out as instructions; a search goes through the ones without marks, and only `groups` through the others.
 - **A pattern tied to the start of the text** (`pinned`) is looked for there only, which is proved to miss nothing (`nowhere`).
 
 How it is proved. The instructions have a meaning of their own, `acc`: within so many steps, this instruction at this place goes on to a match. The search is proved to answer that (`first`), the layout to have the pattern's meaning in both directions (`sound` and `whole`), and a match of `n` characters to take at most twice the number of instructions times `n` steps (`cost`, `load`), so that the count of steps never decides.
@@ -37,9 +38,9 @@ How it is proved. The instructions have a meaning of their own, `acc`: within so
 - Which of the matches that begin at one place is given. It is the one that a search that goes back would find first, as in the origin. The contract says that it is one.
 - Which round of a repetition a group is given of, and that a group without a place took no part: they are the origin's answers, the last round, by the tests.
 - What is written for a match, the names of groups, and how the text put in is read: `replacen`, `replace_all`, `group_named`, `named`, `seen`, `same`, and in `regex_lite_swap` `expand`, `group`, `named`, `number`, `word` are without a contract on what they give. What they put in for a group is what `groups` gives.
-- That the tree is what the text of the pattern says. The functions that read it promise only that they stay inside the text and go on, or, where they have no contract at all, nothing: `message`, `escape`, `marked`, `meta`, `again`, `copy`, `all_but`, `tidy`, `fold`, `join`, `joined`, `pair`, `maybe`, `plus`, `star`, `repeat`, `empty`, `letter`, `dot`, `edge`, `perl`, `posix`, `plain`, `single`, `name_is`, `same_text`, `peek`, `peek_blanks`, `in_name`, `in_edge_name`, `is_char`, `is_space`, `wider` are without a contract for that reason. Nothing is taken from them on trust: `new` looks at the finished tree once more, whether its ranges are there and how many instructions it takes (`in_table`, `weigh`), and a wrong tree could only make a pattern mean something else.
+- That the tree is what the text of the pattern says. The functions that read it promise only that they stay inside the text and go on, or, where they have no contract at all, nothing: `message`, `escape`, `marked`, `meta`, `again`, `copy`, `all_but`, `tidy`, `fold`, `join`, `joined`, `spelled`, `level`, `is_letter`, `pair`, `maybe`, `plus`, `star`, `repeat`, `empty`, `letter`, `dot`, `edge`, `perl`, `posix`, `plain`, `single`, `name_is`, `same_text`, `peek`, `peek_blanks`, `in_name`, `in_edge_name`, `is_char`, `is_space`, `wider` are without a contract for that reason. Nothing is taken from them on trust: `new` looks at the finished tree once more, whether its ranges are there and how many instructions it takes (`in_table`, `weigh`), and a wrong tree could only make a pattern mean something else.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 299 definitions, 4,712 obligations, total rlimit 92,799,296, the largest single query 2,464,962.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 322 definitions, 4,981 obligations, total rlimit 96,531,974, the largest single query 2,464,962.
 
 **What the proof refuses.** Programs made by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed), drawn at random.
 
@@ -48,8 +49,9 @@ How it is proved. The instructions have a meaning of their own, `acc`: within so
 | all but the reader of patterns | 90 of 390 | 87 | 1 | 2 |
 | `regex_lite_parse` | 60 of 1,114 | 15 | 41 | 4 |
 | `regex_lite_mark`, `regex_lite_need`, `regex_lite_swap` | 60 of 345 | 46 | 13 | 1 |
+| `regex_lite_need`, `regex_lite_bare`, `regex_lite_char` | 50, drawn again in 0.3.0 | 45 | 0 | 5 |
 
-The one is in `escape`, and the two begin a count at 1 that only bounds the work. The second line is what "left to the tests" means: three of four mistakes in reading a pattern are the tests' to find. When they were first counted the tests let 12 of the 60 pass; the cases for every character at every place were added for that. In the third line the tests let 4 pass until a table of every ASCII character after `$1`, and patterns with sixteen groups, were added; the one left changes an argument that only the proof reads. The first two lines are those of version 0.1.0. The 4 of the second that still pass change no answer: two are estimates of a size that is looked at again later, two a comparison at a value that cannot matter.
+The one is in `escape`, and the two begin a count at 1 that only bounds the work. The second line is what "left to the tests" means: three of four mistakes in reading a pattern are the tests' to find. When they were first counted the tests let 12 of the 60 pass; the cases for every character at every place were added for that. The 5 of the last line find fewer letters to look for first, and change no answer. In the third line the tests let 4 pass until a table of every ASCII character after `$1`, and patterns with sixteen groups, were added; the one left changes an argument that only the proof reads. The first two lines are those of version 0.1.0. The 4 of the second that still pass change no answer: two are estimates of a size that is looked at again later, two a comparison at a value that cannot matter.
 
 ## Differences from the origin
 
@@ -69,35 +71,35 @@ There is no other difference: of 1,440,000 pairs of a pattern and a text drawn a
 
 ## Speed
 
-Every match in a text of 393 kB in which words, dates and addresses are drawn at random, by a whole program, least of five runs, in milliseconds.
+Every match in a text of 393 kB in which words, dates and addresses are drawn at random, by a whole program, least of nine runs, in milliseconds.
 
 | Pattern | matches | origin | this package | ratio |
 | --- | --- | --- | --- | --- |
-| `error` | 5,448 | 13.8 | 14.0 | 1.01 |
-| `\d{4}-\d{2}-\d{2}` | 5,352 | 16.1 | 18.3 | 1.14 |
-| `\w+` | 92,297 | 28.7 | 34.7 | 1.21 |
-| `(?i)USER\|get` | 10,932 | 21.1 | 20.3 | 0.96 |
-| `[가-힣]+` | 5,620 | 13.1 | 13.6 | 1.04 |
-| `(?m)^.*html.*$` | 3,007 | 23.5 | 32.6 | 1.39 |
-| `(\d+\.){3}\d+` | 5,465 | 16.0 | 19.5 | 1.22 |
-| `\b\w{4}\b` | 21,794 | 17.4 | 20.9 | 1.20 |
-| `zzz` | 0 | 10.4 | 16.9 | 1.62 |
-| `(a\|b\|c\|d\|e)*f` | 0 | 27.8 | 69.3 | 2.49 |
-| `^$` | 0 | 2.3 | 2.6 | 1.13 |
+| `error` | 5,448 | 11.1 | 9.6 | 0.86 |
+| `\d{4}-\d{2}-\d{2}` | 5,352 | 13.6 | 10.4 | 0.76 |
+| `\w+` | 92,297 | 22.9 | 24.4 | 1.07 |
+| `(?i)USER\|get` | 10,932 | 17.3 | 13.9 | 0.80 |
+| `[가-힣]+` | 5,620 | 10.9 | 9.4 | 0.86 |
+| `(?m)^.*html.*$` | 3,007 | 22.3 | 17.8 | 0.80 |
+| `(\d+\.){3}\d+` | 5,465 | 15.7 | 12.6 | 0.80 |
+| `\b\w{4}\b` | 21,794 | 16.7 | 16.6 | 0.99 |
+| `zzz` | 0 | 10.3 | 13.7 | 1.33 |
+| `(a\|b\|c\|d\|e)*f` | 0 | 29.0 | 47.3 | 1.63 |
+| `^$` | 0 | 2.2 | 2.2 | 1.00 |
 
-Patterns with groups take up to 1.3 times what they took in version 0.1.0: the instructions that say where a group begins and ends are gone through in a plain search too.
+Version 0.2.0 took up to 1.3 times as long as 0.1.0 for patterns with groups, because a plain search went through the marks too, and up to 1.2 times for the others. Now one stack serves the whole search, and both are faster than 0.1.0 was.
 
 Every match with its groups, and the text with each replaced by `<$1>`, in a text of 390 kB:
 
 | Pattern | origin | this package | ratio |
 | --- | --- | --- | --- |
-| `(\w+)` | 59.6 | 140.8 | 2.36 |
-| `(\d{4})-(\d{2})-(\d{2})` | 33.1 | 41.9 | 1.27 |
-| `(?m)^(.*)html(.*)$` | 50.8 | 107.4 | 2.11 |
-| `(?:(\d+)\.){3}(\d+)` | 35.3 | 47.2 | 1.34 |
-| `(?<k>\w)=(?<v>\d+)` | 36.4 | 45.0 | 1.24 |
-| `(?s)(.*)` | 31.5 | 66.5 | 2.11 |
-| `((\w)\|(\s))+` | 83.3 | 266.5 | 3.20 |
+| `(\w+)` | 59.1 | 101.9 | 1.72 |
+| `(\d{4})-(\d{2})-(\d{2})` | 34.2 | 28.9 | 0.85 |
+| `(?m)^(.*)html(.*)$` | 48.8 | 80.9 | 1.66 |
+| `(?:(\d+)\.){3}(\d+)` | 34.1 | 30.9 | 0.91 |
+| `(?<k>\w)=(?<v>\d+)` | 38.2 | 28.3 | 0.74 |
+| `(?s)(.*)` | 33.6 | 59.3 | 1.76 |
+| `((\w)\|(\s))+` | 85.2 | 200.7 | 2.36 |
 
 The time is proportional to the text: `(a*)*b`, `(a|aa)+$`, `(x+x+)+y` and `(?:a?){30}a{30}` on 20,000 and 40,000 of the same letter take tens of milliseconds at most.
 

@@ -1,0 +1,150 @@
+#[summary("A pattern without the marks of its groups, which matches the same")]
+mod regex_lite_bare {
+    #[effects(alloc)]
+    #[uses(strip)]
+    fn bare(e: &regex_lite_re::Re) -> (r: regex_lite_re::Re)
+        ensures r == strip(e),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => regex_lite_re::Re::Empty,
+            regex_lite_re::Re::Set(a, b) => regex_lite_re::Re::Set(*a, *b),
+            regex_lite_re::Re::Look(k) => if 16 <= *k && *k <= 4294967295 { regex_lite_re::Re::Empty } else { regex_lite_re::Re::Look(*k) },
+            regex_lite_re::Re::Cat(q, p) => regex_lite_re::Re::Cat(Box::new(bare(&**q)), Box::new(bare(&**p))),
+            regex_lite_re::Re::Alt(q, p) => regex_lite_re::Re::Alt(Box::new(bare(&**q)), Box::new(bare(&**p))),
+            regex_lite_re::Re::Plus(w, p) => regex_lite_re::Re::Plus(*w, Box::new(bare(&**p))),
+            regex_lite_re::Re::Star(w, p) => regex_lite_re::Re::Star(*w, Box::new(bare(&**p))),
+        }
+    }
+
+    #[summary("Nothing is taken out: a mark becomes a pattern of nothing in the same place")]
+    #[uses(regex_lite_re::deep, strip)]
+    proof fn depth(e: &regex_lite_re::Re)
+        ensures regex_lite_re::deep(&strip(e)) == regex_lite_re::deep(e),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(a, b) => {},
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(q, r) => { depth(&**q); depth(&**r); },
+            regex_lite_re::Re::Alt(q, r) => { depth(&**q); depth(&**r); },
+            regex_lite_re::Re::Plus(w, r) => { depth(&**r); },
+            regex_lite_re::Re::Star(w, r) => { depth(&**r); },
+        }
+    }
+
+    #[summary("The looks from 16 on are marks")]
+    spec fn is_mark(e: &regex_lite_re::Re) -> bool {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(a, b) => false,
+            regex_lite_re::Re::Look(k) => 16 <= *k && *k <= 4294967295,
+            regex_lite_re::Re::Cat(q, r) => false,
+            regex_lite_re::Re::Alt(q, r) => false,
+            regex_lite_re::Re::Plus(w, r) => false,
+            regex_lite_re::Re::Star(w, r) => false,
+        }
+    }
+
+    #[uses(is_mark, regex_lite_re::m, regex_lite_vm::looks, strip)]
+    proof fn mark(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], i: usize, j: usize)
+        requires is_mark(e),
+        ensures regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j),
+    {
+        assert(regex_lite_re::m(g, e, s, i, j) == (0 <= i && i == j && j <= s.len() && s.len() < 4294967296));
+    }
+
+    #[summary("The pattern takes no more instructions without its marks, and names no more ranges")]
+    #[uses(regex_lite_build::fits, regex_lite_build::size, strip)]
+    proof fn no_more(e: &regex_lite_re::Re, g: usize)
+        requires regex_lite_build::fits(e, g),
+        ensures regex_lite_build::fits(&strip(e), g), regex_lite_build::size(&strip(e)) <= regex_lite_build::size(e),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(a, b) => {},
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(q, r) => { no_more(&**q, g); no_more(&**r, g); },
+            regex_lite_re::Re::Alt(q, r) => { no_more(&**q, g); no_more(&**r, g); },
+            regex_lite_re::Re::Plus(w, r) => { no_more(&**r, g); },
+            regex_lite_re::Re::Star(w, r) => { no_more(&**r, g); },
+        }
+    }
+
+    #[summary("The pattern matches s[i..j] with its marks when it does without them")]
+    #[uses(is_mark, regex_lite_re::m, strip)]
+    proof fn same(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], i: usize, j: usize)
+        ensures regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j),
+        decreases regex_lite_re::deep(e) * 8589934592,
+    {
+        depth(e);
+        if 0 <= i && i <= j && j <= s.len() && s.len() < 4294967296 {
+            match e {
+                regex_lite_re::Re::Empty => { assert(regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j)); },
+                regex_lite_re::Re::Set(a, b) => { unmarked(g, e, s, i, j); assert(regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j)); },
+                regex_lite_re::Re::Look(k) => { if 16 <= *k && *k <= 4294967295 { mark(g, e, s, i, j); } else { unmarked(g, e, s, i, j); } assert(regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j)); },
+                regex_lite_re::Re::Cat(q, r) => { depth(&**q); depth(&**r); regex_lite_re::deep_is(&**q); regex_lite_re::deep_is(&**r); same_cat(g, &**q, &**r, s, i, i, j); assert(regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j)); },
+                regex_lite_re::Re::Alt(q, r) => { depth(&**q); depth(&**r); regex_lite_re::deep_is(&**q); regex_lite_re::deep_is(&**r); same(g, &**q, s, i, j); same(g, &**r, s, i, j); assert(regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j)); },
+                regex_lite_re::Re::Plus(w, r) => { depth(&**r); regex_lite_re::deep_is(&**r); same_round(g, &**r, s, i, i, j); assert(regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j)); },
+                regex_lite_re::Re::Star(w, r) => { depth(&**r); regex_lite_re::deep_is(&**r); same_round(g, &**r, s, i, i, j); assert(regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j)); },
+            }
+        }
+    }
+
+    #[uses(regex_lite_re::cats)]
+    proof fn same_cat(g: &[regex_lite_vm::Range], q: &regex_lite_re::Re, r: &regex_lite_re::Re, s: &[u8], i: usize, k: usize, j: usize)
+        requires 0 <= i, i <= k, k <= j, j < 4294967296,
+        ensures regex_lite_re::cats(g, &strip(q), &strip(r), s, i, k, j) == regex_lite_re::cats(g, q, r, s, i, k, j),
+        decreases (regex_lite_re::deep(q) + regex_lite_re::deep(r)) * 8589934592 + (j - k) + 1,
+    {
+        regex_lite_re::deep_is(q);
+        regex_lite_re::deep_is(r);
+        depth(q);
+        depth(r);
+        same(g, q, s, i, k);
+        same(g, r, s, k, j);
+        if k < j {
+            same_cat(g, q, r, s, i, k + 1, j);
+        }
+    }
+
+    #[uses(regex_lite_re::rounds)]
+    proof fn same_round(g: &[regex_lite_vm::Range], r: &regex_lite_re::Re, s: &[u8], i: usize, k: usize, j: usize)
+        requires 0 <= i, i <= k, k <= j, j < 4294967296,
+        ensures regex_lite_re::rounds(g, &strip(r), s, i, k, j) == regex_lite_re::rounds(g, r, s, i, k, j),
+        decreases regex_lite_re::deep(r) * 8589934592 + (j - k) + (j - i) + 1,
+    {
+        regex_lite_re::deep_is(r);
+        depth(r);
+        same(g, r, s, i, k);
+        if i < k && k < j {
+            same_round(g, r, s, k, k, j);
+        }
+        if k < j {
+            same_round(g, r, s, i, k + 1, j);
+        }
+    }
+
+    #[summary("The pattern without the looks that mark where groups begin and end")]
+    spec fn strip(e: &regex_lite_re::Re) -> regex_lite_re::Re
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => regex_lite_re::Re::Empty,
+            regex_lite_re::Re::Set(a, b) => regex_lite_re::Re::Set(*a, *b),
+            regex_lite_re::Re::Look(k) => if 16 <= *k && *k <= 4294967295 { regex_lite_re::Re::Empty } else { regex_lite_re::Re::Look(*k) },
+            regex_lite_re::Re::Cat(q, r) => regex_lite_re::Re::Cat(Box::new(strip(&**q)), Box::new(strip(&**r))),
+            regex_lite_re::Re::Alt(q, r) => regex_lite_re::Re::Alt(Box::new(strip(&**q)), Box::new(strip(&**r))),
+            regex_lite_re::Re::Plus(w, r) => regex_lite_re::Re::Plus(*w, Box::new(strip(&**r))),
+            regex_lite_re::Re::Star(w, r) => regex_lite_re::Re::Star(*w, Box::new(strip(&**r))),
+        }
+    }
+
+    #[uses(strip)]
+    proof fn unmarked(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], i: usize, j: usize)
+        requires strip(e) == *e,
+        ensures regex_lite_re::m(g, &strip(e), s, i, j) == regex_lite_re::m(g, e, s, i, j),
+    {}
+}
