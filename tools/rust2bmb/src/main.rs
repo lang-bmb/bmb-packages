@@ -216,11 +216,11 @@ fn reference(args: Vec<String>) -> ExitCode {
         Ok(f) => f,
         Err(code) => return code,
     };
-    let sources: Vec<String> = paths
+    let sources: Vec<(&str, String)> = paths
         .iter()
-        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .filter_map(|p| Some((p.as_str(), std::fs::read_to_string(p).ok()?)))
         .collect();
-    let texts: Vec<&str> = sources.iter().map(String::as_str).collect();
+    let texts: Vec<(&str, &str)> = sources.iter().map(|(p, s)| (*p, s.as_str())).collect();
     // The port, when it is there already.
     let port =
         std::fs::read_to_string(format!("{}/src/{}.bmb", args[0], args[2])).unwrap_or_default();

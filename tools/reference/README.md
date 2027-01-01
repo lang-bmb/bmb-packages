@@ -26,6 +26,9 @@ An answer is the number of its bytes in decimal, a line end, and the bytes. In i
 | `Result` | `E`, or `O` and the value; what the error is is not written |
 | a list | `[`, the number of elements, `;`, the elements |
 | `()` | nothing |
+| an order (`Ordering`) | `-1;`, `0;` or `1;` |
+| a value of the crate's own type | nothing: that there is one is the answer |
+| no value could be made of an argument's text | `!` and nothing else |
 | a panic of the origin | `P`; the port is then expected to stop too |
 
 One run of a program answers all questions, so 20,000 take less than a second where the functions are quick.

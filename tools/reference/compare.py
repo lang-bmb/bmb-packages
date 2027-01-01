@@ -127,7 +127,7 @@ def main():
         got += a[:k]
     bad, shown = {}, 0
     for q, a, b in zip(qs, want, got):
-        at += a[:1] not in (b"N", b"E", b"P")
+        at += a[:1] not in (b"N", b"E", b"P", b"!")
         if not same(a, b):
             bad.setdefault(q[0].decode(), []).append(q)
     for n, l in bad.items():

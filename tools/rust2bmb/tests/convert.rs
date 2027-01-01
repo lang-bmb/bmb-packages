@@ -515,7 +515,18 @@ fn reference_serves_what_it_can_read_and_write() {
     let test = "#[test] fn t() { assert_eq!(count(\"ab\", 1), want![b\"cd\", \"ab\"]); }";
     let files = [("c/src/a.rs", src), ("c/tests/t.rs", test)];
     let found = rust2bmb::extract::extract(&files).unwrap();
-    let r = rust2bmb::reference::reference(&found, &[src, test], "some-crate", "1.2.3", "port", "");
+    let r = rust2bmb::reference::reference(
+        &found,
+        &[
+            ("x/src/lib.rs", "pub mod a;"),
+            ("x/src/a.rs", src),
+            ("x/tests/all.rs", test),
+        ],
+        "some-crate",
+        "1.2.3",
+        "port",
+        "",
+    );
     assert_eq!(r.served, 4);
     let left = [
         "a::many: fn many(a: &[char]) -> bool",
@@ -547,10 +558,20 @@ fn reference_calls_the_port_as_it_is_declared() {
                pub fn gone(s: &str) -> bool { true }\n";
     let port = "mod p {\n    fn decode(s: &[u8]) -> (r: Result<Vec<char>, usize>)\n        ensures true,\n    {\n    }\n\n    fn text(s: &str) -> Option<String> {\n    }\n\n    fn far(a: &str, n: u16) -> Option<usize> {\n    }\n\n    fn words(s: &[u8]) -> (r: Option<Vec<Vec<u8>>>)\n        ensures true,\n    {\n    }\n}\n";
     let found = rust2bmb::extract::extract(&[("c/src/a.rs", src)]).unwrap();
-    let r = rust2bmb::reference::reference(&found, &[src], "c", "1.0.0", "p", port);
+    let r = rust2bmb::reference::reference(
+        &found,
+        &[("c/src/lib.rs", "pub mod a;"), ("c/src/a.rs", src)],
+        "c",
+        "1.0.0",
+        "p",
+        port,
+    );
     assert_eq!(
         (r.served, r.left),
-        (4, vec!["a::gone: not in the port".into()])
+        (
+            4,
+            vec!["a::gone: not in the port with these arguments".into()]
+        )
     );
     let decode = "match p::decode(a1.as_bytes()) { Ok(v) => { o.push(b'S'); o.push(b'[');";
     assert!(r.driver_bmb.contains(decode), "{}", r.driver_bmb);
@@ -564,4 +585,54 @@ fn reference_calls_the_port_as_it_is_declared() {
         "{}",
         r.driver_bmb
     );
+}
+
+#[test]
+fn reference_makes_a_value_of_the_crate_from_its_text() {
+    let root = "mod inner;\npub use inner::Name;\n\
+                pub fn show(s: &str) -> Result<String, Error> { todo!() }\n\
+                pub struct Req { a: u8 }\n\
+                impl Req {\n\
+                    pub fn parse(s: &str) -> Result<Self, Error> { todo!() }\n\
+                    pub fn matches(&self, name: &Name) -> bool { true }\n\
+                    pub fn order(&self, other: &Self) -> Ordering { todo!() }\n\
+                    pub fn set(&mut self, n: u8) {}\n\
+                }\n";
+    let inner = "pub struct Name<'a> { s: &'a str }\n\
+                 impl FromStr for Name<'_> { type Err = Error; }\n\
+                 pub fn hidden(s: &str) -> bool { true }\n";
+    let port = "mod p {\n    fn to_text(s: &str) -> Result<String, Error> {\n    }\n\n    fn read_name(s: &str) -> (r: Option<Name>)\n        ensures true,\n    {\n    }\n\n    fn parse_req(s: &[u8]) -> (r: Result<Req, Error>)\n        ensures true,\n    {\n    }\n\n    fn name_matches(n: &Name, m: &Name) -> bool {\n    }\n\n    fn req_matches(r: &Req, n: &Name) -> (y: bool)\n        ensures true,\n    {\n    }\n\n    fn order(a: &Req, b: &Req) -> i8 {\n    }\n}\n";
+    let files = [("c/src/lib.rs", root), ("c/src/inner.rs", inner)];
+    let found = rust2bmb::extract::extract(&files).unwrap();
+    let r = rust2bmb::reference::reference(&found, &files, "c", "1.0.0", "p", port);
+    assert_eq!(r.served, 4, "{:?}", r.left);
+    for l in [
+        "hidden: in a private module",
+        "show: not in the port with these arguments",
+    ] {
+        assert!(r.left.contains(&l.to_string()), "{:?}", r.left);
+    }
+    for (program, holds) in [
+        (
+            &r.main_rs,
+            "let Some(m1) = c::Req::parse(text(a[1])).ok() else { o.push(b'!'); return; };",
+        ),
+        (
+            &r.main_rs,
+            "let Some(m2) = <c::Name as std::str::FromStr>::from_str(text(a[2])).ok() else",
+        ),
+        (&r.main_rs, "o.push(if c::Req::matches(&m1, &m2) {"),
+        (&r.main_rs, "c::Req::order(&m1, &m2) as i8"),
+        (
+            &r.driver_bmb,
+            "match p::parse_req(a1.as_bytes()) { Ok(m1) => { match p::read_name(a2.as_str()) { None => { o.push(b'!'); }, Some(m2) => { let v1: bool = p::req_matches(&m1, &m2);",
+        ),
+        (&r.driver_bmb, "let v1: i8 = p::order(&m1, &m2);"),
+        (
+            &r.functions_json,
+            "[\"Req::matches\", [\"text\", \"text\"]]",
+        ),
+    ] {
+        assert!(program.contains(holds), "{holds}\n{program}");
+    }
 }

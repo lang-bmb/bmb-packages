@@ -11,6 +11,10 @@
 //! `Option` begins with `N` or `S`, a `Result` with `E` or `O` (the error
 //! itself is not written), a list with `[` and its length. `P` is a panic.
 //!
+//! A value of the crate's own type is asked for by the text it is made from: a
+//! method's first argument is that text. `!` is the answer where neither side
+//! makes a value of it, and a function that gives one answers only that it did.
+//!
 //! A function whose types are not among these is listed and left to be
 //! written by hand in both programs.
 
@@ -30,6 +34,10 @@ pub enum Kind {
     Option(Box<Kind>),
     Result(Box<Kind>),
     List(Box<Kind>),
+    /// -1, 0 or 1.
+    Order,
+    /// A value of a type of the crate that a text makes.
+    Made(String),
 }
 
 /// A parameter: what it is, and whether the origin takes it by reference.
@@ -58,10 +66,183 @@ fn int(name: &str) -> bool {
 }
 
 /// The crate's own names for types, without parameters.
-type Names = std::collections::BTreeMap<String, Type>;
+type Aliases = std::collections::BTreeMap<String, Type>;
 
-fn names(sources: &[&str]) -> Names {
-    let files = sources.iter().filter_map(|s| syn::parse_file(s).ok());
+/// The crate's own types: other names for types, and the ones that a text makes.
+#[derive(Debug, Clone, Default)]
+struct Names {
+    types: Aliases,
+    made: Makers,
+}
+
+/// What a text makes a value with: the call, and the text after it that leaves
+/// an `Option`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Maker {
+    path: String,
+    after: &'static str,
+}
+
+/// The crate's own types that a text makes.
+type Makers = std::collections::BTreeMap<String, Maker>;
+
+/// The last name of a type's path.
+fn named(t: &Type) -> Option<String> {
+    match t {
+        Type::Path(p) => Some(p.path.segments.last()?.ident.to_string()),
+        _ => None,
+    }
+}
+
+/// `Parse` for `Parse<'a>`.
+fn bare(owner: &str) -> &str {
+    owner.split('<').next().unwrap_or(owner).trim()
+}
+
+/// Where a program outside of the crate finds its public names.
+#[derive(Debug, Clone, Default)]
+struct Places {
+    /// The names that a `pub use` gives; taken to be at the root.
+    root: std::collections::BTreeSet<String>,
+    /// The modules that are public, and the ones whose names are all given.
+    open: std::collections::BTreeSet<String>,
+    given: std::collections::BTreeSet<String>,
+    /// The module of each type.
+    types: std::collections::BTreeMap<String, String>,
+}
+
+impl Places {
+    fn walk(&mut self, t: &syn::UseTree, last: &str) {
+        match t {
+            syn::UseTree::Path(p) => self.walk(&p.tree, &p.ident.to_string()),
+            syn::UseTree::Name(n) => {
+                self.root.insert(n.ident.to_string());
+            }
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| self.walk(t, last)),
+            syn::UseTree::Glob(_) => {
+                self.given.insert(last.to_string());
+            }
+            syn::UseTree::Rename(_) => {}
+        }
+    }
+
+    fn of(sources: &[(&str, &str)]) -> Places {
+        let mut p = Places::default();
+        for (file, text) in sources {
+            let Ok(f) = syn::parse_file(text) else {
+                continue;
+            };
+            let public = |v: &syn::Visibility| matches!(v, syn::Visibility::Public(_));
+            for i in &f.items {
+                let kind = match i {
+                    syn::Item::Use(u) if public(&u.vis) => {
+                        p.walk(&u.tree, "");
+                        continue;
+                    }
+                    syn::Item::Mod(m) if public(&m.vis) => {
+                        p.open.insert(m.ident.to_string());
+                        continue;
+                    }
+                    syn::Item::Struct(x) => &x.ident,
+                    syn::Item::Enum(x) => &x.ident,
+                    _ => continue,
+                };
+                p.types.insert(kind.to_string(), module(file));
+            }
+        }
+        p
+    }
+
+    /// The path of `name`, which the file declares or adds to; none when no
+    /// path from outside is known.
+    fn path(&self, name: &str, file: &str) -> Option<String> {
+        let inside = self.types.get(name).cloned().unwrap_or(module(file));
+        let parts: Vec<&str> = inside.split("::").filter(|m| !m.is_empty()).collect();
+        let last = parts.last().copied().unwrap_or("");
+        if self.root.contains(name) || self.given.contains(last) {
+            return Some(name.to_string());
+        }
+        parts
+            .iter()
+            .all(|m| self.open.contains(*m))
+            .then(|| format!("{inside}{name}"))
+    }
+
+    fn function(&self, f: &PubFn) -> Option<String> {
+        match f.owner.as_deref().map(bare) {
+            Some(o) => Some(format!("{}::{}", self.path(o, &f.file)?, f.name)),
+            None => self.path(&f.name, &f.file),
+        }
+    }
+}
+
+/// The path as a program outside of the crate writes it.
+fn outside(krate: &str, path: &str) -> String {
+    match path.strip_suffix("::FromStr") {
+        Some(t) => format!("<{krate}::{t} as std::str::FromStr>::from_str"),
+        None => format!("{krate}::{path}"),
+    }
+}
+
+/// A public function of one text that gives the type, or its `FromStr`.
+fn makers(found: &Extract, sources: &[(&str, &str)], places: &Places) -> Makers {
+    let mut m = Makers::new();
+    for f in found
+        .functions
+        .iter()
+        .filter(|f| !f.file.contains("/tests/"))
+    {
+        let owner = f.owner.as_deref().map_or("", bare);
+        let (gives, after) = match f.returns.replace(' ', "") {
+            t if t.starts_with("Result<") => (t[7..].to_string(), ".ok()"),
+            t if t.starts_with("Option<") => (t[7..].to_string(), ""),
+            _ => continue,
+        };
+        let gives = gives.split([',', '>', '<']).next().unwrap_or("");
+        let gives = if gives == "Self" { owner } else { gives };
+        let by_text = match f.params.as_slice() {
+            [(_, t)] => matches!(t.replace(' ', "").as_str(), "&str" | "&'astr"),
+            _ => false,
+        };
+        if !places.types.contains_key(gives) {
+            continue;
+        }
+        if !by_text || gives.is_empty() || (!owner.is_empty() && owner != gives) {
+            continue;
+        }
+        let Some(path) = places.function(f) else {
+            continue;
+        };
+        m.entry(gives.to_string()).or_insert(Maker { path, after });
+    }
+    for (file, text) in sources {
+        let Ok(f) = syn::parse_file(text) else {
+            continue;
+        };
+        for i in &f.items {
+            let syn::Item::Impl(x) = i else { continue };
+            let of = x.trait_.as_ref().and_then(|t| t.1.segments.last());
+            if of.is_none_or(|t| t.ident != "FromStr") {
+                continue;
+            }
+            let Some(name) = named(&x.self_ty) else {
+                continue;
+            };
+            let Some(path) = places.path(&name, file) else {
+                continue;
+            };
+            let path = format!("{path}::FromStr");
+            m.entry(name).or_insert(Maker {
+                path,
+                after: ".ok()",
+            });
+        }
+    }
+    m
+}
+
+fn aliases(sources: &[(&str, &str)]) -> Aliases {
+    let files = sources.iter().filter_map(|s| syn::parse_file(s.1).ok());
     files
         .flat_map(|f| f.items)
         .filter_map(|i| match i {
@@ -105,6 +286,7 @@ fn kind(t: &Type, own: &Names) -> Option<Kind> {
                 ("char", None) => Some(Kind::Char),
                 ("bool", None) => Some(Kind::Bool),
                 (n, None) if int(n) => Some(Kind::Int(name)),
+                ("Ordering", None) => Some(Kind::Order),
                 ("Cow", Some(t)) => kind(t, own),
                 ("Option", Some(t)) => Some(Kind::Option(Box::new(kind(t, own)?))),
                 ("Result", Some(t)) => Some(Kind::Result(Box::new(kind(t, own)?))),
@@ -115,8 +297,12 @@ fn kind(t: &Type, own: &Names) -> Option<Kind> {
                 // A name for itself is not looked up again.
                 (n, None) => {
                     let mut rest = own.clone();
-                    kind(&rest.remove(n)?, &rest)
+                    match rest.types.remove(n) {
+                        Some(t) => kind(&t, &rest),
+                        None => own.made.contains_key(n).then_some(Kind::Made(name)),
+                    }
                 }
+                (n, Some(_)) if own.made.contains_key(n) => Some(Kind::Made(name)),
                 _ => None,
             }
         }
@@ -147,15 +333,18 @@ fn param(f: &PubFn, text: &str, own: &Names) -> Option<Param> {
         });
     }
     let ty: Type = syn::parse_str(text).ok()?;
-    if matches!(ty, Type::Array(_))
-        || matches!(&ty, Type::Reference(r) if matches!(*r.elem, Type::Array(_)))
-    {
+    let inner = match &ty {
+        Type::Reference(r) => &*r.elem,
+        t => t,
+    };
+    let meant = named(inner).and_then(|n| own.types.get(&n));
+    if matches!(meant.unwrap_or(inner), Type::Array(_)) {
         return None;
     }
     let k = kind(&ty, own)?;
     if matches!(
         k,
-        Kind::Unit | Kind::Option(_) | Kind::Result(_) | Kind::List(_)
+        Kind::Unit | Kind::Option(_) | Kind::Result(_) | Kind::List(_) | Kind::Order
     ) {
         return None;
     }
@@ -166,15 +355,17 @@ fn param(f: &PubFn, text: &str, own: &Names) -> Option<Param> {
 }
 
 fn served(f: &PubFn, own: &Names) -> Option<(Vec<Param>, Kind)> {
+    if f.signature.contains("unsafe fn") {
+        return None;
+    }
+    let owner = f.owner.as_deref().map_or("Self", bare);
+    let whole = |t: &str| t.replace("Self", owner);
     let ps = f
         .params
         .iter()
-        .map(|(_, t)| param(f, t, own))
+        .map(|(_, t)| param(f, &whole(t), own))
         .collect::<Option<Vec<_>>>()?;
-    if f.params.iter().any(|(n, _)| n == "self") || f.signature.contains("unsafe fn") {
-        return None;
-    }
-    Some((ps, kind(&syn::parse_str(&f.returns).ok()?, own)?))
+    Some((ps, kind(&syn::parse_str(&whole(&f.returns)).ok()?, own)?))
 }
 
 /// `src/a/b.rs` is the module `a::b`, `lib.rs` the crate itself.
@@ -198,6 +389,8 @@ fn rust_value(k: &Kind, x: &str, n: &mut usize) -> String {
         Kind::Char => format!("o.extend(format!(\"{{}};\", {x} as u32).bytes());"),
         Kind::Bool => format!("o.push(if {x} {{ b'T' }} else {{ b'F' }});"),
         Kind::Int(_) => format!("o.extend(format!(\"{{}};\", {x}).bytes());"),
+        Kind::Order => format!("o.extend(format!(\"{{}};\", {x} as i8).bytes());"),
+        Kind::Made(_) => format!("let _ = {x};"),
         Kind::Option(k) => format!(
             "match {x} {{ None => o.push(b'N'), Some({v}) => {{ o.push(b'S'); {} }} }}",
             rust_value(k, &v, n)
@@ -220,7 +413,8 @@ fn bmb_type(k: &Kind) -> String {
         Kind::Bytes => "Vec<u8>".into(),
         Kind::Char => "char".into(),
         Kind::Bool => "bool".into(),
-        Kind::Int(n) => n.clone(),
+        Kind::Int(n) | Kind::Made(n) => n.clone(),
+        Kind::Order => "i8".into(),
         Kind::Option(k) => format!("Option<{}>", bmb_type(k)),
         Kind::Result(k) => format!("Result<{}, TODO>", bmb_type(k)),
         Kind::List(k) => format!("Vec<{}>", bmb_type(k)),
@@ -239,13 +433,13 @@ fn bmb_value(k: &Kind, x: &str, call: bool, n: &mut usize) -> String {
         );
     }
     match k {
-        Kind::Unit => String::new(),
+        Kind::Unit | Kind::Made(_) => String::new(),
         Kind::Text => format!("put(o, {x}.as_bytes());"),
         Kind::Bytes => format!("put(o, {x}.as_slice());"),
         Kind::Char => format!("number(o, u32::from({x}) as i64);"),
         Kind::Bool => format!("if {x} {{ o.push(b'T'); }} else {{ o.push(b'F'); }}"),
         Kind::Int(t) if t == "u64" || t == "usize" => format!("natural(o, {x} as u64);"),
-        Kind::Int(_) => format!("number(o, {x} as i64);"),
+        Kind::Int(_) | Kind::Order => format!("number(o, {x} as i64);"),
         Kind::Option(k) => format!(
             "match {x} {{ None => {{ o.push(b'N'); }}, Some({v}) => {{ o.push(b'S'); {} }}, }}",
             bmb_value(k, &v, false, n)
@@ -263,7 +457,7 @@ fn bmb_value(k: &Kind, x: &str, call: bool, n: &mut usize) -> String {
 
 fn name_of(k: &Kind) -> String {
     match k {
-        Kind::Text => "text".into(),
+        Kind::Text | Kind::Made(_) => "text".into(),
         Kind::Bytes => "bytes".into(),
         Kind::Char => "char".into(),
         Kind::Bool => "bool".into(),
@@ -466,38 +660,107 @@ fn strings(source: &str) -> Vec<String> {
     v
 }
 
-/// The parameter types and the result type of `name` in the text of the port,
-/// which is in normal form: a declaration is one line.
-fn port_fn<'a>(port: &'a str, name: &str) -> Option<(Vec<&'a str>, &'a str)> {
-    let head = format!("    fn {name}(");
-    let line = port.lines().find_map(|l| l.strip_prefix(head.as_str()))?;
-    let (params, ret) = line.split_once(") -> ")?;
-    let types = params
-        .split(", ")
-        .filter_map(|p| Some(p.split_once(": ")?.1))
-        .collect();
-    let named = ret
-        .strip_prefix("(r: ")
-        .and_then(|t| t.trim_end().strip_suffix(')'));
-    Some((types, named.unwrap_or(ret.trim_end_matches(" {"))))
+/// A function that the port declares.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Declared<'a> {
+    name: &'a str,
+    types: Vec<&'a str>,
+    gives: &'a str,
+}
+
+/// The functions in the text of the port, which is in normal form: a
+/// declaration is one line.
+fn port_fns(port: &str) -> Vec<Declared<'_>> {
+    port.lines()
+        .filter_map(|l| {
+            let (name, line) = l.strip_prefix("    fn ")?.split_once('(')?;
+            let (params, ret) = line.split_once(") -> ")?;
+            let types = params
+                .split(", ")
+                .filter_map(|p| Some(p.split_once(": ")?.1))
+                .collect();
+            let named = ret
+                .strip_prefix('(')
+                .and_then(|t| t.trim_end().strip_suffix(')')?.split_once(": "));
+            let gives = named.map_or(ret.trim_end_matches(" {"), |t| t.1);
+            Some(Declared { name, types, gives })
+        })
+        .collect()
+}
+
+/// The port's function that makes a `name` from a text: by its types, and among
+/// several by its name.
+fn port_maker<'a>(port: &[Declared<'a>], name: &str) -> Option<Declared<'a>> {
+    let makes = |d: &&Declared| {
+        let whole = d
+            .gives
+            .strip_prefix("Result<")
+            .or(d.gives.strip_prefix("Option<"));
+        matches!(d.types.as_slice(), ["&[u8]"] | ["&str"])
+            && whole
+                .unwrap_or(d.gives)
+                .strip_prefix(name)
+                .is_some_and(|x| !x.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+    };
+    let all: Vec<&Declared> = port.iter().filter(makes).collect();
+    ["parse", "new", "read", ""]
+        .iter()
+        .find_map(|w| all.iter().find(|d| d.name.contains(w)))
+        .map(|d| (*d).clone())
+}
+
+/// The port's function for `f`: of its name, or `comparator_matches` where the
+/// first argument is the `Comparator`, or what makes the value that `f` makes.
+fn in_port<'a>(
+    port: &[Declared<'a>],
+    f: &PubFn,
+    path: &str,
+    ps: &[Param],
+    own: &Names,
+) -> Option<Declared<'a>> {
+    let made = own.made.iter().find(|(_, m)| m.path == path);
+    if let Some((n, _)) = made {
+        return port_maker(port, n);
+    }
+    let Some(Param {
+        kind: Kind::Made(n),
+        ..
+    }) = ps.first()
+    else {
+        let same = |d: &&Declared| d.name == f.name && d.types.len() == ps.len();
+        return port.iter().find(same).cloned();
+    };
+    let of = |d: &&Declared| {
+        d.types.len() == ps.len() && d.types[0].trim_start_matches('&') == n.as_str()
+    };
+    let (exact, tail) = (f.name.trim_end_matches('_'), format!("_{}", f.name));
+    port.iter()
+        .filter(of)
+        .find(|d| d.name.trim_end_matches('_') == exact)
+        .or(port.iter().filter(of).find(|d| d.name.ends_with(&tail)))
+        .cloned()
 }
 
 /// The kind `k` where the port declares `t`: it may give bytes for text.
-fn declared(k: &Kind, t: &str) -> Kind {
+fn declared(k: &Kind, t: &str, unit: &str) -> Kind {
     let inner = t
         .split_once('<')
         .map_or("", |(_, x)| &x[..x.len().saturating_sub(1)]);
     match k {
         Kind::Text if t == "Vec<u8>" => Kind::Bytes,
+        Kind::Made(_) if !t.contains("::") => Kind::Made(format!("{unit}::{t}")),
+        Kind::Made(_) => Kind::Made(t.to_string()),
         Kind::Option(x) => Kind::Option(Box::new(declared(
             x,
             inner.split(", ").next().unwrap_or(""),
+            unit,
         ))),
         Kind::Result(x) => Kind::Result(Box::new(declared(
             x,
             inner.split(", ").next().unwrap_or(""),
+            unit,
         ))),
-        Kind::List(x) => Kind::List(Box::new(declared(x, inner))),
+        Kind::List(x) => Kind::List(Box::new(declared(x, inner, unit))),
         k => k.clone(),
     }
 }
@@ -506,16 +769,31 @@ fn declared(k: &Kind, t: &str) -> Kind {
 /// functions are looked for in the unit `unit`. With the text of the port, a
 /// function that it does not have is left out, and the calls are written for
 /// the declarations it has: `&[u8]` for `&str`, `Result` for `Option`.
+/// `sources` holds the path and the text of each file.
 /// A file below `tests/` declares nothing public; its texts seed the questions.
 pub fn reference(
     found: &Extract,
-    sources: &[&str],
+    sources: &[(&str, &str)],
     name: &str,
     version: &str,
     unit: &str,
     port: &str,
 ) -> Reference {
-    let own = self::names(sources);
+    let (all, sources) = (
+        sources,
+        sources
+            .iter()
+            .filter(|(p, _)| !p.contains("/tests/") && !p.starts_with("tests/"))
+            .copied()
+            .collect::<Vec<_>>(),
+    );
+    let sources = sources.as_slice();
+    let places = Places::of(sources);
+    let own = Names {
+        types: aliases(sources),
+        made: makers(found, sources, &places),
+    };
+    let declares = port_fns(port);
     let krate = name.replace('-', "_");
     let mut r = Reference {
         cargo_toml: format!(
@@ -528,29 +806,100 @@ pub fn reference(
     let (mut arms, mut asks, mut fns) = (String::new(), String::new(), String::new());
     let mut listed = Vec::new();
     let mut names = std::collections::BTreeSet::new();
+    // A `FromStr` is a function too, where no public one makes the value.
+    let by_trait: Vec<PubFn> = own
+        .made
+        .iter()
+        .filter_map(|(n, m)| {
+            let owner = m.path.strip_suffix("::FromStr")?;
+            Some(PubFn {
+                file: "src/lib.rs".into(),
+                line: 0,
+                owner: Some(owner.into()),
+                name: "from_str".into(),
+                signature: String::new(),
+                params: vec![("s".into(), "&str".into())],
+                returns: format!("Result<{n}, ()>"),
+                summary: None,
+            })
+        })
+        .collect();
     for f in found
         .functions
         .iter()
         .filter(|f| !f.file.contains("/tests/"))
+        .chain(&by_trait)
     {
-        let path = match &f.owner {
-            Some(o) => format!("{o}::{}", f.name),
-            None => f.name.clone(),
+        let by = f.owner.as_ref().filter(|_| f.line == 0);
+        let path = match by {
+            Some(o) => Some(format!("{o}::FromStr")),
+            None => places.function(f),
         };
-        let path = format!("{}{path}", module(&f.file));
+        let Some(path) = path else {
+            r.left.push(format!("{}: in a private module", f.name));
+            continue;
+        };
         let Some((ps, ret)) = served(f, &own).filter(|_| names.insert(path.clone())) else {
             r.left.push(format!("{path}: {}", f.signature));
             continue;
         };
-        let in_port = port_fn(port, &f.name);
+        let in_port = in_port(&declares, f, &path, &ps, &own)
+            .filter(|d| !matches!(ret, Kind::Made(_)) || !d.gives.contains('<'));
         if in_port.is_none() && !port.is_empty() {
-            r.left.push(format!("{path}: not in the port"));
+            r.left
+                .push(format!("{path}: not in the port with these arguments"));
             continue;
         }
-        let (types, gives) = in_port.unwrap_or_default();
+        let called = in_port.as_ref().map_or(f.name.as_str(), |d| d.name);
+        let Declared { types, gives, .. } = in_port.clone().unwrap_or_default();
+        // What makes the crate's own values before the call, in both programs.
+        let (mut first, mut open, mut close) = (String::new(), String::new(), String::new());
         let (mut given, mut lets, mut passed) = (Vec::new(), String::new(), Vec::new());
         for (i, p) in ps.iter().enumerate() {
             let k = i + 1;
+            if let Kind::Made(n) = &p.kind {
+                let m = &own.made[n];
+                let path = outside(&krate, &m.path);
+                let _ = write!(
+                    first,
+                    "let Some(m{k}) = {path}(text(a[{k}])){} else {{ o.push(b'!'); return; }};\n            ",
+                    m.after
+                );
+                given.push(format!("{}m{k}", if p.by_ref { "&" } else { "" }));
+                let by = port_maker(&declares, n).unwrap_or(Declared {
+                    name: "TODO",
+                    types: vec!["&[u8]"],
+                    gives: "Result<",
+                });
+                let _ = write!(lets, "let a{k}: String = text(q, {k}); ");
+                let take = if by.types == ["&str"] {
+                    "as_str"
+                } else {
+                    "as_bytes"
+                };
+                let made = format!("{unit}::{}(a{k}.{take}())", by.name);
+                let (o, c) = if by.gives.starts_with("Result<") {
+                    (
+                        format!("match {made} {{ Ok(m{k}) => {{ "),
+                        format!(" }}, Err(e{k}) => {{ o.push(b'!'); }}, }}"),
+                    )
+                } else if by.gives.starts_with("Option<") {
+                    (
+                        format!("match {made} {{ None => {{ o.push(b'!'); }}, Some(m{k}) => {{ "),
+                        " }, }".to_string(),
+                    )
+                } else {
+                    (
+                        format!("let m{k}: {unit}::{} = {made}; ", by.gives),
+                        String::new(),
+                    )
+                };
+                open.push_str(&o);
+                close.insert_str(0, &c);
+                let by_ref = types.get(i).map_or(p.by_ref, |t| t.starts_with('&'));
+                passed.push(format!("{}m{k}", if by_ref { "&" } else { "" }));
+                continue;
+            }
             let x = match &p.kind {
                 Kind::Text if p.by_ref => format!("text(a[{k}])"),
                 Kind::Text => format!("text(a[{k}]).to_string()"),
@@ -619,14 +968,14 @@ pub fn reference(
             let _ = write!(lets, "let a{k}: {ty} = {read}; ");
             passed.push(pass);
         }
-        let call = format!("{krate}::{path}({})", given.join(", "));
+        let call = format!("{}({})", outside(&krate, &path), given.join(", "));
         let _ = writeln!(
             arms,
-            "        \"{path}\" => {{\n            {}\n        }}",
+            "        \"{path}\" => {{\n            {first}{}\n        }}",
             rust_value(&ret, &call, &mut 0)
         );
-        let gives_kind = declared(&ret, gives);
-        let asked = format!("{unit}::{}({})", f.name, passed.join(", "));
+        let gives_kind = declared(&ret, gives, unit);
+        let asked = format!("{unit}::{called}({})", passed.join(", "));
         let own_name = format!("ask_{}", path.replace("::", "_").to_lowercase());
         let _ = writeln!(
             asks,
@@ -634,7 +983,7 @@ pub fn reference(
         );
         let _ = writeln!(
             fns,
-            "    #[effects(alloc)]\n    fn {own_name}(q: &[u8], o: &mut Vec<u8>) -> () {{\n        {lets}{}\n    }}\n",
+            "    #[effects(alloc)]\n    fn {own_name}(q: &[u8], o: &mut Vec<u8>) -> () {{\n        {lets}{open}{}{close}\n    }}\n",
             match &gives_kind {
                 // The port says why there is no value; the question is whether.
                 Kind::Option(k) if gives.starts_with("Result<") => format!(
@@ -666,9 +1015,9 @@ pub fn reference(
     r.driver_bmb.push_str(&asks);
     r.driver_bmb.push_str("        o.push(b'?');\n    }\n}\n");
     let mut seen = std::collections::BTreeSet::new();
-    let literals: Vec<String> = sources
+    let literals: Vec<String> = all
         .iter()
-        .flat_map(|t| strings(t))
+        .flat_map(|t| strings(t.1))
         .filter(|l| !l.is_empty() && l.len() <= 200 && seen.insert(l.clone()))
         .map(|l| format!("    {}", crate::extract::json_str(&l)))
         .collect();
