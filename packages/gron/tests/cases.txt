@@ -1,0 +1,13 @@
+# Where this package does not do as gron 0.7.1 (see ORIGIN.md): `g` or `u`, a text, and a byte 30 | the lines or the JSON, and `!` for a refusal
+|g"\\ud800"\x1e|json = "\\ud800";\n.\n
+|g{"\\ud800":{"a":1}}\x1e|json = {};\njson["\\ud800"] = {};\njson["\\ud800"].a = 1;\n.\n
+|g1 2\x1e|!\n.\n
+|ujson = 1;\njson = "a";\x1e|"a"\n.\n
+|ujson = 1;\njson.a = 2;\x1e|{\n  "a": 2\n}\n.\n
+|ujson = [];\njson\x1e|!\n.\n
+|ujson = 1 2;\x1e|!\n.\n
+|ujson[100000001] = 1;\x1e|!\n.\n
+|ujson["\\ud800"] = "\\udc00x";\x1e|{\n  "\\ud800": "\\udc00x"\n}\n.\n
+|g01\x1e|!\n.\n
+|g[1]]\x1e|!\n.\n
+|ux\njson = 1;\x1e|!\n.\n

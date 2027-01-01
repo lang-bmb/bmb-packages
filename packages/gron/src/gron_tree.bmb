@@ -1,0 +1,270 @@
+#[summary("Puts the values that lines tell in their places in one JSON value, and writes it")]
+mod gron_tree {
+    #[summary("A value: `kind` is 0 while nothing is known of it, 1 of a value that holds none, 5 of an array and 6 of an object, whose values are `kids`. `word`, `name` and `key` are its place in what holds it")]
+    struct Item { kind: u8, value: String, word: usize, name: String, key: String, kids: Vec<usize> }
+
+    #[summary("How far an array or object is written: `at` of its `kids` are, and `word` elements")]
+    struct Open { item: usize, kids: Vec<usize>, at: usize, word: usize }
+
+    #[summary("The values put so far, the first the whole, and where each is found: by the number of what holds it and its step")]
+    struct Tree { items: Vec<Item>, index: indexmap::IndexMap<String, usize> }
+
+    #[summary("Writes item c, or only its bracket when it holds something, which waits in `open` then")]
+    #[effects(alloc)]
+    fn begin(t: &Tree, c: usize, out: &mut Vec<u8>, open: &mut Vec<Open>) -> () {
+        if c >= t.items.len() {
+            return;
+        }
+        let k: u8 = t.items[c].kind;
+        if k < 2 {
+            out.extend_from_slice(t.items[c].value.as_bytes());
+            return;
+        }
+        if t.items[c].kids.len() == 0 {
+            if k == 5 {
+                out.extend_from_slice(b"[]");
+            } else {
+                out.extend_from_slice(b"{}");
+            }
+            return;
+        }
+        if k == 5 {
+            out.push(b'[');
+        } else {
+            out.push(b'{');
+        }
+        open.push(Open { item: c, kids: in_order(t, c), at: 0, word: 0 });
+    }
+
+    #[summary("The item that step s leads to from item c, a new one when there is none")]
+    #[effects(alloc)]
+    fn child(t: &mut Tree, c: usize, s: &gron_read::Step) -> (r: usize)
+        requires c < t.items.len(),
+        ensures r < t.items.len(), old(t).items.len() <= t.items.len(),
+    {
+        let mut k: String = String::new();
+        std::num::push_u64(&mut k, c as u64);
+        k.push_str(s.seg.as_str());
+        match t.index.get(&k) {
+            None => {},
+            Some(i) => { if i < t.items.len() { return i; } },
+        }
+        let n: usize = t.items.len();
+        t.items.push(Item { kind: 0, value: String::new(), word: s.word, name: s.name.clone(), key: s.key.clone(), kids: Vec::new() });
+        t.items[c].kids.push(n);
+        let was: Option<usize> = t.index.insert(k, n);
+        n
+    }
+
+    #[summary("How many steps from `from` on two paths have in common at their beginning")]
+    #[effects(pure)]
+    fn common(a: &[gron_read::Step], b: &[gron_read::Step], from: usize) -> (r: usize)
+        ensures from <= r,
+    {
+        let mut k: usize = from;
+        while k < a.len() && k < b.len() && std::bytes::eq(a[k].seg.as_bytes(), b[k].seg.as_bytes())
+            invariant from <= k,
+            decreases a.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("Item c is an array or object of kind k from now on, if it holds nothing else")]
+    #[effects(pure)]
+    fn holds(t: &mut Tree, c: usize, k: u8) -> (r: bool)
+        ensures t.items.len() == old(t).items.len(),
+    {
+        if c >= t.items.len() {
+            return false;
+        }
+        if t.items[c].kind < 2 {
+            t.items[c].kind = k;
+        }
+        t.items[c].kind == k
+    }
+
+    #[summary("The values that item c holds, in the order in which they are written")]
+    #[effects(alloc)]
+    #[uses(std::slice::below, std::slice::sorted_order)]
+    fn in_order(t: &Tree, c: usize) -> Vec<usize>
+        requires c < t.items.len(),
+    {
+        let mut names: Vec<String> = Vec::new();
+        let mut words: Vec<usize> = Vec::new();
+        let mut k: usize = 0;
+        while k < t.items[c].kids.len()
+            decreases t.items[c].kids.len() - k,
+        {
+            let i: usize = t.items[c].kids[k];
+            if i < t.items.len() {
+                if t.items[c].kind == 6 {
+                    names.push(t.items[i].name.clone());
+                } else {
+                    words.push(t.items[i].word);
+                }
+            }
+            k = k + 1;
+        }
+        let order: Vec<usize> = if t.items[c].kind == 6 {
+            std::slice::sort_indices::<String>(names.as_slice())
+        } else {
+            std::slice::sort_indices::<usize>(words.as_slice())
+        };
+        let mut v: Vec<usize> = Vec::new();
+        let mut q: usize = 0;
+        while q < order.len()
+            decreases order.len() - q,
+        {
+            if order[q] < t.items[c].kids.len() {
+                v.push(t.items[c].kids[order[q]]);
+            }
+            q = q + 1;
+        }
+        v
+    }
+
+    #[summary("The kind of what holds a step")]
+    #[effects(pure)]
+    fn kind_of(s: &gron_read::Step) -> u8 {
+        if s.named {
+            6
+        } else {
+            5
+        }
+    }
+
+    #[effects(alloc)]
+    fn line(out: &mut Vec<u8>, deep: usize) -> () {
+        out.push(b'\n');
+        let mut k: usize = 0;
+        while k < deep
+            decreases deep - k,
+        {
+            out.extend_from_slice(b"  ");
+            k = k + 1;
+        }
+    }
+
+    #[summary("The next of what the innermost open array or object holds: how far to write on, and the item to write, or none at its end")]
+    #[effects(alloc)]
+    fn next(t: &Tree, out: &mut Vec<u8>, o: &mut Open, deep: usize) -> Option<usize> {
+        if o.at >= o.kids.len() || o.kids[o.at] >= t.items.len() || o.item >= t.items.len() {
+            return None;
+        }
+        let i: usize = o.kids[o.at];
+        if o.at > 0 {
+            out.push(b',');
+        }
+        line(&mut *out, deep);
+        if t.items[o.item].kind == 6 {
+            out.extend_from_slice(t.items[i].key.as_bytes());
+            out.extend_from_slice(b": ");
+        } else {
+            while o.word < t.items[i].word
+                decreases t.items[i].word - o.word,
+            {
+                out.extend_from_slice(b"null,");
+                line(&mut *out, deep);
+                o.word = o.word + 1;
+            }
+            if o.word < 18446744073709551615 {
+                o.word = o.word + 1;
+            }
+        }
+        if o.at < o.kids.len() {
+            o.at = o.at + 1;
+        }
+        Some(i)
+    }
+
+    #[summary("Puts the value of a line in its place, whose steps count from `from` on. `way` has the items on the path of the line before, which shares its first `same` steps. Whether it fits what is there")]
+    #[effects(alloc)]
+    fn put(t: &mut Tree, l: &gron_read::Says, from: usize, way: &mut Vec<usize>, same: usize) -> (r: bool)
+        requires 0 < t.items.len(),
+        ensures 0 < t.items.len(),
+    {
+        let n: usize = l.steps.len();
+        let mut c: usize = 0;
+        let mut j: usize = from;
+        if same <= way.len() && from < same && same <= n {
+            c = way[same - 1];
+            j = same;
+        }
+        way.truncate(j);
+        while way.len() < j
+            decreases j - way.len(),
+        {
+            way.push(0);
+        }
+        while j < n
+            invariant 0 < t.items.len(),
+            decreases n - j,
+        {
+            if !holds(&mut *t, c, kind_of(&l.steps[j])) {
+                return false;
+            }
+            if c >= t.items.len() {
+                return false;
+            }
+            c = child(&mut *t, c, &l.steps[j]);
+            way.push(c);
+            j = j + 1;
+        }
+        if c >= t.items.len() {
+            return false;
+        }
+        let k: u8 = t.items[c].kind;
+        let b: u8 = if l.value.len() > 0 {
+            l.value.as_bytes()[0]
+        } else {
+            0
+        };
+        if b == b'[' {
+            return holds(&mut *t, c, 5);
+        }
+        if b == b'{' {
+            return holds(&mut *t, c, 6);
+        }
+        if b == b'n' && k > 0 && n > from && n > 0 && !l.steps[n - 1].named {
+            return true;
+        }
+        if k > 1 {
+            return false;
+        }
+        t.items[c].kind = 1;
+        t.items[c].value = l.value.clone();
+        true
+    }
+
+    #[effects(alloc)]
+    fn start() -> (r: Tree)
+        ensures r.items.len() == 1,
+    {
+        let mut v: Vec<Item> = Vec::new();
+        v.push(Item { kind: 0, value: String::new(), word: 0, name: String::new(), key: String::new(), kids: Vec::new() });
+        Tree { items: v, index: indexmap::IndexMap::<String, usize>::new() }
+    }
+
+    #[summary("The whole value, each part of it on a line of its own, set in by two blanks for each array and object around it")]
+    #[effects(alloc)]
+    fn write(t: &Tree) -> Vec<u8> {
+        let mut out: Vec<u8> = Vec::new();
+        let mut open: Vec<Open> = Vec::new();
+        begin(t, 0, &mut out, &mut open);
+        let mut left: usize = t.items.len();
+        let mut shut: usize = t.items.len();
+        while open.len() > 0 && left > 0 && shut > 0
+            decreases left + shut,
+        {
+            let n: usize = open.len();
+            match next(t, &mut out, &mut open[n - 1], n) {
+                None => { shut = shut - 1; match open.pop() { None => {}, Some(o) => { line(&mut out, n - 1); if o.item < t.items.len() && t.items[o.item].kind == 5 { out.push(b']'); } else { out.push(b'}'); } }, } },
+                Some(i) => { left = left - 1; begin(t, i, &mut out, &mut open); },
+            }
+        }
+        out.push(b'\n');
+        out
+    }
+}

@@ -1,0 +1,678 @@
+#[summary("The values of a JSON text in the order in which they are told: each before what it holds, the members of an object by their names")]
+mod gron_walk {
+    #[summary("A value that is told. `node`: where it is among the nodes of the text; `up`: the line of what holds it, whose node is `over`; `named`: it is the value of a member, whose name is the node before it, else element `word` of an array. The first line is the whole value")]
+    struct Line { named: bool, node: usize, over: usize, up: usize, word: usize }
+
+    #[summary("All lines, and for each node that is the name of a member how it is written behind what holds it")]
+    struct Walk { lines: Vec<Line>, names: Vec<gron_name::Name> }
+
+    #[effects(alloc)]
+    #[uses(called)]
+    fn all_names(d: &std::json::Doc, t: &str, mark: &[bool]) -> (r: Option<Vec<gron_name::Name>>)
+        requires mark.len() == d.nodes.len(), std::json::of_text(d, t.as_bytes()),
+        ensures match r { None => true, Some(v) => v.len() == mark.len() && called(v.as_slice(), mark, d, t.as_bytes()), },
+    {
+        let mut v: Vec<gron_name::Name> = Vec::new();
+        while v.len() < mark.len()
+            invariant v.len() <= mark.len(), called(v.as_slice(), mark, d, t.as_bytes()), mark.len() == d.nodes.len(),
+            decreases mark.len() - v.len(),
+        {
+            if mark[v.len()] {
+                match name_at(d, t, v.len()) {
+                    None => { return None; },
+                    Some(n) => { v.push(n); },
+                }
+            } else {
+                v.push(gron_name::Name { text: None, seg: String::new() });
+            }
+        }
+        Some(v)
+    }
+
+    #[effects(alloc)]
+    fn blank(n: usize) -> (r: Vec<bool>)
+        ensures r.len() == n,
+    {
+        let mut v: Vec<bool> = Vec::new();
+        while v.len() < n
+            invariant v.len() <= n,
+            decreases n - v.len(),
+        {
+            v.push(false);
+        }
+        v
+    }
+
+    #[summary("The lines of v by the names of their members, the last first. Where a name stands more than once only its last line is kept, and twin tells at the others where its value is")]
+    #[effects(alloc)]
+    #[uses(hang, std::slice::below, std::slice::sorted_order)]
+    fn by_name(d: &std::json::Doc, names: &[gron_name::Name], v: &[Line], h: usize, p: usize, twin: &mut Vec<usize>) -> (r: Option<Vec<Line>>)
+        requires hang(v, d, h, p),
+        ensures match r { None => true, Some(s) => hang(s.as_slice(), d, h, p), },
+    {
+        let key: Vec<String> = keys(names, v);
+        if key.len() != v.len() {
+            return None;
+        }
+        let order: Vec<usize> = std::slice::sort_indices::<String>(key.as_slice());
+        let mut s: Vec<Line> = Vec::new();
+        let mut i: usize = order.len();
+        let mut last: usize = 0;
+        while i > 0
+            invariant i <= order.len(), order.len() == v.len(), key.len() == v.len(), std::slice::below(order.as_slice(), v.len()), hang(v, d, h, p), hang(s.as_slice(), d, h, p), i < order.len() ==> last < v.len(),
+            decreases i,
+        {
+            i = i - 1;
+            let x: usize = order[i];
+            if i + 1 < order.len() && std::bytes::eq(key[x].as_bytes(), key[last].as_bytes()) {
+                let c: usize = v[x].node;
+                if c > 0 && c - 1 < twin.len() {
+                    twin[c - 1] = v[last].node;
+                }
+            } else {
+                let l: Line = twice(&v[x]);
+                proof {
+                    same_place(&v[x], &l, d);
+                }
+                put(&mut s, d, h, p, l);
+                last = x;
+            }
+        }
+        Some(s)
+    }
+
+    #[summary("Each node that is marked has its name")]
+    spec fn called(names: &[gron_name::Name], mark: &[bool], d: &std::json::Doc, t: &[u8]) -> bool {
+        names.len() <= mark.len() && (forall|i: usize| i < names.len() && mark[i] ==> #[trigger] gron_name::names(&names[i], d, t, i))
+    }
+
+    #[summary("The elements of the array at node p, as lines that hang from line h")]
+    #[effects(alloc)]
+    #[uses(hang, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::nth)]
+    fn elements(d: &std::json::Doc, h: usize, p: usize) -> (r: Vec<Line>)
+        requires p < d.nodes.len(), d.nodes[p].kind == 5,
+        ensures hang(r.as_slice(), d, h, p),
+    {
+        let end: usize = d.next(p);
+        let mut v: Vec<Line> = Vec::new();
+        let mut c: usize = p + 1;
+        let mut n: usize = 0;
+        while c < end
+            invariant p < c, n < c, end == d.nodes[p].next, end <= d.nodes.len(), d.nodes[p].kind == 5, hang(v.as_slice(), d, h, p), c < end ==> std::json::nth(d.nodes.as_slice(), p + 1, end, n) == c,
+            decreases end - c,
+        {
+            let l: Line = Line { named: false, node: c, over: p, up: h, word: n };
+            proof {
+                is_element(&l, d);
+            }
+            put(&mut v, d, h, p, l);
+            let e: usize = d.next(c);
+            proof {
+                if e < end {
+                    next_one(d.nodes.as_slice(), p + 1, end, n, c, d.len);
+                }
+            }
+            c = e;
+            n = n + 1;
+        }
+        v
+    }
+
+    #[summary("Each element from c on has a line that hangs from line h")]
+    spec fn elements_told(w: &[Line], v: &[std::json::Node], h: usize, c: usize, end: usize) -> bool
+        decreases end - c,
+    {
+        if c >= end {
+            true
+        } else if v[c].next <= c {
+            false
+        } else {
+            told(w, h, c) && elements_told(w, v, h, v[c].next, end)
+        }
+    }
+
+    #[uses(reach)]
+    proof fn first_one(v: &[std::json::Node], a: usize, end: usize)
+        ensures a + 1 < end ==> reach(v, a, end, a),
+    {}
+
+    #[summary("All that the value of line h holds is told")]
+    spec fn full(w: &[Line], names: &[gron_name::Name], d: &std::json::Doc, h: usize) -> bool {
+        if d.nodes[w[h].node].kind == 5 {
+            elements_told(w, d.nodes.as_slice(), h, w[h].node + 1, d.nodes[w[h].node].next)
+        } else {
+            d.nodes[w[h].node].kind == 6 ==> members_told(w, names, d.nodes.as_slice(), h, w[h].node + 1, d.nodes[w[h].node].next)
+        }
+    }
+
+    #[summary("Each of v hangs from line h, which tells node p, and tells what stands there")]
+    spec fn hang(v: &[Line], d: &std::json::Doc, h: usize, p: usize) -> bool {
+        forall|k: usize| k < v.len() ==> v[k].up == h && v[k].over == p && #[trigger] placed(&v[k], d)
+    }
+
+    #[summary("The member named at c has no line because a later one of its name has: the last one counts")]
+    spec fn hidden(w: &[Line], names: &[gron_name::Name], h: usize, c: usize) -> bool {
+        exists|q: usize| q < w.len() && #[trigger] w[q].node > c + 1 && w[q].up == h && w[q].named && std::bytes::same(names[c].seg.as_bytes(), names[w[q].node - 1].seg.as_bytes())
+    }
+
+    #[uses(placed)]
+    proof fn is_element(l: &Line, d: &std::json::Doc)
+        requires !l.named, l.over < l.node, l.node < d.nodes.len(), d.nodes[l.over].kind == 5, std::json::nth(d.nodes.as_slice(), l.over + 1, d.nodes[l.over].next, l.word) == l.node,
+        ensures placed(l, d),
+    {}
+
+    #[effects(pure)]
+    #[uses(elements_told, full, members_told, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn is_full(w: &[Line], names: &[gron_name::Name], d: &std::json::Doc, at: &[usize], twin: &[usize], h: usize) -> (r: bool)
+        requires h < w.len(), w[h].node < d.nodes.len(), names.len() == d.nodes.len(),
+        ensures r ==> full(w, names, d, h),
+    {
+        let p: usize = w[h].node;
+        let k: u8 = d.kind(p);
+        let end: usize = d.next(p);
+        let mut c: usize = p + 1;
+        if k == 5 {
+            while c < end
+                invariant p < c, end <= d.nodes.len(), elements_told(w, d.nodes.as_slice(), h, p + 1, end) == elements_told(w, d.nodes.as_slice(), h, c, end),
+                decreases end - c,
+            {
+                if !is_told(w, at, h, c) {
+                    return false;
+                }
+                c = d.next(c);
+            }
+            return true;
+        }
+        if k == 6 {
+            while c < end && end - c > 1
+                invariant p < c, end <= d.nodes.len(), names.len() == d.nodes.len(), members_told(w, names, d.nodes.as_slice(), h, p + 1, end) == members_told(w, names, d.nodes.as_slice(), h, c, end),
+                decreases end - c,
+            {
+                if !is_told(w, at, h, c + 1) && !is_hidden(w, names, at, twin, h, c) {
+                    return false;
+                }
+                c = d.next(c + 1);
+            }
+        }
+        true
+    }
+
+    #[summary("Whether the member named at c gives way to the one whose value is node twin[c]")]
+    #[effects(pure)]
+    #[uses(hidden)]
+    fn is_hidden(w: &[Line], names: &[gron_name::Name], at: &[usize], twin: &[usize], h: usize, c: usize) -> (r: bool)
+        requires c < names.len(),
+        ensures r ==> hidden(w, names, h, c),
+    {
+        if c >= twin.len() || twin[c] >= at.len() || at[twin[c]] == 0 || at[twin[c]] > w.len() {
+            return false;
+        }
+        let q: usize = at[twin[c]] - 1;
+        let y: usize = w[q].node;
+        if w[q].up != h || !w[q].named || y > names.len() || y <= c || y - c < 2 {
+            return false;
+        }
+        std::bytes::eq(names[c].seg.as_bytes(), names[y - 1].seg.as_bytes())
+    }
+
+    #[uses(placed)]
+    proof fn is_member(l: &Line, d: &std::json::Doc)
+        requires l.named, l.over < l.node, l.node < d.nodes.len(), d.nodes[l.over].kind == 6, reach(d.nodes.as_slice(), l.over + 1, d.nodes[l.over].next, l.node - 1),
+        ensures placed(l, d),
+    {}
+
+    #[effects(pure)]
+    #[uses(rooted, ties)]
+    fn is_rooted(w: &[Line], d: &std::json::Doc) -> (r: bool)
+        requires stands(w, d),
+        ensures r ==> rooted(w, d),
+    {
+        if w.len() == 0 || w[0].node != 0 || w[0].named {
+            return false;
+        }
+        let mut q: usize = 1;
+        while q < w.len()
+            invariant 0 < q, q <= w.len(), ties(w, q),
+            decreases w.len() - q,
+        {
+            let u: usize = w[q].up;
+            if u >= q || w[u].node != w[q].over {
+                return false;
+            }
+            q = q + 1;
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(called, spelled)]
+    fn is_spelled(w: &[Line], names: &[gron_name::Name], mark: &[bool], d: &std::json::Doc, t: &[u8]) -> (r: bool)
+        requires called(names, mark, d, t),
+        ensures r ==> spelled(w, names, d, t, w.len()),
+    {
+        let mut q: usize = 0;
+        while q < w.len()
+            invariant q <= w.len(), called(names, mark, d, t), spelled(w, names, d, t, q),
+            decreases w.len() - q,
+        {
+            if w[q].named {
+                let x: usize = w[q].node;
+                if x == 0 || x > names.len() || !mark[x - 1] {
+                    return false;
+                }
+            }
+            q = q + 1;
+        }
+        true
+    }
+
+    #[summary("Whether line at[x] - 1 tells node x as a part of what line h tells")]
+    #[effects(pure)]
+    #[uses(told)]
+    fn is_told(w: &[Line], at: &[usize], h: usize, x: usize) -> (r: bool)
+        ensures r ==> told(w, h, x),
+    {
+        if x >= at.len() || at[x] == 0 || at[x] > w.len() {
+            return false;
+        }
+        let q: usize = at[x] - 1;
+        w[q].node == x && w[q].up == h
+    }
+
+    #[effects(alloc)]
+    #[uses(placed, rooted, stands, std::json::doc_sound, whole)]
+    fn is_whole(w: &[Line], names: &[gron_name::Name], d: &std::json::Doc, twin: &[usize]) -> (r: bool)
+        requires rooted(w, d), names.len() == d.nodes.len(),
+        ensures r ==> whole(w, names, d, w.len()),
+    {
+        let at: Vec<usize> = places(w, d.nodes.len());
+        let mut h: usize = 0;
+        while h < w.len()
+            invariant h <= w.len(), rooted(w, d), names.len() == d.nodes.len(), whole(w, names, d, h),
+            decreases w.len() - h,
+        {
+            if w[h].node >= d.nodes.len() || !is_full(w, names, d, at.as_slice(), twin, h) {
+                return false;
+            }
+            h = h + 1;
+        }
+        true
+    }
+
+    #[effects(alloc)]
+    fn keys(names: &[gron_name::Name], v: &[Line]) -> (r: Vec<String>)
+        ensures r.len() <= v.len(),
+    {
+        let mut k: Vec<String> = Vec::new();
+        while k.len() < v.len()
+            invariant k.len() <= v.len(),
+            decreases v.len() - k.len(),
+        {
+            let x: usize = v[k.len()].node;
+            if x == 0 || x > names.len() {
+                return k;
+            }
+            k.push(names[x - 1].seg.clone());
+        }
+        k
+    }
+
+    #[summary("The lines of what node p holds, the last to be told first")]
+    #[effects(alloc)]
+    #[uses(hang, std::json::doc_sound, std::json::node_pos)]
+    fn kids(d: &std::json::Doc, names: &[gron_name::Name], h: usize, p: usize, twin: &mut Vec<usize>) -> (r: Option<Vec<Line>>)
+        requires p < d.nodes.len(),
+        ensures match r { None => true, Some(s) => hang(s.as_slice(), d, h, p), },
+    {
+        let k: u8 = d.kind(p);
+        if k == 5 {
+            let v: Vec<Line> = elements(d, h, p);
+            return Some(turned(d, v.as_slice(), h, p));
+        }
+        if k == 6 {
+            let v: Vec<Line> = members(d, h, p);
+            return by_name(d, names, v.as_slice(), h, p, &mut *twin);
+        }
+        Some(Vec::new())
+    }
+
+    #[summary("The lines in their order, with a check of the whole behind the work. twin tells of the names that stand more than once where the value is that counts")]
+    #[effects(alloc)]
+    #[uses(stands, std::json::doc_sound, waits)]
+    fn lines(d: &std::json::Doc, names: &[gron_name::Name], twin: &mut Vec<usize>) -> (r: Option<Vec<Line>>)
+        requires 0 < d.nodes.len(),
+        ensures match r { None => true, Some(w) => rooted(w.as_slice(), d), },
+    {
+        let mut w: Vec<Line> = Vec::new();
+        w.push(Line { named: false, node: 0, over: 0, up: 0, word: 0 });
+        let mut todo: Vec<Line> = Vec::new();
+        match kids(d, names, 0, 0, &mut *twin) {
+            None => { return None; },
+            Some(v) => { wait_for(&mut todo, d, v.as_slice(), 0, 0); },
+        }
+        while todo.len() > 0 && w.len() < d.nodes.len()
+            invariant stands(w.as_slice(), d), waits(todo.as_slice(), d),
+            decreases d.nodes.len() - w.len(),
+        {
+            match todo.pop() {
+                None => { return None; },
+                Some(l) => { let p: usize = l.node; if p >= d.nodes.len() { return None; } let h: usize = w.len(); tell(&mut w, d, l); match kids(d, names, h, p, &mut *twin) { None => { return None; }, Some(v) => { wait_for(&mut todo, d, v.as_slice(), h, p); }, } },
+            }
+        }
+        if todo.len() > 0 || !is_rooted(w.as_slice(), d) {
+            return None;
+        }
+        Some(w)
+    }
+
+    #[summary("A mark at each node that is the name of a member")]
+    #[effects(alloc)]
+    fn marks(d: &std::json::Doc) -> (r: Vec<bool>)
+        ensures r.len() == d.nodes.len(),
+    {
+        let n: usize = d.nodes.len();
+        let mut mark: Vec<bool> = blank(n);
+        let mut p: usize = 0;
+        while p < n
+            invariant mark.len() == n, n == d.nodes.len(),
+            decreases n - p,
+        {
+            if d.nodes[p].kind == 6 {
+                let end: usize = d.nodes[p].next;
+                let mut c: usize = p + 1;
+                while c < end && end - c > 1 && end <= n
+                    invariant mark.len() == n, n == d.nodes.len(), p < c,
+                    decreases end - c,
+                {
+                    mark[c] = true;
+                    if d.nodes[c + 1].next <= c {
+                        return mark;
+                    }
+                    c = d.nodes[c + 1].next;
+                }
+            }
+            p = p + 1;
+        }
+        mark
+    }
+
+    #[summary("The members of the object at node p, as lines that hang from line h, in the order of the text")]
+    #[effects(alloc)]
+    #[uses(hang, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn members(d: &std::json::Doc, h: usize, p: usize) -> (r: Vec<Line>)
+        requires p < d.nodes.len(), d.nodes[p].kind == 6,
+        ensures hang(r.as_slice(), d, h, p),
+    {
+        let end: usize = d.next(p);
+        let mut v: Vec<Line> = Vec::new();
+        proof {
+            first_one(d.nodes.as_slice(), p + 1, end);
+        }
+        let mut c: usize = p + 1;
+        while c < end && end - c > 1
+            invariant p < c, end == d.nodes[p].next, end <= d.nodes.len(), d.nodes[p].kind == 6, hang(v.as_slice(), d, h, p), c + 1 < end ==> reach(d.nodes.as_slice(), p + 1, end, c),
+            decreases end - c,
+        {
+            let l: Line = Line { named: true, node: c + 1, over: p, up: h, word: 0 };
+            proof {
+                is_member(&l, d);
+            }
+            put(&mut v, d, h, p, l);
+            let e: usize = d.next(c + 1);
+            proof {
+                if e + 1 < end {
+                    on(d.nodes.as_slice(), p + 1, end, c);
+                }
+            }
+            c = e;
+        }
+        v
+    }
+
+    #[summary("Each member from the one named at c on has a line that hangs from line h, or is hidden by a later one")]
+    spec fn members_told(w: &[Line], names: &[gron_name::Name], v: &[std::json::Node], h: usize, c: usize, end: usize) -> bool
+        decreases end - c,
+    {
+        if c + 1 >= end {
+            true
+        } else if v[c + 1].next <= c {
+            false
+        } else {
+            (told(w, h, c + 1) || hidden(w, names, h, c)) && members_told(w, names, v, h, v[c + 1].next, end)
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(gron_name::names, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn name_at(d: &std::json::Doc, t: &str, i: usize) -> (r: Option<gron_name::Name>)
+        requires i < d.nodes.len(), std::json::of_text(d, t.as_bytes()),
+        ensures match r { None => true, Some(n) => gron_name::names(&n, d, t.as_bytes(), i), },
+    {
+        match d.string_value(t.as_bytes(), i) {
+            None => { match gron_name::copy(t, d.nodes[i].start, d.nodes[i].end) { None => None, Some(g) => Some(gron_name::Name { text: None, seg: g }), } },
+            Some(x) => { let g: String = gron_name::dress(x.as_str()); Some(gron_name::Name { text: Some(x), seg: g }) },
+        }
+    }
+
+    #[uses(std::json::nodes_in)]
+    proof fn next_one(v: &[std::json::Node], a: usize, end: usize, n: usize, c: usize, len: usize)
+        requires std::json::nodes_in(v, v.len(), len), 0 < a, end <= v.len(), n < end, std::json::nth(v, a, end, n) == c, 0 < c, c < end, v[c].next < end,
+        ensures std::json::nth(v, a, end, n + 1) == v[c].next,
+        decreases n,
+    {
+        no_more(v, a, end, n);
+        skip_one(v, a, end, n + 1);
+        if n == 0 {
+            no_more(v, v[a].next, end, 0);
+        } else {
+            skip_one(v, a, end, n);
+            next_one(v, v[a].next, end, n - 1, c, len);
+        }
+    }
+
+    #[uses(std::json::nth)]
+    proof fn no_more(v: &[std::json::Node], a: usize, end: usize, n: usize)
+        ensures a >= end ==> std::json::nth(v, a, end, n) == 0, a < end && n == 0 ==> std::json::nth(v, a, end, n) == a,
+    {}
+
+    #[uses(reach)]
+    proof fn on(v: &[std::json::Node], a: usize, end: usize, c: usize)
+        requires end <= v.len(), reach(v, a, end, c), c + 1 < end, c < v[c + 1].next, v[c + 1].next + 1 < end,
+        ensures reach(v, a, end, v[c + 1].next),
+        decreases end - a,
+    {
+        if a != c {
+            on(v, v[a + 1].next, end, c);
+        }
+    }
+
+    #[summary("The line tells a value where it stands in the text")]
+    spec fn placed(l: &Line, d: &std::json::Doc) -> bool {
+        l.over < l.node && l.node < d.nodes.len() && (if l.named { d.nodes[l.over].kind == 6 && reach(d.nodes.as_slice(), l.over + 1, d.nodes[l.over].next, l.node - 1) } else { d.nodes[l.over].kind == 5 && std::json::nth(d.nodes.as_slice(), l.over + 1, d.nodes[l.over].next, l.word) == l.node })
+    }
+
+    #[summary("Where the line of each node is, counted from one, 0 when it has none")]
+    #[effects(alloc)]
+    fn places(w: &[Line], n: usize) -> (r: Vec<usize>) {
+        let mut at: Vec<usize> = zeros(n);
+        let mut q: usize = 0;
+        while q < w.len()
+            invariant q <= w.len(),
+            decreases w.len() - q,
+        {
+            let x: usize = w[q].node;
+            if x < at.len() {
+                at[x] = q + 1;
+            }
+            q = q + 1;
+        }
+        at
+    }
+
+    #[summary("One line more")]
+    #[effects(alloc)]
+    #[uses(hang)]
+    fn put(v: &mut Vec<Line>, d: &std::json::Doc, h: usize, p: usize, l: Line) -> ()
+        requires hang(v.as_slice(), d, h, p), placed(&l, d), l.up == h, l.over == p,
+        ensures hang(v.as_slice(), d, h, p),
+    {
+        v.push(l);
+    }
+
+    #[summary("c is the name of a member among those from a on, before end")]
+    spec fn reach(v: &[std::json::Node], a: usize, end: usize, c: usize) -> bool
+        decreases end - a,
+    {
+        a + 1 < end && (a == c || v[a + 1].next > a && reach(v, v[a + 1].next, end, c))
+    }
+
+    #[summary("Each line but the first hangs from an earlier one, and tells what stands there")]
+    spec fn rooted(w: &[Line], d: &std::json::Doc) -> bool {
+        0 < w.len() && w[0].node == 0 && !w[0].named && stands(w, d) && ties(w, w.len())
+    }
+
+    #[uses(placed)]
+    proof fn same_place(l: &Line, m: &Line, d: &std::json::Doc)
+        requires placed(l, d), m.named == l.named, m.node == l.node, m.over == l.over, m.up == l.up, m.word == l.word,
+        ensures placed(m, d),
+    {}
+
+    #[uses(std::json::nth)]
+    proof fn skip_one(v: &[std::json::Node], a: usize, end: usize, n: usize)
+        requires a < end, 0 < n,
+        ensures std::json::nth(v, a, end, n) == std::json::nth(v, v[a].next, end, n - 1),
+    {}
+
+    #[summary("The name of each line that tells a member is the one before it")]
+    spec fn spelled(w: &[Line], names: &[gron_name::Name], d: &std::json::Doc, t: &[u8], n: usize) -> bool {
+        forall|q: usize| q < n && w[q].named ==> 0 < w[q].node && w[q].node <= names.len() && gron_name::names(&names[w[q].node - 1], d, t, #[trigger] w[q].node - 1)
+    }
+
+    #[summary("Each line but the first tells what stands where it says")]
+    spec fn stands(w: &[Line], d: &std::json::Doc) -> bool {
+        forall|k: usize| 0 < k && k < w.len() ==> #[trigger] placed(&w[k], d)
+    }
+
+    #[summary("One line more")]
+    #[effects(alloc)]
+    #[uses(stands)]
+    fn tell(w: &mut Vec<Line>, d: &std::json::Doc, l: Line) -> ()
+        requires stands(w.as_slice(), d), placed(&l, d),
+        ensures stands(w.as_slice(), d), w.len() == old(w).len() + 1,
+    {
+        w.push(l);
+    }
+
+    #[summary("The lines tell the text: each a value where it stands, with its name, and nothing is left out")]
+    spec fn tells(w: &Walk, d: &std::json::Doc, t: &[u8]) -> bool {
+        w.names.len() == d.nodes.len() && rooted(w.lines.as_slice(), d) && whole(w.lines.as_slice(), w.names.as_slice(), d, w.lines.len()) && spelled(w.lines.as_slice(), w.names.as_slice(), d, t, w.lines.len())
+    }
+
+    #[summary("Each of the first n lines but the first hangs from an earlier one that tells what holds it")]
+    spec fn ties(w: &[Line], n: usize) -> bool {
+        forall|k: usize| 0 < k && k < n ==> #[trigger] w[k].up < k && w[w[k].up].node == w[k].over
+    }
+
+    #[summary("Line q or another tells node x as a part of what line h tells")]
+    spec fn told(w: &[Line], h: usize, x: usize) -> bool {
+        exists|q: usize| q < w.len() && #[trigger] w[q].node == x && w[q].up == h
+    }
+
+    #[summary("The lines of v, the last first")]
+    #[effects(alloc)]
+    #[uses(hang)]
+    fn turned(d: &std::json::Doc, v: &[Line], h: usize, p: usize) -> (r: Vec<Line>)
+        requires hang(v, d, h, p),
+        ensures hang(r.as_slice(), d, h, p),
+    {
+        let mut s: Vec<Line> = Vec::new();
+        let mut i: usize = v.len();
+        while i > 0
+            invariant i <= v.len(), hang(v, d, h, p), hang(s.as_slice(), d, h, p),
+            decreases i,
+        {
+            i = i - 1;
+            let l: Line = twice(&v[i]);
+            proof {
+                same_place(&v[i], &l, d);
+            }
+            put(&mut s, d, h, p, l);
+        }
+        s
+    }
+
+    #[effects(pure)]
+    fn twice(l: &Line) -> (r: Line)
+        ensures r.named == l.named, r.node == l.node, r.over == l.over, r.up == l.up, r.word == l.word,
+    {
+        Line { named: l.named, node: l.node, over: l.over, up: l.up, word: l.word }
+    }
+
+    #[effects(alloc)]
+    #[uses(waits)]
+    fn wait(todo: &mut Vec<Line>, d: &std::json::Doc, l: Line) -> ()
+        requires waits(todo.as_slice(), d), placed(&l, d),
+        ensures waits(todo.as_slice(), d),
+    {
+        todo.push(l);
+    }
+
+    #[summary("The lines of v wait too")]
+    #[effects(alloc)]
+    #[uses(hang)]
+    fn wait_for(todo: &mut Vec<Line>, d: &std::json::Doc, v: &[Line], h: usize, p: usize) -> ()
+        requires waits(todo.as_slice(), d), hang(v, d, h, p),
+        ensures waits(todo.as_slice(), d),
+    {
+        let mut i: usize = 0;
+        while i < v.len()
+            invariant i <= v.len(), waits(todo.as_slice(), d), hang(v, d, h, p),
+            decreases v.len() - i,
+        {
+            let l: Line = twice(&v[i]);
+            proof {
+                same_place(&v[i], &l, d);
+            }
+            wait(&mut *todo, d, l);
+            i = i + 1;
+        }
+    }
+
+    #[summary("Each of v tells what stands where it says")]
+    spec fn waits(v: &[Line], d: &std::json::Doc) -> bool {
+        forall|k: usize| k < v.len() ==> #[trigger] placed(&v[k], d)
+    }
+
+    #[summary("All lines of the JSON text t, whose nodes are d")]
+    #[effects(alloc)]
+    #[uses(tells)]
+    fn walk(d: &std::json::Doc, t: &str) -> (r: Option<Walk>)
+        requires 0 < d.nodes.len(), std::json::of_text(d, t.as_bytes()),
+        ensures match r { None => true, Some(x) => tells(&x, d, t.as_bytes()), },
+    {
+        let mark: Vec<bool> = marks(d);
+        match all_names(d, t, mark.as_slice()) {
+            None => None,
+            Some(names) => { let mut twin: Vec<usize> = zeros(d.nodes.len()); match lines(d, names.as_slice(), &mut twin) { None => None, Some(w) => { if !is_whole(w.as_slice(), names.as_slice(), d, twin.as_slice()) || !is_spelled(w.as_slice(), names.as_slice(), mark.as_slice(), d, t.as_bytes()) { return None; } Some(Walk { lines: w, names: names }) }, } },
+        }
+    }
+
+    #[summary("All that each of the first n lines holds is told")]
+    spec fn whole(w: &[Line], names: &[gron_name::Name], d: &std::json::Doc, n: usize) -> bool {
+        forall|h: usize| h < n ==> #[trigger] full(w, names, d, h)
+    }
+
+    #[effects(alloc)]
+    fn zeros(n: usize) -> (r: Vec<usize>)
+        ensures r.len() == n,
+    {
+        let mut v: Vec<usize> = Vec::new();
+        while v.len() < n
+            invariant v.len() <= n,
+            decreases n - v.len(),
+        {
+            v.push(0);
+        }
+        v
+    }
+}

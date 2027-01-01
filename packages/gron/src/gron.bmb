@@ -1,0 +1,34 @@
+#[summary("Makes a JSON text greppable: each value of it on a line of its own, behind the path to it")]
+mod gron {
+    #[summary("A flattened text: `text` is the input as UTF-8, `doc` its values, `walk` the values in the order of the lines, and `shown` the lines")]
+    struct Flat { text: String, doc: std::json::Doc, walk: gron_walk::Walk, shown: gron_show::Shown }
+
+    #[summary("Why there are no lines. `NotJson`: the input is no JSON text. `TooLong`: it is longer than a program can hold. `Failed`: the lines did not pass the check")]
+    enum Problem { NotJson, TooLong, Failed }
+
+    #[summary("The text of f is a JSON text, and the lines are all its values, each once and with the path to it, and nothing else")]
+    spec fn complete(f: &Flat) -> bool {
+        std::json::tree(f.doc.nodes.as_slice(), f.text.as_bytes()) && std::json::text_is(f.text.as_bytes()) && gron_walk::tells(&f.walk, &f.doc, f.text.as_bytes()) && gron_show::shows(&f.shown, &f.walk, &f.doc, f.text.as_bytes())
+    }
+
+    #[summary("f tells t: the lines are all values of the JSON text, each once and with the path to it, and there is no other line")]
+    spec fn flat(f: &Flat, t: &[u8]) -> bool {
+        std::utf8::mended(t, f.text.as_bytes()) && complete(f)
+    }
+
+    #[summary("The lines of the JSON text t")]
+    #[effects(alloc)]
+    #[uses(complete, flat, std::json::of_text, std::json::parsed, std::json::short)]
+    fn flatten(t: &[u8]) -> (r: Result<Flat, Problem>)
+        ensures match r { Ok(f) => flat(&f, t), Err(e) => true, },
+    {
+        let s: String = std::utf8::from_utf8_lossy(t);
+        if s.len() > 1000000000000 {
+            return Err(Problem::TooLong);
+        }
+        match std::json::parse(s.as_bytes()) {
+            None => Err(Problem::NotJson),
+            Some(d) => { if d.nodes.len() == 0 { return Err(Problem::Failed); } match gron_walk::walk(&d, s.as_str()) { None => Err(Problem::Failed), Some(w) => { match gron_show::show(&w, &d, s.as_bytes()) { None => Err(Problem::Failed), Some(x) => Ok(Flat { text: s, doc: d, walk: w, shown: x }), } }, } },
+        }
+    }
+}

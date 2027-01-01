@@ -1,0 +1,338 @@
+#[summary("The lines of a JSON text as gron writes them: `json.a[0] = 1;`. The text is checked behind the work against what it must say")]
+mod gron_show {
+    #[summary("The lines as one text: where each begins, and last where the text ends; and where the path of each ends")]
+    struct Shown { text: Vec<u8>, starts: Vec<usize>, ends: Vec<usize> }
+
+    #[effects(alloc)]
+    #[uses(std::json::doc_sound, std::json::node_pos)]
+    fn add_value(out: &mut Vec<u8>, d: &std::json::Doc, t: &[u8], i: usize) -> ()
+        requires i < d.nodes.len(), std::json::of_text(d, t),
+    {
+        let k: u8 = d.nodes[i].kind;
+        let a: usize = d.nodes[i].start;
+        let b: usize = d.nodes[i].end;
+        if k == 5 {
+            out.extend_from_slice(b"[]");
+            return;
+        }
+        if k == 6 {
+            out.extend_from_slice(b"{}");
+            return;
+        }
+        if k == 4 && !is_plain(t, a, b) {
+            match d.string_value(t, i) {
+                None => {},
+                Some(x) => { let mut s: String = String::new(); std::json::push_string(&mut s, x.as_str()); out.extend_from_slice(s.as_bytes()); return; },
+            }
+        }
+        if a <= b && b <= t.len() {
+            out.extend_from_slice(&t[a..b]);
+        }
+    }
+
+    #[summary("What stands in out from a to b, once more at the end")]
+    #[effects(alloc)]
+    fn again(out: &mut Vec<u8>, room: &mut Vec<u8>, a: usize, b: usize) -> () {
+        if a > b || b > out.len() {
+            return;
+        }
+        room.truncate(0);
+        room.extend_from_slice(&out[a..b]);
+        out.extend_from_slice(room.as_slice());
+    }
+
+    #[summary("o from a to b is what stands in t from c on")]
+    spec fn alike(o: &[u8], a: usize, b: usize, t: &[u8], c: usize) -> bool {
+        a <= b && b <= o.len() && c + (b - a) <= t.len() && (forall|k: usize| k < b - a ==> #[trigger] o[a + k] == t[c + k])
+    }
+
+    #[uses(alike, std::num::is_dec)]
+    proof fn dec_moves(o: &[u8], a: usize, b: usize, t: &[u8], n: usize)
+        requires alike(o, a, b, t, 0), std::num::is_dec(t, 0, b - a, n),
+        ensures std::num::is_dec(o, a, b, n),
+    {}
+
+    #[effects(alloc)]
+    #[uses(std::num::wrote)]
+    fn decimal(n: usize) -> (r: String)
+        ensures std::num::is_dec(r.as_bytes(), 0, r.len(), n),
+    {
+        let mut x: String = String::new();
+        std::num::push_u64(&mut x, n as u64);
+        x
+    }
+
+    #[effects(pure)]
+    #[uses(part)]
+    fn is_alike(o: &[u8], a: usize, b: usize, t: &[u8], c: usize) -> (r: bool)
+        ensures r ==> alike(o, a, b, t, c),
+    {
+        if a > b || b > o.len() || c > t.len() || b - a > t.len() - c {
+            return false;
+        }
+        if !std::bytes::eq(&o[a..b], &t[c..c + (b - a)]) {
+            return false;
+        }
+        proof {
+            parts(o, a, b, t, c, &o[a..b], &t[c..c + (b - a)]);
+        }
+        true
+    }
+
+    #[effects(alloc)]
+    #[uses(line_is, path_is)]
+    fn is_line(s: &Shown, w: &gron_walk::Walk, d: &std::json::Doc, t: &[u8], q: usize) -> (r: bool)
+        requires q < w.lines.len(), s.starts.len() == w.lines.len() + 1, s.ends.len() == w.lines.len(),
+        ensures r ==> line_is(s, w, d, t, q),
+    {
+        let a: usize = s.starts[q];
+        let m: usize = s.ends[q];
+        let b: usize = s.starts[q + 1];
+        if a > m || m > b || b - m < 5 || b > s.text.len() {
+            return false;
+        }
+        if s.text[m] != b' ' || s.text[m + 1] != b'=' || s.text[m + 2] != b' ' || s.text[b - 2] != b';' || s.text[b - 1] != b'\n' {
+            return false;
+        }
+        if q == 0 {
+            if a != 0 || m != 4 || s.text[0] != b'j' || s.text[1] != b's' || s.text[2] != b'o' || s.text[3] != b'n' {
+                return false;
+            }
+        } else {
+            let u: usize = w.lines[q].up;
+            if u >= w.lines.len() || !is_steps(s.text.as_slice(), a, m, s.starts[u], s.ends[u], w, q) {
+                return false;
+            }
+        }
+        let i: usize = w.lines[q].node;
+        i < d.nodes.len() && is_value(s.text.as_slice(), m + 3, b - 2, d, t, i)
+    }
+
+    #[effects(alloc)]
+    #[uses(place_is)]
+    fn is_place(o: &[u8], a: usize, b: usize, n: usize) -> (r: bool)
+        ensures r ==> place_is(o, a, b, n),
+    {
+        if a > b || b - a < 3 || b > o.len() {
+            return false;
+        }
+        let x: String = decimal(n);
+        if o[a] != b'[' || o[b - 1] != b']' || x.len() != b - 1 - (a + 1) || !is_alike(o, a + 1, b - 1, x.as_bytes(), 0) {
+            return false;
+        }
+        proof {
+            dec_moves(o, a + 1, b - 1, x.as_bytes(), n);
+        }
+        true
+    }
+
+    #[effects(pure)]
+    fn is_plain(t: &[u8], a: usize, b: usize) -> bool {
+        let mut k: usize = a;
+        while k < b && k < t.len()
+            decreases b - k,
+        {
+            if t[k] == b'\\' {
+                return false;
+            }
+            k = k + 1;
+        }
+        true
+    }
+
+    #[effects(alloc)]
+    #[uses(same_text, std::bytes::same, std::bytes::same_upto, std::json::is_read, std::json::read_as)]
+    fn is_same_text(o: &[u8], a: usize, b: usize, t: &[u8], c: usize, e: usize) -> (r: bool)
+        ensures r ==> same_text(o, a, b, t, c, e),
+    {
+        if a > b || b - a < 2 || b > o.len() || c > e || e - c < 2 || e > t.len() || b > 1000000000000 || e > 1000000000000 {
+            return false;
+        }
+        if o[a] != 34 || o[b - 1] != 34 {
+            return false;
+        }
+        match std::json::unquoted(o, a + 1, b - 1) {
+            None => false,
+            Some(x) => { match std::json::unquoted(t, c + 1, e - 1) { None => false, Some(y) => std::bytes::eq(x.as_slice(), y.as_slice()), } },
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(lines_are, shows)]
+    fn is_shown(s: &Shown, w: &gron_walk::Walk, d: &std::json::Doc, t: &[u8]) -> (r: bool)
+        ensures r ==> shows(s, w, d, t),
+    {
+        let n: usize = w.lines.len();
+        if n == 0 || s.ends.len() != n || s.starts.len() <= n || s.starts.len() - n != 1 {
+            return false;
+        }
+        if s.starts[0] != 0 || s.starts[n] != s.text.len() {
+            return false;
+        }
+        let mut q: usize = 0;
+        while q < n
+            invariant q <= n, n == w.lines.len(), s.ends.len() == n, s.starts.len() == n + 1, lines_are(s, w, d, t, q),
+            decreases n - q,
+        {
+            if !is_line(s, w, d, t, q) {
+                return false;
+            }
+            q = q + 1;
+        }
+        true
+    }
+
+    #[effects(alloc)]
+    #[uses(steps)]
+    fn is_steps(o: &[u8], a: usize, b: usize, c: usize, e: usize, w: &gron_walk::Walk, q: usize) -> (r: bool)
+        requires q < w.lines.len(),
+        ensures r ==> steps(o, a, b, c, e, w, q),
+    {
+        if c > e || a > b || e - c > b - a || b > o.len() {
+            return false;
+        }
+        let m: usize = a + (e - c);
+        if !is_alike(o, a, m, o, c) {
+            return false;
+        }
+        if w.lines[q].named {
+            let x: usize = w.lines[q].node;
+            if x == 0 || x > w.names.len() {
+                return false;
+            }
+            return b - m == w.names[x - 1].seg.len() && is_alike(o, m, b, w.names[x - 1].seg.as_bytes(), 0);
+        }
+        is_place(o, m, b, w.lines[q].word)
+    }
+
+    #[effects(alloc)]
+    #[uses(value_is)]
+    fn is_value(o: &[u8], a: usize, b: usize, d: &std::json::Doc, t: &[u8], i: usize) -> (r: bool)
+        requires i < d.nodes.len(),
+        ensures r ==> value_is(o, a, b, d, t, i),
+    {
+        let k: u8 = d.nodes[i].kind;
+        if a > b || b > o.len() {
+            return false;
+        }
+        if k == 5 {
+            return b - a == 2 && o[a] == b'[' && o[a + 1] == b']';
+        }
+        if k == 6 {
+            return b - a == 2 && o[a] == b'{' && o[a + 1] == b'}';
+        }
+        let c: usize = d.nodes[i].start;
+        let e: usize = d.nodes[i].end;
+        if c > e {
+            return false;
+        }
+        b - a == e - c && is_alike(o, a, b, t, c) || k == 4 && is_same_text(o, a, b, t, c, e)
+    }
+
+    #[summary("Line q of the text is its path, ` = `, its value, `;` and the end of the line")]
+    spec fn line_is(s: &Shown, w: &gron_walk::Walk, d: &std::json::Doc, t: &[u8], q: usize) -> bool {
+        s.starts[q] <= s.ends[q] && s.ends[q] + 5 <= s.starts[q + 1] && s.starts[q + 1] <= s.text.len() && path_is(s, w, q) && s.text[s.ends[q]] == 32 && s.text[s.ends[q] + 1] == 61 && s.text[s.ends[q] + 2] == 32 && value_is(s.text.as_slice(), s.ends[q] + 3, s.starts[q + 1] - 2, d, t, w.lines[q].node) && s.text[s.starts[q + 1] - 2] == 59 && s.text[s.starts[q + 1] - 1] == 10
+    }
+
+    #[summary("The text is the first n lines of w, each in its place")]
+    spec fn lines_are(s: &Shown, w: &gron_walk::Walk, d: &std::json::Doc, t: &[u8], n: usize) -> bool {
+        forall|q: usize| q < n ==> #[trigger] line_is(s, w, d, t, q)
+    }
+
+    #[summary("x is what stands in o from a on")]
+    spec fn part(x: &[u8], o: &[u8], a: usize) -> bool {
+        a + x.len() <= o.len() && (forall|k: usize| k < x.len() ==> #[trigger] x[k] == o[a + k])
+    }
+
+    #[uses(alike, part, std::bytes::same, std::bytes::same_upto)]
+    proof fn parts(o: &[u8], a: usize, b: usize, t: &[u8], c: usize, x: &[u8], y: &[u8])
+        requires a <= b, b <= o.len(), c + (b - a) <= t.len(), x.len() == b - a, y.len() == b - a, std::bytes::same(x, y), part(x, o, a), part(y, t, c),
+        ensures alike(o, a, b, t, c),
+    {}
+
+    #[summary("o from a to b is the path of line q: `json` of the first, of any other the path of what holds it, which stands in the line of that, and then the name or the place")]
+    spec fn path_is(s: &Shown, w: &gron_walk::Walk, q: usize) -> bool {
+        if q == 0 {
+            s.starts[0] == 0 && s.ends[0] == 4 && 4 <= s.text.len() && s.text[0] == 106 && s.text[1] == 115 && s.text[2] == 111 && s.text[3] == 110
+        } else {
+            steps(s.text.as_slice(), s.starts[q], s.ends[q], s.starts[w.lines[q].up], s.ends[w.lines[q].up], w, q)
+        }
+    }
+
+    #[summary("o from a to b is `[n]`")]
+    spec fn place_is(o: &[u8], a: usize, b: usize, n: usize) -> bool {
+        a + 2 < b && b <= o.len() && o[a] == 91 && o[b - 1] == 93 && std::num::is_dec(o, a + 1, b - 1, n)
+    }
+
+    #[summary("The JSON strings o from a to b and t from c to e, quotes and all, stand for the same text")]
+    spec fn same_text(o: &[u8], a: usize, b: usize, t: &[u8], c: usize, e: usize) -> bool {
+        a + 2 <= b && b <= o.len() && c + 2 <= e && e <= t.len() && o[a] == 34 && o[b - 1] == 34 && std::json::text_ok(o, a + 1, b - 1) && std::json::text_ok(t, c + 1, e - 1) && std::json::text_len(o, a + 1, b - 1) == std::json::text_len(t, c + 1, e - 1) && (forall|k: usize| k < std::json::text_len(t, c + 1, e - 1) ==> std::json::text_byte(o, a + 1, b - 1, k) == #[trigger] std::json::text_byte(t, c + 1, e - 1, k))
+    }
+
+    #[summary("The lines of w as one text, none when it did not pass the check")]
+    #[effects(alloc)]
+    fn show(w: &gron_walk::Walk, d: &std::json::Doc, t: &[u8]) -> (r: Option<Shown>)
+        requires std::json::of_text(d, t),
+        ensures match r { None => true, Some(s) => shows(&s, w, d, t), },
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let mut room: Vec<u8> = Vec::new();
+        let mut starts: Vec<usize> = Vec::new();
+        let mut ends: Vec<usize> = Vec::new();
+        starts.push(0);
+        while ends.len() < w.lines.len()
+            invariant starts.len() == ends.len() + 1,
+            decreases w.lines.len() - ends.len(),
+        {
+            let q: usize = ends.len();
+            let i: usize = w.lines[q].node;
+            let u: usize = w.lines[q].up;
+            if i >= d.nodes.len() {
+                return None;
+            }
+            if q == 0 {
+                out.extend_from_slice(b"json");
+            } else if u < q {
+                again(&mut out, &mut room, starts[u], ends[u]);
+                if !w.lines[q].named {
+                    out.push(b'[');
+                    std::bytes::push_u64(&mut out, w.lines[q].word as u64);
+                    out.push(b']');
+                } else if i > 0 && i <= w.names.len() {
+                    out.extend_from_slice(w.names[i - 1].seg.as_bytes());
+                }
+            }
+            ends.push(out.len());
+            out.extend_from_slice(b" = ");
+            add_value(&mut out, d, t, i);
+            out.extend_from_slice(b";\n");
+            starts.push(out.len());
+        }
+        let s: Shown = Shown { text: out, starts: starts, ends: ends };
+        if !is_shown(&s, w, d, t) {
+            return None;
+        }
+        Some(s)
+    }
+
+    #[summary("The text is the lines of w and nothing else")]
+    spec fn shows(s: &Shown, w: &gron_walk::Walk, d: &std::json::Doc, t: &[u8]) -> bool {
+        0 < w.lines.len() && s.starts.len() == w.lines.len() + 1 && s.ends.len() == w.lines.len() && s.starts[0] == 0 && s.starts[w.lines.len()] == s.text.len() && lines_are(s, w, d, t, w.lines.len())
+    }
+
+    #[summary("o from a to b is what stands from c to e and then the step to line q")]
+    spec fn steps(o: &[u8], a: usize, b: usize, c: usize, e: usize, w: &gron_walk::Walk, q: usize) -> bool {
+        c <= e && a + (e - c) <= b && alike(o, a, a + (e - c), o, c) && (if w.lines[q].named { b - (a + (e - c)) == w.names[w.lines[q].node - 1].seg.len() && alike(o, a + (e - c), b, w.names[w.lines[q].node - 1].seg.as_bytes(), 0) } else { place_is(o, a + (e - c), b, w.lines[q].word) })
+    }
+
+    #[summary("o from a to b is the value of node i: as the text t has it, or another writing of the same string; `[]` and `{}` of what holds others")]
+    spec fn value_is(o: &[u8], a: usize, b: usize, d: &std::json::Doc, t: &[u8], i: usize) -> bool {
+        if d.nodes[i].kind == 5 {
+            b == a + 2 && b <= o.len() && o[a] == 91 && o[a + 1] == 93
+        } else if d.nodes[i].kind == 6 {
+            b == a + 2 && b <= o.len() && o[a] == 123 && o[a + 1] == 125
+        } else {
+            b - a == d.nodes[i].end - d.nodes[i].start && alike(o, a, b, t, d.nodes[i].start) || d.nodes[i].kind == 4 && same_text(o, a, b, t, d.nodes[i].start, d.nodes[i].end)
+        }
+    }
+}

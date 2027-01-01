@@ -1,0 +1,186 @@
+#[summary("How a name is written behind what holds it: `.name` when it may stand alone, else `[\"name\"]`")]
+mod gron_name {
+    #[summary("A name, and how it is written. `text` is none when it has half of a surrogate pair, which no text can hold")]
+    struct Name { text: Option<String>, seg: String }
+
+    #[summary("g is a and then s")]
+    spec fn after(g: &[u8], a: u8, s: &[u8]) -> bool {
+        g.len() == s.len() + 1 && g[0] == a && (forall|k: usize| k < s.len() ==> #[trigger] g[1 + k] == s[k])
+    }
+
+    #[effects(pure)]
+    #[uses(letters, std::utf8::at, std::utf8::width_result)]
+    fn all_letters(s: &[u8]) -> (r: bool)
+        ensures r == letters(s, 0),
+    {
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant letters(s, 0) == letters(s, i),
+            decreases s.len() - i,
+        {
+            let w: usize = std::utf8::width(s, i);
+            if w == 0 {
+                return false;
+            }
+            if !is_fit(std::utf8::code(s, i, w), i == 0) {
+                return false;
+            }
+            i = i + w;
+        }
+        true
+    }
+
+    #[summary("The name may stand without quotes, as in JavaScript")]
+    spec fn bare(s: &[u8]) -> bool {
+        0 < s.len() && letters(s, 0) && !reserved(s)
+    }
+
+    #[summary("g is s as a JSON string in square brackets")]
+    spec fn boxed(g: &[u8], s: &[u8]) -> bool {
+        g.len() == std::json::quote_at(s, s.len()) + 4 && g[0] == 91 && g[1] == 34 && g[g.len() - 2] == 34 && g[g.len() - 1] == 93 && (forall|k: usize| k < std::json::quote_at(s, s.len()) ==> g[2 + k] == #[trigger] std::json::quote_byte(s, s.len(), k))
+    }
+
+    #[summary("g is the bytes a to b of t in square brackets")]
+    spec fn copied(g: &[u8], t: &[u8], a: usize, b: usize) -> bool {
+        a <= b && b <= t.len() && g.len() == b - a + 2 && g[0] == 91 && g[g.len() - 1] == 93 && (forall|k: usize| k < b - a ==> #[trigger] g[1 + k] == t[a + k])
+    }
+
+    #[effects(alloc)]
+    #[uses(copied)]
+    fn copy(t: &str, a: usize, b: usize) -> (r: Option<String>)
+        ensures match r { None => true, Some(g) => copied(g.as_bytes(), t.as_bytes(), a, b), },
+    {
+        if a > b || b > t.len() || !t.is_char_boundary(a) || !t.is_char_boundary(b) {
+            return None;
+        }
+        let mut g: String = String::new();
+        g.push('[');
+        g.push_str(&t[a..b]);
+        g.push(']');
+        Some(g)
+    }
+
+    #[effects(alloc)]
+    #[uses(after)]
+    fn dot(s: &str) -> (r: String)
+        ensures after(r.as_bytes(), 46, s.as_bytes()),
+    {
+        let mut g: String = String::new();
+        g.push('.');
+        g.push_str(s);
+        g
+    }
+
+    #[summary("The name s as it is written behind what holds it")]
+    #[effects(alloc)]
+    #[uses(dressed)]
+    fn dress(s: &str) -> (r: String)
+        ensures dressed(r.as_bytes(), s.as_bytes()),
+    {
+        if is_bare(s.as_bytes()) {
+            return dot(s);
+        }
+        in_box(s)
+    }
+
+    #[summary("g is the name s written behind what holds it")]
+    spec fn dressed(g: &[u8], s: &[u8]) -> bool {
+        if bare(s) {
+            after(g, 46, s)
+        } else {
+            boxed(g, s)
+        }
+    }
+
+    #[summary("c may stand in a name without quotes, at its beginning or behind it")]
+    spec fn fits(c: u32, first: bool) -> bool {
+        c == 36 || c == 95 || (if first { unicode_ident::starts(c) } else { unicode_ident::continues(c) })
+    }
+
+    #[effects(alloc)]
+    #[uses(boxed, std::json::kept, std::json::quoted, std::json::string_at)]
+    fn in_box(s: &str) -> (r: String)
+        ensures boxed(r.as_bytes(), s.as_bytes()),
+    {
+        let mut g: String = String::new();
+        g.push('[');
+        std::json::push_string(&mut g, s);
+        g.push(']');
+        g
+    }
+
+    #[effects(pure)]
+    #[uses(bare, reserved)]
+    fn is_bare(s: &[u8]) -> (r: bool)
+        ensures r == bare(s),
+    {
+        0 < s.len() && all_letters(s) && !is_kept_1(s) && !is_kept_2(s) && !is_kept_3(s)
+    }
+
+    #[effects(pure)]
+    #[uses(fits)]
+    fn is_fit(c: char, first: bool) -> (r: bool)
+        ensures r == fits(u32::from(c), first),
+    {
+        if c == '$' || c == '_' {
+            return true;
+        }
+        if first {
+            return unicode_ident::is_xid_start(c);
+        }
+        unicode_ident::is_xid_continue(c)
+    }
+
+    #[effects(pure)]
+    #[uses(kept_1)]
+    fn is_kept_1(s: &[u8]) -> (r: bool)
+        ensures r == kept_1(s),
+    {
+        std::bytes::eq(s, b"break") || std::bytes::eq(s, b"case") || std::bytes::eq(s, b"catch") || std::bytes::eq(s, b"class") || std::bytes::eq(s, b"const") || std::bytes::eq(s, b"continue") || std::bytes::eq(s, b"debugger") || std::bytes::eq(s, b"default") || std::bytes::eq(s, b"delete") || std::bytes::eq(s, b"do") || std::bytes::eq(s, b"else") || std::bytes::eq(s, b"export")
+    }
+
+    #[effects(pure)]
+    #[uses(kept_2)]
+    fn is_kept_2(s: &[u8]) -> (r: bool)
+        ensures r == kept_2(s),
+    {
+        std::bytes::eq(s, b"extends") || std::bytes::eq(s, b"false") || std::bytes::eq(s, b"finally") || std::bytes::eq(s, b"for") || std::bytes::eq(s, b"function") || std::bytes::eq(s, b"if") || std::bytes::eq(s, b"import") || std::bytes::eq(s, b"in") || std::bytes::eq(s, b"instanceof") || std::bytes::eq(s, b"new") || std::bytes::eq(s, b"null") || std::bytes::eq(s, b"return")
+    }
+
+    #[effects(pure)]
+    #[uses(kept_3)]
+    fn is_kept_3(s: &[u8]) -> (r: bool)
+        ensures r == kept_3(s),
+    {
+        std::bytes::eq(s, b"super") || std::bytes::eq(s, b"switch") || std::bytes::eq(s, b"this") || std::bytes::eq(s, b"throw") || std::bytes::eq(s, b"true") || std::bytes::eq(s, b"try") || std::bytes::eq(s, b"typeof") || std::bytes::eq(s, b"var") || std::bytes::eq(s, b"void") || std::bytes::eq(s, b"while") || std::bytes::eq(s, b"with") || std::bytes::eq(s, b"yield")
+    }
+
+    spec fn kept_1(s: &[u8]) -> bool {
+        std::bytes::same(s, b"break") || std::bytes::same(s, b"case") || std::bytes::same(s, b"catch") || std::bytes::same(s, b"class") || std::bytes::same(s, b"const") || std::bytes::same(s, b"continue") || std::bytes::same(s, b"debugger") || std::bytes::same(s, b"default") || std::bytes::same(s, b"delete") || std::bytes::same(s, b"do") || std::bytes::same(s, b"else") || std::bytes::same(s, b"export")
+    }
+
+    spec fn kept_2(s: &[u8]) -> bool {
+        std::bytes::same(s, b"extends") || std::bytes::same(s, b"false") || std::bytes::same(s, b"finally") || std::bytes::same(s, b"for") || std::bytes::same(s, b"function") || std::bytes::same(s, b"if") || std::bytes::same(s, b"import") || std::bytes::same(s, b"in") || std::bytes::same(s, b"instanceof") || std::bytes::same(s, b"new") || std::bytes::same(s, b"null") || std::bytes::same(s, b"return")
+    }
+
+    spec fn kept_3(s: &[u8]) -> bool {
+        std::bytes::same(s, b"super") || std::bytes::same(s, b"switch") || std::bytes::same(s, b"this") || std::bytes::same(s, b"throw") || std::bytes::same(s, b"true") || std::bytes::same(s, b"try") || std::bytes::same(s, b"typeof") || std::bytes::same(s, b"var") || std::bytes::same(s, b"void") || std::bytes::same(s, b"while") || std::bytes::same(s, b"with") || std::bytes::same(s, b"yield")
+    }
+
+    #[summary("Each character of s from i on may stand in a name without quotes")]
+    spec fn letters(s: &[u8], i: usize) -> bool
+        decreases s.len() - i,
+    {
+        i >= s.len() || 0 < std::utf8::seq_len(s, i) && fits(std::utf8::scalar(s, i, std::utf8::seq_len(s, i)), i == 0) && letters(s, i + std::utf8::seq_len(s, i))
+    }
+
+    #[summary("n is the string that node i of the text t tells, and how it is written as a name: with half of a surrogate pair in it, as t has it")]
+    spec fn names(n: &Name, d: &std::json::Doc, t: &[u8], i: usize) -> bool {
+        std::json::value_text(&n.text, d, t, i) && (match n.text { None => copied(n.seg.as_bytes(), t, d.nodes[i].start, d.nodes[i].end), Some(x) => dressed(n.seg.as_bytes(), x.as_bytes()), })
+    }
+
+    #[summary("A word that the language JavaScript keeps for itself")]
+    spec fn reserved(s: &[u8]) -> bool {
+        kept_1(s) || kept_2(s) || kept_3(s)
+    }
+}

@@ -1,0 +1,80 @@
+#[summary("Writes each value of a JSON text, from a file or from standard input, on a line of its own behind the path to it; with `--ungron` puts such lines together to JSON again. It ends with 0, with 1 when there is no such file, with 2 when it can not be read or the command line is none, with 3 when it is no JSON text, and with 5 when the lines are none of gron's")]
+mod main {
+    #[effects(alloc, io)]
+    fn at_line(m: &str, n: usize) -> () {
+        let mut s: String = String::from("failed to parse statements: line ");
+        std::num::push_u64(&mut s, n as u64);
+        s.push_str(m);
+        tell(s.as_str());
+    }
+
+    #[effects(alloc, io)]
+    fn flatten(s: &[u8]) -> i32 {
+        match gron::flatten(s) {
+            Ok(f) => { print_bytes(f.shown.text.as_slice()); 0 },
+            Err(p) => { match p { gron::Problem::NotJson => { tell("failed to form statements: this is no JSON text"); }, gron::Problem::TooLong => { tell("failed to form statements: the text is too long"); }, gron::Problem::Failed => { tell("failed to form statements: the lines did not pass their check"); }, } 3 },
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn gather(s: &[u8]) -> i32 {
+        match gron_back::gather(s) {
+            Ok(b) => { print_str(b.flat.text.as_str()); 0 },
+            Err(p) => { match p { gron_back::Problem::NoLine(n) => { at_line(" is not a path, ` = `, a value and `;`", n); }, gron_back::Problem::Clash(n1) => { at_line(" does not go with the lines before it", n1); }, gron_back::Problem::Nothing => { tell("failed to parse statements: there is no line that says anything"); }, gron_back::Problem::Failed => { tell("failed to parse statements: the text did not pass its check"); }, } 5 },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn input(name: &str) -> Vec<u8> {
+        let mut s: Vec<u8> = Vec::new();
+        if name != "-" {
+            match std::fs::read(name) {
+                Ok(x) => { return x; },
+                Err(e) => { tell(e.message.as_str()); std::process::exit(1); },
+            }
+        }
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e1) => { tell(e1.message.as_str()); std::process::exit(2); },
+        }
+        s
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut p: lexopt::Parser = lexopt::from_iter(std::env::args());
+        let mut back: bool = false;
+        let mut name: String = String::from("-");
+        let mut named: bool = false;
+        let mut more: bool = true;
+        let mut left: usize = 1000000;
+        while more && left > 0
+            decreases left,
+        {
+            left = left - 1;
+            match lexopt::next(&mut p) {
+                Ok(a) => { match a { None => { more = false; }, Some(x) => { match x { lexopt::Arg::Short(c) => { if c == 'u' { back = true; } else if c != 'm' { usage(); } }, lexopt::Arg::Long(w) => { if w.as_str() == "ungron" { back = true; } else if w.as_str() != "monochrome" { usage(); } }, lexopt::Arg::Value(f) => { if named { usage(); } name = f; named = true; }, } }, } },
+                Err(e) => { tell(lexopt::message(&e).as_str()); std::process::exit(2); },
+            }
+        }
+        let s: Vec<u8> = input(name.as_str());
+        let code: i32 = if back {
+            gather(s.as_slice())
+        } else {
+            flatten(s.as_slice())
+        };
+        std::process::exit(code);
+    }
+
+    #[effects(io)]
+    fn tell(m: &str) -> () {
+        eprint_str(m);
+        eprint_str("\n");
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn usage() -> () {
+        tell("usage: gron [-u | --ungron] [-m | --monochrome] [FILE | -]");
+        std::process::exit(2);
+    }
+}

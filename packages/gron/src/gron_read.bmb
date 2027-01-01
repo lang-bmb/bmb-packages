@@ -1,0 +1,202 @@
+#[summary("Reads a line as gron writes it, `json.a[0] = 1;`, into its path and its value, both written anew in one way")]
+mod gron_read {
+    #[summary("A step, and where it ends in the line")]
+    struct Found { step: Step, to: usize }
+
+    #[summary("A line, the `line`th: its path, and its value as JSON")]
+    struct Says { line: usize, steps: Vec<Step>, value: String }
+
+    #[summary("A step of a path: the member `name`, whose JSON string is `key`, or else element `word`. `seg` is the step as gron writes it")]
+    struct Step { named: bool, word: usize, name: String, key: String, seg: String }
+
+    #[effects(pure)]
+    fn blanks_to(t: &[u8], a: usize) -> (r: usize)
+        ensures a <= r,
+    {
+        let mut k: usize = a;
+        while k < t.len() && t[k] == b' '
+            invariant a <= k,
+            decreases t.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[effects(alloc)]
+    fn name(s: &str) -> Step {
+        let mut k: String = String::new();
+        std::json::push_string(&mut k, s);
+        Step { named: true, word: 0, name: String::from(s), key: k, seg: gron_name::dress(s) }
+    }
+
+    #[summary("The name whose JSON string stands in t from a to b, none when nothing stands there")]
+    #[effects(alloc)]
+    fn quoted(t: &str, a: usize, b: usize) -> Option<Step> {
+        if a > b || b - a < 2 || b > t.len() || b > 1000000000000 {
+            return None;
+        }
+        match std::json::unquoted(t.as_bytes(), a + 1, b - 1) {
+            None => { if !t.is_char_boundary(a) || !t.is_char_boundary(b) { return None; } let k: String = String::from(&t[a..b]); match gron_name::copy(t, a, b) { None => None, Some(g) => Some(Step { named: true, word: 0, name: k.clone(), key: k, seg: g }), } },
+            Some(v) => Some(name(std::utf8::from_utf8_lossy(v.as_slice()).as_str())),
+        }
+    }
+
+    #[summary("The text t of a line, none when it is not one of gron's. What stands behind the `;` is not read")]
+    #[effects(alloc)]
+    fn says(t: &str, line: usize) -> Option<Says> {
+        let n: usize = t.len();
+        let mut v: Vec<Step> = Vec::new();
+        let mut a: usize = 0;
+        while a < n && t.as_bytes()[a] != b' ' && t.as_bytes()[a] != b'='
+            decreases n - a,
+        {
+            match step(t, a) {
+                None => { return None; },
+                Some(f) => { if f.to <= a { return None; } a = f.to; v.push(f.step); },
+            }
+        }
+        a = blanks_to(t.as_bytes(), a);
+        if a >= n || t.as_bytes()[a] != b'=' || v.len() == 0 {
+            return None;
+        }
+        a = blanks_to(t.as_bytes(), a + 1);
+        if a >= n {
+            return None;
+        }
+        let mut e: usize = a;
+        if t.as_bytes()[a] == b'"' {
+            e = string_to(t.as_bytes(), a);
+        } else {
+            while e < n && t.as_bytes()[e] != b';' && t.as_bytes()[e] != b' '
+                decreases n - e,
+            {
+                e = e + 1;
+            }
+        }
+        let z: usize = blanks_to(t.as_bytes(), e);
+        if z >= n || t.as_bytes()[z] != b';' {
+            return None;
+        }
+        match value(t, a, e) {
+            None => None,
+            Some(x) => Some(Says { line: line, steps: v, value: x }),
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(std::json::short)]
+    fn short_json(t: &str) -> bool {
+        t.len() < 1000000000000 && std::json::is_json(t.as_bytes())
+    }
+
+    #[summary("The step of the path that begins at a, and where it ends")]
+    #[effects(alloc)]
+    fn step(t: &str, a: usize) -> Option<Found> {
+        if a >= t.len() || t.len() > 1000000000000 {
+            return None;
+        }
+        if t.as_bytes()[a] != b'[' {
+            let c: usize = if t.as_bytes()[a] == b'.' {
+                a + 1
+            } else {
+                a
+            };
+            let e: usize = word_to(t.as_bytes(), c);
+            if c >= e || e > t.len() || !t.is_char_boundary(c) || !t.is_char_boundary(e) {
+                return None;
+            }
+            return Some(Found { step: name(&t[c..e]), to: e });
+        }
+        if a + 1 < t.len() && t.as_bytes()[a + 1] == b'"' {
+            let e1: usize = string_to(t.as_bytes(), a + 1);
+            if e1 >= t.len() || t.as_bytes()[e1] != b']' {
+                return None;
+            }
+            return match quoted(t, a + 1, e1) { None => None, Some(x) => Some(Found { step: x, to: e1 + 1 }), };
+        }
+        let mut e2: usize = a + 1;
+        while e2 < t.len() && t.as_bytes()[e2] != b']'
+            invariant a < e2,
+            decreases t.len() - e2,
+        {
+            e2 = e2 + 1;
+        }
+        if e2 >= t.len() {
+            return None;
+        }
+        if !t.is_char_boundary(a + 1) || !t.is_char_boundary(e2) {
+            return None;
+        }
+        match std::num::parse_u64(&t[a + 1..e2]) {
+            None => None,
+            Some(n) => { if t.as_bytes()[a + 1] == b'+' || n > 100000000 { return None; } let mut g: String = String::new(); g.push('['); std::num::push_u64(&mut g, n); g.push(']'); Some(Found { step: Step { named: false, word: n as usize, name: String::new(), key: String::new(), seg: g }, to: e2 + 1 }) },
+        }
+    }
+
+    #[summary("Where the JSON string that begins at a ends, 0 when it does not")]
+    #[effects(pure)]
+    fn string_to(t: &[u8], a: usize) -> (r: usize)
+        requires a < t.len(),
+        ensures r <= t.len(),
+    {
+        let mut k: usize = a + 1;
+        while k < t.len()
+            decreases t.len() - k,
+        {
+            if t[k] == b'"' {
+                return k + 1;
+            }
+            if t[k] == b'\\' {
+                k = k + 1;
+            }
+            k = k + 1;
+        }
+        0
+    }
+
+    #[summary("The value that stands in t from a to b: a string, a number, a word, `[]` or `{}`")]
+    #[effects(alloc)]
+    fn value(t: &str, a: usize, b: usize) -> Option<String> {
+        if a >= b || b > t.len() || b > 1000000000000 || !t.is_char_boundary(a) || !t.is_char_boundary(b) {
+            return None;
+        }
+        let c: u8 = t.as_bytes()[a];
+        if c == b'[' || c == b'{' {
+            if b - a != 2 || t.as_bytes()[a + 1] != c + 2 {
+                return None;
+            }
+            return Some(String::from(&t[a..b]));
+        }
+        if !short_json(&t[a..b]) {
+            return None;
+        }
+        if c == b'"' && !gron_show::is_plain(t.as_bytes(), a, b) {
+            return match quoted(t, a, b) { None => None, Some(x) => Some(x.key), };
+        }
+        Some(String::from(&t[a..b]))
+    }
+
+    #[summary("Where the name without quotes that begins at a ends, a when there is none")]
+    #[effects(pure)]
+    #[uses(std::utf8::at, std::utf8::width_result)]
+    fn word_to(t: &[u8], a: usize) -> (r: usize)
+        ensures a <= r,
+    {
+        let mut k: usize = a;
+        while k < t.len()
+            invariant a <= k,
+            decreases t.len() - k,
+        {
+            let w: usize = std::utf8::width(t, k);
+            if w == 0 {
+                return k;
+            }
+            if !gron_name::is_fit(std::utf8::code(t, k, w), k == a) {
+                return k;
+            }
+            k = k + w;
+        }
+        k
+    }
+}

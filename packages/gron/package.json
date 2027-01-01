@@ -1,0 +1,28 @@
+{
+  "name": "gron",
+  "version": "0.1.0",
+  "summary": "A program that writes each value of a JSON text on a line of its own behind the path to it, and puts such lines together to JSON again, proved to leave nothing out and to add nothing",
+  "licence": "MIT",
+  "units": ["gron", "gron_back", "gron_name", "gron_read", "gron_show", "gron_tree", "gron_walk", "main"],
+  "deps": {
+    "std": ["bytes", "json", "num", "str", "utf8"],
+    "packages": {
+      "indexmap": { "path": "../indexmap", "version": "0.2.0" },
+      "lexopt": { "path": "../lexopt", "version": "0.1.0" },
+      "unicode_ident": { "path": "../unicode_ident", "version": "0.1.0" }
+    }
+  },
+  "origin": {
+    "crate": "gron",
+    "version": "0.7.1",
+    "repository": "https://github.com/tomnomnom/gron",
+    "commit": "v0.7.1",
+    "licence": "MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "gron": "main"
+  }
+}

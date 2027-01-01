@@ -1,0 +1,432 @@
+#[summary("Puts lines as gron writes them together to one JSON text. The text is flattened again and its lines are compared with the given ones before it is given")]
+mod gron_back {
+    #[summary("JSON text, and the lines that it was made of as they were understood. `flat` is the text flattened again")]
+    struct Back { flat: gron::Flat, lines: Lines }
+
+    #[summary("Lines as gron would write them: `texts` each with its end of line, and where the path of each ends in `cuts`")]
+    struct Lines { texts: Vec<String>, cuts: Vec<usize> }
+
+    #[summary("Why there is no JSON text. `NoLine`: line `at`, counted from one, is none of gron's. `Clash`: line `at` does not go with the ones before it, such as a member of what is an array. `Nothing`: no line says anything. `Failed`: the text did not pass the check")]
+    enum Problem { NoLine(usize), Clash(usize), Nothing, Failed }
+
+    #[summary("Whether the lines agree, where `at[i]` is a guess where line i stands, `by[i]` which line overrules it, and `of[q]` which one is line q")]
+    #[effects(pure)]
+    #[uses(gathered, known, told)]
+    fn agree(f: &gron::Flat, l: &Lines, at: &[usize], by: &[usize], of: &[usize]) -> (r: bool)
+        ensures r ==> gathered(f, l),
+    {
+        let n: usize = l.texts.len();
+        let m: usize = f.walk.lines.len();
+        if l.cuts.len() != n || at.len() != n || by.len() != n || of.len() != m || f.shown.ends.len() != m {
+            return false;
+        }
+        let mut i: usize = 0;
+        while i < n
+            invariant i <= n, n == l.texts.len(), l.cuts.len() == n, at.len() == n, by.len() == n, f.shown.ends.len() == f.walk.lines.len(), told(f, l, i),
+            decreases n - i,
+        {
+            if !is_there(f, l, i, at[i]) && !is_past(l, i, by[i]) {
+                return false;
+            }
+            i = i + 1;
+        }
+        let mut q: usize = 0;
+        while q < m
+            invariant q <= m, m == f.walk.lines.len(), of.len() == m, f.shown.ends.len() == m, known(f, l, q),
+            decreases m - q,
+        {
+            if !is_given(f, l, q, of[q]) && !is_fill(f, q) {
+                return false;
+            }
+            q = q + 1;
+        }
+        true
+    }
+
+    #[summary("The lines of t that say something. A line with nothing but blanks says nothing, nor does one that begins with `-`, as grep puts between what it found")]
+    #[effects(alloc)]
+    fn all(t: &str) -> Result<Vec<gron_read::Says>, Problem> {
+        let mut v: Vec<gron_read::Says> = Vec::new();
+        let mut a: usize = 0;
+        let mut n: usize = 0;
+        while a < t.len()
+            invariant a <= t.len(), n <= a,
+            decreases t.len() - a,
+        {
+            let e: usize = line_to(t.as_bytes(), a);
+            let b: usize = if e > a && t.as_bytes()[e - 1] == b'\r' {
+                e - 1
+            } else {
+                e
+            };
+            n = n + 1;
+            if gron_read::blanks_to(t.as_bytes(), a) < b && t.as_bytes()[a] != b'-' {
+                if !t.is_char_boundary(a) || !t.is_char_boundary(b) {
+                    return Err(Problem::NoLine(n));
+                }
+                match gron_read::says(&t[a..b], n) {
+                    None => { return Err(Problem::NoLine(n)); },
+                    Some(x) => { v.push(x); },
+                }
+            }
+            if e == t.len() {
+                return Ok(v);
+            }
+            a = e + 1;
+        }
+        Ok(v)
+    }
+
+    #[summary("Whether the first n bytes of a and b are the same")]
+    #[effects(pure)]
+    fn begins_so(a: &[u8], b: &[u8], n: usize) -> (r: bool)
+        ensures r ==> std::bytes::same_upto(a, b, n),
+    {
+        if !gron_show::is_alike(a, 0, n, b, 0) {
+            return false;
+        }
+        proof {
+            led(a, b, n);
+        }
+        true
+    }
+
+    #[summary("All values in one JSON text, not checked yet")]
+    #[effects(alloc)]
+    fn built(v: &[gron_read::Says], from: usize) -> Result<Vec<u8>, Problem> {
+        let mut tree: gron_tree::Tree = gron_tree::start();
+        let mut way: Vec<usize> = Vec::new();
+        let mut i: usize = 0;
+        while i < v.len()
+            invariant 0 < tree.items.len(), i <= v.len(),
+            decreases v.len() - i,
+        {
+            let same: usize = if i > 0 {
+                gron_tree::common(v[i - 1].steps.as_slice(), v[i].steps.as_slice(), from)
+            } else {
+                from
+            };
+            if !gron_tree::put(&mut tree, &v[i], from, &mut way, same) {
+                return Err(Problem::Clash(v[i].line));
+            }
+            i = i + 1;
+        }
+        Ok(gron_tree::write(&tree))
+    }
+
+    #[effects(alloc)]
+    #[uses(sound)]
+    fn checked(f: gron::Flat, l: Lines) -> (r: Result<Back, Problem>)
+        requires gathered(&f, &l), gron::complete(&f),
+        ensures match r { Ok(b) => sound(&b), Err(e) => true, },
+    {
+        Ok(Back { flat: f, lines: l })
+    }
+
+    #[summary("Whether the lines and the flattened text say the same: finds for each line its like or what overrules it, and has `agree` see to it")]
+    #[effects(alloc)]
+    fn compare(f: &gron::Flat, l: &Lines) -> (r: bool)
+        ensures r ==> gathered(f, l),
+    {
+        let n: usize = l.texts.len();
+        let m: usize = f.shown.ends.len();
+        let h: indexmap::IndexMap<String, usize> = paths(f);
+        let mut at: Vec<usize> = many(n, m);
+        let mut by: Vec<usize> = many(n, n);
+        let mut of: Vec<usize> = many(m, n);
+        let mut last: Vec<usize> = many(m, n);
+        let mut i: usize = 0;
+        while i < n
+            invariant n == l.texts.len(), at.len() == n, of.len() == m, last.len() == m,
+            decreases n - i,
+        {
+            if i < l.cuts.len() && l.cuts[i] <= l.texts[i].len() && l.texts[i].is_char_boundary(l.cuts[i]) {
+                match h.get(&String::from(&l.texts[i].as_str()[0..l.cuts[i]])) {
+                    None => {},
+                    Some(q) => { if q < m { at[i] = q; last[q] = i; if is_line_of(f, q, l.texts[i].as_str()) { of[q] = i; } } },
+                }
+            }
+            i = i + 1;
+        }
+        i = 0;
+        while i < n
+            invariant by.len() == n, at.len() == n, of.len() == m, last.len() == m,
+            decreases n - i,
+        {
+            let mut q: usize = at[i];
+            if q < m && of[q] != i {
+                if last[q] != i {
+                    by[i] = last[q];
+                } else if of[q] < n {
+                    by[i] = of[q];
+                } else {
+                    q = q + 1;
+                    while q < m && last[q] == n
+                        invariant last.len() == m,
+                        decreases m - q,
+                    {
+                        q = q + 1;
+                    }
+                    if q < m {
+                        by[i] = last[q];
+                    }
+                }
+            }
+            i = i + 1;
+        }
+        agree(f, l, at.as_slice(), by.as_slice(), of.as_slice())
+    }
+
+    #[summary("Line q of the flattened text says that there is an array, an object or `null`")]
+    spec fn fills(f: &gron::Flat, q: usize) -> bool {
+        f.shown.ends[q] + 3 < f.shown.text.len() && (f.shown.text[f.shown.ends[q] + 3] == 91 || f.shown.text[f.shown.ends[q] + 3] == 123 || f.shown.text[f.shown.ends[q] + 3] == 110)
+    }
+
+    #[summary("The JSON text that the lines of t tell: where two speak of the same value the later counts, and where an array has no line for an element it is `null`")]
+    #[effects(alloc)]
+    #[uses(gron::flat)]
+    fn gather(t: &[u8]) -> (r: Result<Back, Problem>)
+        ensures match r { Ok(b) => sound(&b), Err(e) => true, },
+    {
+        let s: String = std::utf8::from_utf8_lossy(t);
+        let v: Vec<gron_read::Says> = match all(s.as_str()) {
+            Ok(x) => x,
+            Err(e) => { return Err(e); },
+        };
+        if v.len() == 0 {
+            return Err(Problem::Nothing);
+        }
+        let from: usize = skipped(v.as_slice());
+        let out: Vec<u8> = match built(v.as_slice(), from) {
+            Ok(y) => y,
+            Err(e1) => { return Err(e1); },
+        };
+        let l: Lines = joined(v.as_slice(), from);
+        match gron::flatten(out.as_slice()) {
+            Ok(f) => { if !compare(&f, &l) { return Err(Problem::Failed); } checked(f, l) },
+            Err(p) => Err(Problem::Failed),
+        }
+    }
+
+    #[summary("The JSON text of f says what the lines say and nothing else")]
+    spec fn gathered(f: &gron::Flat, l: &Lines) -> bool {
+        told(f, l, l.texts.len()) && known(f, l, f.walk.lines.len())
+    }
+
+    spec fn given(f: &gron::Flat, l: &Lines, q: usize) -> bool {
+        exists|i: usize| i < l.texts.len() && line_of(f, q, (#[trigger] l.texts[i]).as_str())
+    }
+
+    spec fn gives_way(l: &Lines, i: usize) -> bool {
+        exists|j: usize| #[trigger] yields(l, i, j)
+    }
+
+    #[effects(pure)]
+    #[uses(fills)]
+    fn is_fill(f: &gron::Flat, q: usize) -> (r: bool)
+        requires q < f.shown.ends.len(),
+        ensures r ==> fills(f, q),
+    {
+        let e: usize = f.shown.ends[q];
+        if e >= f.shown.text.len() || f.shown.text.len() - e < 4 {
+            return false;
+        }
+        let b: u8 = f.shown.text[e + 3];
+        b == b'[' || b == b'{' || b == b'n'
+    }
+
+    #[effects(pure)]
+    #[uses(given)]
+    fn is_given(f: &gron::Flat, l: &Lines, q: usize, i: usize) -> (r: bool)
+        ensures r ==> given(f, l, q),
+    {
+        i < l.texts.len() && is_line_of(f, q, l.texts[i].as_str())
+    }
+
+    #[effects(pure)]
+    #[uses(gron::flat, gron_show::shows, line_of)]
+    fn is_line_of(f: &gron::Flat, q: usize, x: &str) -> (r: bool)
+        ensures r ==> q < f.shown.ends.len() && line_of(f, q, x),
+    {
+        if f.shown.starts.len() < 2 || q >= f.shown.starts.len() - 1 || q >= f.shown.ends.len() {
+            return false;
+        }
+        let a: usize = f.shown.starts[q];
+        let b: usize = f.shown.starts[q + 1];
+        a <= b && b - a == x.len() && gron_show::is_alike(f.shown.text.as_slice(), a, b, x.as_bytes(), 0)
+    }
+
+    #[effects(pure)]
+    #[uses(gives_way)]
+    fn is_past(l: &Lines, i: usize, j: usize) -> (r: bool)
+        requires i < l.texts.len(), l.cuts.len() == l.texts.len(),
+        ensures r ==> gives_way(l, i),
+    {
+        is_yield(l, i, j)
+    }
+
+    #[effects(pure)]
+    #[uses(stands)]
+    fn is_there(f: &gron::Flat, l: &Lines, i: usize, q: usize) -> (r: bool)
+        requires i < l.texts.len(), f.shown.ends.len() == f.walk.lines.len(),
+        ensures r ==> stands(f, l, i),
+    {
+        is_line_of(f, q, l.texts[i].as_str())
+    }
+
+    #[effects(pure)]
+    #[uses(leads, nothing, std::bytes::same, std::bytes::same_upto, yields)]
+    fn is_yield(l: &Lines, i: usize, j: usize) -> (r: bool)
+        requires i < l.texts.len(), l.cuts.len() == l.texts.len(),
+        ensures r ==> yields(l, i, j),
+    {
+        if j >= l.texts.len() || i == j {
+            return false;
+        }
+        let n: usize = l.cuts[i];
+        if n >= l.texts[i].len() || n >= l.texts[j].len() {
+            return false;
+        }
+        if i > j && (l.texts[i].len() - n < 4 || l.texts[i].as_bytes()[n + 3] != b'n') {
+            return false;
+        }
+        let b: u8 = l.texts[j].as_bytes()[n];
+        if b != b' ' && b != b'.' && b != b'[' {
+            return false;
+        }
+        begins_so(l.texts[i].as_bytes(), l.texts[j].as_bytes(), n)
+    }
+
+    #[effects(alloc)]
+    fn joined(v: &[gron_read::Says], from: usize) -> Lines {
+        let mut l: Lines = Lines { texts: Vec::new(), cuts: Vec::new() };
+        let mut i: usize = 0;
+        while i < v.len()
+            decreases v.len() - i,
+        {
+            let mut s: String = String::from("json");
+            let mut k: usize = from;
+            while k < v[i].steps.len()
+                decreases v[i].steps.len() - k,
+            {
+                s.push_str(v[i].steps[k].seg.as_str());
+                k = k + 1;
+            }
+            l.cuts.push(s.len());
+            s.push_str(" = ");
+            s.push_str(v[i].value.as_str());
+            s.push_str(";\n");
+            l.texts.push(s);
+            i = i + 1;
+        }
+        l
+    }
+
+    #[summary("Each of the first n lines of the flattened text is one of the given ones, or says only that there is an array, an object or `null`")]
+    spec fn known(f: &gron::Flat, l: &Lines, n: usize) -> bool {
+        forall|q: usize| q < n ==> #[trigger] given(f, l, q) || fills(f, q)
+    }
+
+    #[summary("The path in the first n bytes of a is that of b, or leads to what holds that of b")]
+    spec fn leads(a: &[u8], n: usize, b: &[u8]) -> bool {
+        n <= a.len() && n < b.len() && std::bytes::same_upto(a, b, n) && (b[n] == 32 || b[n] == 46 || b[n] == 91)
+    }
+
+    #[uses(gron_show::alike, std::bytes::same_upto)]
+    proof fn led(a: &[u8], b: &[u8], n: usize)
+        requires gron_show::alike(a, 0, n, b, 0),
+        ensures std::bytes::same_upto(a, b, n),
+    {}
+
+    #[summary("Line q of the flattened text is x")]
+    spec fn line_of(f: &gron::Flat, q: usize, x: &str) -> bool {
+        f.shown.starts[q + 1] - f.shown.starts[q] == x.len() && gron_show::alike(f.shown.text.as_slice(), f.shown.starts[q], f.shown.starts[q + 1], x.as_bytes(), 0)
+    }
+
+    #[summary("Where the line that begins at a ends")]
+    #[effects(pure)]
+    fn line_to(t: &[u8], a: usize) -> (r: usize)
+        requires a <= t.len(),
+        ensures a <= r, r <= t.len(),
+    {
+        let mut k: usize = a;
+        while k < t.len() && t[k] != b'\n'
+            invariant a <= k, k <= t.len(),
+            decreases t.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[effects(alloc)]
+    fn many(n: usize, x: usize) -> (r: Vec<usize>)
+        ensures r.len() == n,
+    {
+        let mut v: Vec<usize> = Vec::new();
+        while v.len() < n
+            invariant v.len() <= n,
+            decreases n - v.len(),
+        {
+            v.push(x);
+        }
+        v
+    }
+
+    #[summary("Line i says `null`")]
+    spec fn nothing(l: &Lines, i: usize) -> bool {
+        l.cuts[i] + 3 < l.texts[i].len() && l.texts[i].as_bytes()[l.cuts[i] + 3] == 110
+    }
+
+    #[summary("Where the line of each path is")]
+    #[effects(alloc)]
+    fn paths(f: &gron::Flat) -> indexmap::IndexMap<String, usize> {
+        let mut h: indexmap::IndexMap<String, usize> = indexmap::IndexMap::<String, usize>::new();
+        let mut q: usize = 0;
+        while q < f.shown.ends.len() && q < f.shown.starts.len()
+            decreases f.shown.ends.len() - q,
+        {
+            let a: usize = f.shown.starts[q];
+            let b: usize = f.shown.ends[q];
+            if a <= b && b <= f.shown.text.len() {
+                let was: Option<usize> = h.insert(std::utf8::from_utf8_lossy(&f.shown.text[a..b]), q);
+            }
+            q = q + 1;
+        }
+        h
+    }
+
+    #[summary("1 when all paths begin with the member `json`, which then is the whole value, else 0")]
+    #[effects(pure)]
+    fn skipped(v: &[gron_read::Says]) -> usize {
+        let mut k: usize = 0;
+        while k < v.len()
+            decreases v.len() - k,
+        {
+            if v[k].steps.len() == 0 || v[k].steps[0].seg.as_str() != ".json" {
+                return 0;
+            }
+            k = k + 1;
+        }
+        1
+    }
+
+    #[summary("b is a JSON text with what its lines say and nothing else")]
+    spec fn sound(b: &Back) -> bool {
+        gathered(&b.flat, &b.lines) && gron::complete(&b.flat)
+    }
+
+    spec fn stands(f: &gron::Flat, l: &Lines, i: usize) -> bool {
+        exists|q: usize| q < f.walk.lines.len() && #[trigger] line_of(f, q, l.texts[i].as_str())
+    }
+
+    #[summary("The first n lines are among those of the flattened text, but for those that another one overrules")]
+    spec fn told(f: &gron::Flat, l: &Lines, n: usize) -> bool {
+        forall|i: usize| i < n ==> #[trigger] stands(f, l, i) || gives_way(l, i)
+    }
+
+    #[summary("Line j counts and not line i: it speaks of the same value or of a part of it, and is the later one, or line i says no more than `null`")]
+    spec fn yields(l: &Lines, i: usize, j: usize) -> bool {
+        j < l.texts.len() && i != j && (i < j || nothing(l, i)) && leads(l.texts[i].as_bytes(), l.cuts[i], l.texts[j].as_bytes())
+    }
+}

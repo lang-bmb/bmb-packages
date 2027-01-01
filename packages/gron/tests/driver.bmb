@@ -1,0 +1,38 @@
+#[summary("Reads texts, each up to a byte 30. One that begins with `g` is flattened and one with `u` gathered; each answer is followed by a line `.`, and a `!` stands for a refusal")]
+mod driver {
+    #[effects(alloc, io)]
+    fn answer(c: u8, t: &[u8]) -> () {
+        if c == b'u' {
+            match gron_back::gather(t) {
+                Ok(b) => { print_str(b.flat.text.as_str()); },
+                Err(e) => { print_str("!\n"); },
+            }
+        } else {
+            match gron::flatten(t) {
+                Ok(f) => { print_bytes(f.shown.text.as_slice()); },
+                Err(e1) => { print_str("!\n"); },
+            }
+        }
+        print_str(".\n");
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 {
+                if a < i {
+                    answer(s[a], &s[a + 1..i]);
+                }
+                a = i + 1;
+            }
+        }
+    }
+}
