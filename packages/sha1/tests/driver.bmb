@@ -1,0 +1,39 @@
+#[summary("Test driver of the sha1 package: writes the digest of standard input as lowercase hex. Arguments are refused with exit code 2")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut msg: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut msg) {
+            Ok(n) => {},
+            Err(e) => usage(),
+        }
+        if args.len() != 1 {
+            usage();
+        }
+        if msg.len() >= 2305843009213693952 {
+            usage();
+        }
+        let d: [u8; 20] = sha1::digest(msg.as_slice());
+        show(&d);
+    }
+
+    #[effects(alloc, io)]
+    fn show(b: &[u8]) -> () {
+        let digits: [u8; 16] = [48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102];
+        let mut out: Vec<u8> = Vec::new();
+        for i in 0..b.len() {
+            out.push(digits[(b[i] >> 4) as usize]);
+            out.push(digits[(b[i] & 15) as usize]);
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[effects(io)]
+    fn usage() -> ()
+        ensures false,
+    {
+        eprint_str("usage: driver < message\n");
+        std::process::exit(2);
+    }
+}

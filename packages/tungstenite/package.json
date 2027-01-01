@@ -1,0 +1,29 @@
+{
+  "name": "tungstenite",
+  "version": "0.1.0",
+  "summary": "WebSocket (RFC 6455) without its connections: frames read and written, proved to be read as they were written, messages put together from their pieces, and the handshake",
+  "licence": "MIT",
+  "units": ["tungstenite", "tungstenite_talk", "tungstenite_shake"],
+  "deps": {
+    "std": ["base64", "utf8"],
+    "packages": {
+      "httparse": { "path": "../httparse", "version": "0.3.1" },
+      "http1": { "path": "../http1", "version": "0.2.0" },
+      "sha1": { "path": "../sha1", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    {
+      "units": ["driver"],
+      "cases": ["cases.txt", "reference.txt"],
+      "format": "args|stdin|stdout"
+    }
+  ],
+  "origin": {
+    "crate": "tungstenite",
+    "version": "0.30.0",
+    "repository": "https://github.com/snapview/tungstenite-rs",
+    "commit": "7f4aeaf0944992c5664c8fb8e0d54577c7e18020",
+    "licence": "MIT OR Apache-2.0"
+  }
+}

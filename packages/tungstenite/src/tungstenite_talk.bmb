@@ -1,0 +1,228 @@
+#[summary("The messages of WebSocket (RFC 6455, sections 5.4 to 5.6 and 7): putting one together from its frames, with what may stand between them, and what a Close says")]
+mod tungstenite_talk {
+    #[summary("What a Close says: its number, and its words")]
+    struct Closing { code: u16, words: Vec<u8> }
+
+    #[summary("What the frame at a place means: a frame that is not whole yet, a piece of a message that goes on behind it, the end of a message of text or of bytes, which stands in the talk, one of the frames about the connection, or a frame that ends the connection. A number is where the next frame begins")]
+    enum Heard { More, Piece(usize), Text(usize), Binary(usize), Close(tungstenite::Frame), Ping(tungstenite::Frame), Pong(tungstenite::Frame), Wrong(Why) }
+
+    #[summary("The message that has begun and not ended")]
+    enum Open { None, Text, Binary }
+
+    #[summary("One side's view of a connection: the message that is open, and its bytes so far. When a message has ended its bytes stay until the next one begins")]
+    struct Talk { open: Open, body: Vec<u8> }
+
+    #[summary("Why a connection cannot go on: bytes that are no frame, a frame of a client without a mask, one of a server with a mask, a piece without a beginning, a beginning inside another message, a message that is longer than is allowed, or text that is not UTF-8")]
+    enum Why { Frame(tungstenite::Fault), Bare, Masked, Alone, Inside, Long, Words }
+
+    #[summary("The message that is open when the frame f has been taken")]
+    spec fn after(o: Open, f: tungstenite::Frame) -> Open {
+        if f.last {
+            Open::None
+        } else if f.kind == tungstenite::Kind::Text {
+            Open::Text
+        } else if f.kind == tungstenite::Kind::Binary {
+            Open::Binary
+        } else {
+            o
+        }
+    }
+
+    #[summary("The numbers that a Close may have")]
+    #[effects(pure)]
+    #[uses(is_allowed)]
+    fn allowed(code: u16) -> (r: bool)
+        ensures r == is_allowed(code),
+    {
+        1000 <= code && code <= 1003 || 1007 <= code && code <= 1013 || 3000 <= code && code <= 4999
+    }
+
+    #[summary("What a Close says, or nothing when it says nothing. Its payload is not one byte long, and its words are UTF-8")]
+    #[effects(alloc)]
+    #[uses(says_closing, std::utf8::valid_result, tungstenite::bares, tungstenite::bares_to)]
+    fn closing(x: &[u8], f: tungstenite::Frame) -> (r: Result<Option<Closing>, Why>)
+        requires f.from <= f.to, f.to <= x.len(),
+        ensures match r { Ok(c) => match c { None => f.from == f.to, Some(s) => says_closing(x, f, s.code, s.words.as_slice()) && std::utf8::valid(s.words.as_slice()), }, Err(w) => f.to - f.from == 1 && w == Why::Frame(tungstenite::Fault::Length) || w == Why::Words, },
+    {
+        let v: Vec<u8> = tungstenite::open(x, &f);
+        if v.len() == 0 {
+            return Ok(None);
+        }
+        if v.len() == 1 {
+            return Err(Why::Frame(tungstenite::Fault::Length));
+        }
+        let code: u16 = 256 * v[0] as u16 + v[1] as u16;
+        let mut words: Vec<u8> = Vec::new();
+        words.extend_from_slice(&v[2..v.len()]);
+        if std::utf8::is_valid(words.as_slice()) {
+            Ok(Some(Closing { code: code, words: words }))
+        } else {
+            Err(Why::Words)
+        }
+    }
+
+    #[summary("The message that is open when f has been taken")]
+    #[effects(pure)]
+    #[uses(after)]
+    fn follow(o: &Open, f: &tungstenite::Frame) -> (r: Open)
+        ensures r == after(*o, *f),
+    {
+        if f.last {
+            return Open::None;
+        }
+        match f.kind {
+            tungstenite::Kind::Continue => match *o { Open::None => Open::None, Open::Text => Open::Text, Open::Binary => Open::Binary, },
+            tungstenite::Kind::Text => Open::Text,
+            tungstenite::Kind::Binary => Open::Binary,
+            tungstenite::Kind::Close => same_open(o),
+            tungstenite::Kind::Ping => same_open(o),
+            tungstenite::Kind::Pong => same_open(o),
+        }
+    }
+
+    #[summary("Takes the frame at `at` for one side, a server or a client, whose messages have at most `most` bytes")]
+    #[effects(alloc)]
+    #[uses(heard, meant, spelled, std::utf8::valid_result, taken, takes, tungstenite::alike, weighed)]
+    fn hear(t: &mut Talk, x: &[u8], at: usize, server: bool, most: usize) -> (r: Heard)
+        requires at <= x.len(), x.len() < 4611686018427387904, t.body.len() < 4611686018427387904,
+        ensures heard(old(t).open, old(t).body.as_slice(), x, at, server, most, r, t.open, t.body.as_slice()),
+    {
+        match tungstenite::read(x, at, most) {
+            tungstenite::Got::Frame(f) => { if server != f.masked { return Heard::Wrong(if server { Why::Bare } else { Why::Masked }); } proof { tungstenite::inside(x, at, most, f); } let h: Heard = weigh(&t.open, t.body.len(), f, most); let o: Open = follow(&t.open, &f); match h { Heard::More => Heard::More, Heard::Piece(n) => { take(&mut t.body, x, &f); t.open = o; Heard::Piece(n) }, Heard::Text(n) => { take(&mut t.body, x, &f); t.open = o; if std::utf8::is_valid(t.body.as_slice()) { Heard::Text(n) } else { Heard::Wrong(Why::Words) } }, Heard::Binary(n) => { take(&mut t.body, x, &f); t.open = o; Heard::Binary(n) }, Heard::Close(g) => Heard::Close(g), Heard::Ping(g) => Heard::Ping(g), Heard::Pong(g) => Heard::Pong(g), Heard::Wrong(w) => Heard::Wrong(w), } },
+            tungstenite::Got::More => Heard::More,
+            tungstenite::Got::Bad(e) => Heard::Wrong(Why::Frame(e)),
+        }
+    }
+
+    #[summary("What `hear` says and leaves: the open message `o` with the bytes u has become p with the bytes v")]
+    spec fn heard(o: Open, u: &[u8], x: &[u8], at: usize, server: bool, most: usize, r: Heard, p: Open, v: &[u8]) -> bool {
+        r == spelled(meant(o, u.len(), x, at, server, most), v) && (if takes(meant(o, u.len(), x, at, server, most)) { taken(o, u, x, tungstenite::seen(x, at, most), p, v) } else { p == o && u.len() == v.len() && tungstenite::alike(u, v, u.len()) })
+    }
+
+    spec fn is_allowed(code: u16) -> bool {
+        1000 <= code && code <= 1003 || 1007 <= code && code <= 1013 || 3000 <= code && code <= 4999
+    }
+
+    #[summary("How many bytes of the message stay before the payload of f")]
+    spec fn keeps(f: tungstenite::Frame, n: usize) -> usize {
+        if f.kind == tungstenite::Kind::Continue {
+            n
+        } else {
+            0
+        }
+    }
+
+    #[summary("What the frame at `at` means for one side, a server or a client, when the message `o` is open and has n bytes. Whether a text is UTF-8 is not asked here")]
+    spec fn meant(o: Open, n: usize, x: &[u8], at: usize, server: bool, most: usize) -> Heard {
+        match tungstenite::seen(x, at, most) {
+            tungstenite::Got::Frame(f) => if server && !f.masked { Heard::Wrong(Why::Bare) } else if !server && f.masked { Heard::Wrong(Why::Masked) } else { weighed(o, n, f, most) },
+            tungstenite::Got::More => Heard::More,
+            tungstenite::Got::Bad(e) => Heard::Wrong(Why::Frame(e)),
+        }
+    }
+
+    #[effects(pure)]
+    fn same_open(o: &Open) -> (r: Open)
+        ensures r == *o,
+    {
+        match *o {
+            Open::None => Open::None,
+            Open::Text => Open::Text,
+            Open::Binary => Open::Binary,
+        }
+    }
+
+    spec fn says_closing(x: &[u8], f: tungstenite::Frame, code: u16, words: &[u8]) -> bool {
+        f.to - f.from == 2 + words.len() && code == 256 * tungstenite::bare(x, f, 0) + tungstenite::bare(x, f, 1) && (forall|i: usize| i < words.len() ==> #[trigger] words[i] == tungstenite::bare(x, f, i + 2))
+    }
+
+    #[summary("A text whose bytes are not UTF-8 is no message")]
+    spec fn spelled(h: Heard, v: &[u8]) -> Heard {
+        match h {
+            Heard::More => h,
+            Heard::Piece(n) => h,
+            Heard::Text(n) => if std::utf8::valid(v) { h } else { Heard::Wrong(Why::Words) },
+            Heard::Binary(n) => h,
+            Heard::Close(f) => h,
+            Heard::Ping(f) => h,
+            Heard::Pong(f) => h,
+            Heard::Wrong(w) => h,
+        }
+    }
+
+    #[summary("The payload of f behind the bytes of its message, or alone when it begins one")]
+    #[effects(alloc)]
+    #[uses(keeps, tungstenite::alike, tungstenite::gathers)]
+    fn take(v: &mut Vec<u8>, x: &[u8], f: &tungstenite::Frame) -> ()
+        requires f.from <= f.to, f.to <= x.len(),
+        ensures tungstenite::gathers(old(v).as_slice(), keeps(*f, old(v).len()), x, *f, v.as_slice()),
+    {
+        let goes_on: bool = match f.kind {
+            tungstenite::Kind::Continue => true,
+            tungstenite::Kind::Text => false,
+            tungstenite::Kind::Binary => false,
+            tungstenite::Kind::Close => false,
+            tungstenite::Kind::Ping => false,
+            tungstenite::Kind::Pong => false,
+        };
+        if !goes_on {
+            v.truncate(0);
+        }
+        tungstenite::open_onto(v, x, f);
+    }
+
+    spec fn taken(o: Open, u: &[u8], x: &[u8], g: tungstenite::Got, p: Open, v: &[u8]) -> bool {
+        match g {
+            tungstenite::Got::Frame(f) => tungstenite::gathers(u, keeps(f, u.len()), x, f, v) && p == after(o, f),
+            tungstenite::Got::More => false,
+            tungstenite::Got::Bad(e) => false,
+        }
+    }
+
+    #[summary("The payload belongs to a message")]
+    spec fn takes(h: Heard) -> bool {
+        match h {
+            Heard::More => false,
+            Heard::Piece(n) => true,
+            Heard::Text(n) => true,
+            Heard::Binary(n) => true,
+            Heard::Close(f) => false,
+            Heard::Ping(f) => false,
+            Heard::Pong(f) => false,
+            Heard::Wrong(w) => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(weighed)]
+    fn weigh(o: &Open, n: usize, f: tungstenite::Frame, most: usize) -> (r: Heard)
+        requires f.from <= f.to, n < 4611686018427387904, f.to < 4611686018427387904,
+        ensures r == weighed(*o, n, f, most),
+    {
+        let open: u8 = match *o {
+            Open::None => 0,
+            Open::Text => 1,
+            Open::Binary => 2,
+        };
+        match f.kind {
+            tungstenite::Kind::Continue => if open == 0 { Heard::Wrong(Why::Alone) } else if n + (f.to - f.from) > most { Heard::Wrong(Why::Long) } else if !f.last { Heard::Piece(f.to) } else if open == 1 { Heard::Text(f.to) } else { Heard::Binary(f.to) },
+            tungstenite::Kind::Text => if open != 0 { Heard::Wrong(Why::Inside) } else if f.last { Heard::Text(f.to) } else { Heard::Piece(f.to) },
+            tungstenite::Kind::Binary => if open != 0 { Heard::Wrong(Why::Inside) } else if f.last { Heard::Binary(f.to) } else { Heard::Piece(f.to) },
+            tungstenite::Kind::Close => Heard::Close(f),
+            tungstenite::Kind::Ping => Heard::Ping(f),
+            tungstenite::Kind::Pong => Heard::Pong(f),
+        }
+    }
+
+    #[summary("What the frame f means when the message `o` is open and has n bytes")]
+    spec fn weighed(o: Open, n: usize, f: tungstenite::Frame, most: usize) -> Heard {
+        match f.kind {
+            tungstenite::Kind::Continue => if o == Open::None { Heard::Wrong(Why::Alone) } else if n + (f.to - f.from) > most { Heard::Wrong(Why::Long) } else if !f.last { Heard::Piece(f.to) } else if o == Open::Text { Heard::Text(f.to) } else { Heard::Binary(f.to) },
+            tungstenite::Kind::Text => if o != Open::None { Heard::Wrong(Why::Inside) } else if f.last { Heard::Text(f.to) } else { Heard::Piece(f.to) },
+            tungstenite::Kind::Binary => if o != Open::None { Heard::Wrong(Why::Inside) } else if f.last { Heard::Binary(f.to) } else { Heard::Piece(f.to) },
+            tungstenite::Kind::Close => Heard::Close(f),
+            tungstenite::Kind::Ping => Heard::Ping(f),
+            tungstenite::Kind::Pong => Heard::Pong(f),
+        }
+    }
+}

@@ -11,6 +11,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | Package | Origin | What it is |
 | --- | --- | --- |
 | [`hex`](packages/hex) | the Rust crate `hex` 0.4.3 | bytes as hexadecimal text and back (RFC 4648 base16), with a proved round trip |
+| [`sha1`](packages/sha1) | the Rust crate `sha1_smol` 1.0.1 | SHA-1 (FIPS 180-4), proved to be the digest of the specification, for protocols that ask for it: WebSocket, Git |
 | [`siphash`](packages/siphash) | the Rust crate `siphasher` 1.0.4 | SipHash-2-4 and SipHash-1-3, 64- and 128-bit output, one-shot and incremental, with writing in pieces proved equal to writing the whole |
 | [`hmac`](packages/hmac) | the Rust crate `hmac` 0.13.0 | HMAC-SHA256 on top of `std::sha256`, proved to be HMAC in terms of the SHA-256 specification |
 | [`semver`](packages/semver) | the Rust crate `semver` 1.0.28 | semantic versions and Cargo's version requirements: parsing, the SemVer precedence order (proved antisymmetric and reflexive) and matching, reading and printing, stated exactly |
@@ -32,6 +33,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`httparse`](packages/httparse) | the Rust crate `httparse` 1.10.1 | the head of an HTTP/1 request or response, header lines alone, and the line before a chunk, read in place; "wrong" is proved to stay wrong whatever follows |
 | [`chunked_transfer`](packages/chunked_transfer) | the Rust crate `chunked_transfer` 1.6.0 | the chunked bodies of HTTP/1.1 (RFC 9112): reading one that comes in pieces, wherever they are cut, and writing one proved to be read back |
 | [`http1`](packages/http1) | the Rust crate `hyper` 1.13.1, its server and client for HTTP/1 | messages of HTTP/1.1 read whole (RFC 9112), requests and responses: where the body ends, proved to be one place that no later byte changes, and whether the connection stays open; and both written so that they are proved to be read back |
+| [`tungstenite`](packages/tungstenite) | the Rust crate `tungstenite` 0.30.0 | the WebSocket protocol (RFC 6455) without the socket: the opening handshake, and frames proved to be read as they were written, whose pieces make messages |
 | [`ureq_proto`](packages/ureq_proto) | the Rust crate `ureq-proto` 0.7.3 | the request that follows a redirect (RFC 9110, section 15.4): the method, the address and the fields that go on, and a secret is proved to go nowhere but where it was given for |
 | [`httpbin`](packages/httpbin) | the Python package `httpbin` 0.10.4 | a program: the requests of one connection on standard input, each told back as JSON on standard output (its query, headers, cookies, forms, files and body) |
 | [`memchr`](packages/memchr) | the Rust crate `memchr` 2.8.4 | bytes and texts found fast: one byte or any of two or three, from the front or the back, and a text prepared once and looked for many times, each proved to be the first |

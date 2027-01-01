@@ -1,0 +1,272 @@
+#[summary("The handshake of WebSocket (RFC 6455, section 4): what a server asks of the request, the key of the answer, and whether a client takes the answer")]
+mod tungstenite_shake {
+    #[summary("Why a request or an answer opens no connection: another method than GET, another version than HTTP/1.1, another code than 101, no Connection with `upgrade`, no Upgrade to `websocket`, another version of WebSocket than 13, a key that is missing or wrong, or an answer with an extension or a protocol that nobody asked for")]
+    enum No { Method, Version, Code, Connection, Upgrade, Protocol, Key, Extra }
+
+    #[summary("The key of an answer, with what it was made of: the key of the request with the fixed text behind it, its SHA-1 digest, and that in base64")]
+    struct Signed { text: Vec<u8>, digest: [u8; 20], key: Vec<u8> }
+
+    #[summary("Whether the response opens the connection, when `key` is the key of its answer. The request asked for no extension and no protocol")]
+    #[effects(pure)]
+    #[uses(agreement, httparse::is_response, same_span)]
+    fn agreed(x: &[u8], h: &httparse::Response, key: &[u8]) -> (r: Option<No>)
+        requires httparse::is_response(x, h),
+        ensures r == agreement(x, h, key),
+    {
+        if h.code != 101 {
+            return Some(No::Code);
+        }
+        match turns(x, h.headers.as_slice(), h.reason.to, h.end) {
+            None => {},
+            Some(w) => return Some(w),
+        }
+        if find(x, h.headers.as_slice(), h.reason.to, h.end, b"sec-websocket-extensions") < h.headers.len() || find(x, h.headers.as_slice(), h.reason.to, h.end, b"sec-websocket-protocol") < h.headers.len() {
+            return Some(No::Extra);
+        }
+        let k: usize = find(x, h.headers.as_slice(), h.reason.to, h.end, b"sec-websocket-accept");
+        if k == h.headers.len() {
+            return Some(No::Key);
+        }
+        proof {
+            http1::row_in(x, h.headers.as_slice(), h.reason.to, h.end, k);
+        }
+        if spells(x, &h.headers[k].value, key) {
+            None
+        } else {
+            Some(No::Key)
+        }
+    }
+
+    spec fn agreement(x: &[u8], h: &httparse::Response, key: &[u8]) -> Option<No> {
+        if h.code != 101 {
+            Some(No::Code)
+        } else if turned(x, h.headers.as_slice()) != None {
+            turned(x, h.headers.as_slice())
+        } else if place(x, h.headers.as_slice(), 24, b"sec-websocket-extensions", 0) < h.headers.len() || place(x, h.headers.as_slice(), 22, b"sec-websocket-protocol", 0) < h.headers.len() {
+            Some(No::Extra)
+        } else if place(x, h.headers.as_slice(), 20, b"sec-websocket-accept", 0) < h.headers.len() && same_span(x, h.headers[place(x, h.headers.as_slice(), 20, b"sec-websocket-accept", 0)].value, key.len(), key) {
+            None
+        } else {
+            Some(No::Key)
+        }
+    }
+
+    #[summary("Whether the request opens a connection, and where its key is")]
+    #[effects(alloc)]
+    #[uses(asked, said)]
+    fn ask(x: &[u8], h: &httparse::Request) -> (r: Result<httparse::Span, No>)
+        requires httparse::is_request(x, h),
+        ensures r == asked(x, h),
+    {
+        proof {
+            whole(x, h);
+        }
+        if !spells(x, &h.method, b"GET") {
+            return Err(No::Method);
+        }
+        if h.minor == 0 {
+            return Err(No::Version);
+        }
+        match turns(x, h.headers.as_slice(), h.target.to + 9, h.end) {
+            None => {},
+            Some(w) => return Err(w),
+        }
+        let v: usize = find(x, h.headers.as_slice(), h.target.to + 9, h.end, b"sec-websocket-version");
+        if v == h.headers.len() {
+            return Err(No::Protocol);
+        }
+        proof {
+            http1::row_in(x, h.headers.as_slice(), h.target.to + 9, h.end, v);
+        }
+        if !http1::is_named(x, &h.headers[v].value, b"13") {
+            return Err(No::Protocol);
+        }
+        let k: usize = find(x, h.headers.as_slice(), h.target.to + 9, h.end, b"sec-websocket-key");
+        if k == h.headers.len() {
+            return Err(No::Key);
+        }
+        proof {
+            http1::row_in(x, h.headers.as_slice(), h.target.to + 9, h.end, k);
+        }
+        if fits(x, &h.headers[k].value) {
+            Ok(httparse::Span { from: h.headers[k].value.from, to: h.headers[k].value.to })
+        } else {
+            Err(No::Key)
+        }
+    }
+
+    #[summary("What `ask` says: the method is GET, the version is 1.1, some Connection lists `upgrade`, the first Upgrade is `websocket`, the first version is 13, and the first key is 16 bytes in base64")]
+    spec fn asked(x: &[u8], h: &httparse::Request) -> Result<httparse::Span, No> {
+        if !same_span(x, h.method, 3, b"GET") {
+            Err(No::Method)
+        } else if h.minor == 0 {
+            Err(No::Version)
+        } else {
+            match turned(x, h.headers.as_slice()) {
+                None => if !said(x, h.headers.as_slice(), 21, b"sec-websocket-version", 2, b"13") { Err(No::Protocol) } else if place(x, h.headers.as_slice(), 17, b"sec-websocket-key", 0) < h.headers.len() && is_key(x, h.headers[place(x, h.headers.as_slice(), 17, b"sec-websocket-key", 0)].value) { Ok(h.headers[place(x, h.headers.as_slice(), 17, b"sec-websocket-key", 0)].value) } else { Err(No::Key) },
+                Some(w) => Err(w),
+            }
+        }
+    }
+
+    #[summary("The first header line with the name, or how many lines there are")]
+    #[effects(pure)]
+    #[uses(place)]
+    fn find(x: &[u8], v: &[httparse::Header], a: usize, end: usize, name: &[u8]) -> (r: usize)
+        requires httparse::rest(x, v, a, end),
+        ensures r == place(x, v, name.len(), name, 0), r <= v.len(),
+    {
+        for i in 0..v.len()
+            invariant httparse::rest(x, v, a, end), place(x, v, name.len(), name, 0) == place(x, v, name.len(), name, i),
+        {
+            proof {
+                http1::row_in(x, v, a, end, i);
+            }
+            if http1::is_named(x, &v[i].name, name) {
+                return i;
+            }
+        }
+        v.len()
+    }
+
+    #[effects(alloc)]
+    #[uses(is_key, std::base64::valid_result)]
+    fn fits(x: &[u8], s: &httparse::Span) -> (r: bool)
+        requires s.from <= s.to, s.to <= x.len(),
+        ensures r == is_key(x, *s),
+    {
+        s.to - s.from == 24 && std::base64::is_valid(&x[s.from..s.to]) && x[s.from + 21] != 61 && x[s.from + 22] == 61
+    }
+
+    #[summary("Sixteen bytes in base64")]
+    spec fn is_key(x: &[u8], s: httparse::Span) -> bool {
+        s.to - s.from == 24 && std::base64::well_formed(&x[s.from..s.to]) && x[s.from + 21] != 61 && x[s.from + 22] == 61
+    }
+
+    #[summary("Some Connection lists `upgrade`")]
+    #[effects(pure)]
+    #[uses(http1::asks)]
+    fn joins(x: &[u8], v: &[httparse::Header], a: usize, end: usize) -> (r: bool)
+        requires httparse::rest(x, v, a, end),
+        ensures r == http1::asks(x, v, v.len(), 7, b"upgrade"),
+    {
+        let mut yes: bool = false;
+        for i in 0..v.len()
+            invariant httparse::rest(x, v, a, end), yes == http1::asks(x, v, i, 7, b"upgrade"),
+        {
+            proof {
+                http1::row_in(x, v, a, end, i);
+            }
+            if http1::is_named(x, &v[i].name, b"connection") {
+                yes = yes || http1::has(x, v[i].value.from, v[i].value.to, b"upgrade");
+            }
+        }
+        yes
+    }
+
+    #[summary("The first of the lines from i on with the name, or how many lines there are")]
+    spec fn place(x: &[u8], v: &[httparse::Header], n: usize, name: &[u8], i: usize) -> usize
+        decreases v.len() - i,
+    {
+        if i >= v.len() {
+            v.len()
+        } else if http1::named(x, v[i].name, n, name) {
+            i
+        } else {
+            place(x, v, n, name, i + 1)
+        }
+    }
+
+    #[summary("The first line with the name has the word as its value, whatever the case of its letters")]
+    spec fn said(x: &[u8], v: &[httparse::Header], n: usize, name: &[u8], m: usize, word: &[u8]) -> bool {
+        place(x, v, n, name, 0) < v.len() && http1::named(x, v[place(x, v, n, name, 0)].value, m, word)
+    }
+
+    spec fn same_span(x: &[u8], s: httparse::Span, n: usize, w: &[u8]) -> bool {
+        n == w.len() && s.to - s.from == n && (forall|i: usize| i < n ==> #[trigger] x[s.from + i] == w[i])
+    }
+
+    #[summary("The key of the answer to a request with the key `key`")]
+    #[effects(alloc)]
+    #[uses(sha1::msg_ok, signed, signed_as, std::base64::fits)]
+    fn sign(key: &[u8]) -> (r: Signed)
+        requires key.len() <= 1048576,
+        ensures signed(key, r),
+    {
+        let mut text: Vec<u8> = Vec::new();
+        text.extend_from_slice(key);
+        text.extend_from_slice(b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
+        let digest: [u8; 20] = sha1::digest(text.as_slice());
+        let out: Vec<u8> = std::base64::encode(&digest);
+        Signed { text: text, digest: digest, key: out }
+    }
+
+    #[summary("s.key is the base64 text of the SHA-1 digest of the key with the fixed text of RFC 6455 behind it")]
+    spec fn signed(key: &[u8], s: Signed) -> bool {
+        signed_as(key, s.text.as_slice(), s.digest, s.key.as_slice(), b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
+    }
+
+    spec fn signed_as(key: &[u8], text: &[u8], digest: [u8; 20], out: &[u8], fixed: &[u8]) -> bool {
+        text.len() == key.len() + fixed.len() && (forall|i: usize| i < key.len() ==> #[trigger] text[i] == key[i]) && (forall|j: usize| key.len() <= j && j < text.len() ==> #[trigger] text[j] == fixed[j - key.len()]) && sha1::hashed(text, &digest) && std::base64::encoded(&digest, out)
+    }
+
+    #[effects(pure)]
+    #[uses(same_span)]
+    fn spells(x: &[u8], s: &httparse::Span, w: &[u8]) -> (r: bool)
+        requires s.from <= s.to, s.to <= x.len(),
+        ensures r == same_span(x, *s, w.len(), w),
+    {
+        if s.to - s.from != w.len() {
+            return false;
+        }
+        for i in 0..w.len()
+            invariant s.to - s.from == w.len(), s.to <= x.len(), forall|k: usize| k < i ==> #[trigger] x[s.from + k] == w[k],
+        {
+            if x[s.from + i] != w[i] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("What keeps the header lines from turning the connection into a WebSocket, if anything does")]
+    spec fn turned(x: &[u8], v: &[httparse::Header]) -> Option<No> {
+        if !http1::asks(x, v, v.len(), 7, b"upgrade") {
+            Some(No::Connection)
+        } else if !said(x, v, 7, b"upgrade", 9, b"websocket") {
+            Some(No::Upgrade)
+        } else {
+            None
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(said, turned)]
+    fn turns(x: &[u8], v: &[httparse::Header], a: usize, end: usize) -> (r: Option<No>)
+        requires httparse::rest(x, v, a, end),
+        ensures r == turned(x, v),
+    {
+        if !joins(x, v, a, end) {
+            return Some(No::Connection);
+        }
+        let u: usize = find(x, v, a, end, b"upgrade");
+        if u == v.len() {
+            return Some(No::Upgrade);
+        }
+        proof {
+            http1::row_in(x, v, a, end, u);
+        }
+        if http1::is_named(x, &v[u].value, b"websocket") {
+            None
+        } else {
+            Some(No::Upgrade)
+        }
+    }
+
+    #[summary("Where the parts of a request lie")]
+    #[uses(httparse::is_request, httparse::rest, httparse::tokens, httparse::version_at, httparse::visibles)]
+    proof fn whole(x: &[u8], h: &httparse::Request)
+        requires httparse::is_request(x, h),
+        ensures h.method.from <= h.method.to, h.method.to <= x.len(), h.target.to + 9 <= x.len(), httparse::rest(x, h.headers.as_slice(), h.target.to + 9, h.end),
+    {}
+}

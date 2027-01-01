@@ -1,0 +1,24 @@
+{
+  "name": "sha1",
+  "version": "0.1.0",
+  "summary": "SHA-1 (FIPS 180-4), proved to be the digest of the specification, for the handshake of WebSocket, Git and older protocols",
+  "licence": "MIT",
+  "units": ["sha1"],
+  "deps": {
+    "std": []
+  },
+  "tests": [
+    {
+      "units": ["driver"],
+      "cases": ["cases.txt", "reference.txt"],
+      "format": "args|stdin|stdout"
+    }
+  ],
+  "origin": {
+    "crate": "sha1_smol",
+    "version": "1.0.1",
+    "repository": "https://github.com/mitsuhiko/sha1-smol",
+    "commit": "f9d88bd70e9bd577c7c3afdc6acd0313af605324",
+    "licence": "BSD-3-Clause"
+  }
+}

@@ -1,0 +1,9 @@
+[package]
+name = "tungstenite-reference"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Answers the lines that tests/driver.bmb reads with the origin crate"
+
+[dependencies]
+tungstenite = "=0.30.0"

@@ -1,0 +1,236 @@
+#[summary("Does what each line of standard input asks, with bytes as hexadecimal digits: `hear` s or c, the longest message, the bytes that came; `write` 1 or 0 for the last piece, the number of the kind, a mask or `-`, the payload; `sign` the key of a request; `ask` a request; `agree` the key of an answer, the response. An empty field is `.`")]
+mod driver {
+    #[effects(alloc)]
+    fn add_no(out: &mut Vec<u8>, w: &tungstenite_shake::No) -> () {
+        match *w {
+            tungstenite_shake::No::Method => out.extend_from_slice(b"method"),
+            tungstenite_shake::No::Version => out.extend_from_slice(b"version"),
+            tungstenite_shake::No::Code => out.extend_from_slice(b"code"),
+            tungstenite_shake::No::Connection => out.extend_from_slice(b"connection"),
+            tungstenite_shake::No::Upgrade => out.extend_from_slice(b"upgrade"),
+            tungstenite_shake::No::Protocol => out.extend_from_slice(b"protocol"),
+            tungstenite_shake::No::Key => out.extend_from_slice(b"key"),
+            tungstenite_shake::No::Extra => out.extend_from_slice(b"extra"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn add_why(out: &mut Vec<u8>, w: &tungstenite_talk::Why) -> () {
+        match *w {
+            tungstenite_talk::Why::Frame(f) => match f { tungstenite::Fault::Reserved => out.extend_from_slice(b"reserved"), tungstenite::Fault::Unknown => out.extend_from_slice(b"unknown"), tungstenite::Fault::Length => out.extend_from_slice(b"length"), tungstenite::Fault::Long => out.extend_from_slice(b"long"), tungstenite::Fault::Control => out.extend_from_slice(b"control"), },
+            tungstenite_talk::Why::Bare => out.extend_from_slice(b"bare"),
+            tungstenite_talk::Why::Masked => out.extend_from_slice(b"masked"),
+            tungstenite_talk::Why::Alone => out.extend_from_slice(b"alone"),
+            tungstenite_talk::Why::Inside => out.extend_from_slice(b"inside"),
+            tungstenite_talk::Why::Long => out.extend_from_slice(b"long"),
+            tungstenite_talk::Why::Words => out.extend_from_slice(b"words"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn agree(out: &mut Vec<u8>, key: &[u8], x: &[u8]) -> () {
+        match httparse::response(x, 100) {
+            httparse::Read::Whole(h) => match tungstenite_shake::agreed(x, &h, key) { None => out.extend_from_slice(b"ok"), Some(w) => add_no(out, &w), },
+            httparse::Read::Part => out.extend_from_slice(b"part"),
+            httparse::Read::Bad(f, n) => out.extend_from_slice(b"bad"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn ask(out: &mut Vec<u8>, x: &[u8]) -> () {
+        match httparse::request(x, 100) {
+            httparse::Read::Whole(h) => match tungstenite_shake::ask(x, &h) { Ok(s) => if s.from <= s.to && s.to <= x.len() && s.to - s.from <= 1048576 { sign(out, &x[s.from..s.to]); }, Err(w) => add_no(out, &w), },
+            httparse::Read::Part => out.extend_from_slice(b"part"),
+            httparse::Read::Bad(f, n) => out.extend_from_slice(b"bad"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn bytes(s: &[u8]) -> (r: Vec<u8>)
+        ensures 2 * r.len() <= s.len(),
+    {
+        let mut v: Vec<u8> = Vec::with_capacity(s.len() / 2);
+        for i in 0..s.len() / 2
+            invariant v.len() <= i,
+        {
+            v.push(16 * digit(s[2 * i]) + digit(s[2 * i + 1]));
+        }
+        v
+    }
+
+    #[effects(pure)]
+    fn digit(b: u8) -> (r: u8)
+        ensures r < 16,
+    {
+        if 48 <= b && b <= 57 {
+            b - 48
+        } else if 97 <= b && b <= 102 {
+            b - 87
+        } else {
+            0
+        }
+    }
+
+    #[effects(alloc)]
+    fn hear(out: &mut Vec<u8>, x: &[u8], server: bool, most: usize) -> () {
+        if x.len() >= 1152921504606846976 {
+            return;
+        }
+        let mut t: tungstenite_talk::Talk = tungstenite_talk::Talk { open: tungstenite_talk::Open::None, body: Vec::new() };
+        let mut at: usize = 0;
+        for i in 0..x.len() + 1
+            invariant at <= x.len(), x.len() < 1152921504606846976,
+        {
+            if t.body.len() >= 1152921504606846976 {
+                return;
+            }
+            let h: tungstenite_talk::Heard = tungstenite_talk::hear(&mut t, x, at, server, most);
+            match h {
+                tungstenite_talk::Heard::More => { out.extend_from_slice(b"more"); return; },
+                tungstenite_talk::Heard::Piece(n) => { at = n; },
+                tungstenite_talk::Heard::Text(n) => { at = n; out.extend_from_slice(b"text "); show(out, t.body.as_slice()); out.push(32); },
+                tungstenite_talk::Heard::Binary(n) => { at = n; out.extend_from_slice(b"binary "); show(out, t.body.as_slice()); out.push(32); },
+                tungstenite_talk::Heard::Close(f) => { if f.from <= f.to && f.to <= x.len() { shut(out, x, f); } return; },
+                tungstenite_talk::Heard::Ping(f) => { if f.from > f.to || f.to > x.len() { return; } at = f.to; out.extend_from_slice(b"ping "); show(out, tungstenite::open(x, &f).as_slice()); out.push(32); },
+                tungstenite_talk::Heard::Pong(f) => { if f.from > f.to || f.to > x.len() { return; } at = f.to; out.extend_from_slice(b"pong "); show(out, tungstenite::open(x, &f).as_slice()); out.push(32); },
+                tungstenite_talk::Heard::Wrong(w) => { add_why(out, &w); return; },
+            }
+            if at > x.len() {
+                return;
+            }
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 10 && a <= i {
+                one(&mut out, &s[a..i]);
+                out.push(10);
+                a = i + 1;
+            }
+        }
+        print_bytes(out.as_slice());
+    }
+
+    #[effects(pure)]
+    fn next(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures i <= r, r <= s.len(),
+    {
+        if i < s.len() {
+            i + 1
+        } else {
+            i
+        }
+    }
+
+    #[effects(pure)]
+    fn number(s: &[u8]) -> usize {
+        match std::num::parse_u64_bytes(s) {
+            None => 0,
+            Some(n) => n as usize,
+        }
+    }
+
+    #[effects(alloc)]
+    fn one(out: &mut Vec<u8>, s: &[u8]) -> () {
+        let a: usize = stop(s, 0);
+        let b0: usize = next(s, a);
+        let b: usize = stop(s, b0);
+        let c0: usize = next(s, b);
+        let c: usize = stop(s, c0);
+        let d0: usize = next(s, c);
+        let d: usize = stop(s, d0);
+        let e0: usize = next(s, d);
+        if a == 0 {
+            return;
+        }
+        let op: u8 = s[a - 1];
+        if op == 114 {
+            hear(out, bytes(&s[d0..d]).as_slice(), b0 < s.len() && s[b0] == 115, number(&s[c0..c]));
+        } else if op == 101 && s[0] == 119 {
+            write(out, b0 < s.len() && s[b0] == 49, number(&s[c0..c]), &s[d0..d], bytes(&s[e0..s.len()]).as_slice());
+        } else if op == 110 {
+            let k: Vec<u8> = bytes(&s[b0..b]);
+            if k.len() <= 1048576 {
+                sign(out, k.as_slice());
+            }
+        } else if op == 107 {
+            ask(out, bytes(&s[b0..b]).as_slice());
+        } else if op == 101 {
+            agree(out, bytes(&s[b0..b]).as_slice(), bytes(&s[c0..c]).as_slice());
+        }
+    }
+
+    #[effects(alloc)]
+    fn show(out: &mut Vec<u8>, v: &[u8]) -> () {
+        if v.len() == 0 {
+            out.push(46);
+        }
+        for i in 0..v.len() {
+            let a: u8 = v[i] / 16;
+            let b: u8 = v[i] % 16;
+            out.push(if a < 10 { 48 + a } else { 87 + a });
+            out.push(if b < 10 { 48 + b } else { 87 + b });
+        }
+    }
+
+    #[effects(alloc)]
+    fn shut(out: &mut Vec<u8>, x: &[u8], f: tungstenite::Frame) -> ()
+        requires f.from <= f.to, f.to <= x.len(),
+    {
+        match tungstenite_talk::closing(x, f) {
+            Ok(c) => match c { None => out.extend_from_slice(b"close"), Some(k) => { out.extend_from_slice(b"close "); std::bytes::push_u64(out, k.code as u64); if tungstenite_talk::allowed(k.code) { out.push(32); } else { out.extend_from_slice(b" forbidden "); } show(out, k.words.as_slice()); }, },
+            Err(w) => add_why(out, &w),
+        }
+    }
+
+    #[effects(alloc)]
+    fn sign(out: &mut Vec<u8>, key: &[u8]) -> ()
+        requires key.len() <= 1048576,
+    {
+        let s: tungstenite_shake::Signed = tungstenite_shake::sign(key);
+        out.extend_from_slice(s.key.as_slice());
+    }
+
+    #[effects(pure)]
+    fn stop(s: &[u8], i: usize) -> (r: usize)
+        requires i <= s.len(),
+        ensures i <= r, r <= s.len(),
+    {
+        let mut k: usize = i;
+        while k < s.len() && s[k] != 32
+            invariant i <= k, k <= s.len(),
+            decreases s.len() - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[effects(alloc)]
+    fn write(out: &mut Vec<u8>, last: bool, n: usize, key: &[u8], body: &[u8]) -> () {
+        let m: Vec<u8> = bytes(key);
+        let k: Option<u32> = if m.len() == 4 {
+            Some(tungstenite::four(m.as_slice(), 0))
+        } else {
+            None
+        };
+        let mut v: Vec<u8> = Vec::new();
+        match tungstenite::kind(if n < 16 { n as u8 } else { 15 }) {
+            None => {},
+            Some(q) => if (n < 8 || last && body.len() <= 125) && body.len() < 1152921504606846976 { tungstenite::write(&mut v, last, q, k, body); },
+        }
+        show(out, v.as_slice());
+    }
+}

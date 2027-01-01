@@ -1,0 +1,501 @@
+#[summary("The frames of WebSocket (RFC 6455, section 5): reading one in place, writing one, and the mask that a client lays over what it sends")]
+mod tungstenite {
+    #[summary("Why bytes are no frame: a bit that no extension was agreed for, a kind that is not known, a length that is not written in the shortest way, a longer payload than is allowed, or a Close, Ping or Pong in pieces or of more than 125 bytes")]
+    enum Fault { Reserved, Unknown, Length, Long, Control }
+
+    #[summary("A frame in the bytes that it was read from: whether it ends its message, its kind, whether a mask lies over its payload and which, and where the payload begins and ends")]
+    struct Frame { last: bool, kind: Kind, masked: bool, key: u32, from: usize, to: usize }
+
+    #[summary("What stands at a place: a frame, the beginning of one, or something else")]
+    enum Got { Frame(Frame), More, Bad(Fault) }
+
+    #[summary("The kinds of a frame: Text and Binary begin a message and Continue goes on with it, and the others are about the connection")]
+    enum Kind { Continue, Text, Binary, Close, Ping, Pong }
+
+    #[summary("Writes the payload behind the head")]
+    #[effects(alloc)]
+    #[uses(made)]
+    fn add_body(out: &mut Vec<u8>, at: usize, last: bool, k: Kind, key: Option<u32>, body: &[u8]) -> ()
+        requires body.len() < 4611686018427387904, fits(last, k, body.len()), headed(out.as_slice(), at, last, k, key, body.len()),
+        ensures alike(old(out).as_slice(), out.as_slice(), old(out).len()), out.len() == old(out).len() + body.len(), seen(out.as_slice(), at, body.len()) == Got::Frame(made(at, last, k, key, body.len())), made(at, last, k, key, body.len()).from == old(out).len(), made(at, last, k, key, body.len()).to == out.len(), lies(out.as_slice(), old(out).len(), made(at, last, k, key, body.len()).masked, made(at, last, k, key, body.len()).key, body, body.len()),
+    {
+        let from: usize = out.len();
+        let masked: bool = match key {
+            None => false,
+            Some(q) => true,
+        };
+        let m: u32 = match key {
+            None => 0,
+            Some(q) => q,
+        };
+        for i in 0..body.len()
+            invariant out.len() == from + i, from == old(out).len(), alike(old(out).as_slice(), out.as_slice(), from), lies(out.as_slice(), from, masked, m, body, i),
+        {
+            out.push(lay(masked, m, body[i], i));
+        }
+        proof {
+            reads(old(out).as_slice(), out.as_slice(), at, last, k, key, body.len());
+        }
+    }
+
+    #[summary("Four bytes more, the greatest first")]
+    #[effects(alloc)]
+    #[uses(be32, veil)]
+    fn add_four(out: &mut Vec<u8>, n: u32) -> ()
+        ensures out.len() == old(out).len() + 4, alike(old(out).as_slice(), out.as_slice(), old(out).len()), be32(out[out.len() - 4], out[out.len() - 3], out[out.len() - 2], out[out.len() - 1]) == n,
+    {
+        let a: u8 = part(n, 0);
+        let b: u8 = part(n, 1);
+        let c: u8 = part(n, 2);
+        let d: u8 = part(n, 3);
+        out.push(a);
+        out.push(b);
+        out.push(c);
+        out.push(d);
+    }
+
+    #[summary("Writes the head of a frame")]
+    #[effects(alloc)]
+    #[uses(be32, firsts, fits, headed, low, size, starts)]
+    fn add_head(out: &mut Vec<u8>, last: bool, k: Kind, key: Option<u32>, n: usize) -> ()
+        requires n < 4611686018427387904,
+        ensures alike(old(out).as_slice(), out.as_slice(), old(out).len()), headed(out.as_slice(), old(out).len(), last, k, key, n),
+    {
+        let m: u8 = match key {
+            None => 0,
+            Some(q) => 128,
+        };
+        out.push(code(k) + (if last { 128 } else { 0 }));
+        if n < 126 {
+            out.push(n as u8 + m);
+        } else if n < 65536 {
+            out.push(126 + m);
+            out.push((n / 256) as u8);
+            out.push((n % 256) as u8);
+        } else {
+            out.push(127 + m);
+            add_four(out, (n / 4294967296) as u32);
+            add_four(out, (n % 4294967296) as u32);
+        }
+        match key {
+            None => {},
+            Some(q) => add_four(out, q),
+        }
+    }
+
+    #[summary("x and y are the same up to n")]
+    spec fn alike(x: &[u8], y: &[u8], n: usize) -> bool {
+        n <= x.len() && n <= y.len() && (forall|k: usize| k < n ==> x[k] == #[trigger] y[k])
+    }
+
+    #[summary("Byte i of the payload of f, without its mask")]
+    spec fn bare(x: &[u8], f: Frame, i: usize) -> u8 {
+        laid(f.masked, f.key, x[f.from + i], i)
+    }
+
+    #[summary("v is the payload of f, without its mask")]
+    spec fn bares(x: &[u8], f: Frame, v: &[u8]) -> bool {
+        bares_to(x, f, v, v.len()) && v.len() == f.to - f.from
+    }
+
+    spec fn bares_to(x: &[u8], f: Frame, v: &[u8], n: usize) -> bool {
+        n <= v.len() && (forall|i: usize| i < n ==> #[trigger] v[i] == bare(x, f, i))
+    }
+
+    #[summary("The four bytes, the greatest first, as one number")]
+    spec fn be32(a: u8, b: u8, c: u8, d: u8) -> u32 {
+        16777216 * a + 65536 * b + 256 * c + d
+    }
+
+    #[summary("Where the payload of a frame at `at` begins when its second byte is c")]
+    spec fn begins(at: usize, c: u8) -> usize {
+        at + 2 + wide(c) + (if c >= 128 { 4 } else { 0 })
+    }
+
+    #[summary("The number of a kind")]
+    #[effects(pure)]
+    #[uses(numbered)]
+    fn code(k: Kind) -> (r: u8)
+        ensures r == numbered(k),
+    {
+        match k {
+            Kind::Continue => 0,
+            Kind::Text => 1,
+            Kind::Binary => 2,
+            Kind::Close => 8,
+            Kind::Ping => 9,
+            Kind::Pong => 10,
+        }
+    }
+
+    #[summary("The first two bytes, and the length behind them")]
+    spec fn firsts(x: &[u8], at: usize, last: bool, k: Kind, masked: bool, n: usize) -> bool {
+        x[at] == numbered(k) + (if last { 128 } else { 0 }) && x[at + 1] == (if n < 126 { n } else if n < 65536 { 126 } else { 127 }) + (if masked { 128 } else { 0 }) && (n >= 126 ==> size(x, at) == n)
+    }
+
+    #[summary("A Close, a Ping and a Pong go in one frame, with at most 125 bytes")]
+    spec fn fits(last: bool, k: Kind, n: usize) -> bool {
+        numbered(k) >= 8 ==> last && n <= 125
+    }
+
+    #[summary("The mask at `at`")]
+    #[effects(pure)]
+    #[uses(be32)]
+    fn four(x: &[u8], at: usize) -> (r: u32)
+        requires at + 4 <= x.len(),
+        ensures r == be32(x[at], x[at + 1], x[at + 2], x[at + 3]),
+    {
+        16777216 * x[at] as u32 + 65536 * x[at + 1] as u32 + 256 * x[at + 2] as u32 + x[at + 3] as u32
+    }
+
+    #[summary("v is the first `keep` bytes of u, and then the payload of f without its mask")]
+    spec fn gathers(u: &[u8], keep: usize, x: &[u8], f: Frame, v: &[u8]) -> bool {
+        alike(u, v, keep) && v.len() == keep + (f.to - f.from) && (forall|i: usize| keep <= i && i < v.len() ==> #[trigger] v[i] == bare(x, f, i - keep))
+    }
+
+    #[summary("The head that stands at `at` says what `made` says")]
+    spec fn headed(x: &[u8], at: usize, last: bool, k: Kind, key: Option<u32>, n: usize) -> bool {
+        match key {
+            None => x.len() == starts(at, n, false) && firsts(x, at, last, k, false, n),
+            Some(m) => x.len() == starts(at, n, true) && firsts(x, at, last, k, true, n) && be32(x[x.len() - 4], x[x.len() - 3], x[x.len() - 2], x[x.len() - 1]) == m,
+        }
+    }
+
+    #[summary("The payload of a frame that was read lies in the bytes")]
+    #[uses(be32, begins, low, plus, seen, short, size, wide)]
+    proof fn inside(x: &[u8], at: usize, most: usize, f: Frame)
+        requires seen(x, at, most) == Got::Frame(f), x.len() < 4611686018427387904,
+        ensures at < f.from, f.from <= f.to, f.to <= x.len(), f.to - f.from <= most,
+    {}
+
+    #[summary("The kind with a number")]
+    #[effects(pure)]
+    #[uses(known, numbered)]
+    fn kind(n: u8) -> (r: Option<Kind>)
+        ensures match r { None => !known(n), Some(k) => known(n) && k == named(n) && numbered(k) == n, },
+    {
+        if n == 0 {
+            Some(Kind::Continue)
+        } else if n == 1 {
+            Some(Kind::Text)
+        } else if n == 2 {
+            Some(Kind::Binary)
+        } else if n == 8 {
+            Some(Kind::Close)
+        } else if n == 9 {
+            Some(Kind::Ping)
+        } else if n == 10 {
+            Some(Kind::Pong)
+        } else {
+            None
+        }
+    }
+
+    spec fn known(n: u8) -> bool {
+        n <= 2 || 8 <= n && n <= 10
+    }
+
+    spec fn laid(masked: bool, key: u32, b: u8, i: usize) -> u8 {
+        if masked {
+            xr(b, veil(key, i % 4))
+        } else {
+            b + 0
+        }
+    }
+
+    #[summary("The byte b with the mask laid over it, when there is one, at i of the payload")]
+    #[effects(pure)]
+    #[uses(laid, xr)]
+    fn lay(masked: bool, key: u32, b: u8, i: usize) -> (r: u8)
+        ensures r == laid(masked, key, b, i),
+    {
+        if masked {
+            b ^ part(key, i % 4)
+        } else {
+            b
+        }
+    }
+
+    #[summary("The first n bytes of v stand in x from `from` on, under the mask")]
+    spec fn lies(x: &[u8], from: usize, masked: bool, key: u32, v: &[u8], n: usize) -> bool {
+        from + n <= x.len() && n <= v.len() && (forall|i: usize| from <= i && i < from + n ==> #[trigger] x[i] == laid(masked, key, v[i - from], i - from))
+    }
+
+    #[summary("A mask laid on twice is taken off")]
+    #[uses(laid, veil)]
+    proof fn lifted(masked: bool, key: u32, b: u8, i: usize)
+        ensures laid(masked, key, laid(masked, key, b, i), i) == b,
+    {
+        let j: usize = i % 4;
+        if masked {
+            if j == 0 {
+                twice(b, key / 16777216);
+            } else if j == 1 {
+                twice(b, key / 65536 % 256);
+            } else if j == 2 {
+                twice(b, key / 256 % 256);
+            } else {
+                twice(b, key % 256);
+            }
+        }
+    }
+
+    #[summary("The lower seven bits")]
+    spec fn low(b: u8) -> u8 {
+        if b >= 128 {
+            b - 128
+        } else {
+            b + 0
+        }
+    }
+
+    #[summary("The frame that `write` writes at `at` for a payload of n bytes")]
+    spec fn made(at: usize, last: bool, k: Kind, key: Option<u32>, n: usize) -> Frame {
+        match key {
+            None => Frame { last: last, kind: k, masked: false, key: 0, from: starts(at, n, false), to: plus(starts(at, n, false), n) },
+            Some(m) => Frame { last: last, kind: k, masked: true, key: m, from: starts(at, n, true), to: plus(starts(at, n, true), n) },
+        }
+    }
+
+    #[summary("The kind with the number n, which is known")]
+    spec fn named(n: u8) -> Kind {
+        if n == 0 {
+            Kind::Continue
+        } else if n == 1 {
+            Kind::Text
+        } else if n == 2 {
+            Kind::Binary
+        } else if n == 8 {
+            Kind::Close
+        } else if n == 9 {
+            Kind::Ping
+        } else {
+            Kind::Pong
+        }
+    }
+
+    spec fn numbered(k: Kind) -> u8 {
+        match k {
+            Kind::Continue => 0,
+            Kind::Text => 1,
+            Kind::Binary => 2,
+            Kind::Close => 8,
+            Kind::Ping => 9,
+            Kind::Pong => 10,
+        }
+    }
+
+    #[summary("The payload of f, without its mask")]
+    #[effects(alloc)]
+    #[uses(bares, bares_to, gathers)]
+    fn open(x: &[u8], f: &Frame) -> (r: Vec<u8>)
+        requires f.from <= f.to, f.to <= x.len(),
+        ensures bares(x, *f, r.as_slice()),
+    {
+        let mut out: Vec<u8> = Vec::with_capacity(f.to - f.from);
+        open_onto(&mut out, x, f);
+        out
+    }
+
+    #[summary("Puts the payload of f, without its mask, behind what stands in `out`")]
+    #[effects(alloc)]
+    #[uses(bare)]
+    fn open_onto(out: &mut Vec<u8>, x: &[u8], f: &Frame) -> ()
+        requires f.from <= f.to, f.to <= x.len(),
+        ensures gathers(old(out).as_slice(), old(out).len(), x, *f, out.as_slice()),
+    {
+        let n: usize = f.to - f.from;
+        let keep: usize = out.len();
+        for i in 0..n
+            invariant out.len() == keep + i, keep == old(out).len(), n == f.to - f.from, f.from <= f.to, f.to <= x.len(), alike(old(out).as_slice(), out.as_slice(), keep), opened(x, *f, out.as_slice(), keep, i),
+        {
+            out.push(lay(f.masked, f.key, x[f.from + i], i));
+        }
+    }
+
+    spec fn opened(x: &[u8], f: Frame, v: &[u8], keep: usize, n: usize) -> bool {
+        keep + n <= v.len() && (forall|i: usize| keep <= i && i < keep + n ==> #[trigger] v[i] == bare(x, f, i - keep))
+    }
+
+    #[summary("Byte j of a mask, the greatest first")]
+    #[effects(pure)]
+    #[uses(veil)]
+    fn part(key: u32, j: usize) -> (r: u8)
+        requires j < 4,
+        ensures r == veil(key, j),
+    {
+        if j == 0 {
+            (key / 16777216) as u8
+        } else if j == 1 {
+            (key / 65536 % 256) as u8
+        } else if j == 2 {
+            (key / 256 % 256) as u8
+        } else {
+            (key % 256) as u8
+        }
+    }
+
+    spec fn plus(a: usize, n: usize) -> usize {
+        a + n
+    }
+
+    #[summary("Reads the frame at `at`, whose payload has at most `most` bytes")]
+    #[effects(pure)]
+    #[uses(be32, begins, known, low, plus, seen, short, size, wide)]
+    fn read(x: &[u8], at: usize, most: usize) -> (r: Got)
+        requires at <= x.len(), x.len() < 4611686018427387904,
+        ensures r == seen(x, at, most),
+    {
+        if x.len() - at < 2 {
+            return Got::More;
+        }
+        let b: u8 = x[at];
+        let c: u8 = x[at + 1];
+        let n: u8 = if b >= 128 {
+            b - 128
+        } else {
+            b
+        };
+        let l: u8 = if c >= 128 {
+            c - 128
+        } else {
+            c
+        };
+        if n >= 16 {
+            return Got::Bad(Fault::Reserved);
+        }
+        match kind(n) {
+            None => Got::Bad(Fault::Unknown),
+            Some(k) => { if n >= 8 && (b < 128 || l > 125) { return Got::Bad(Fault::Control); } let w: usize = if l == 126 { 2 } else if l == 127 { 8 } else { 0 }; let from: usize = at + 2 + w + (if c >= 128 { 4 } else { 0 }); if x.len() < from { return Got::More; } let z: u64 = if l == 126 { 256 * x[at + 2] as u64 + x[at + 3] as u64 } else if l == 127 { 4294967296 * four(x, at + 2) as u64 + four(x, at + 6) as u64 } else { l as u64 }; if l == 126 && z < 126 || l == 127 && (z < 65536 || z >= 9223372036854775808) { return Got::Bad(Fault::Length); } if z > most as u64 { return Got::Bad(Fault::Long); } if ((x.len() - from) as u64) < z { return Got::More; } let key: u32 = if c >= 128 { four(x, from - 4) } else { 0 }; Got::Frame(Frame { last: b >= 128, kind: k, masked: c >= 128, key: key, from: from, to: from + z as usize }) },
+        }
+    }
+
+    #[summary("What is read at `at` of x is the frame whose head h is, with n bytes behind it")]
+    #[uses(be32, begins, firsts, fits, headed, known, low, made, named, numbered, plus, seen, short, size, starts, wide)]
+    proof fn reads(h: &[u8], x: &[u8], at: usize, last: bool, k: Kind, key: Option<u32>, n: usize)
+        requires headed(h, at, last, k, key, n), alike(h, x, h.len()), x.len() == h.len() + n, n < 4611686018427387904, fits(last, k, n),
+        ensures seen(x, at, n) == Got::Frame(made(at, last, k, key, n)), made(at, last, k, key, n).from == h.len(), made(at, last, k, key, n).to == x.len(),
+    {}
+
+    #[summary("A frame is read the same when more is allowed")]
+    #[uses(seen)]
+    proof fn roomier(x: &[u8], at: usize, most: usize, more: usize, f: Frame)
+        requires seen(x, at, most) == Got::Frame(f), most <= more,
+        ensures seen(x, at, more) == Got::Frame(f),
+    {}
+
+    #[summary("What stands at `at` in x, when a payload may have `most` bytes")]
+    spec fn seen(x: &[u8], at: usize, most: usize) -> Got {
+        if x.len() < at + 2 {
+            Got::More
+        } else if low(x[at]) >= 16 {
+            Got::Bad(Fault::Reserved)
+        } else if !known(low(x[at])) {
+            Got::Bad(Fault::Unknown)
+        } else if low(x[at]) >= 8 && (x[at] < 128 || low(x[at + 1]) > 125) {
+            Got::Bad(Fault::Control)
+        } else if x.len() < begins(at, x[at + 1]) {
+            Got::More
+        } else if !short(x[at + 1], size(x, at)) {
+            Got::Bad(Fault::Length)
+        } else if size(x, at) > most {
+            Got::Bad(Fault::Long)
+        } else if x.len() < begins(at, x[at + 1]) + size(x, at) {
+            Got::More
+        } else {
+            Got::Frame(Frame { last: x[at] >= 128, kind: named(low(x[at])), masked: x[at + 1] >= 128, key: if x[at + 1] >= 128 { be32(x[begins(at, x[at + 1]) - 4], x[begins(at, x[at + 1]) - 3], x[begins(at, x[at + 1]) - 2], x[begins(at, x[at + 1]) - 1]) } else { 0 }, from: begins(at, x[at + 1]), to: plus(begins(at, x[at + 1]), size(x, at)) })
+        }
+    }
+
+    #[summary("The length n is written in the shortest way behind the second byte c")]
+    spec fn short(c: u8, n: u64) -> bool {
+        (low(c) == 126 ==> n >= 126) && (low(c) == 127 ==> n >= 65536 && n < 9223372036854775808)
+    }
+
+    #[uses(bare)]
+    proof fn shows(x: &[u8], f: Frame, v: &[u8], n: usize)
+        requires lies(x, f.from, f.masked, f.key, v, n), n <= v.len(),
+        ensures bares_to(x, f, v, n),
+        decreases n,
+    {
+        if n > 0 {
+            shows(x, f, v, n - 1);
+            lifted(f.masked, f.key, v[n - 1], n - 1);
+            assert(x[f.from + (n - 1)] == laid(f.masked, f.key, v[n - 1], n - 1));
+        }
+    }
+
+    #[summary("The length of the payload of a frame at `at`")]
+    spec fn size(x: &[u8], at: usize) -> u64 {
+        if low(x[at + 1]) == 126 {
+            256 * x[at + 2] + x[at + 3]
+        } else if low(x[at + 1]) == 127 {
+            4294967296 * be32(x[at + 2], x[at + 3], x[at + 4], x[at + 5]) + be32(x[at + 6], x[at + 7], x[at + 8], x[at + 9])
+        } else {
+            low(x[at + 1])
+        }
+    }
+
+    #[summary("Where the payload of n bytes begins in the frame that `write` writes at `at`")]
+    spec fn starts(at: usize, n: usize, masked: bool) -> usize {
+        at + 2 + (if n < 126 { 0 } else if n < 65536 { 2 } else { 8 }) + (if masked { 4 } else { 0 })
+    }
+
+    #[summary("What stands at `at` in x stands there when more follows")]
+    #[uses(begins, seen, size, wide)]
+    proof fn stays(x: &[u8], y: &[u8], at: usize, most: usize)
+        requires alike(x, y, x.len()), seen(x, at, most) != Got::More,
+        ensures seen(y, at, most) == seen(x, at, most),
+    {}
+
+    #[summary("A mask laid on twice is taken off")]
+    #[uses(xr)]
+    proof fn twice(a: u8, k: u8)
+        ensures xr(xr(a, k), k) == a,
+    {
+        assert(a ^ k ^ k == a) by (bit_vector);
+    }
+
+    #[summary("Byte j of a mask, the greatest first")]
+    spec fn veil(key: u32, j: usize) -> u32 {
+        if j == 0 {
+            key / 16777216
+        } else if j == 1 {
+            key / 65536 % 256
+        } else if j == 2 {
+            key / 256 % 256
+        } else {
+            key % 256
+        }
+    }
+
+    #[summary("How many bytes of the length follow the second byte c")]
+    spec fn wide(c: u8) -> usize {
+        if low(c) == 126 {
+            2
+        } else if low(c) == 127 {
+            8
+        } else {
+            0
+        }
+    }
+
+    #[summary("Writes a frame behind what stands in `out`, with a mask when it has a key. A client gives a key that nobody can foresee, and a server gives none")]
+    #[effects(alloc)]
+    #[uses(bare, made)]
+    fn write(out: &mut Vec<u8>, last: bool, k: Kind, key: Option<u32>, body: &[u8]) -> ()
+        requires body.len() < 4611686018427387904, fits(last, k, body.len()),
+        ensures alike(old(out).as_slice(), out.as_slice(), old(out).len()), seen(out.as_slice(), old(out).len(), body.len()) == Got::Frame(made(old(out).len(), last, k, key, body.len())), made(old(out).len(), last, k, key, body.len()).to == out.len(), bares(out.as_slice(), made(old(out).len(), last, k, key, body.len()), body),
+    {
+        let at: usize = out.len();
+        add_head(out, last, k, key, body.len());
+        add_body(out, at, last, k, key, body);
+        proof {
+            shows(out.as_slice(), made(at, last, k, key, body.len()), body, body.len());
+        }
+    }
+
+    spec fn xr(a: u8, b: u8) -> u8 {
+        a ^ b
+    }
+}
