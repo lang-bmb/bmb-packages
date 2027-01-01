@@ -16,12 +16,18 @@ mod toml_names {
 
     #[summary("Adds an entry to entry `up`, and gives its index")]
     #[effects(alloc)]
-    #[uses(alike, called, fine, grown, marked, stays)]
-    fn add(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, named: bool, name: Vec<u8>, how: u8, sect: usize, node: usize) -> (r: usize)
-        requires fine(v.as_slice(), m.as_slice()), up < v.len(), !named || absent(v.as_slice(), v.len(), up, name.as_slice()),
-        ensures fine(v.as_slice(), m.as_slice()), 0 < r, r == old(v).len(), v.len() == r + 1, v[r].up == up, v[r].named == named, named ==> called(v.as_slice(), r, up, name.as_slice()), stays(old(v).as_slice(), v.as_slice()), marked(old(m).as_slice(), m.as_slice(), r, how, sect, r, node),
+    #[uses(alike, called, fine, grown, indexed, marked, stays, toml_index::longer, toml_index::sound)]
+    fn add(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, named: bool, name: Vec<u8>, how: u8, sect: usize, node: usize, ix: &mut toml_index::Index) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(), !named || absent(v.as_slice(), v.len(), up, name.as_slice()), indexed(v.as_slice(), ix),
+        ensures fine(v.as_slice(), m.as_slice()), 0 < r, r == old(v).len(), v.len() == r + 1, v[r].up == up, v[r].named == named, named ==> called(v.as_slice(), r, up, name.as_slice()), stays(old(v).as_slice(), v.as_slice()), marked(old(m).as_slice(), m.as_slice(), r, how, sect, r, node), indexed(v.as_slice(), ix),
     {
         let n: usize = v.len();
+        let s: usize = if named {
+            toml_index::slot(ix, up, name.as_slice())
+        } else {
+            ix.heads.len() - 1
+        };
+        toml_index::push(ix, s);
         v.push(Entry { name: name, named: named, up: up });
         m.push(Mark { how: how, sect: sect, last: n, node: node });
         proof {
@@ -34,6 +40,19 @@ mod toml_names {
         a == b
     }
 
+    #[summary("The entry with a name is the first one with it")]
+    #[uses(alike, called, clash, once, place)]
+    proof fn alone(v: &[Entry], j: usize, i: usize, up: usize, s: &[u8])
+        requires once(v), i < v.len(), j <= i, called(v, i, up, s),
+        ensures place(v, j, up, s) == i,
+        decreases i - j,
+    {
+        if j < i {
+            alone(v, j + 1, i, up, s);
+            assert(!clash(v, j, i));
+        }
+    }
+
     #[summary("Entry `i` has the name `s` and is in entry `up`")]
     spec fn called(v: &[Entry], i: usize, up: usize, s: &[u8]) -> bool {
         v[i].named && v[i].up == up && alike(v[i].name.as_slice(), s)
@@ -44,17 +63,38 @@ mod toml_names {
         v[i].named && v[j].named && v[i].up == v[j].up && alike(v[i].name.as_slice(), v[j].name.as_slice())
     }
 
+    #[summary("No entry from `a` on, before `b`, has the name `s` in entry `up`")]
+    spec fn clear(v: &[Entry], a: usize, b: usize, up: usize, s: &[u8]) -> bool {
+        forall|i: usize| a <= i && i < b ==> !(#[trigger] v[i].named && v[i].up == up && alike(v[i].name.as_slice(), s))
+    }
+
+    #[summary("An entry in another slot has another name")]
+    #[uses(alike, clear, indexed, toml_index::none_in)]
+    proof fn elsewhere(v: &[Entry], x: &toml_index::Index, a: usize, b: usize, up: usize, s: &[u8], h: usize)
+        requires indexed(v, x), x.heads.len() > 1, b <= v.len(), h == toml_index::slot_of(x.k0, x.k1, x.heads.len(), up, s), toml_index::none_in(x.slots.as_slice(), a, b, h),
+        ensures clear(v, a, b, up, s),
+        decreases b - a,
+    {
+        if a < b {
+            elsewhere(v, x, a, b - 1, up, s, h);
+            if v[b - 1].named && v[b - 1].up == up && alike(v[b - 1].name.as_slice(), s) {
+                toml_index::same_slot(x.k0, x.k1, x.heads.len(), up, v[b - 1].name.as_slice(), s);
+                assert(x.slots[b - 1] != h);
+            }
+        }
+    }
+
     #[summary("The entry for node `node` of kind `kind`: what the key at `k` names, or a new one without a name for a value in an array")]
     #[effects(alloc)]
     #[uses(entry_or_none, fine, hows, kept, marked, of_node, placed)]
-    fn enter(t: &[u8], z: &[toml_tape::Node], k: usize, kind: u8, from: usize, sect: usize, node: usize, v: &mut Vec<Entry>, m: &mut Vec<Mark>) -> (r: usize)
-        requires toml_scan::upto(t, k), fine(v.as_slice(), m.as_slice()), from < v.len(), hows(m.as_slice()), placed(m.as_slice(), z), kind > 7 || node < z.len() && z[node].kind < 7,
-        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), hows(m.as_slice()), placed(m.as_slice(), z),
+    fn enter(t: &[u8], z: &[toml_tape::Node], k: usize, kind: u8, from: usize, sect: usize, node: usize, v: &mut Vec<Entry>, m: &mut Vec<Mark>, ix: &mut toml_index::Index) -> (r: usize)
+        requires toml_scan::upto(t, k), fine(v.as_slice(), m.as_slice()), from < v.len(), hows(m.as_slice()), placed(m.as_slice(), z), kind > 7 || node < z.len() && z[node].kind < 7, indexed(v.as_slice(), ix),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), hows(m.as_slice()), placed(m.as_slice(), z), indexed(v.as_slice(), ix),
     {
         if kind < 7 {
-            return add(v, m, from, false, Vec::new(), 5, sect, node);
+            return add(v, m, from, false, Vec::new(), 5, sect, node, ix);
         }
-        walk(t, k, kind, from, sect, node, v, m)
+        walk(t, k, kind, from, sect, node, v, m, ix)
     }
 
     #[summary("An entry, or 0 for none: the whole text is entry 0, and nothing is in it by name again")]
@@ -65,16 +105,16 @@ mod toml_names {
     #[summary("The entries of the nodes `z` of the text `t`: false when a name stands twice where it may not")]
     #[effects(alloc)]
     #[uses(entry_or_none, fine, hows, kept, known, marked, of_node, placed, toml_scan::upto, toml_tape::fit, toml_tape::sure)]
-    fn fill(t: &[u8], z: &[toml_tape::Node], v: &mut Vec<Entry>, m: &mut Vec<Mark>) -> (r: bool)
-        requires fine(v.as_slice(), m.as_slice()), v.len() > 0, hows(m.as_slice()), placed(m.as_slice(), z), toml_tape::sure(z, 0, z.len(), t),
-        ensures fine(v.as_slice(), m.as_slice()), hows(m.as_slice()), placed(m.as_slice(), z),
+    fn fill(t: &[u8], z: &[toml_tape::Node], v: &mut Vec<Entry>, m: &mut Vec<Mark>, ix: &mut toml_index::Index) -> (r: bool)
+        requires fine(v.as_slice(), m.as_slice()), v.len() > 0, hows(m.as_slice()), placed(m.as_slice(), z), toml_tape::sure(z, 0, z.len(), t), indexed(v.as_slice(), ix),
+        ensures fine(v.as_slice(), m.as_slice()), hows(m.as_slice()), placed(m.as_slice(), z), indexed(v.as_slice(), ix),
     {
         let mut o: Vec<Open> = Vec::new();
         let mut table: usize = 0;
         let mut sect: usize = z.len();
         let mut c: usize = 0;
         while c < z.len()
-            invariant fine(v.as_slice(), m.as_slice()), known(o.as_slice(), v.len()), table < v.len(), hows(m.as_slice()), placed(m.as_slice(), z),
+            invariant fine(v.as_slice(), m.as_slice()), known(o.as_slice(), v.len()), table < v.len(), hows(m.as_slice()), placed(m.as_slice(), z), indexed(v.as_slice(), ix),
             decreases z.len() - c,
         {
             proof {
@@ -88,7 +128,7 @@ mod toml_names {
             }
             let mut x: usize = 0;
             if kind > 7 {
-                x = enter(t, z, k, kind, 0, c, c, v, m);
+                x = enter(t, z, k, kind, 0, c, c, v, m, ix);
                 table = x;
                 sect = c;
             } else {
@@ -101,7 +141,7 @@ mod toml_names {
                 if kind == 7 {
                     c = c + 1;
                 }
-                x = enter(t, z, k, kind, up, s, c, v, m);
+                x = enter(t, z, k, kind, up, s, c, v, m, ix);
                 if x > 0 && c < z.len() && z[c].kind > 4 {
                     o.push(Open { entry: x, node: c, end: z[c].next });
                 }
@@ -158,20 +198,20 @@ mod toml_names {
     #[summary("A new table at the end of the array of tables that a head `[[..]]` names with the part `name` at the end of its key; 0 when something else has the name")]
     #[effects(alloc)]
     #[uses(alike, called, entry_or_none, fine, found, fresh, hows, is_place, kept, marked, of_node, stays, unmarked, went_array)]
-    fn head_array(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, node: usize) -> (r: usize)
-        requires fine(v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()),
-        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), up, name.as_slice()), went_array(old(v).as_slice(), v.as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), node, r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, false),
+    fn head_array(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, node: usize, ix: &mut toml_index::Index) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()), indexed(v.as_slice(), ix),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), up, name.as_slice()), went_array(old(v).as_slice(), v.as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), node, r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, false), indexed(v.as_slice(), ix),
     {
         let mut a: usize = 0;
-        match find(v.as_slice(), up, name.as_slice()) {
-            None => { a = add(v, m, up, true, name, 4, node, node); },
+        match seek(v.as_slice(), ix, up, name.as_slice()) {
+            None => { a = add(v, m, up, true, name, 4, node, node, ix); },
             Some(i) => { if m[i].how != 4 { return 0; } a = i; },
         }
         proof {
             assert(called(v.as_slice(), a, up, name.as_slice()));
         }
         let first: usize = m[a].node;
-        let x: usize = add(v, m, a, false, Vec::new(), 2, node, node);
+        let x: usize = add(v, m, a, false, Vec::new(), 2, node, node, ix);
         set(v.as_slice(), m, a, 4, x, node, first);
         x
     }
@@ -179,12 +219,12 @@ mod toml_names {
     #[summary("The table of a head whose key ends with the part `name`: one that only the heads of others named, or a new one; 0 when the name is taken")]
     #[effects(alloc)]
     #[uses(called, entry_or_none, fine, found, fresh, hows, is_place, kept, marked, of_node, unmarked, went_table)]
-    fn head_table(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, node: usize) -> (r: usize)
-        requires fine(v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()),
-        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_table(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), node, r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, false),
+    fn head_table(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, node: usize, ix: &mut toml_index::Index) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()), indexed(v.as_slice(), ix),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_table(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), node, r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, false), indexed(v.as_slice(), ix),
     {
-        match find(v.as_slice(), up, name.as_slice()) {
-            None => add(v, m, up, true, name, 2, node, node),
+        match seek(v.as_slice(), ix, up, name.as_slice()) {
+            None => add(v, m, up, true, name, 2, node, node, ix),
             Some(i) => { if m[i].how != 1 { return 0; } set(v.as_slice(), m, i, 2, i, node, node); i },
         }
     }
@@ -192,6 +232,11 @@ mod toml_names {
     #[summary("Every mark has one of the five kinds")]
     spec fn hows(m: &[Mark]) -> bool {
         forall|i: usize| i < m.len() ==> 0 < #[trigger] m[i].how && m[i].how < 6
+    }
+
+    #[summary("The index `x` has every entry of `v`, each with a name in the slot of it")]
+    spec fn indexed(v: &[Entry], x: &toml_index::Index) -> bool {
+        x.slots.len() == v.len() && (forall|i: usize| i < v.len() && #[trigger] v[i].named ==> x.slots[i] == toml_index::slot_of(x.k0, x.k1, x.heads.len(), v[i].up, v[i].name.as_slice()))
     }
 
     spec fn is_alike(a: &[u8], b: &[u8], r: bool) -> bool {
@@ -239,12 +284,12 @@ mod toml_names {
     #[summary("The value of a pair whose key ends with the part `name`; 0 when the name is taken")]
     #[effects(alloc)]
     #[uses(called, entry_or_none, fine, found, fresh, hows, is_place, kept, marked, of_node, unmarked, went_leaf)]
-    fn leaf(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, sect: usize, node: usize) -> (r: usize)
-        requires fine(v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()),
-        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_leaf(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), sect, node, r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, true),
+    fn leaf(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, sect: usize, node: usize, ix: &mut toml_index::Index) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()), indexed(v.as_slice(), ix),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_leaf(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), sect, node, r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, true), indexed(v.as_slice(), ix),
     {
-        match find(v.as_slice(), up, name.as_slice()) {
-            None => add(v, m, up, true, name, 5, sect, node),
+        match seek(v.as_slice(), ix, up, name.as_slice()) {
+            None => add(v, m, up, true, name, 5, sect, node, ix),
             Some(i) => 0,
         }
     }
@@ -273,6 +318,17 @@ mod toml_names {
         match r {
             None => true,
             Some(x) => false,
+        }
+    }
+
+    #[uses(called, clear, place)]
+    proof fn nowhere(v: &[Entry], j: usize, up: usize, s: &[u8])
+        requires clear(v, 0, v.len(), up, s), j <= v.len(),
+        ensures place(v, j, up, s) == v.len(),
+        decreases v.len() - j,
+    {
+        if j < v.len() {
+            nowhere(v, j + 1, up, s);
         }
     }
 
@@ -340,6 +396,40 @@ mod toml_names {
         forall|i: usize| i < m.len() && #[trigger] m[i].how == 5 ==> m[i].node < z.len() && z[m[i].node].kind < 7
     }
 
+    #[summary("What `find` gives, from the entries of one slot")]
+    #[effects(pure)]
+    #[uses(absent, called, clear, found, indexed, is_alike, is_place, toml_index::before, toml_index::none_in, toml_index::sound)]
+    fn seek(v: &[Entry], x: &toml_index::Index, up: usize, s: &[u8]) -> (r: Option<usize>)
+        requires once(v), indexed(v, x),
+        ensures found(v, up, s, &r), is_place(v, up, s, &r),
+    {
+        let h: usize = toml_index::slot(x, up, s);
+        let mut a: usize = x.heads[h];
+        proof {
+            elsewhere(v, x, a, v.len(), up, s, h);
+        }
+        while a > 0
+            invariant a <= v.len(), a > 0 ==> x.slots[a - 1] == h, clear(v, a, v.len(), up, s), indexed(v, x), h == toml_index::slot_of(x.k0, x.k1, x.heads.len(), up, s),
+            decreases a,
+        {
+            let i: usize = a - 1;
+            if v[i].named && v[i].up == up && is_same(v[i].name.as_slice(), s) {
+                proof {
+                    alone(v, 0, i, up, s);
+                }
+                return Some(i);
+            }
+            a = x.next[i];
+            proof {
+                elsewhere(v, x, a, i, up, s, h);
+            }
+        }
+        proof {
+            nowhere(v, 0, up, s);
+        }
+        None
+    }
+
     #[summary("Writes what entry `i` is now")]
     #[effects(pure)]
     #[uses(fine, marked)]
@@ -358,12 +448,12 @@ mod toml_names {
     #[summary("The table that the part `name` of a key names when another part follows it: one that is there and may have more, or a new one; 0 when a value stands there, or a table that is whole. `how` is 1 for the key of a head, 3 for that of a pair")]
     #[effects(alloc)]
     #[uses(called, entry_or_none, fine, found, fresh, hows, is_place, kept, marked, of_node, unmarked, went_through)]
-    fn through(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, how: u8, sect: usize, node: usize) -> (r: usize)
-        requires fine(v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()), how == 1 || how == 3,
-        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_through(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), how, sect, node, r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, false),
+    fn through(v: &mut Vec<Entry>, m: &mut Vec<Mark>, up: usize, name: Vec<u8>, how: u8, sect: usize, node: usize, ix: &mut toml_index::Index) -> (r: usize)
+        requires fine(v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()), how == 1 || how == 3, indexed(v.as_slice(), ix),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), fresh(old(v).as_slice(), v.as_slice(), r, up, name.as_slice()), went_through(old(v).as_slice(), old(m).as_slice(), m.as_slice(), place(old(v).as_slice(), 0, up, name.as_slice()), how, sect, node, r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, false), indexed(v.as_slice(), ix),
     {
-        match find(v.as_slice(), up, name.as_slice()) {
-            None => add(v, m, up, true, name, how, sect, node),
+        match seek(v.as_slice(), ix, up, name.as_slice()) {
+            None => add(v, m, up, true, name, how, sect, node, ix),
             Some(i) => { let h: u8 = m[i].how; if how == 3 { if h == 3 && m[i].sect == sect { return i; } if h == 1 { set(v.as_slice(), m, i, 3, i, sect, node); return i; } return 0; } if h == 4 { return m[i].last; } if h < 4 { return i; } 0 },
         }
     }
@@ -376,14 +466,14 @@ mod toml_names {
     #[summary("Finds or adds what the key at `k` names from entry `from` on. `kind` is that of the node: 7 a pair, whose value is the node after it, 8 and 9 a head; 0 when the key may not stand there")]
     #[effects(alloc)]
     #[uses(entry_or_none, hows, kept, of_node, toml_scan::ended, toml_scan::upto, toml_tape::is_dotted)]
-    fn walk(t: &[u8], k: usize, kind: u8, from: usize, sect: usize, node: usize, v: &mut Vec<Entry>, m: &mut Vec<Mark>) -> (r: usize)
-        requires toml_scan::upto(t, k), fine(v.as_slice(), m.as_slice()), from < v.len(), hows(m.as_slice()),
-        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, kind == 7),
+    fn walk(t: &[u8], k: usize, kind: u8, from: usize, sect: usize, node: usize, v: &mut Vec<Entry>, m: &mut Vec<Mark>, ix: &mut toml_index::Index) -> (r: usize)
+        requires toml_scan::upto(t, k), fine(v.as_slice(), m.as_slice()), from < v.len(), hows(m.as_slice()), indexed(v.as_slice(), ix),
+        ensures kept(old(v).as_slice(), v.as_slice(), m.as_slice()), entry_or_none(v.as_slice(), r), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, kind == 7), indexed(v.as_slice(), ix),
     {
         let mut j: usize = k;
         let mut up: usize = from;
         loop
-            invariant j <= t.len(), kept(old(v).as_slice(), v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, kind == 7),
+            invariant j <= t.len(), kept(old(v).as_slice(), v.as_slice(), m.as_slice()), up < v.len(), hows(m.as_slice()), of_node(old(m).as_slice(), m.as_slice(), node, kind == 7), indexed(v.as_slice(), ix),
             decreases t.len() - j,
         {
             let e: usize = toml_tape::part_end(t, j);
@@ -392,7 +482,7 @@ mod toml_names {
             }
             match part(t, j, e) {
                 None => { return 0; },
-                Some(name) => { let n: usize = toml_tape::after_dot(t, e); if n == 0 { if kind == 7 { return leaf(v, m, up, name, sect, node); } if kind == 8 { return head_table(v, m, up, name, node); } return head_array(v, m, up, name, node); } let how: u8 = if kind == 7 { 3 } else { 1 }; up = through(v, m, up, name, how, sect, node); if up == 0 { return 0; } j = n; },
+                Some(name) => { let n: usize = toml_tape::after_dot(t, e); if n == 0 { if kind == 7 { return leaf(v, m, up, name, sect, node, ix); } if kind == 8 { return head_table(v, m, up, name, node, ix); } return head_array(v, m, up, name, node, ix); } let how: u8 = if kind == 7 { 3 } else { 1 }; up = through(v, m, up, name, how, sect, node, ix); if up == 0 { return 0; } j = n; },
             }
         }
     }

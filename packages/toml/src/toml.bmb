@@ -29,13 +29,13 @@ mod toml {
 
     #[summary("Reads the text `t` (Rust: `t.parse::<toml::Table>()`)")]
     #[effects(alloc)]
-    #[uses(is_toml, of, parsed, sound, toml_names::fine, toml_names::hows, toml_names::once, toml_names::placed, toml_tape::surely, toml_tape::tape)]
+    #[uses(is_toml, of, parsed, sound, toml_index::longer, toml_index::sound, toml_names::fine, toml_names::hows, toml_names::indexed, toml_names::once, toml_names::placed, toml_tape::surely, toml_tape::tape)]
     fn parse(t: &[u8]) -> (r: Result<Doc, Fault>)
         ensures parsed(t, &r),
     {
         match toml_tape::read(t) {
             None => Err(Fault::Grammar),
-            Some(z) => { let mut v: Vec<toml_names::Entry> = Vec::new(); let mut m: Vec<toml_names::Mark> = Vec::new(); v.push(toml_names::Entry { name: Vec::new(), named: false, up: 0 }); m.push(toml_names::Mark { how: 2, sect: z.len(), last: 0, node: z.len() }); if !toml_names::fill(t, z.as_slice(), &mut v, &mut m) { return Err(Fault::Name); } Ok(Doc { nodes: z, entries: v, marks: m }) },
+            Some(z) => { let mut x: toml_index::Index = toml_index::new(t); let last: usize = x.heads.len() - 1; toml_index::push(&mut x, last); let mut v: Vec<toml_names::Entry> = Vec::new(); let mut m: Vec<toml_names::Mark> = Vec::new(); v.push(toml_names::Entry { name: Vec::new(), named: false, up: 0 }); m.push(toml_names::Mark { how: 2, sect: z.len(), last: 0, node: z.len() }); if !toml_names::fill(t, z.as_slice(), &mut v, &mut m, &mut x) { return Err(Fault::Name); } Ok(Doc { nodes: z, entries: v, marks: m }) },
         }
     }
 

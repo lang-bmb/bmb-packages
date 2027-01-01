@@ -1,0 +1,93 @@
+#[summary("Where the entries with a name are, by the hash of the name and of the table it is in: a search looks at the few entries of one slot, not at all of them")]
+mod toml_index {
+    #[summary("`slots[i]` is the slot of entry `i`; `heads[s]` is one more than the last entry in slot `s`, and `next[i]` one more than the one before `i` in its slot, 0 for none. The last slot is for entries without a name. The keys of the hash come from the whole text, so a text cannot be made whose names all meet")]
+    #[invariant(sound)]
+    struct Index { k0: u64, k1: u64, heads: Vec<usize>, next: Vec<usize>, slots: Vec<usize> }
+
+    #[summary("`r` is one more than the last of the first `n` entries in slot `s`, 0 when there is none")]
+    spec fn before(slots: &[usize], n: usize, s: usize, r: usize) -> bool {
+        r <= n && (r > 0 ==> slots[r - 1] == s) && none_in(slots, r, n, s)
+    }
+
+    #[summary("The slots of `y` are those of `x`, and one more")]
+    spec fn longer(x: &Index, y: &Index, s: usize) -> bool {
+        y.k0 == x.k0 && y.k1 == x.k1 && y.heads.len() == x.heads.len() && y.slots.len() == x.slots.len() + 1 && y.slots[x.slots.len()] == s && (forall|k: usize| k < x.slots.len() ==> #[trigger] y.slots[k] == x.slots[k])
+    }
+
+    #[summary("An index of no entries, with a slot for every eight bytes of the text `t`")]
+    #[effects(alloc)]
+    #[uses(before, none_in, sound)]
+    fn new(t: &[u8]) -> (x: Index)
+        ensures x.slots.len() == 0,
+    {
+        let n: usize = t.len() / 8 + 2;
+        let mut heads: Vec<usize> = Vec::new();
+        for i in 0..n
+            invariant heads.len() == i, forall|s: usize| s < i ==> #[trigger] heads[s] == 0,
+        {
+            heads.push(0);
+        }
+        Index { k0: siphash::hash(0, 0, siphash::Rounds::Sip13, t), k1: siphash::hash(0, 1, siphash::Rounds::Sip13, t), heads: heads, next: Vec::new(), slots: Vec::new() }
+    }
+
+    #[summary("None of the entries from `a` on, before `b`, is in slot `s`")]
+    spec fn none_in(slots: &[usize], a: usize, b: usize, s: usize) -> bool {
+        forall|k: usize| a <= k && k < b ==> #[trigger] slots[k] != s
+    }
+
+    #[summary("The next entry is in slot `s`")]
+    #[effects(alloc)]
+    #[uses(before, longer, none_in, sound)]
+    fn push(x: &mut Index, s: usize) -> ()
+        requires s < x.heads.len(),
+        ensures longer(old(x), x, s),
+    {
+        let n: usize = x.slots.len();
+        x.next.push(x.heads[s]);
+        x.slots.push(s);
+        x.heads[s] = n + 1;
+    }
+
+    #[uses(siphash::pushes)]
+    proof fn pushes_same(h: siphash::Hasher, a: &[u8], b: &[u8], n: usize)
+        requires a == b, n <= a.len(),
+        ensures siphash::pushes(h, a, n) == siphash::pushes(h, b, n),
+        decreases n,
+    {
+        if n > 0 {
+            pushes_same(h, a, b, n - 1);
+        }
+    }
+
+    spec fn rest(h: usize, n: usize) -> usize {
+        h % n
+    }
+
+    #[summary("The same name in the same entry has the same slot")]
+    #[uses(siphash::concat, slot_of)]
+    proof fn same_slot(k0: u64, k1: u64, n: usize, up: usize, a: &[u8], b: &[u8])
+        requires a == b, n > 1,
+        ensures slot_of(k0, k1, n, up, a) == slot_of(k0, k1, n, up, b),
+    {
+        pushes_same(siphash::initial(k0, k1 ^ up, siphash::Rounds::Sip13, false), a, b, a.len());
+    }
+
+    #[summary("The slot of the name `s` in entry `up`, computed")]
+    #[effects(pure)]
+    #[uses(rest, slot_of, sound)]
+    fn slot(x: &Index, up: usize, s: &[u8]) -> (r: usize)
+        ensures r == slot_of(x.k0, x.k1, x.heads.len(), up, s), r < x.heads.len() - 1,
+    {
+        siphash::hash(x.k0, x.k1 ^ up as u64, siphash::Rounds::Sip13, s) as usize % (x.heads.len() - 1)
+    }
+
+    #[summary("The slot of the name `s` in entry `up`")]
+    spec fn slot_of(k0: u64, k1: u64, n: usize, up: usize, s: &[u8]) -> usize {
+        rest(siphash::result(siphash::pushes(siphash::initial(k0, k1 ^ up, siphash::Rounds::Sip13, false), s, s.len())), n - 1)
+    }
+
+    #[summary("Every entry is in the list of its slot")]
+    spec fn sound(x: &Index) -> bool {
+        x.heads.len() > 1 && x.next.len() == x.slots.len() && (forall|i: usize| i < x.slots.len() ==> #[trigger] x.slots[i] < x.heads.len()) && (forall|i: usize| i < x.slots.len() ==> before(x.slots.as_slice(), i, x.slots[i], #[trigger] x.next[i])) && (forall|s: usize| s < x.heads.len() ==> before(x.slots.as_slice(), x.slots.len(), s, #[trigger] x.heads[s]))
+    }
+}
