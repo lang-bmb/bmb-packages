@@ -1,0 +1,213 @@
+#[summary("Changes a JSON file by a JSON Patch, makes the patch between two, writes the value that a JSON Pointer names or all that a JSONPath query selects. It ends with 0; with 1 when two files differ or a pointer names nothing; with 2 when it could not do what was asked, and then no file is changed")]
+mod main {
+    #[summary("The text of a file, and whether the mark of UTF-8 stood before it")]
+    struct Read { text: String, marked: bool }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(json_path_parse::is_read, jsonpatch_ask::is_read)]
+    fn ask(q: &str, name: &str, paths: bool) -> i32 {
+        let p: json_path_parse::Query = match json_path_parse::read(q) {
+            Ok(x) => x,
+            Err(at) => { let m: String = numbered("this is no JSONPath query, it goes wrong at byte ", at, ", counted from 0"); return fail("the query", m.as_str()); },
+        };
+        let s: Read = match text(name) {
+            None => { return 2; },
+            Some(y) => y,
+        };
+        match jsonpatch_ask::document(s.text.as_bytes()) {
+            None => fail(name, "this is no JSON text"),
+            Some(d) => { let c: jsonpatch_ask::Chosen = jsonpatch_ask::chosen(&p, &d, s.text.as_bytes()); if paths { let v: Vec<String> = json_path::paths(&d, s.text.as_bytes(), c.found.nodes.as_slice()); for i in 0..v.len() { print_str(v[i].as_str()); print_str("\n"); } } else { line(c.text.as_slice()); } 0 },
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn at(patch: &str, m: &str, n: usize) -> i32 {
+        let s: String = numbered(m, n, ", counted from 0; nothing was changed");
+        fail(patch, s.as_str())
+    }
+
+    #[summary("Writes the document after the patch, or puts it in the file")]
+    #[effects(alloc, io, nondet)]
+    fn change(name: &str, patch: &str, put: bool, keep: bool) -> i32 {
+        if put && name == "-" {
+            return fail("--in-place", "the document must be a file");
+        }
+        let t: Read = match text(name) {
+            None => { return 2; },
+            Some(x) => x,
+        };
+        let q: Read = match text(patch) {
+            None => { return 2; },
+            Some(y) => y,
+        };
+        let w: String = match json_patch::apply(t.text.as_str(), q.text.as_str()) {
+            Ok(z) => z,
+            Err(e) => { return stopped(&e, name, patch); },
+        };
+        if !put {
+            line(w.as_bytes());
+            return 0;
+        }
+        let old_bytes: Vec<u8> = whole(t.text.as_bytes(), t.marked);
+        if keep {
+            match rewrite_file::keep(name, ".orig", old_bytes.as_slice()) {
+                Ok(u) => {},
+                Err(m) => { return fail(name, m.as_str()); },
+            }
+        }
+        if w == t.text {
+            return 0;
+        }
+        let new_bytes: Vec<u8> = whole(w.as_bytes(), t.marked);
+        match rewrite_file::change(name, ".jsonpatch-old", old_bytes.as_slice(), new_bytes.as_slice()) {
+            Ok(u1) => 0,
+            Err(m1) => fail(name, m1.as_str()),
+        }
+    }
+
+    #[summary("Writes the patch that makes the second document of the first")]
+    #[effects(alloc, io, nondet)]
+    fn compare(a: &str, b: &str) -> i32 {
+        let t: Read = match text(a) {
+            None => { return 2; },
+            Some(x) => x,
+        };
+        let u: Read = match text(b) {
+            None => { return 2; },
+            Some(y) => y,
+        };
+        match json_patch_diff::make(t.text.as_str(), u.text.as_str()) {
+            None => fail(a, "this or the other is no JSON text"),
+            Some(p) => { if p.as_str() == "[]" { return 0; } line(p.as_bytes()); 1 },
+        }
+    }
+
+    #[effects(io)]
+    fn fail(what: &str, m: &str) -> i32 {
+        eprint_str("error: ");
+        eprint_str(what);
+        eprint_str(": ");
+        eprint_str(m);
+        eprint_str("\n");
+        2
+    }
+
+    #[summary("Writes the text, and a line end when it has none")]
+    #[effects(io)]
+    fn line(t: &[u8]) -> () {
+        print_bytes(t);
+        if t.len() == 0 || t[t.len() - 1] != b'\n' {
+            print_str("\n");
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let o: jsonpatch_args::Options = match jsonpatch_args::read(std::env::args()) {
+            Ok(x) => x,
+            Err(m) => { fail("the command line", m.as_str()); usage(false); std::process::exit(2); },
+        };
+        let n: usize = o.files.len();
+        let code: i32 = match &o.task {
+            jsonpatch_args::Task::Change => if n == 0 { 2 } else if n == 1 { change(o.files[0].as_str(), "-", o.put, o.keep) } else { change(o.files[0].as_str(), o.files[1].as_str(), o.put, o.keep) },
+            jsonpatch_args::Task::Compare => if n < 2 { 2 } else { compare(o.files[0].as_str(), o.files[1].as_str()) },
+            jsonpatch_args::Task::Point(p) => point(p.as_str(), o.files.as_slice()),
+            jsonpatch_args::Task::Ask(q) => if n == 0 { 2 } else { ask(q.as_str(), o.files[0].as_str(), o.paths) },
+            jsonpatch_args::Task::Help => { usage(true); 0 },
+        };
+        std::process::exit(code);
+    }
+
+    #[effects(alloc)]
+    fn numbered(a: &str, n: usize, b: &str) -> String {
+        let mut s: String = String::from(a);
+        std::num::push_u64(&mut s, n as u64);
+        s.push_str(b);
+        s
+    }
+
+    #[summary("Writes the value that the pointer names in each of the files")]
+    #[effects(alloc, io, nondet)]
+    #[uses(jsonpatch_ask::is_read)]
+    fn point(p: &str, files: &[String]) -> i32 {
+        if !json_patch_pointer::check(p.as_bytes()) {
+            return fail("the pointer", "it is none: it is empty or begins with `/`, and after a `~` stands 0 or 1");
+        }
+        let mut code: i32 = 0;
+        let mut k: usize = 0;
+        while k < files.len()
+            invariant json_patch_pointer::is_pointer(p.as_bytes()),
+            decreases files.len() - k,
+        {
+            let s: Read = match text(files[k].as_str()) {
+                None => { return 2; },
+                Some(x) => x,
+            };
+            match jsonpatch_ask::document(s.text.as_bytes()) {
+                None => { return fail(files[k].as_str(), "this is no JSON text"); },
+                Some(d) => { match jsonpatch_ask::named(&d, s.text.as_bytes(), p.as_bytes()) { None => { fail(files[k].as_str(), "the pointer names nothing there"); code = 1; }, Some(v) => { line(v.as_slice()); }, } },
+            }
+            k = k + 1;
+        }
+        code
+    }
+
+    #[effects(alloc, io)]
+    fn stopped(e: &json_patch::Stop, name: &str, patch: &str) -> i32 {
+        match e.why {
+            json_patch::Why::Patch => at(patch, "this is no JSON Patch (RFC 6902), at operation ", e.at),
+            json_patch::Why::Path => at(patch, "`path` names nothing in the document, at operation ", e.at),
+            json_patch::Why::From => at(patch, "`from` names nothing in the document, at operation ", e.at),
+            json_patch::Why::Inside => at(patch, "a value would move into itself, at operation ", e.at),
+            json_patch::Why::Test => at(patch, "the value is not the one that `test` has, at operation ", e.at),
+            json_patch::Why::Document => fail(name, "this is no JSON text"),
+        }
+    }
+
+    #[summary("What the file holds, or standard input when its name is `-`, with no mark of UTF-8 before it; none, and it was said why, when it can not be read")]
+    #[effects(alloc, io, nondet)]
+    fn text(name: &str) -> Option<Read> {
+        let mut s: Vec<u8> = Vec::new();
+        if name == "-" {
+            match std::io::read_to_end(&mut s) {
+                Ok(n) => {},
+                Err(e) => { fail("standard input", e.message.as_str()); return None; },
+            }
+        } else {
+            match std::fs::read(name) {
+                Ok(x) => { s = x; },
+                Err(e1) => { fail(name, e1.message.as_str()); return None; },
+            }
+        }
+        let marked: bool = s.len() >= 3 && s[0] == 239 && s[1] == 187 && s[2] == 191;
+        if marked {
+            let mut r: Vec<u8> = Vec::new();
+            r.extend_from_slice(&s[3..s.len()]);
+            s = r;
+        }
+        match String::from_utf8(s) {
+            Ok(t) => Some(Read { text: t, marked: marked }),
+            Err(v) => { fail(name, "this is not UTF-8"); None },
+        }
+    }
+
+    #[effects(io)]
+    fn usage(well: bool) -> () {
+        if well {
+            print_str("usage: jsonpatch [-i [-b]] DOCUMENT [PATCH]    the document after the patch (RFC 6902), or changed in its file\n       jsonpatch --diff FIRST SECOND           the patch that makes the second of the first\n       jsonpatch --pointer POINTER FILE..      the value that the pointer names (RFC 6901)\n       jsonpatch --query QUERY [--paths] FILE  all that the query selects (RFC 9535), or where it stands\nA file `-` is standard input, and the patch is read from there when none is given.\n");
+        } else {
+            eprint_str("usage: see jsonpatch --help\n");
+        }
+    }
+
+    #[summary("The bytes of a file that holds t, with the mark of UTF-8 when it had one")]
+    #[effects(alloc)]
+    fn whole(t: &[u8], marked: bool) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        if marked {
+            v.extend_from_slice(b"\xef\xbb\xbf");
+        }
+        v.extend_from_slice(t);
+        v
+    }
+}

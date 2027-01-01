@@ -34,3 +34,5 @@ An answer is the number of its bytes in decimal, a line end, and the bytes. In i
 | a panic of the origin | `P`; the port is then expected to stop too |
 
 One run of a program answers all questions, so 20,000 take less than a second where the functions are quick.
+
+`faults.py` is for programs that change files. Its `sweep` runs a program again and again, and each time another call that touches files fails, or all from one on, or the program is killed there; it says how often neither the old bytes nor the new ones stood whole. `packages/rewrite_file/tests/reference/files.py` uses it.

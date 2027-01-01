@@ -1,0 +1,131 @@
+#[summary("The general category of a character (Unicode 16.0), and which characters a category or a group of them has")]
+mod unicode_category {
+    #[summary("The abbreviations of Unicode Standard Annex 44, table 12, in the order of the alphabet")]
+    const NAMES: [u8; 60] = [67, 99, 67, 102, 67, 110, 67, 111, 67, 115, 76, 108, 76, 109, 76, 111, 76, 116, 76, 117, 77, 99, 77, 101, 77, 110, 78, 100, 78, 108, 78, 111, 80, 99, 80, 100, 80, 101, 80, 102, 80, 105, 80, 111, 80, 115, 83, 99, 83, 107, 83, 109, 83, 111, 90, 108, 90, 112, 90, 115];
+
+    #[summary("The code points from..=to, those of the rows first..=last of the table")]
+    struct Range { from: u32, to: u32, first: usize, last: usize }
+
+    struct Row { kind: u8, row: usize }
+
+    #[summary("The two letters of the category of this number")]
+    #[effects(alloc)]
+    fn abbreviation(kind: u8) -> String
+        requires kind < 30,
+    {
+        let i: usize = 2 * kind as usize;
+        std::utf8::from_utf8_lossy(&NAMES[i..i + 2])
+    }
+
+    #[summary("Every row that is asked for, of the first n, stands in one of the ranges")]
+    spec fn all_in(v: &[Range], want: &[bool], n: usize) -> bool {
+        forall|i: usize| i < n && #[trigger] has(i, want) ==> 0 < runs(want, i + 1) && runs(want, i + 1) <= v.len() && v[runs(want, i + 1) - 1].first <= i && i <= v[runs(want, i + 1) - 1].last
+    }
+
+    #[summary("The category of the code point c as its number among the abbreviations: 0 is `Cc`, 9 `Lu`, 29 `Zs`; and the row of the table that holds c. None past the last code point")]
+    #[effects(pure)]
+    #[uses(is_kind)]
+    fn get(c: u32) -> (r: Option<Row>)
+        ensures is_kind(&r, c),
+    {
+        if c > 1114111 {
+            return None;
+        }
+        let i: usize = unicode_category_rows::find(c);
+        Some(Row { kind: unicode_category_rows::kind(i), row: i })
+    }
+
+    #[summary("Row i has a category that is asked for")]
+    spec fn has(i: usize, want: &[bool]) -> bool {
+        unicode_category_rows::kind_at(i) < want.len() && want[unicode_category_rows::kind_at(i)]
+    }
+
+    #[summary("The row holds c, and the category is that row's")]
+    spec fn is_kind(r: &Option<Row>, c: u32) -> bool {
+        match r {
+            None => c > 1114111,
+            Some(x) => unicode_category_rows::holds(x.row, c) && x.kind == unicode_category_rows::kind_at(x.row),
+        }
+    }
+
+    #[summary("The range r is that of rows one after the other, all asked for")]
+    spec fn is_run(r: &Range, want: &[bool]) -> bool {
+        r.first <= r.last && r.from == unicode_category_rows::start_at(r.first) && r.to == unicode_category_rows::last(r.last) && (forall|i: usize| r.first <= i && i <= r.last ==> #[trigger] has(i, want))
+    }
+
+    #[summary("Which categories a name asks for: one by its two letters, or all whose abbreviation begins with the one letter. None when it is the name of none")]
+    #[effects(alloc)]
+    fn named(name: &str) -> Option<Vec<bool>> {
+        let n: usize = name.len();
+        if n == 0 || n > 2 {
+            return None;
+        }
+        let mut w: Vec<bool> = Vec::new();
+        let mut any: bool = false;
+        while w.len() < 30
+            invariant 1 <= n, n == name.len(), w.len() <= 30,
+            decreases 30 - w.len(),
+        {
+            let i: usize = 2 * w.len();
+            let x: bool = NAMES[i] == name.as_bytes()[0] && (n == 1 || NAMES[i + 1] == name.as_bytes()[1]);
+            any = any || x;
+            w.push(x);
+        }
+        if any {
+            Some(w)
+        } else {
+            None
+        }
+    }
+
+    #[summary("Each of the ranges is a run of rows that are asked for, before row n")]
+    spec fn only_runs(v: &[Range], want: &[bool], n: usize) -> bool {
+        forall|k: usize| k < v.len() ==> is_run(&#[trigger] v[k], want) && v[k].last < n
+    }
+
+    #[summary("The code points of the categories that are asked for, by their numbers: the rows of the table that have one, those next to one another together")]
+    #[effects(alloc)]
+    #[uses(all_in, has, is_run, only_runs, runs)]
+    fn ranges(want: &[bool]) -> (v: Vec<Range>)
+        ensures only_runs(v.as_slice(), want, 4099), all_in(v.as_slice(), want, 4099), v.len() == runs(want, 4099),
+    {
+        let mut w: Vec<Range> = Vec::new();
+        let mut open: bool = false;
+        let mut i: usize = 0;
+        while i < 4099
+            invariant i <= 4099, only_runs(w.as_slice(), want, i), all_in(w.as_slice(), want, i), w.len() == runs(want, i), open == (i > 0 && has(i - 1, want)), open ==> w.len() > 0 && w[w.len() - 1].last + 1 == i,
+            decreases 4099 - i,
+        {
+            let k: usize = unicode_category_rows::kind(i) as usize;
+            if k < want.len() && want[k] {
+                assert(has(i, want));
+                let to: u32 = unicode_category_rows::end(i);
+                if open {
+                    let n: usize = w.len() - 1;
+                    let from: u32 = w[n].from;
+                    let first: usize = w[n].first;
+                    w[n] = Range { from: from, to: to, first: first, last: i };
+                    assert(is_run(&w[n], want));
+                } else {
+                    w.push(Range { from: unicode_category_rows::start(i), to: to, first: i, last: i });
+                }
+                open = true;
+            } else {
+                open = false;
+            }
+            i = i + 1;
+        }
+        w
+    }
+
+    #[summary("How many times among the first n rows one that is asked for follows one that is not")]
+    spec fn runs(want: &[bool], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else {
+            runs(want, n - 1) + (if has(n - 1, want) && (n == 1 || !has(n - 2, want)) { 1 } else { 0 })
+        }
+    }
+}

@@ -8,7 +8,8 @@
     "std": ["bytes", "json", "num", "utf8"],
     "packages": {
       "json_patch": { "path": "../json_patch", "version": "0.1.0" },
-      "regex_lite": { "path": "../regex_lite", "version": "0.5.0" }
+      "regex_lite": { "path": "../regex_lite", "version": "0.5.0" },
+      "unicode_category": { "path": "../unicode_category", "version": "0.1.0" }
     }
   },
   "origin": {

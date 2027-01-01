@@ -1,0 +1,55 @@
+#[summary("Reads arguments, each up to a byte 31, then a byte 30 and a text, and writes what the command line asks for, and what a pointer names or a query selects in the text. A `!` stands for a refusal")]
+mod driver {
+    #[effects(alloc, io)]
+    #[uses(json_path_parse::is_read, jsonpatch_ask::is_read)]
+    fn answer(a: Vec<String>, t: &[u8]) -> () {
+        let o: jsonpatch_args::Options = match jsonpatch_args::read(a) {
+            Ok(x) => x,
+            Err(m) => { print_str("! "); print_str(m.as_str()); return; },
+        };
+        match &o.task {
+            jsonpatch_args::Task::Change => { print_str("change"); },
+            jsonpatch_args::Task::Compare => { print_str("compare"); },
+            jsonpatch_args::Task::Point(p) => { print_str("point "); match jsonpatch_ask::document(t) { None => { print_str("!"); }, Some(d) => { if json_patch_pointer::check(p.as_bytes()) { match jsonpatch_ask::named(&d, t, p.as_bytes()) { None => { print_str("nothing"); }, Some(v) => { print_bytes(v.as_slice()); }, } } else { print_str("!"); } }, } },
+            jsonpatch_args::Task::Ask(q) => { print_str("ask "); match jsonpatch_ask::document(t) { None => { print_str("!"); }, Some(f) => { match json_path_parse::read(q.as_str()) { Ok(y) => { let c: jsonpatch_ask::Chosen = jsonpatch_ask::chosen(&y, &f, t); print_bytes(c.text.as_slice()); }, Err(e) => { print_str("!"); }, } }, } },
+            jsonpatch_args::Task::Help => { print_str("help"); },
+        }
+        if o.paths {
+            print_str(" paths");
+        }
+        if o.put {
+            print_str(" put");
+        }
+        if o.keep {
+            print_str(" keep");
+        }
+        for i in 0..o.files.len() {
+            print_str(" ");
+            print_str(o.files[i].as_str());
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut args: Vec<String> = Vec::new();
+        args.push(String::from("jsonpatch"));
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 31 {
+                let x: String = std::utf8::from_utf8_lossy(&s[a..i]);
+                args.push(x);
+                a = i + 1;
+            } else if s[i] == 30 {
+                answer(args, &s[i + 1..s.len()]);
+                return;
+            }
+        }
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "unicode_category",
+  "version": "0.1.0",
+  "summary": "The general category of a character (Unicode 16.0), and the characters of a category, both proved to be the table's",
+  "licence": "MIT",
+  "units": ["unicode_category", "unicode_category_rows"],
+  "deps": {
+    "std": ["utf8"]
+  },
+  "origin": {
+    "crate": "unicode-general-category",
+    "version": "1.1.0",
+    "repository": "https://github.com/yeslogic/unicode-general-category",
+    "licence": "Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ]
+}

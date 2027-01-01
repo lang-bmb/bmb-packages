@@ -1,0 +1,71 @@
+#[summary("Reads a name or a number and writes what the package says of it; for `all` the category of every code point, two bytes each")]
+mod driver {
+    #[effects(alloc, io)]
+    fn about(c: u32) -> () {
+        match unicode_category::get(c) {
+            None => { print_str("none"); },
+            Some(r) => { if r.kind < 30 { let w: String = unicode_category::abbreviation(r.kind); print_str(w.as_str()); } },
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn every() -> () {
+        for c in 0..1114112 {
+            about(c as u32);
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(m) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let n: usize = if s.len() > 0 && s[s.len() - 1] == 10 {
+            s.len() - 1
+        } else {
+            s.len()
+        };
+        let w: String = std::utf8::from_utf8_lossy(&s[0..n]);
+        if w.as_str() == "all" {
+            every();
+            return;
+        }
+        match std::num::parse_u64(w.as_str()) {
+            None => { match unicode_category::named(w.as_str()) { None => { print_str("none"); }, Some(k) => { ranges(unicode_category::ranges(k.as_slice()).as_slice()); }, } },
+            Some(c) => { if c < 4294967296 { about(c as u32); } },
+        }
+        print_str("\n");
+    }
+
+    #[effects(alloc)]
+    fn put(o: &mut String, r: &unicode_category::Range) -> () {
+        o.push(' ');
+        std::num::push_u64(o, r.from as u64);
+        o.push('-');
+        std::num::push_u64(o, r.to as u64);
+    }
+
+    #[effects(alloc, io)]
+    fn ranges(v: &[unicode_category::Range]) -> () {
+        if v.len() == 0 {
+            return;
+        }
+        let mut n: u64 = 0;
+        for i in 0..v.len() {
+            let a: u64 = v[i].from as u64;
+            let b: u64 = v[i].to as u64;
+            if a <= b && b < 1114112 && n < 1114112 {
+                n = n + (b - a) + 1;
+            }
+        }
+        let mut o: String = String::new();
+        std::num::push_u64(&mut o, v.len() as u64);
+        o.push(' ');
+        std::num::push_u64(&mut o, n);
+        put(&mut o, &v[0]);
+        put(&mut o, &v[v.len() - 1]);
+        print_str(o.as_str());
+    }
+}

@@ -1,0 +1,108 @@
+#[summary("The command line: to change, to compare, to point or to ask, and with which files")]
+mod jsonpatch_args {
+    #[summary("`paths`: to write where the values stand that a query selects; `put`: to change the file itself; `keep`: to leave a copy of it behind")]
+    struct Options { task: Task, paths: bool, put: bool, keep: bool, files: Vec<String> }
+
+    #[summary("What is asked for: with Change the files are the document and the patch, with Compare the two documents")]
+    enum Task { Change, Compare, Point(String), Ask(String), Help }
+
+    #[summary("How many files the task takes")]
+    #[effects(pure)]
+    fn fits(o: &Options) -> bool {
+        let n: usize = o.files.len();
+        match &o.task {
+            Task::Change => !o.paths && (n == 1 || n == 2),
+            Task::Compare => !o.paths && !o.put && !o.keep && n == 2,
+            Task::Point(p) => !o.paths && !o.put && !o.keep && n > 0,
+            Task::Ask(q) => !o.put && !o.keep && n == 1,
+            Task::Help => true,
+        }
+    }
+
+    #[effects(pure)]
+    fn long(s: &str) -> u8 {
+        if s == "diff" {
+            b'd'
+        } else if s == "pointer" {
+            b'p'
+        } else if s == "query" {
+            b'q'
+        } else if s == "paths" {
+            b'P'
+        } else if s == "in-place" {
+            b'i'
+        } else if s == "backup" {
+            b'b'
+        } else if s == "preserve-unicode" {
+            b'u'
+        } else if s == "help" {
+            b'h'
+        } else {
+            b'?'
+        }
+    }
+
+    #[effects(alloc)]
+    fn read(args: Vec<String>) -> Result<Options, String> {
+        let mut o: Options = Options { task: Task::Change, paths: false, put: false, keep: false, files: Vec::new() };
+        let mut p: lexopt::Parser = lexopt::from_iter(args);
+        let mut chosen: bool = false;
+        let mut left: usize = 16777216;
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            let c: u8 = match lexopt::next(&mut p) {
+                Ok(a) => { match a { None => { if fits(&o) { return Ok(o); } return Err(String::from("these files and options do not go together")); }, Some(x) => { match x { lexopt::Arg::Short(s) => short(s), lexopt::Arg::Long(l) => long(l.as_str()), lexopt::Arg::Value(v) => { o.files.push(v); b' ' }, } }, } },
+                Err(e) => { return Err(lexopt::message(&e)); },
+            };
+            if c == b'd' || c == b'p' || c == b'q' {
+                if chosen {
+                    return Err(String::from("only one of --diff, --pointer and --query can be asked for"));
+                }
+                chosen = true;
+                if c == b'd' {
+                    o.task = Task::Compare;
+                } else {
+                    match lexopt::value(&mut p) {
+                        Ok(y) => { o.task = if c == b'p' { Task::Point(y) } else { Task::Ask(y) }; },
+                        Err(e1) => { return Err(lexopt::message(&e1)); },
+                    }
+                }
+            } else if c == b'P' {
+                o.paths = true;
+            } else if c == b'i' {
+                o.put = true;
+            } else if c == b'b' {
+                o.keep = true;
+            } else if c == b'h' {
+                o.task = Task::Help;
+                return Ok(o);
+            } else if c != b' ' && c != b'u' {
+                return Err(String::from("there is an option that is not known"));
+            }
+        }
+        Err(String::from("there are too many arguments"))
+    }
+
+    #[effects(pure)]
+    fn short(c: char) -> u8 {
+        if c == 'd' {
+            b'd'
+        } else if c == 'p' {
+            b'p'
+        } else if c == 'q' {
+            b'q'
+        } else if c == 'i' {
+            b'i'
+        } else if c == 'b' {
+            b'b'
+        } else if c == 'u' {
+            b'u'
+        } else if c == 'h' {
+            b'h'
+        } else {
+            b'?'
+        }
+    }
+}

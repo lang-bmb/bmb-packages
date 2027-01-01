@@ -1,0 +1,52 @@
+# The arguments, each with a byte 31 behind it, a byte 30 and a text | what is asked for, what it gives, and the files
+|a\x1fb\x1f\x1e|change a b
+|a\x1f\x1e|change a
+|-i\x1fa\x1fb\x1f\x1e|change put a b
+|-ib\x1fa\x1f\x1e|change put keep a
+|--in-place\x1f--backup\x1fa\x1fb\x1f\x1e|change put keep a b
+|-u\x1fa\x1fb\x1f\x1e|change a b
+|--preserve-unicode\x1fa\x1f\x1e|change a
+|--\x1f-i\x1fb\x1f\x1e|change -i b
+|-\x1fb\x1f\x1e|change - b
+|-d\x1fa\x1fb\x1f\x1e|compare a b
+|--diff\x1fa\x1fb\x1f\x1e|compare a b
+|a\x1f-d\x1fb\x1f\x1e|compare a b
+|-h\x1f\x1e|help
+|--help\x1fa\x1fb\x1fc\x1f\x1e|help
+|-p\x1f/a\x1ff\x1f\x1e{"a": [1, {"b": null}]}|point [1, {"b": null}] f
+|--pointer=/a/1/b\x1ff\x1fg\x1f\x1e{"a": [1, {"b": null}]}|point null f g
+|-p/a/-\x1ff\x1f\x1e{"a":[1]}|point nothing f
+|-p\x1f\x1ff\x1f\x1e {"a":1} |point {"a":1} f
+|-p\x1f/a~1b~0\x1ff\x1f\x1e{"a/b~":"x"}|point "x" f
+|-p\x1fa\x1ff\x1f\x1e{"a":1}|point ! f
+|-p\x1f/a~2\x1ff\x1f\x1e{"a":1}|point ! f
+|-p\x1f/a\x1ff\x1f\x1e{"a":1|point ! f
+|-p\x1f/a\x1ff\x1f\x1e{"a":1,"a":2}|point 2 f
+|-p\x1f/01\x1ff\x1f\x1e[1,2]|point nothing f
+|-q\x1f$\x1ff\x1f\x1e [1, 2]\n|ask [[1, 2]] f
+|-q\x1f$..b\x1ff\x1f\x1e{"b":{"b":1.50},"a":["b"]}|ask [{"b":1.50},1.50] f
+|-q\x1f$.c\x1ff\x1f\x1e{}|ask [] f
+|-q\x1f$[*]\x1f--paths\x1ff\x1f\x1e["a" , "b"]|ask ["a","b"] paths f
+|-q\x1fa\x1ff\x1f\x1e1|ask ! f
+|-q\x1f$\x1ff\x1f\x1ex|ask ! f
+|\x1e|! these files and options do not go together
+|a\x1fb\x1fc\x1f\x1e|! these files and options do not go together
+|--paths\x1fa\x1f\x1e|! these files and options do not go together
+|--paths\x1fa\x1fb\x1f\x1e|! these files and options do not go together
+|-d\x1fa\x1f\x1e|! these files and options do not go together
+|-d\x1fa\x1fb\x1fc\x1f\x1e|! these files and options do not go together
+|-di\x1fa\x1fb\x1f\x1e|! these files and options do not go together
+|-db\x1fa\x1fb\x1f\x1e|! these files and options do not go together
+|-d\x1f--paths\x1fa\x1fb\x1f\x1e|! these files and options do not go together
+|-p\x1f/a\x1f\x1e|! these files and options do not go together
+|-i\x1f-p\x1f/a\x1ff\x1f\x1e|! these files and options do not go together
+|-b\x1f-p\x1f/a\x1ff\x1f\x1e|! these files and options do not go together
+|-p\x1f/a\x1f--paths\x1ff\x1f\x1e|! these files and options do not go together
+|-q\x1f$\x1ff\x1fg\x1f\x1e|! these files and options do not go together
+|-q\x1f$\x1f\x1e|! these files and options do not go together
+|-i\x1f-q\x1f$\x1ff\x1f\x1e|! these files and options do not go together
+|-b\x1f-q\x1f$\x1ff\x1f\x1e|! these files and options do not go together
+|-d\x1f-p\x1f/a\x1ff\x1f\x1e|! only one of --diff, --pointer and --query can be asked for
+|-p\x1fa\x1f-q\x1fb\x1ff\x1f\x1e|! only one of --diff, --pointer and --query can be asked for
+|-x\x1fa\x1f\x1e|! there is an option that is not known
+|--indent\x1fa\x1f\x1e|! there is an option that is not known

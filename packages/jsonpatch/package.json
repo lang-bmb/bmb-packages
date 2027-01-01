@@ -1,0 +1,28 @@
+{
+  "name": "jsonpatch",
+  "version": "0.1.0",
+  "summary": "A program that changes JSON files by JSON Patch, makes the patch between two, and writes what a JSON Pointer names or a JSONPath query selects",
+  "licence": "MIT",
+  "units": ["jsonpatch_args", "jsonpatch_ask", "main"],
+  "deps": {
+    "std": ["bytes", "json", "num", "str", "utf8"],
+    "packages": {
+      "json_patch": { "path": "../json_patch", "version": "0.1.0" },
+      "json_path": { "path": "../json_path", "version": "0.1.0" },
+      "lexopt": { "path": "../lexopt", "version": "0.1.0" },
+      "rewrite_file": { "path": "../rewrite_file", "version": "0.1.0" }
+    }
+  },
+  "origin": {
+    "crate": "jsonpatch",
+    "version": "1.49",
+    "repository": "https://github.com/stefankoegl/python-json-patch",
+    "licence": "BSD-3-Clause"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "jsonpatch": "main"
+  }
+}

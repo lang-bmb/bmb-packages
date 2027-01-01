@@ -1,0 +1,118 @@
+#[summary("What a JSON text holds where a pointer points, and all that a query selects, written as the text has it")]
+mod jsonpatch_ask {
+    #[summary("All that the query q selects, as a JSON array of what stands in the text")]
+    struct Chosen { found: json_path::Found, text: Vec<u8> }
+
+    #[effects(alloc)]
+    #[uses(in_text, is_chosen, json_path::is_found, json_path_marks::is_all)]
+    fn chosen(q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8]) -> (c: Chosen)
+        requires json_path_parse::sound(q), std::json::of_text(d, t), d.nodes.len() > 0, d.nodes.len() <= 1152921504606846975,
+        ensures is_chosen(&c, q, d, t),
+    {
+        let f: json_path::Found = json_path::find(q, d, t);
+        let w: Vec<u8> = list(d, t, f.nodes.as_slice());
+        Chosen { found: f, text: w }
+    }
+
+    #[summary("The JSON document that the text t is, none when it is none")]
+    #[effects(alloc)]
+    #[uses(is_read, std::json::doc_sound, std::json::of_text, std::json::parsed, std::json::short)]
+    fn document(t: &[u8]) -> (r: Option<std::json::Doc>)
+        ensures is_read(&r, t),
+    {
+        if t.len() > 1000000000000000000 {
+            return None;
+        }
+        match std::json::parse(t) {
+            None => None,
+            Some(d) => { if d.nodes.len() == 0 || d.nodes.len() > 1152921504606846975 { None } else { Some(d) } },
+        }
+    }
+
+    spec fn in_text(d: &std::json::Doc, v: &[usize]) -> bool {
+        forall|k: usize| k < v.len() ==> #[trigger] v[k] < d.nodes.len()
+    }
+
+    #[summary("w is a JSON array of the texts of the nodes v, in their order, with a comma between two, and nothing else")]
+    spec fn is_array(w: &[u8], d: &std::json::Doc, t: &[u8], v: &[usize]) -> bool {
+        w.len() > 0 && w[w.len() - 1] == 93 && is_list(w, w.len() - 1, d, t, v, v.len())
+    }
+
+    #[summary("c has every value that q selects and no other, and its text is the array of them")]
+    spec fn is_chosen(c: &Chosen, q: &json_path_parse::Query, d: &std::json::Doc, t: &[u8]) -> bool {
+        json_path::is_found(&c.found, q, d, t) && is_array(c.text.as_slice(), d, t, c.found.nodes.as_slice())
+    }
+
+    #[summary("The first m bytes of w are an array up to its `]`, with the texts of the first n of the nodes v")]
+    spec fn is_list(w: &[u8], m: usize, d: &std::json::Doc, t: &[u8], v: &[usize], n: usize) -> bool {
+        0 < m && m <= w.len() && w[0] == 91 && (if n == 0 { m == 1 } else { m + 1 == place(d, v, n) }) && (forall|k: usize| k < n ==> stands(w, #[trigger] place(d, v, k), d, t, v[k]) && 0 < place(d, v, k) && place(d, v, k) <= m && (k > 0 ==> w[place(d, v, k) - 1] == 44))
+    }
+
+    #[summary("r is the text of the value that p names, or none and p names nothing")]
+    spec fn is_named(r: &Option<Vec<u8>>, d: &std::json::Doc, t: &[u8], p: &[u8]) -> bool {
+        match r {
+            None => json_patch_pointer::found(d, t, 0, p, 0, p.len()) == d.nodes.len(),
+            Some(v) => json_patch_pointer::found(d, t, 0, p, 0, p.len()) < d.nodes.len() && v.len() == d.nodes[json_patch_pointer::found(d, t, 0, p, 0, p.len())].end - d.nodes[json_patch_pointer::found(d, t, 0, p, 0, p.len())].start && stands(v.as_slice(), 0, d, t, json_patch_pointer::found(d, t, 0, p, 0, p.len())),
+        }
+    }
+
+    spec fn is_read(r: &Option<std::json::Doc>, t: &[u8]) -> bool {
+        match r {
+            None => true,
+            Some(d) => std::json::of_text(d, t) && d.nodes.len() > 0 && d.nodes.len() <= 1152921504606846975,
+        }
+    }
+
+    #[summary("The values of the nodes v of the text t as a JSON array")]
+    #[effects(alloc)]
+    #[uses(in_text, is_array, is_list, place, stands, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::span_end, std::json::span_start)]
+    fn list(d: &std::json::Doc, t: &[u8], v: &[usize]) -> (r: Vec<u8>)
+        requires std::json::of_text(d, t), in_text(d, v),
+        ensures is_array(r.as_slice(), d, t, v),
+    {
+        let mut w: Vec<u8> = Vec::new();
+        w.push(b'[');
+        let mut n: usize = 0;
+        while n < v.len()
+            invariant n <= v.len(), is_list(w.as_slice(), w.len(), d, t, v, n),
+            decreases v.len() - n,
+        {
+            if n > 0 {
+                w.push(b',');
+            }
+            w.extend_from_slice(&t[d.start(v[n])..d.end(v[n])]);
+            n = n + 1;
+        }
+        w.push(b']');
+        w
+    }
+
+    #[summary("The value that the pointer p names in the text t, as it stands there; none when it names nothing")]
+    #[effects(alloc)]
+    #[uses(is_named, json_patch_pointer::names_one, stands, std::json::doc_sound, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::span_end, std::json::span_start)]
+    fn named(d: &std::json::Doc, t: &[u8], p: &[u8]) -> (r: Option<Vec<u8>>)
+        requires std::json::of_text(d, t), json_patch_pointer::is_pointer(p),
+        ensures is_named(&r, d, t, p),
+    {
+        match json_patch_pointer::find(d, t, p, p.len()) {
+            None => None,
+            Some(x) => { let mut v: Vec<u8> = Vec::new(); v.extend_from_slice(&t[d.start(x)..d.end(x)]); Some(v) },
+        }
+    }
+
+    #[summary("Where the text of the k-th of the nodes v begins in the list")]
+    spec fn place(d: &std::json::Doc, v: &[usize], k: usize) -> usize
+        decreases k,
+    {
+        if k == 0 {
+            1
+        } else {
+            place(d, v, k - 1) + (d.nodes[v[k - 1]].end - d.nodes[v[k - 1]].start) + 1
+        }
+    }
+
+    #[summary("The text of node x stands in w from a on")]
+    spec fn stands(w: &[u8], a: usize, d: &std::json::Doc, t: &[u8], x: usize) -> bool {
+        a + (d.nodes[x].end - d.nodes[x].start) <= w.len() && (forall|i: usize| a <= i && i < a + (d.nodes[x].end - d.nodes[x].start) ==> #[trigger] w[i] == t[d.nodes[x].start + (i - a)])
+    }
+}

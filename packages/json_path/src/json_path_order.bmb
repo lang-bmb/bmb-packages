@@ -24,6 +24,50 @@ mod json_path_order {
         }
     }
 
+    #[summary("Writes the characters of `\\p{..}` or `\\P{..}` (RFC 9485), which begins at i, as ranges for `regex_lite`, in brackets when it does not stand in some. How many bytes it takes, 0 when there is none there")]
+    #[effects(alloc)]
+    fn category(p: &[u8], i: usize, inside: bool, w: &mut Vec<u8>) -> (r: usize)
+        requires i < p.len(),
+        ensures r <= p.len() - i,
+    {
+        let left: usize = p.len() - i;
+        if left < 5 || p[i + 1] != b'p' && p[i + 1] != b'P' || p[i + 2] != b'{' {
+            return 0;
+        }
+        let n: usize = if p[i + 4] == b'}' {
+            1
+        } else if left > 5 && p[i + 5] == b'}' {
+            2
+        } else {
+            return 0;
+        };
+        let name: String = std::utf8::from_utf8_lossy(&p[i + 3..i + 3 + n]);
+        let mut want: Vec<bool> = match unicode_category::named(name.as_str()) {
+            None => { return 0; },
+            Some(x) => x,
+        };
+        let mut k: usize = 0;
+        while k < want.len()
+            decreases want.len() - k,
+        {
+            want[k] = k != 4 && want[k] != (p[i + 1] == b'P');
+            k = k + 1;
+        }
+        let v: Vec<unicode_category::Range> = unicode_category::ranges(want.as_slice());
+        if !inside {
+            w.push(b'[');
+        }
+        for m in 0..v.len() {
+            hex(w, v[m].from);
+            w.push(b'-');
+            hex(w, v[m].to);
+        }
+        if !inside {
+            w.push(b']');
+        }
+        n + 4
+    }
+
     #[effects(pure)]
     fn characters(s: &[u8]) -> usize {
         let mut n: usize = 0;
@@ -70,6 +114,21 @@ mod json_path_order {
             None => false,
             Some(s) => match text(d, t, f, u, b) { None => false, Some(p) => { let w: Vec<u8> = pattern(p.as_bytes(), whole); if w.len() >= 4294967296 || s.len() >= 4294967296 { return false; } match regex_lite::new(w.as_slice()) { Ok(r) => regex_lite::is_match(&r, s.as_bytes()), Err(e) => false, } }, },
         }
+    }
+
+    #[summary("Writes `\\x{..}` for a character")]
+    #[effects(alloc)]
+    fn hex(w: &mut Vec<u8>, c: u32) -> () {
+        w.extend_from_slice(b"\\x{");
+        let mut by: u32 = 1048576;
+        while by > 0
+            decreases by,
+        {
+            let d: u8 = (c / by % 16) as u8;
+            w.push(if d < 10 { b'0' + d } else { b'a' + (d - 10) });
+            by = by / 16;
+        }
+        w.push(b'}');
     }
 
     #[summary("The values that x holds; the names of an object stand before them")]
@@ -218,7 +277,14 @@ mod json_path_order {
             decreases p.len() - i,
         {
             let c: u8 = p[i];
-            if c == b'.' && !inside {
+            let n: usize = if c == b'\\' {
+                category(p, i, inside, &mut w)
+            } else {
+                0
+            };
+            if n > 0 {
+                i = i + (n - 1);
+            } else if c == b'.' && !inside {
                 w.extend_from_slice(b"[^\\n\\r]");
             } else {
                 w.push(c);

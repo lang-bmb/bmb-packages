@@ -1,0 +1,10 @@
+[package]
+name = "reference"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+unicode-general-category = "=1.1.0"
+
+[workspace]
