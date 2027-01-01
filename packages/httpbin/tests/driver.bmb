@@ -10,13 +10,14 @@ mod driver {
         let mut out: Vec<u8> = Vec::new();
         let mut i: usize = 0;
         while i < s.len()
+            invariant i <= s.len(),
             decreases s.len() - i,
         {
-            let n: usize = httpbin::serve(&mut out, &s[i..s.len()]);
-            if n == 0 || n > s.len() - i {
-                break;
+            match httpbin::serve(&mut out, &s[i..s.len()]) {
+                httpbin::Served::Next(n) => { i = i + n; },
+                httpbin::Served::More(waits) => { if waits { print_str("waits\n"); } break; },
+                httpbin::Served::End => { break; },
             }
-            i = i + n;
         }
         print_bytes(out.as_slice());
     }

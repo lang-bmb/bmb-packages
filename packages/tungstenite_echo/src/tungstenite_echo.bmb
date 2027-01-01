@@ -1,0 +1,175 @@
+#[summary("The server of the example `echo`, without its connection: what it writes to what came. Every message goes back as it came, a Ping gets its Pong, and a Close or a frame that is none ends the connection with a Close")]
+mod tungstenite_echo {
+    #[summary("What became of the bytes at a place: they are answered and the next ones start there, there are not enough of them yet, or the connection ends with what was written")]
+    enum Did { Next(usize), More, End }
+
+    #[summary("What is written when `h` was heard and the message has the bytes `body`: the message, when it has ended")]
+    spec fn answered(u: &[u8], v: &[u8], h: tungstenite_talk::Heard, body: &[u8]) -> bool {
+        match h {
+            tungstenite_talk::Heard::More => true,
+            tungstenite_talk::Heard::Piece(n) => true,
+            tungstenite_talk::Heard::Text(n) => written(u, v, tungstenite::Kind::Text, body),
+            tungstenite_talk::Heard::Binary(n) => written(u, v, tungstenite::Kind::Binary, body),
+            tungstenite_talk::Heard::Close(f) => true,
+            tungstenite_talk::Heard::Ping(f) => true,
+            tungstenite_talk::Heard::Pong(f) => true,
+            tungstenite_talk::Heard::Wrong(w) => true,
+        }
+    }
+
+    #[summary("Writes the message back in one frame")]
+    #[effects(alloc)]
+    #[uses(tungstenite::fits, tungstenite::numbered, written)]
+    fn back(out: &mut Vec<u8>, kind: tungstenite::Kind, body: &[u8]) -> ()
+        requires kind == tungstenite::Kind::Text || kind == tungstenite::Kind::Binary, body.len() < 4611686018427387904,
+        ensures written(old(out).as_slice(), out.as_slice(), kind, body),
+    {
+        tungstenite::write(out, true, kind, None, body);
+    }
+
+    #[summary("The last frame: a Close with a number")]
+    #[effects(alloc)]
+    #[uses(tungstenite::fits)]
+    fn end(out: &mut Vec<u8>, code: u16) -> ()
+        ensures old(out).len() <= out.len(),
+    {
+        let body: [u8; 2] = [(code / 256) as u8, (code % 256) as u8];
+        tungstenite::write(out, true, tungstenite::Kind::Close, None, &body);
+    }
+
+    #[effects(alloc)]
+    fn field(fs: &mut Vec<http1_write::Field>, name: &[u8], value: &[u8]) -> ()
+        ensures fs.len() == old(fs).len() + 1,
+    {
+        let mut n: Vec<u8> = Vec::new();
+        n.extend_from_slice(name);
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(value);
+        fs.push(http1_write::Field { name: n, value: v });
+    }
+
+    #[summary("What stands at a place is short when it is about the connection, and lies in the bytes")]
+    #[uses(short_frame, tungstenite::be32, tungstenite::begins, tungstenite::known, tungstenite::low, tungstenite::named, tungstenite::plus, tungstenite::seen, tungstenite::short, tungstenite::size, tungstenite::wide)]
+    proof fn framed(x: &[u8], at: usize, most: usize)
+        requires x.len() < 4611686018427387904,
+        ensures match tungstenite::seen(x, at, most) { tungstenite::Got::Frame(f) => at < f.from && f.from <= f.to && f.to <= x.len() && f.to - f.from <= most && 0 <= f.key && f.key <= 4294967295 && short_frame(f), tungstenite::Got::More => true, tungstenite::Got::Bad(e) => true, },
+    {}
+
+    #[summary("Takes the frame at `at` and writes what answers it. A message that has ended goes back with the bytes that were heard; `most` is the length of the longest message")]
+    #[effects(alloc)]
+    #[uses(answered, placed, tungstenite_talk::heard)]
+    fn hear(out: &mut Vec<u8>, t: &mut tungstenite_talk::Talk, x: &[u8], at: usize, most: usize) -> (r: Did)
+        requires at <= x.len(), x.len() < 4611686018427387904, most < 4611686018427387904, t.body.len() <= most,
+        ensures t.body.len() <= most, match r { Did::Next(n) => at < n && n <= x.len(), Did::More => true, Did::End => true, }, answered(old(out).as_slice(), out.as_slice(), tungstenite_talk::spelled(tungstenite_talk::meant(old(t).open, old(t).body.len(), x, at, true, most), t.body.as_slice()), t.body.as_slice()),
+    {
+        let h: tungstenite_talk::Heard = tungstenite_talk::hear(t, x, at, true, most);
+        proof {
+            leads(old(t).open, old(t).body.as_slice(), x, at, most, h, t.open, t.body.as_slice());
+        }
+        match h {
+            tungstenite_talk::Heard::More => Did::More,
+            tungstenite_talk::Heard::Piece(n) => Did::Next(n),
+            tungstenite_talk::Heard::Text(n) => { back(out, tungstenite::Kind::Text, t.body.as_slice()); Did::Next(n) },
+            tungstenite_talk::Heard::Binary(n) => { back(out, tungstenite::Kind::Binary, t.body.as_slice()); Did::Next(n) },
+            tungstenite_talk::Heard::Close(f) => { leave(out, x, f); Did::End },
+            tungstenite_talk::Heard::Ping(f) => { pong(out, x, f); Did::Next(f.to) },
+            tungstenite_talk::Heard::Pong(f) => Did::Next(f.to),
+            tungstenite_talk::Heard::Wrong(w) => { end(out, number(&w)); Did::End },
+        }
+    }
+
+    #[summary("What was heard leaves a message that is not too long, and says a place in the bytes, or a short frame")]
+    #[uses(placed, short_frame, tungstenite::gathers, tungstenite_talk::heard, tungstenite_talk::keeps, tungstenite_talk::meant, tungstenite_talk::spelled, tungstenite_talk::taken, tungstenite_talk::takes, tungstenite_talk::weighed)]
+    proof fn leads(o: tungstenite_talk::Open, u: &[u8], x: &[u8], at: usize, most: usize, r: tungstenite_talk::Heard, p: tungstenite_talk::Open, v: &[u8])
+        requires tungstenite_talk::heard(o, u, x, at, true, most, r, p, v), u.len() <= most, most < 4611686018427387904, x.len() < 4611686018427387904,
+        ensures v.len() <= most, placed(x, at, r),
+    {
+        framed(x, at, most);
+    }
+
+    #[summary("Answers a Close with what it said, or with the number that tells why it is none")]
+    #[effects(alloc)]
+    #[uses(short_frame, tungstenite::bares, tungstenite::bares_to, tungstenite::fits, tungstenite::numbered)]
+    fn leave(out: &mut Vec<u8>, x: &[u8], f: tungstenite::Frame) -> ()
+        requires f.from <= f.to, f.to <= x.len(), f.to - f.from <= 125,
+        ensures old(out).len() <= out.len(),
+    {
+        match tungstenite_talk::closing(x, f) {
+            Ok(c) => { match c { None => {}, Some(s) => { if !tungstenite_talk::allowed(s.code) { end(out, 1002); return; } }, } let v: Vec<u8> = tungstenite::open(x, &f); tungstenite::write(out, true, tungstenite::Kind::Close, None, v.as_slice()); },
+            Err(w) => end(out, number(&w)),
+        }
+    }
+
+    #[summary("The number of a Close that tells why the connection ends (RFC 6455, section 7.4.1)")]
+    #[effects(pure)]
+    fn number(w: &tungstenite_talk::Why) -> (r: u16)
+        ensures tungstenite_talk::is_allowed(r),
+    {
+        match *w {
+            tungstenite_talk::Why::Frame(e) => match e { tungstenite::Fault::Reserved => 1002, tungstenite::Fault::Unknown => 1002, tungstenite::Fault::Length => 1002, tungstenite::Fault::Long => 1009, tungstenite::Fault::Control => 1002, },
+            tungstenite_talk::Why::Bare => 1002,
+            tungstenite_talk::Why::Masked => 1002,
+            tungstenite_talk::Why::Alone => 1002,
+            tungstenite_talk::Why::Inside => 1002,
+            tungstenite_talk::Why::Long => 1009,
+            tungstenite_talk::Why::Words => 1007,
+        }
+    }
+
+    spec fn placed(x: &[u8], at: usize, r: tungstenite_talk::Heard) -> bool {
+        match r {
+            tungstenite_talk::Heard::More => true,
+            tungstenite_talk::Heard::Piece(n) => at < n && n <= x.len(),
+            tungstenite_talk::Heard::Text(n) => at < n && n <= x.len(),
+            tungstenite_talk::Heard::Binary(n) => at < n && n <= x.len(),
+            tungstenite_talk::Heard::Close(f) => f.from <= f.to && f.to <= x.len() && f.to - f.from <= 125,
+            tungstenite_talk::Heard::Ping(f) => at < f.from && f.from <= f.to && f.to <= x.len() && f.to - f.from <= 125,
+            tungstenite_talk::Heard::Pong(f) => at < f.from && f.from <= f.to && f.to <= x.len() && f.to - f.from <= 125,
+            tungstenite_talk::Heard::Wrong(w) => true,
+        }
+    }
+
+    #[summary("Answers a Ping with what it holds")]
+    #[effects(alloc)]
+    #[uses(tungstenite::bares, tungstenite::bares_to, tungstenite::fits, tungstenite::numbered)]
+    fn pong(out: &mut Vec<u8>, x: &[u8], f: tungstenite::Frame) -> ()
+        requires f.from <= f.to, f.to <= x.len(), f.to - f.from <= 125,
+        ensures old(out).len() <= out.len(),
+    {
+        let v: Vec<u8> = tungstenite::open(x, &f);
+        tungstenite::write(out, true, tungstenite::Kind::Pong, None, v.as_slice());
+    }
+
+    #[summary("Answers the request that opens the connection, or says with an error of HTTP why it does not")]
+    #[effects(alloc)]
+    #[uses(http1::is_got, tungstenite_shake::asked)]
+    fn shake(out: &mut Vec<u8>, s: &[u8]) -> (r: Did)
+        ensures match r { Did::Next(n) => 0 < n && n <= s.len(), Did::More => true, Did::End => true, },
+    {
+        let code: u16 = match http1::read(s, 124) {
+            http1::Got::Whole(m) => match tungstenite_shake::ask(s, &m.head) { Ok(k) => { if k.from <= k.to && k.to <= s.len() && k.to - k.from <= 1048576 && 0 < m.end && m.end <= s.len() { let g: tungstenite_shake::Signed = tungstenite_shake::sign(&s[k.from..k.to]); let mut fs: Vec<http1_write::Field> = Vec::new(); field(&mut fs, b"Connection", b"Upgrade"); field(&mut fs, b"Upgrade", b"websocket"); field(&mut fs, b"Sec-WebSocket-Accept", g.key.as_slice()); match http1_write::bare(101, b"Switching Protocols", fs.as_slice()) { None => {}, Some(a) => { out.extend_from_slice(a.bytes.as_slice()); return Did::Next(m.end); }, } } 400 }, Err(why) => 400, },
+            http1::Got::Part => { return Did::More; },
+            http1::Got::Head(h) => 400,
+            http1::Got::Bad(f, at) => 400,
+            http1::Got::Refused(h, e) => 400,
+            http1::Got::Broken(h, at) => 400,
+        };
+        let mut no: Vec<http1_write::Field> = Vec::new();
+        field(&mut no, b"Connection", b"close");
+        field(&mut no, b"Sec-WebSocket-Version", b"13");
+        match http1_write::answer(code, b"Bad Request", no.as_slice(), b"This is a server of WebSocket.\n") {
+            None => {},
+            Some(b) => out.extend_from_slice(b.bytes.as_slice()),
+        }
+        Did::End
+    }
+
+    spec fn short_frame(f: tungstenite::Frame) -> bool {
+        f.kind == tungstenite::Kind::Close || f.kind == tungstenite::Kind::Ping || f.kind == tungstenite::Kind::Pong ==> f.to - f.from <= 125
+    }
+
+    #[summary("Behind what was there stands one frame, and it holds `body`")]
+    spec fn written(u: &[u8], v: &[u8], kind: tungstenite::Kind, body: &[u8]) -> bool {
+        tungstenite::alike(u, v, u.len()) && tungstenite::seen(v, u.len(), body.len()) == tungstenite::Got::Frame(tungstenite::made(u.len(), true, kind, None, body.len())) && tungstenite::made(u.len(), true, kind, None, body.len()).to == v.len() && tungstenite::bares(v, tungstenite::made(u.len(), true, kind, None, body.len()), body)
+    }
+}

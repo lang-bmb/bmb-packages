@@ -1,6 +1,6 @@
 {
   "name": "httpbin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "summary": "A server for one connection that tells each request back as JSON, as httpbin.org does: its query, headers, cookies, forms, files and body",
   "licence": "MIT",
   "units": ["httpbin", "httpbin_json", "main"],

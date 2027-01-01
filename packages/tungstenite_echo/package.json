@@ -1,0 +1,30 @@
+{
+  "name": "tungstenite_echo",
+  "version": "0.1.0",
+  "summary": "An echo server of WebSocket for one connection on standard input and output: every message goes back with the bytes it came with, as is proved",
+  "licence": "MIT",
+  "units": ["tungstenite_echo", "main"],
+  "deps": {
+    "std": [],
+    "packages": {
+      "chunked_transfer": { "path": "../chunked_transfer", "version": "0.1.0" },
+      "http1": { "path": "../http1", "version": "0.2.0" },
+      "httparse": { "path": "../httparse", "version": "0.3.1" },
+      "sha1": { "path": "../sha1", "version": "0.1.0" },
+      "tungstenite": { "path": "../tungstenite", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ],
+  "origin": {
+    "crate": "tungstenite",
+    "version": "0.30.0",
+    "repository": "https://github.com/snapview/tungstenite-rs",
+    "commit": "7f4aeaf0944992c5664c8fb8e0d54577c7e18020",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "bin": {
+    "echo": "main"
+  }
+}

@@ -9,6 +9,9 @@ mod httpbin {
     #[summary("A code, the media type and the body of an answer, and the methods that would be allowed")]
     struct Reply { code: u16, kind: String, body: String, allow: String }
 
+    #[summary("What became of the request that starts the bytes: it is answered and the next one starts there; it is not whole, and the client waits to be told to go on; or the connection ends with what was written")]
+    enum Served { Next(usize), More(bool), End }
+
     #[summary("Adds one part, whose data ends at `to`")]
     #[effects(alloc)]
     fn add(b: &[u8], p: &multer::Part, to: usize, c: &mut Content) -> ()
@@ -77,6 +80,24 @@ mod httpbin {
             }
         }
         w
+    }
+
+    #[summary("The client waits to be told to send the body: 100-continue in letters of any size")]
+    #[effects(pure)]
+    fn expects(v: &[u8]) -> bool {
+        let w: [u8; 12] = [49, 48, 48, 45, 99, 111, 110, 116, 105, 110, 117, 101];
+        if v.len() != 12 {
+            return false;
+        }
+        for k in 0..v.len()
+            invariant v.len() == 12,
+        {
+            let b: u8 = v[k];
+            if (if b >= b'A' && b <= b'Z' { b + 32 } else { b }) != w[k] {
+                return false;
+            }
+        }
+        true
     }
 
     #[effects(alloc)]
@@ -375,20 +396,22 @@ mod httpbin {
         }
     }
 
-    #[summary("Answers the request that starts the bytes, and gives where the next one starts; 0 when the connection ends")]
+    #[summary("Answers the request that starts the bytes")]
     #[effects(alloc)]
     #[uses(http1::is_got)]
-    fn serve(out: &mut Vec<u8>, s: &[u8]) -> usize {
+    fn serve(out: &mut Vec<u8>, s: &[u8]) -> (did: Served)
+        ensures match did { Served::Next(n) => 0 < n && n <= s.len(), Served::More(waits) => true, Served::End => true, },
+    {
         let code: u16 = match http1::read(s, 100) {
-            http1::Got::Whole(m) => { proof { http1::end_in(s, &m.head); } let stay: bool = http1::stays(s, &m.head); let origin: Vec<u8> = header(s, &m.head, b"origin"); let r: Reply = match &m.data { None => if m.head.end <= m.end && m.end <= s.len() { reply(s, &m.head, &s[m.head.end..m.end]) } else { bad(400, "") }, Some(v) => reply(s, &m.head, v.as_slice()), }; out.extend_from_slice(sealed(&r, origin.as_slice(), stay).as_slice()); return if stay { m.end } else { 0 }; },
-            http1::Got::Part => { return 0; },
-            http1::Got::Head(h) => { return 0; },
+            http1::Got::Whole(m) => { proof { http1::end_in(s, &m.head); } let stay: bool = http1::stays(s, &m.head); let origin: Vec<u8> = header(s, &m.head, b"origin"); let r: Reply = match &m.data { None => if m.head.end <= m.end && m.end <= s.len() { reply(s, &m.head, &s[m.head.end..m.end]) } else { bad(400, "") }, Some(v) => reply(s, &m.head, v.as_slice()), }; out.extend_from_slice(sealed(&r, origin.as_slice(), stay).as_slice()); return if stay && m.end > 0 && m.end <= s.len() { Served::Next(m.end) } else { Served::End }; },
+            http1::Got::Part => { return Served::More(false); },
+            http1::Got::Head(h) => { return Served::More(h.minor != 0 && expects(header(s, &h, b"expect").as_slice())); },
             http1::Got::Bad(f, at) => 400,
             http1::Got::Refused(h, e) => match e { http1::Refusal::Length => 400, http1::Refusal::Coding => 501, http1::Refusal::Both => 400, http1::Refusal::Old => 400, },
             http1::Got::Broken(h, w) => 400,
         };
         out.extend_from_slice(sealed(&bad(code, ""), b"", false).as_slice());
-        0
+        Served::End
     }
 
     #[summary("Bytes as a text; those that are none as a `data:` address")]

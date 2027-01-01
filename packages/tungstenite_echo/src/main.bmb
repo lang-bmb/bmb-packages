@@ -1,0 +1,74 @@
+#[summary("An echo server of WebSocket for one connection on standard input and output; behind a program that takes the connections it serves many")]
+mod main {
+    #[summary("Answers the frames that have come, and gives where the first that is not whole starts; None when the connection ends")]
+    #[effects(alloc)]
+    fn answer(out: &mut Vec<u8>, t: &mut tungstenite_talk::Talk, s: &[u8], from: usize) -> (r: Option<usize>)
+        requires from <= s.len(), s.len() < 4611686018427387904, t.body.len() <= 67108864,
+        ensures t.body.len() <= 67108864, match r { None => true, Some(at) => at <= s.len(), },
+    {
+        let mut i: usize = from;
+        while i < s.len()
+            invariant i <= s.len(), s.len() < 4611686018427387904, t.body.len() <= 67108864,
+            decreases s.len() - i,
+        {
+            match tungstenite_echo::hear(out, t, s, i, 67108864) {
+                tungstenite_echo::Did::Next(n) => { i = n; },
+                tungstenite_echo::Did::More => { return Some(i); },
+                tungstenite_echo::Did::End => { return None; },
+            }
+        }
+        Some(i)
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        let mut t: tungstenite_talk::Talk = tungstenite_talk::Talk { open: tungstenite_talk::Open::None, body: Vec::new() };
+        let mut open: bool = false;
+        let mut left: u64 = 18446744073709551615;
+        while left > 0
+            invariant t.body.len() <= 67108864,
+            decreases left,
+        {
+            left = left - 1;
+            let mut piece: Vec<u8> = Vec::new();
+            match std::io::read(&mut piece, 65536) {
+                Ok(n) => { if n == 0 { return; } },
+                Err(e) => { std::process::exit(1); },
+            }
+            s.extend_from_slice(piece.as_slice());
+            if s.len() >= 4611686018427387904 {
+                return;
+            }
+            let mut out: Vec<u8> = Vec::new();
+            let mut i: usize = 0;
+            let mut ends: bool = false;
+            let mut waits: bool = false;
+            if !open {
+                match tungstenite_echo::shake(&mut out, s.as_slice()) {
+                    tungstenite_echo::Did::Next(k) => { open = true; i = k; },
+                    tungstenite_echo::Did::More => { waits = true; },
+                    tungstenite_echo::Did::End => { ends = true; },
+                }
+            }
+            if !ends && !waits {
+                match answer(&mut out, &mut t, s.as_slice(), i) {
+                    None => { ends = true; },
+                    Some(at) => { i = at; },
+                }
+            }
+            if out.len() > 0 {
+                print_bytes(out.as_slice());
+                std::io::flush();
+            }
+            if ends {
+                return;
+            }
+            if i > 0 && i <= s.len() {
+                let mut rest: Vec<u8> = Vec::new();
+                rest.extend_from_slice(&s[i..s.len()]);
+                s = rest;
+            }
+        }
+    }
+}

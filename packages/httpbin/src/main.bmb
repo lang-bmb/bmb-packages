@@ -1,23 +1,53 @@
-#[summary("httpbin for one connection: requests on standard input, their answers on standard output")]
+#[summary("httpbin for one connection: requests on standard input, each answered on standard output as soon as it is whole")]
 mod main {
+    #[summary("Answers the whole requests that start the bytes, writes the answers, and gives where the first that is not whole starts; None when the connection ends")]
+    #[effects(alloc, io)]
+    fn answer(s: &[u8], told: &mut bool) -> (r: Option<usize>)
+        ensures match r { None => true, Some(at) => at <= s.len(), },
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        let mut stay: bool = true;
+        while i < s.len()
+            invariant i <= s.len(),
+            decreases s.len() - i,
+        {
+            match httpbin::serve(&mut out, &s[i..s.len()]) {
+                httpbin::Served::Next(n) => { i = i + n; *told = false; },
+                httpbin::Served::More(waits) => { if waits && !*told { out.extend_from_slice(b"HTTP/1.1 100 Continue\r\n\r\n"); *told = true; } break; },
+                httpbin::Served::End => { stay = false; break; },
+            }
+        }
+        if out.len() > 0 {
+            print_bytes(out.as_slice());
+            std::io::flush();
+        }
+        if stay {
+            Some(i)
+        } else {
+            None
+        }
+    }
+
     #[effects(alloc, io, nondet)]
     fn main() -> () {
         let mut s: Vec<u8> = Vec::new();
-        match std::io::read_to_end(&mut s) {
-            Ok(n) => {},
-            Err(e) => { std::process::exit(1); },
-        }
-        let mut out: Vec<u8> = Vec::new();
-        let mut i: usize = 0;
-        while i < s.len()
-            decreases s.len() - i,
+        let mut told: bool = false;
+        let mut left: u64 = 18446744073709551615;
+        while left > 0
+            decreases left,
         {
-            let n: usize = httpbin::serve(&mut out, &s[i..s.len()]);
-            if n == 0 || n > s.len() - i {
-                break;
+            left = left - 1;
+            let mut piece: Vec<u8> = Vec::new();
+            match std::io::read(&mut piece, 65536) {
+                Ok(n) => { if n == 0 { return; } },
+                Err(e) => { std::process::exit(1); },
             }
-            i = i + n;
+            s.extend_from_slice(piece.as_slice());
+            match answer(s.as_slice(), &mut told) {
+                None => { return; },
+                Some(i) => { if i > 0 { let mut rest: Vec<u8> = Vec::new(); rest.extend_from_slice(&s[i..s.len()]); s = rest; } },
+            }
         }
-        print_bytes(out.as_slice());
     }
 }
