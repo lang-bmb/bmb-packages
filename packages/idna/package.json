@@ -1,0 +1,52 @@
+{
+  "name": "idna",
+  "version": "0.1.0",
+  "summary": "Domain names with letters beyond ASCII, as the domain name system and as a reader has them (Unicode Technical Standard 46, Unicode 18)",
+  "licence": "MIT",
+  "units": [
+    "idna",
+    "idna_bidi",
+    "idna_direction",
+    "idna_joining",
+    "idna_label",
+    "idna_letters",
+    "idna_mapped",
+    "idna_status"
+  ],
+  "deps": {
+    "std": [
+      "utf8"
+    ],
+    "packages": {
+      "punycode": {
+        "path": "../punycode",
+        "version": "0.1.0"
+      },
+      "unicode_category": {
+        "path": "../unicode_category",
+        "version": "0.1.0"
+      },
+      "unicode_normalization": {
+        "path": "../unicode_normalization",
+        "version": "0.1.0"
+      }
+    }
+  },
+  "origin": {
+    "crate": "idna",
+    "version": "1.1.0",
+    "repository": "https://github.com/servo/rust-url/",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    {
+      "units": [
+        "driver"
+      ],
+      "cases": [
+        "cases.txt"
+      ],
+      "format": "args|stdin|stdout"
+    }
+  ]
+}

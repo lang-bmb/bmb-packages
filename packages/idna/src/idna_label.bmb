@@ -1,0 +1,209 @@
+#[summary("When one label of a domain name is valid (section 4.1 of Unicode Technical Standard 46)")]
+mod idna_label {
+    #[summary("What is wrong with a name. `Letter`: a letter that no name may hold; `Hyphen`: a hyphen at an end, or two of them where a prefix ends; `Mark`: a label begins with a combining mark; `Joiner`: an invisible joiner where it shows nothing; `Direction`: the rules of writing from right to left; `Punycode`: a label with `xn--` that is the form of no label; `Length`: too long, or empty")]
+    enum Reason { Letter, Hyphen, Mark, Joiner, Direction, Punycode, Length }
+
+    #[summary("Which of the rules that depend on the use are asked for. `hyphens`: none at an end, no two in the third and fourth place; `std3`: of ASCII only a to z, 0 to 9 and the hyphen; `length`: that of the domain name system")]
+    struct Rules { hyphens: bool, std3: bool, length: bool }
+
+    spec fn after_virama(v: &[char], k: usize) -> bool {
+        k > 0 && unicode_normalization_order::class(u32::from(v[k - 1])) == 9
+    }
+
+    #[summary("None when the label v, which has letters, is valid, but for the rules of direction")]
+    #[effects(pure)]
+    #[uses(hyphens_stand, is_valid, letters_stand)]
+    fn check(v: &[char], rules: &Rules) -> (r: Option<Reason>)
+        requires v.len() > 0,
+        ensures match r { None => is_valid(v, rules), Some(e) => !is_valid(v, rules), },
+    {
+        if !hyphens(v, rules.hyphens) {
+            return Some(Reason::Hyphen);
+        }
+        if in_marks(v[0]) {
+            return Some(Reason::Mark);
+        }
+        for k in 0..v.len()
+            invariant letters_stand(v, rules.std3, k),
+        {
+            if !letter(v[k], rules.std3) {
+                return Some(Reason::Letter);
+            }
+            if !joiner(v, k) {
+                return Some(Reason::Joiner);
+            }
+        }
+        None
+    }
+
+    #[effects(pure)]
+    #[uses(hyphens_stand)]
+    fn hyphens(v: &[char], asked: bool) -> (r: bool)
+        requires v.len() > 0,
+        ensures r == hyphens_stand(v, asked),
+    {
+        let two: bool = v.len() >= 4 && v[2] == '-' && v[3] == '-';
+        if asked {
+            v[0] != '-' && v[v.len() - 1] != '-' && !two
+        } else {
+            !(two && v[0] == 'x' && v[1] == 'n')
+        }
+    }
+
+    #[summary("The rules for hyphens, or when they are not asked for that the label does not look like one in Punycode")]
+    spec fn hyphens_stand(v: &[char], asked: bool) -> bool {
+        if asked {
+            v[0] != '-' && v[v.len() - 1] != '-' && !(v.len() >= 4 && v[2] == '-' && v[3] == '-')
+        } else {
+            !(v.len() >= 4 && v[0] == 'x' && v[1] == 'n' && v[2] == '-' && v[3] == '-')
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_mark, unicode_category_rows::is_of)]
+    fn in_marks(c: char) -> (r: bool)
+        ensures r == is_mark(c),
+    {
+        let k: u8 = unicode_category_rows::of(u32::from(c));
+        k >= 10 && k <= unicode_category_rows::MN
+    }
+
+    #[summary("The mapping table leaves the letter as it is: small letters, digits, the hyphen, the dot and Hangul syllables without a look at it")]
+    spec fn is_kept(c: char) -> bool {
+        is_usual(c) || idna_status::kind_of(u32::from(c)) == idna_status::VALID
+    }
+
+    #[summary("The letter may stand in a label: the mapping table says valid, it is no dot, and with std3 it is none of the other ASCII ones")]
+    spec fn is_letter(c: char, std3: bool) -> bool {
+        is_kept(c) && c != '.' && (std3 && u32::from(c) < 128 ==> c == '-' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z')
+    }
+
+    #[summary("The general category is one of the marks (Mc, Me, Mn)")]
+    spec fn is_mark(c: char) -> bool {
+        unicode_category_rows::MC <= unicode_category_rows::kind_of(u32::from(c)) && unicode_category_rows::kind_of(u32::from(c)) <= unicode_category_rows::MN
+    }
+
+    spec fn is_usual(c: char) -> bool {
+        'a' <= c && c <= 'z' || '-' <= c && c <= '.' || '0' <= c && c <= '9' || '가' <= c && c <= '힣'
+    }
+
+    spec fn is_valid(v: &[char], rules: &Rules) -> bool {
+        hyphens_stand(v, rules.hyphens) && !is_mark(v[0]) && letters_stand(v, rules.std3, v.len())
+    }
+
+    #[effects(pure)]
+    #[uses(after_virama, joins, unicode_normalization_order::is_class)]
+    fn joiner(v: &[char], k: usize) -> (r: bool)
+        requires k < v.len(),
+        ensures r == joins(v, k),
+    {
+        if v[k] != '‌' && v[k] != '‍' {
+            return true;
+        }
+        if k > 0 && unicode_normalization_order::class_of(u32::from(v[k - 1])) == 9 {
+            return true;
+        }
+        v[k] == '‌' && to_left(v, k) && to_right(v, k + 1)
+    }
+
+    spec fn joining(c: char) -> u8 {
+        idna_joining::kind_of(u32::from(c))
+    }
+
+    #[summary("The rules for the two joiners (RFC 5892, appendix A): each stands behind a virama; the one that parts letters also between two that would join")]
+    spec fn joins(v: &[char], k: usize) -> bool {
+        if v[k] == '‍' {
+            after_virama(v, k)
+        } else if v[k] == '‌' {
+            after_virama(v, k) || joins_left(v, k) && joins_right(v, k + 1)
+        } else {
+            true
+        }
+    }
+
+    #[summary("Of the letters before k the last that is not passed over joins to what follows")]
+    spec fn joins_left(v: &[char], k: usize) -> bool
+        decreases k,
+    {
+        if k == 0 {
+            false
+        } else if joining(v[k - 1]) == idna_joining::T {
+            joins_left(v, k - 1)
+        } else {
+            joining(v[k - 1]) == idna_joining::L || joining(v[k - 1]) == idna_joining::D
+        }
+    }
+
+    #[summary("Of the letters from k on the first that is not passed over joins to what is before it")]
+    spec fn joins_right(v: &[char], k: usize) -> bool
+        decreases v.len() - k,
+    {
+        if k >= v.len() {
+            false
+        } else if joining(v[k]) == idna_joining::T {
+            joins_right(v, k + 1)
+        } else {
+            joining(v[k]) == idna_joining::R || joining(v[k]) == idna_joining::D
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(idna_status::is_of, is_kept, is_usual)]
+    fn kept(c: char) -> (r: bool)
+        ensures r == is_kept(c),
+    {
+        c >= 'a' && c <= 'z' || c >= '-' && c <= '.' || c >= '0' && c <= '9' || c >= '가' && c <= '힣' || idna_status::of(u32::from(c)) == idna_status::VALID
+    }
+
+    #[effects(pure)]
+    #[uses(idna_status::is_of, is_letter)]
+    fn letter(c: char, std3: bool) -> (r: bool)
+        ensures r == is_letter(c, std3),
+    {
+        let usual: bool = c == '-' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z';
+        kept(c) && c != '.' && (usual || !std3 || u32::from(c) >= 128)
+    }
+
+    spec fn letters_stand(v: &[char], std3: bool, n: usize) -> bool {
+        forall|k: usize| k < n ==> is_letter(#[trigger] v[k], std3) && joins(v, k)
+    }
+
+    #[effects(pure)]
+    #[uses(idna_joining::is_of, joining, joins_left)]
+    fn to_left(v: &[char], k: usize) -> (r: bool)
+        requires k <= v.len(),
+        ensures r == joins_left(v, k),
+    {
+        let mut i: usize = k;
+        while i > 0
+            invariant i <= k, joins_left(v, i) == joins_left(v, k),
+            decreases i,
+        {
+            let j: u8 = idna_joining::of(u32::from(v[i - 1]));
+            if j != idna_joining::T {
+                return j == idna_joining::L || j == idna_joining::D;
+            }
+            i = i - 1;
+        }
+        false
+    }
+
+    #[effects(pure)]
+    #[uses(idna_joining::is_of, joining, joins_right)]
+    fn to_right(v: &[char], k: usize) -> (r: bool)
+        ensures r == joins_right(v, k),
+    {
+        let mut i: usize = k;
+        while i < v.len()
+            invariant joins_right(v, i) == joins_right(v, k),
+            decreases v.len() - i,
+        {
+            let j: u8 = idna_joining::of(u32::from(v[i]));
+            if j != idna_joining::T {
+                return j == idna_joining::R || j == idna_joining::D;
+            }
+            i = i + 1;
+        }
+        false
+    }
+}

@@ -1,0 +1,128 @@
+#[summary("The rules for names that hold letters written from right to left (RFC 5893, section 2)")]
+mod idna_bidi {
+    spec fn all_left(v: &[char], n: usize) -> bool {
+        forall|k: usize| k < n ==> direction(#[trigger] v[k]) == idna_direction::L || is_either(direction(v[k]))
+    }
+
+    spec fn all_right(v: &[char], n: usize) -> bool {
+        forall|k: usize| k < n ==> is_right(direction(#[trigger] v[k])) || is_either(direction(v[k]))
+    }
+
+    spec fn direction(c: char) -> u8 {
+        idna_direction::kind_of(u32::from(c))
+    }
+
+    #[effects(pure)]
+    #[uses(is_either)]
+    fn either(d: u8) -> (r: bool)
+        ensures r == is_either(d),
+    {
+        d == idna_direction::EN || d == idna_direction::ES || d == idna_direction::CS || d == idna_direction::ET || d == idna_direction::ON || d == idna_direction::BN || d == idna_direction::NSM
+    }
+
+    #[summary("v holds a letter from right to left: the name is one that the rules are for")]
+    #[effects(pure)]
+    #[uses(direction, holds_right, idna_direction::is_of, is_far, is_right)]
+    fn has_right(v: &[char]) -> (r: bool)
+        ensures r == holds_right(v, v.len()),
+    {
+        for k in 0..v.len()
+            invariant !holds_right(v, k),
+        {
+            if v[k] >= '֐' && !(v[k] >= '㄀' && v[k] <= '힣') && in_right(idna_direction::of(u32::from(v[k]))) {
+                return true;
+            }
+        }
+        false
+    }
+
+    spec fn holds_right(v: &[char], n: usize) -> bool {
+        exists|k: usize| k < n && !is_far(#[trigger] v[k]) && is_right(direction(v[k]))
+    }
+
+    #[effects(pure)]
+    #[uses(is_right)]
+    fn in_right(d: u8) -> (r: bool)
+        ensures r == is_right(d),
+    {
+        d == idna_direction::R || d == idna_direction::AL || d == idna_direction::AN
+    }
+
+    #[summary("May stand in a label of either direction")]
+    spec fn is_either(d: u8) -> bool {
+        d == idna_direction::EN || d == idna_direction::ES || d == idna_direction::CS || d == idna_direction::ET || d == idna_direction::ON || d == idna_direction::BN || d == idna_direction::NSM
+    }
+
+    #[summary("In a range without letters from right to left: before Hebrew, and from Bopomofo to the Hangul syllables")]
+    spec fn is_far(c: char) -> bool {
+        c < '֐' || '㄀' <= c && c <= '힣'
+    }
+
+    #[summary("The six rules. A label from right to left begins with such a letter, holds none from left to right, ends with one of its own or a digit, and has digits of one kind only; one from left to right begins with such a letter, holds none of the other, and ends with one or a digit")]
+    spec fn is_ordered(v: &[char]) -> bool {
+        if direction(v[0]) == idna_direction::R || direction(v[0]) == idna_direction::AL {
+            all_right(v, v.len()) && (is_right(tail(v, v.len())) || tail(v, v.len()) == idna_direction::EN) && !(some(v, v.len(), idna_direction::EN) && some(v, v.len(), idna_direction::AN))
+        } else {
+            direction(v[0]) == idna_direction::L && all_left(v, v.len()) && (tail(v, v.len()) == idna_direction::L || tail(v, v.len()) == idna_direction::EN)
+        }
+    }
+
+    #[summary("Letters from right to left, and the digits that go with them")]
+    spec fn is_right(d: u8) -> bool {
+        d == idna_direction::R || d == idna_direction::AL || d == idna_direction::AN
+    }
+
+    #[effects(pure)]
+    #[uses(all_left, all_right, direction, idna_direction::is_of, is_either, is_ordered, is_right, some, tail)]
+    fn ordered(v: &[char]) -> (r: bool)
+        requires v.len() > 0,
+        ensures r == is_ordered(v),
+    {
+        let first: u8 = idna_direction::of(u32::from(v[0]));
+        let right: bool = first == idna_direction::R || first == idna_direction::AL;
+        if !right && first != idna_direction::L {
+            return false;
+        }
+        let mut last: u8 = 255;
+        let mut en: bool = false;
+        let mut an: bool = false;
+        for k in 0..v.len()
+            invariant last == tail(v, k), en == some(v, k, idna_direction::EN), an == some(v, k, idna_direction::AN), right ==> all_right(v, k), !right ==> all_left(v, k),
+        {
+            let d: u8 = idna_direction::of(u32::from(v[k]));
+            if !either(d) && !(right && in_right(d)) && !(!right && d == idna_direction::L) {
+                return false;
+            }
+            en = en || d == idna_direction::EN;
+            an = an || d == idna_direction::AN;
+            if d != idna_direction::NSM {
+                last = d;
+            }
+        }
+        if right {
+            (in_right(last) || last == idna_direction::EN) && !(en && an)
+        } else {
+            last == idna_direction::L || last == idna_direction::EN
+        }
+    }
+
+    #[summary("One of the first n letters has the direction d")]
+    spec fn some(v: &[char], n: usize, d: u8) -> bool
+        decreases n,
+    {
+        n > 0 && (direction(v[n - 1]) == d || some(v, n - 1, d))
+    }
+
+    #[summary("The direction of the last of the first n letters that is no mark, 255 when there is none")]
+    spec fn tail(v: &[char], n: usize) -> u8
+        decreases n,
+    {
+        if n == 0 {
+            255
+        } else if direction(v[n - 1]) == idna_direction::NSM {
+            tail(v, n - 1)
+        } else {
+            direction(v[n - 1])
+        }
+    }
+}

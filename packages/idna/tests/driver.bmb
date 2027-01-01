@@ -1,0 +1,41 @@
+#[summary("Reads names, each ended by a newline, and writes for each: the rules asked for by the first byte (`s` all, `l` the least), then the ASCII form, a tab, the form for a reader, a newline. U+FFFD, which is in no name, and a letter for the reason stand for an error")]
+mod driver {
+    #[effects(alloc)]
+    fn answer(o: &mut String, r: &Result<String, idna_label::Reason>) -> () {
+        match r {
+            Ok(s) => o.push_str(s.as_str()),
+            Err(e) => match e { idna_label::Reason::Letter => o.push_str("�L"), idna_label::Reason::Hyphen => o.push_str("�H"), idna_label::Reason::Mark => o.push_str("�M"), idna_label::Reason::Joiner => o.push_str("�J"), idna_label::Reason::Direction => o.push_str("�D"), idna_label::Reason::Punycode => o.push_str("�P"), idna_label::Reason::Length => o.push_str("�N"), },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut o: String = String::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 10 {
+                if a < i {
+                    let rules: idna_label::Rules = if s[a] == 115 {
+                        idna::strict()
+                    } else {
+                        idna::lax()
+                    };
+                    let t: String = std::utf8::from_utf8_lossy(&s[a + 1..i]);
+                    answer(&mut o, &idna::to_ascii(t.as_str(), &rules));
+                    o.push_str("\t");
+                    answer(&mut o, &idna::to_unicode(t.as_str(), &rules));
+                }
+                o.push_str("\n");
+                a = i + 1;
+            }
+        }
+        print_str(o.as_str());
+    }
+}

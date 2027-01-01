@@ -1,0 +1,325 @@
+#[summary("Domain names with letters beyond ASCII (Unicode Technical Standard 46, without the transitional processing): `to_ascii` gives the name that the domain name system knows, `to_unicode` the one that a reader knows")]
+mod idna {
+    #[summary("One label of a name, by its letters")]
+    struct Label { letters: Vec<char> }
+
+    #[summary("An answer is ASCII, and with the rule for the length each label has 1 to 63 bytes and all together at most 253: a dot at the end, which stands for the root, makes an empty label and is refused")]
+    spec fn answers(r: &Result<String, idna_label::Reason>, rules: &idna_label::Rules) -> bool {
+        match r {
+            Ok(o) => is_plain(o.as_bytes(), o.len()) && (rules.length ==> is_fitting(o.as_bytes())),
+            Err(e) => true,
+        }
+    }
+
+    #[summary("A letter of v is beyond ASCII")]
+    #[effects(pure)]
+    #[uses(has_beyond)]
+    fn beyond(v: &[char]) -> (r: bool)
+        ensures r == has_beyond(v, v.len()),
+    {
+        for k in 0..v.len()
+            invariant !has_beyond(v, k),
+        {
+            if u32::from(v[k]) >= 128 {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[effects(alloc)]
+    fn copied(v: &[char], a: usize, b: usize) -> Label
+        requires a <= b, b <= v.len(),
+    {
+        let mut w: Vec<char> = Vec::new();
+        for i in a..b {
+            w.push(v[i]);
+        }
+        Label { letters: w }
+    }
+
+    #[summary("The letters that a..b of v says in Punycode. An error when it says none, only ASCII ones, which need no Punycode, or ones that are not composed")]
+    #[effects(alloc)]
+    fn decoded(v: &[char], a: usize, b: usize) -> Result<Label, idna_label::Reason>
+        requires a <= b, b <= v.len(),
+    {
+        let mut s: String = String::new();
+        for i in a..b {
+            if u32::from(v[i]) >= 128 {
+                return Err(idna_label::Reason::Punycode);
+            }
+            s.push(v[i]);
+        }
+        if s.len() >= 2147483648 {
+            return Err(idna_label::Reason::Length);
+        }
+        match punycode::decode(s.as_bytes()) {
+            Ok(w) => { if !beyond(w.as_slice()) { return Err(idna_label::Reason::Punycode); } let mut t: String = String::new(); spell(&mut t, w.as_slice()); if unicode_normalization::nfc(t.as_str()).as_str() != t.as_str() { return Err(idna_label::Reason::Punycode); } Ok(Label { letters: w }) },
+            Err(e) => Err(idna_label::Reason::Punycode),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_fitting, labels_fit, run)]
+    fn fits(s: &[u8]) -> (r: bool)
+        ensures r == is_fitting(s),
+    {
+        if s.len() > 253 {
+            return false;
+        }
+        let mut k: usize = 0;
+        for i in 0..s.len()
+            invariant k == run(s, i), k <= i, labels_fit(s, i),
+        {
+            if s[i] == 46 {
+                if k < 1 || k > 63 {
+                    return false;
+                }
+                k = 0;
+            } else {
+                k = k + 1;
+            }
+        }
+        k >= 1 && k <= 63
+    }
+
+    spec fn has_beyond(v: &[char], n: usize) -> bool {
+        exists|k: usize| k < n && u32::from(#[trigger] v[k]) >= 128
+    }
+
+    spec fn is_fitting(s: &[u8]) -> bool {
+        s.len() <= 253 && labels_fit(s, s.len()) && 1 <= run(s, s.len()) && run(s, s.len()) <= 63
+    }
+
+    spec fn is_plain(s: &[u8], n: usize) -> bool {
+        forall|k: usize| k < n ==> #[trigger] s[k] < 128
+    }
+
+    #[summary("The label a..b of v as a reader knows it: itself, or what it says in Punycode when it begins with `xn--`. An error when it is not valid, but for the rules of direction")]
+    #[effects(alloc)]
+    #[uses(stands)]
+    fn label(v: &[char], a: usize, b: usize, rules: &idna_label::Rules) -> (r: Result<Label, idna_label::Reason>)
+        requires a <= b, b <= v.len(),
+        ensures stands(&r, rules),
+    {
+        let coded: bool = b - a >= 4 && v[a] == 'x' && v[a + 1] == 'n' && v[a + 2] == '-' && v[a + 3] == '-';
+        let l: Label = if coded {
+            decoded(v, a + 4, b)?
+        } else {
+            copied(v, a, b)
+        };
+        if l.letters.len() > 0 {
+            match idna_label::check(l.letters.as_slice(), rules) {
+                None => {},
+                Some(e) => { return Err(e); },
+            }
+        }
+        Ok(l)
+    }
+
+    #[summary("No label that ends before n is empty or longer than 63 bytes")]
+    spec fn labels_fit(s: &[u8], n: usize) -> bool {
+        forall|k: usize| k < n && #[trigger] s[k] == 46 ==> 1 <= run(s, k) && run(s, k) <= 63
+    }
+
+    #[summary("Only what every use asks for, as in an address of the web")]
+    #[effects(pure)]
+    fn lax() -> idna_label::Rules {
+        idna_label::Rules { hyphens: false, std3: false, length: false }
+    }
+
+    #[summary("The letters of the text s. Where no character starts, a byte is U+FFFD")]
+    #[effects(alloc)]
+    fn letters(s: &[u8]) -> Vec<char> {
+        let mut v: Vec<char> = Vec::new();
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant i <= s.len(),
+            decreases s.len() - i,
+        {
+            let w: usize = std::utf8::width(s, i);
+            if w == 0 {
+                v.push('�');
+                i = i + 1;
+            } else {
+                v.push(std::utf8::code(s, i, w));
+                i = i + w;
+            }
+        }
+        v
+    }
+
+    #[summary("The name with each letter as the mapping table has it: capital letters small, wide ones narrow, invisible ones gone")]
+    #[effects(alloc)]
+    fn mapped(s: &str) -> String {
+        let v: Vec<char> = letters(s.as_bytes());
+        let mut o: String = String::with_capacity(s.len());
+        for i in 0..v.len() {
+            if idna_label::kept(v[i]) {
+                o.push(v[i]);
+                continue;
+            }
+            let c: u32 = u32::from(v[i]);
+            let k: u8 = idna_status::of(c);
+            if k == idna_status::MAPPED {
+                match idna_mapped::find(c) {
+                    None => {},
+                    Some(x) => { let at: usize = idna_mapped::value_1(x) as usize; let n: usize = idna_mapped::value_2(x) as usize; if at + n <= 5557 { for j in at..at + n { match char::from_u32(idna_letters::value(j)) { None => {}, Some(d) => o.push(d), } } } },
+                }
+            } else if k != idna_status::DROPPED {
+                o.push(v[i]);
+            }
+        }
+        o
+    }
+
+    #[effects(pure)]
+    #[uses(is_plain)]
+    fn plain(s: &[u8]) -> (r: bool)
+        ensures r == is_plain(s, s.len()),
+    {
+        for k in 0..s.len()
+            invariant is_plain(s, k),
+        {
+            if s[k] >= 128 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The labels of the name as a reader knows them, each valid")]
+    #[effects(alloc)]
+    fn processed(s: &str, rules: &idna_label::Rules) -> Result<Vec<Label>, idna_label::Reason> {
+        let t: String = mapped(s);
+        let u: String = unicode_normalization::nfc(t.as_str());
+        let v: Vec<char> = letters(u.as_bytes());
+        let mut out: Vec<Label> = Vec::new();
+        let mut a: usize = 0;
+        let mut right: bool = false;
+        for i in 0..v.len()
+            invariant a <= i,
+        {
+            if v[i] == '.' {
+                let l: Label = label(v.as_slice(), a, i, rules)?;
+                right = right || idna_bidi::has_right(l.letters.as_slice());
+                out.push(l);
+                a = i + 1;
+            }
+        }
+        let z: Label = label(v.as_slice(), a, v.len(), rules)?;
+        right = right || idna_bidi::has_right(z.letters.as_slice());
+        out.push(z);
+        if right {
+            for j in 0..out.len() {
+                if out[j].letters.len() > 0 && !idna_bidi::ordered(out[j].letters.as_slice()) {
+                    return Err(idna_label::Reason::Direction);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    #[summary("How many bytes of the first n stand after the last dot among them")]
+    spec fn run(s: &[u8], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 || s[n - 1] == 46 {
+            0
+        } else {
+            run(s, n - 1) + 1
+        }
+    }
+
+    #[summary("s holds only small letters, digits, dots and hyphens, never two hyphens together and with the rules for them none: such a name is its own form, as no label of it begins with `xn--`")]
+    #[effects(pure)]
+    #[uses(is_plain)]
+    fn settled(s: &[u8], hyphens: bool) -> (r: bool)
+        ensures r ==> is_plain(s, s.len()),
+    {
+        for k in 0..s.len()
+            invariant is_plain(s, k),
+        {
+            let c: u8 = s[k];
+            if c >= 128 || !(c >= 97 && c <= 122 || c >= 48 && c <= 57 || c == 46 || c == 45 && !hyphens && (k == 0 || s[k - 1] != 45)) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("Writes the letters of v")]
+    #[effects(alloc)]
+    fn spell(o: &mut String, v: &[char]) -> () {
+        for i in 0..v.len() {
+            o.push(v[i]);
+        }
+    }
+
+    spec fn stands(r: &Result<Label, idna_label::Reason>, rules: &idna_label::Rules) -> bool {
+        match r {
+            Ok(l) => l.letters.len() > 0 ==> idna_label::is_valid(l.letters.as_slice(), rules),
+            Err(e) => true,
+        }
+    }
+
+    #[summary("All the rules, as a registry asks for them")]
+    #[effects(pure)]
+    fn strict() -> idna_label::Rules {
+        idna_label::Rules { hyphens: true, std3: true, length: true }
+    }
+
+    #[summary("The name in the letters of the domain name system: a label with others becomes `xn--` and its Punycode form. An error when the name is not valid")]
+    #[effects(alloc)]
+    #[uses(answers, is_plain)]
+    fn to_ascii(s: &str, rules: &idna_label::Rules) -> (r: Result<String, idna_label::Reason>)
+        ensures answers(&r, rules),
+    {
+        if settled(s.as_bytes(), rules.hyphens) && (!rules.length || fits(s.as_bytes())) {
+            return Ok(String::from(s));
+        }
+        let v: Vec<Label> = processed(s, rules)?;
+        let mut o: String = String::new();
+        for i in 0..v.len() {
+            if i > 0 {
+                o.push('.');
+            }
+            if beyond(v[i].letters.as_slice()) {
+                o.push_str("xn--");
+                if v[i].letters.len() >= 536870912 {
+                    return Err(idna_label::Reason::Length);
+                }
+                match punycode::written(v[i].letters.as_slice()) {
+                    None => { return Err(idna_label::Reason::Punycode); },
+                    Some(p) => o.push_str(std::utf8::from_utf8_lossy(p.as_slice()).as_str()),
+                }
+            } else {
+                spell(&mut o, v[i].letters.as_slice());
+            }
+        }
+        if !plain(o.as_bytes()) {
+            return Err(idna_label::Reason::Punycode);
+        }
+        if rules.length && !fits(o.as_bytes()) {
+            return Err(idna_label::Reason::Length);
+        }
+        Ok(o)
+    }
+
+    #[summary("The name as a reader knows it: small letters, composed, no label in Punycode. An error when the name is not valid")]
+    #[effects(alloc)]
+    fn to_unicode(s: &str, rules: &idna_label::Rules) -> Result<String, idna_label::Reason> {
+        if settled(s.as_bytes(), rules.hyphens) {
+            return Ok(String::from(s));
+        }
+        let v: Vec<Label> = processed(s, rules)?;
+        let mut o: String = String::new();
+        for i in 0..v.len() {
+            if i > 0 {
+                o.push('.');
+            }
+            spell(&mut o, v[i].letters.as_slice());
+        }
+        Ok(o)
+    }
+}
