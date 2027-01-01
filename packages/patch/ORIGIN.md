@@ -39,7 +39,7 @@ The other functions have a contract without an `ensures`: `main::full`, `main::i
 
 A file is changed in place, with a copy of its old bytes beside it as long as it is written (`NAME.patch-old`); a file that is removed is put aside first (`NAME.patch-gone`). When a step fails, what was done is taken back, and the message says whether every file is as it was. A program that is killed in the middle can not take anything back: some files are then new and some old, but each of them stands whole, in itself or in the copy.
 
-**What the proof refuses.** Of 40 programs made by one wrong edit each in the units beside `main` (`tools/mutants`), the proof refuses 20 and the stored cases find 12 more. Of the 8 that give the same answers 6 are in the reading of the arguments, which the stored cases do not go through and `tests/reference/files.py` does in part, 1 is in the taking back of a failed step, which only the runs with failing steps reach, and 1 makes no difference.
+**What the proof refuses.** Of 40 programs made by one wrong edit each in the units beside `main` (`tools/mutants`), the proof refuses 20 and the stored cases find 11 more. Of the 9 that give the same answers 6 are in the reading of the arguments, which the stored cases do not go through and `tests/reference/files.py` does in part, 1 is in the taking back of a failed step, which only the runs with failing steps reach, and 2 make no difference.
 
 ## Tests
 
