@@ -1,0 +1,169 @@
+#[summary("The anchors that GitHub gives the headings of a text, by which `#name` finds them")]
+mod github_slugger {
+    #[summary("The anchors that were given, and for a heading that was there before the number to try next")]
+    struct Slugger { given: std::collections::BTreeSet<String>, next: std::collections::BTreeMap<String, usize> }
+
+    #[summary("Every anchor that was there before still is, at its place or the next: they stand in order")]
+    spec fn all_kept(was: &std::collections::BTreeSet<String>, s: &std::collections::BTreeSet<String>) -> bool {
+        forall|i: usize| i < was.keys.len() ==> i < s.keys.len() && #[trigger] was.keys[i] == s.keys[i] || i + 1 < s.keys.len() && was.keys[i] == s.keys[i + 1]
+    }
+
+    #[summary("The first number from n on with which p was not given")]
+    #[effects(alloc)]
+    fn free(g: &std::collections::BTreeSet<String>, p: &str, n: usize) -> usize {
+        let mut k: usize = n;
+        while k < 4294967296 && g.contains(&numbered(p, k))
+            decreases 4294967296 - k,
+        {
+            k = k + 1;
+        }
+        k
+    }
+
+    #[summary("Where a capital sigma stands at i, whether it ends its word: a letter that has a case is before it and none behind, signs on letters and the like not counted")]
+    #[effects(pure)]
+    fn is_last(v: &[u32], i: usize) -> bool
+        requires i < v.len(),
+    {
+        let mut a: usize = i;
+        while a > 0 && rank(v[a - 1]) == 1
+            invariant a <= i,
+            decreases a,
+        {
+            a = a - 1;
+        }
+        let mut b: usize = i + 1;
+        while b < v.len() && rank(v[b]) == 1
+            invariant b <= v.len(),
+            decreases v.len() - b,
+        {
+            b = b + 1;
+        }
+        a > 0 && rank(v[a - 1]) == 2 && (b == v.len() || rank(v[b]) != 2)
+    }
+
+    #[summary("The category of c, 255 for none")]
+    #[effects(pure)]
+    fn kind(c: u32) -> u8 {
+        match unicode_category::get(c) {
+            None => 255,
+            Some(x) => x.kind,
+        }
+    }
+
+    #[summary("The characters of t")]
+    #[effects(alloc)]
+    fn letters(t: &str) -> Vec<u32> {
+        let mut v: Vec<u32> = Vec::new();
+        let mut i: usize = 0;
+        while i < t.len()
+            decreases t.len() - i,
+        {
+            let w: usize = std::utf8::width(t.as_bytes(), i);
+            if w > 0 {
+                v.push(u32::from(std::utf8::code(t.as_bytes(), i, w)));
+                i = i + w;
+            } else {
+                i = i + 1;
+            }
+        }
+        v
+    }
+
+    #[summary("No anchor was given yet")]
+    #[effects(alloc)]
+    fn new() -> Slugger {
+        let mut s: Slugger = Slugger { given: std::collections::BTreeSet::<String>::new(), next: std::collections::BTreeMap::<String, usize>::new() };
+        s.given.insert(String::new());
+        s
+    }
+
+    #[effects(alloc)]
+    fn numbered(p: &str, k: usize) -> String {
+        let mut a: String = String::from(p);
+        if k > 0 {
+            a.push('-');
+            std::num::push_u64(&mut a, k as u64);
+        }
+        a
+    }
+
+    #[summary("The heading as an anchor, which another may have: small letters, a `-` for each space, and of other signs only `-` and those that join words")]
+    #[effects(alloc)]
+    fn plain(t: &str) -> String {
+        let v: Vec<u32> = letters(t);
+        let mut o: Vec<u8> = Vec::new();
+        for i in 0..v.len() {
+            let c: u32 = v[i];
+            if c == 32 || c == 45 {
+                o.push(45);
+            } else if c == 931 && is_last(v.as_slice(), i) {
+                html_escape::push_char(&mut o, 962);
+            } else if c >= 65 && c <= 90 {
+                o.push(c as u8 + 32);
+            } else if c == 304 {
+                html_escape::push_char(&mut o, 105);
+                html_escape::push_char(&mut o, 775);
+            } else if stays(kind(c)) {
+                let s: u32 = match github_slugger_lower::find(c) {
+                    None => c,
+                    Some(k) => github_slugger_lower::value_1(k),
+                };
+                html_escape::push_char(&mut o, s);
+            }
+        }
+        std::utf8::from_utf8_lossy(o.as_slice())
+    }
+
+    #[summary("2 for a letter that has a case, and the numbers and rings made of such, 1 for what does not part such letters, 0 for the rest")]
+    #[effects(pure)]
+    fn rank(c: u32) -> u8 {
+        let k: u8 = kind(c);
+        if k == 5 || k == 8 || k == 9 || c >= 8544 && c <= 8575 || c >= 9398 && c <= 9449 {
+            2
+        } else if c == 39 || c == 46 || c == 58 || c == 183 || c == 8217 || k == 1 || k == 6 || k == 11 || k == 12 || k == 24 {
+            1
+        } else {
+            0
+        }
+    }
+
+    #[summary("The anchor of the next heading t, whose signs of Markdown are taken off: with `-1`, `-2` and so on behind it when it was given before. Empty only after as many as there are numbers")]
+    #[effects(alloc)]
+    #[uses(all_kept, std::collections::contained, std::collections::holds)]
+    fn slug(s: &mut Slugger, t: &str) -> (r: String)
+        ensures r.len() > 0 ==> !std::collections::holds::<String>(&old(s).given, &r), r.len() > 0 ==> std::collections::holds::<String>(&s.given, &r), all_kept(&old(s).given, &s.given),
+    {
+        let p: String = plain(t);
+        let n: usize = match s.next.get(&p) {
+            None => 0,
+            Some(x) => x,
+        };
+        let k: usize = free(&s.given, p.as_str(), n);
+        if k < 4294967296 {
+            let a: String = numbered(p.as_str(), k);
+            if !s.given.contains(&a) {
+                s.next.insert(p, k + 1);
+                take(&mut s.given, &a);
+                return a;
+            }
+        }
+        String::new()
+    }
+
+    #[summary("Whether an anchor keeps a letter of this category: letters, their signs, numbers, and what joins words")]
+    #[effects(pure)]
+    fn stays(k: u8) -> bool {
+        k >= 5 && k <= 16
+    }
+
+    #[summary("Puts an anchor to those that were given")]
+    #[effects(alloc)]
+    #[uses(all_kept, std::collections::added, std::collections::holds, std::collections::inserted_at, std::collections::shifted)]
+    fn take(g: &mut std::collections::BTreeSet<String>, a: &String) -> ()
+        requires !std::collections::holds::<String>(g, a),
+        ensures std::collections::holds::<String>(g, a), all_kept(old(g), g),
+    {
+        g.insert(String::from(a.as_str()));
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "github_slugger",
+  "version": "0.1.0",
+  "summary": "The anchors that GitHub gives the headings of a Markdown text, each proved to differ from those given before",
+  "licence": "MIT",
+  "units": ["github_slugger", "github_slugger_lower"],
+  "deps": {
+    "std": ["collections", "num", "utf8"],
+    "packages": {
+      "html_escape": { "path": "../html_escape", "version": "0.1.0" },
+      "unicode_category": { "path": "../unicode_category", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ]
+}
