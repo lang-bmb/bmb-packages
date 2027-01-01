@@ -24,7 +24,7 @@ These functions have a contract without an `ensures`, since they only put togeth
 
 **Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 15 definitions, 115 obligations, total rlimit 1,584,631, the largest single query 57,842.
 
-**What the proof refuses.** Of the 193 programs that one wrong edit makes of `toml2json` and its options, the proof refuses 74 and the tests all 105 others that answer wrongly; 14 are the same program. So a contract of this kind keeps the form of what is written and not its values.
+**What the proof refuses.** Of the 173 programs that one wrong edit makes of `toml2json` and its options, the proof refuses 65 and the tests all 94 others that answer wrongly; 14 are the same program. So a contract of this kind keeps the form of what is written and not its values.
 
 ## Differences from the origin
 
