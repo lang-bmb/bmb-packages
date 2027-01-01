@@ -7,18 +7,18 @@ mod ripgrep_args {
     enum Mode { Lines, Count, CountMatches, With, Without, Quiet, Files }
 
     #[summary("What was asked for. `named` and `numbered` are as said on the command line, if they were")]
-    struct Options { patterns: Vec<String>, paths: Vec<String>, globs: Vec<String>, mode: Mode, case: Case, fixed: bool, word: bool, whole: bool, invert: bool, only: bool, text: bool, hidden: bool, help: bool, named: Option<bool>, numbered: bool, limit: usize, before: Option<usize>, after: Option<usize>, around: usize, by: Option<String> }
+    struct Options { patterns: Vec<String>, paths: Vec<String>, globs: Vec<String>, mode: Mode, case: Case, fixed: bool, word: bool, whole: bool, invert: bool, only: bool, text: bool, hidden: bool, ignored: bool, help: bool, named: Option<bool>, numbered: bool, limit: usize, before: Option<usize>, after: Option<usize>, around: usize, by: Option<String> }
 
     #[effects(alloc)]
     fn bare() -> Options {
-        Options { patterns: Vec::new(), paths: Vec::new(), globs: Vec::new(), mode: Mode::Lines, case: Case::Sensitive, fixed: false, word: false, whole: false, invert: false, only: false, text: false, hidden: false, help: false, named: None, numbered: false, limit: 18446744073709551615, before: None, after: None, around: 0, by: None }
+        Options { patterns: Vec::new(), paths: Vec::new(), globs: Vec::new(), mode: Mode::Lines, case: Case::Sensitive, fixed: false, word: false, whole: false, invert: false, only: false, text: false, hidden: false, ignored: false, help: false, named: None, numbered: false, limit: 18446744073709551615, before: None, after: None, around: 0, by: None }
     }
 
     #[summary("The letter of an option, its own or that of its long name; `0` for a value, and a blank for what is not known")]
     #[effects(pure)]
     fn letter(a: &lexopt::Arg) -> char {
         match a {
-            lexopt::Arg::Short(c) => if *c == '0' || *c == ' ' { ' ' } else { *c },
+            lexopt::Arg::Short(c) => if '0' <= *c && *c <= '9' || *c == ' ' { ' ' } else { *c },
             lexopt::Arg::Long(n) => long(n.as_str()),
             lexopt::Arg::Value(v) => '0',
         }
@@ -74,6 +74,9 @@ mod ripgrep_args {
         }
         if n == "files-without-match" {
             return '2';
+        }
+        if n == "no-ignore" {
+            return '4';
         }
         if n == "files" {
             return '3';
@@ -268,6 +271,10 @@ mod ripgrep_args {
         }
         if c == 'a' {
             o.text = true;
+            return true;
+        }
+        if c == '4' {
+            o.ignored = true;
             return true;
         }
         if c == '.' {

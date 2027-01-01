@@ -151,7 +151,7 @@ mod main {
         };
         if o.paths.len() == 0 {
             if listing(o) {
-                walk(o, rs, fs, st, ".", "", named, 4096);
+                start(o, rs, fs, st, "", named);
             } else {
                 input(o, rs, st, named);
             }
@@ -164,6 +164,26 @@ mod main {
             }
             top(o, rs, fs, st, o.paths[k].as_str(), named);
         }
+    }
+
+    #[summary("The files of a directory and of those in it, with what the files of the directories above say of them")]
+    #[effects(alloc, io, nondet)]
+    fn start(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, d: &str, named: bool) -> ()
+        requires ripgrep::ready(rs), ripgrep_find::read_all(fs),
+    {
+        let here: Option<String> = ripgrep_skip::here();
+        let full: String = ripgrep_skip::full(d, &here);
+        let known: bool = match here {
+            None => false,
+            Some(w) => true,
+        };
+        let mut skip: Vec<ripgrep_skip::Frame> = if o.ignored || !known {
+            ripgrep_skip::above("")
+        } else {
+            ripgrep_skip::above(full.as_str())
+        };
+        let seen: String = from_here(d);
+        walk(o, rs, fs, st, &mut skip, full.as_str(), d, seen.as_str(), named, 4096);
     }
 
     #[effects(io)]
@@ -197,7 +217,7 @@ mod main {
         }
         if is_dir(p) {
             let d: String = bare(p);
-            walk(o, rs, fs, st, d.as_str(), from_here(d.as_str()).as_str(), named, 4096);
+            start(o, rs, fs, st, d.as_str(), named);
             return;
         }
         file(o, rs, st, p, named, false);
@@ -208,13 +228,14 @@ mod main {
         print_str("usage: rg [OPTIONS] PATTERN [PATH ...]\n       rg [OPTIONS] -e PATTERN ... [PATH ...]\n       rg --files [PATH ...]\nPATH: a file, a directory, or - for standard input, which is read when there is none\n");
         print_str("  -e, --regexp P        a pattern; several are looked for together\n  -F, --fixed-strings   the pattern is a text, not a regular expression\n  -i, --ignore-case     -s, --case-sensitive   -S, --smart-case\n  -w, --word-regexp     -x, --line-regexp      -v, --invert-match\n");
         print_str("  -c, --count           --count-matches        -o, --only-matching\n  -r, --replace T       each match is written as T: $1, $name, ${1} and ${name} are its groups, $$ is $\n  -l, --files-with-matches   --files-without-match   -q, --quiet\n  -n, --line-number     -N, --no-line-number\n  -H, --with-filename   -I, --no-filename\n  -m, --max-count N     -A, --after-context N  -B, --before-context N  -C, --context N\n");
-        print_str("  -a, --text            a file with a zero byte is text too\n  -., --hidden          names that begin with a dot too\n  -g, --glob G          only files that G matches; !G: none of those\n");
+        print_str("  -a, --text            a file with a zero byte is text too\n  -., --hidden          names that begin with a dot too\n      --no-ignore       files that a .gitignore, .ignore or .rgignore leaves out too\n  -g, --glob G          only files that G matches; !G: none of those\n");
     }
 
     #[summary("The files of a directory and of those in it, in the order of their names. A symbolic link is not followed")]
     #[effects(alloc, io, nondet)]
-    fn walk(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, d: &str, seen: &str, named: bool, deep: usize) -> ()
-        requires ripgrep::ready(rs), ripgrep_find::read_all(fs),
+    fn walk(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, skip: &mut Vec<ripgrep_skip::Frame>, full: &str, d: &str, seen: &str, named: bool, deep: usize) -> ()
+        requires ripgrep::ready(rs), ripgrep_find::read_all(fs), ripgrep_skip::frames(skip.as_slice()),
+        ensures ripgrep_skip::frames(skip.as_slice()),
         decreases deep,
     {
         if deep == 0 {
@@ -222,25 +243,34 @@ mod main {
             st.failed = true;
             return;
         }
-        let names: Vec<String> = match std::fs::read_dir(d) {
+        let at: String = if d.len() == 0 {
+            String::from(".")
+        } else {
+            String::from(d)
+        };
+        let names: Vec<String> = match std::fs::read_dir(at.as_str()) {
             Ok(v) => v,
             Err(e) => { tell(d, e.message.as_str()); st.failed = true; return; },
         };
+        if !o.ignored {
+            ripgrep_skip::enter(skip, at.as_str(), full);
+        }
         for k in 0..names.len()
-            invariant ripgrep::ready(rs), ripgrep_find::read_all(fs), deep > 0,
+            invariant ripgrep::ready(rs), ripgrep_find::read_all(fs), deep > 0, ripgrep_skip::frames(skip.as_slice()),
         {
-            if quiet(o) && st.found {
-                return;
-            }
-            if names[k].len() > 0 {
+            if names[k].len() > 0 && !(quiet(o) && st.found) {
                 let shy: bool = !o.hidden && names[k].as_bytes()[0] == b'.';
                 let p: String = below(d, names[k].as_str());
                 let q: String = below(seen, names[k].as_str());
+                let f: String = below(full, names[k].as_str());
                 match std::fs::symlink_metadata(p.as_str()) {
-                    Ok(m) => { if (m.is_dir || m.is_file) && ripgrep_find::keeps(fs, q.as_str(), names[k].as_str(), m.is_dir, shy) { if m.is_dir { walk(o, rs, fs, st, p.as_str(), q.as_str(), named, deep - 1); } else { file(o, rs, st, p.as_str(), named, true); } } },
+                    Ok(m) => { if (m.is_dir || m.is_file) && ripgrep_find::keeps(fs, q.as_str(), names[k].as_str(), m.is_dir, shy, ripgrep_skip::verdict(skip.as_slice(), f.as_str(), m.is_dir)) { if m.is_dir { walk(o, rs, fs, st, skip, f.as_str(), p.as_str(), q.as_str(), named, deep - 1); } else { file(o, rs, st, p.as_str(), named, true); } } },
                     Err(e1) => { tell(p.as_str(), e1.message.as_str()); st.failed = true; },
                 }
             }
+        }
+        if !o.ignored {
+            ripgrep_skip::leave(skip);
         }
     }
 }

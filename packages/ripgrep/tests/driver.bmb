@@ -27,6 +27,46 @@ mod driver {
         }
     }
 
+    #[summary("Whether the command is c: `walk` tells which of the files named by the text, one on each line, a walk from `.` comes to, and `full` the whole name of the text")]
+    #[effects(alloc, io, nondet)]
+    fn called(c: &str) -> bool {
+        let v: Vec<String> = std::env::args();
+        v.len() > 1 && v[1].as_str() == c
+    }
+
+    #[summary("What the text says that the file dir + name has in it: after a \\x03 its name, a \\x02, and what it has")]
+    #[effects(alloc)]
+    fn held(t: &[u8], m: usize, dir: &[u8], name: &[u8]) -> Option<Vec<u8>> {
+        let mut want: Vec<u8> = Vec::new();
+        want.push(3);
+        want.extend_from_slice(dir);
+        want.extend_from_slice(name);
+        want.push(2);
+        let mut a: usize = m;
+        while a < t.len()
+            decreases t.len() - a,
+        {
+            let mut b: usize = a + 1;
+            while b < t.len() && t[b] != 3
+                invariant a < b,
+                decreases t.len() - b,
+            {
+                b = b + 1;
+            }
+            if b <= t.len() && std::bytes::starts_with(&t[a..b], want.as_slice()) {
+                let mut v: Vec<u8> = Vec::new();
+                for k in a + want.len()..b {
+                    if k < t.len() {
+                        v.push(t[k]);
+                    }
+                }
+                return Some(v);
+            }
+            a = b;
+        }
+        None
+    }
+
     #[effects(alloc, io, nondet)]
     #[uses(ripgrep_find::prepared)]
     fn main() -> () {
@@ -45,8 +85,18 @@ mod driver {
                 args.push(std::utf8::from_utf8_lossy(&s[a..k]));
                 a = k + 1;
                 if s[k] == 1 {
-                    if walked() {
+                    if called("walk") {
                         walk(args, &s[a..s.len()]);
+                    } else if called("full") {
+                        let p: String = std::utf8::from_utf8_lossy(&s[a..s.len()]);
+                        let f: String = if args.len() > 1 && args[1].len() > 0 {
+                            let w: Option<String> = Some(args[1].clone());
+                            ripgrep_skip::full(p.as_str(), &w)
+                        } else {
+                            let none: Option<String> = None;
+                            ripgrep_skip::full(p.as_str(), &none)
+                        };
+                        print_str(f.as_str());
                     } else {
                         answer(args, &s[a..s.len()]);
                     }
@@ -56,7 +106,32 @@ mod driver {
         }
     }
 
-    #[effects(alloc, io)]
+    #[effects(alloc)]
+    fn rules(t: &[u8], m: usize, dir: &[u8], name: &[u8]) -> (r: ignore::Rules)
+        ensures ignore::ready(&r),
+    {
+        match held(t, m, dir, name) {
+            None => ignore::read(b""),
+            Some(v) => ignore::read(v.as_slice()),
+        }
+    }
+
+    #[summary("What the text says of the directory dir, a name with a `/` at its end or nothing")]
+    #[effects(alloc)]
+    #[uses(ripgrep_skip::tame)]
+    fn told(t: &[u8], m: usize, dir: &[u8]) -> (f: ripgrep_skip::Frame)
+        ensures ripgrep_skip::tame(&f),
+    {
+        let here: Option<String> = None;
+        let d: String = std::utf8::from_utf8_lossy(dir);
+        let repo: bool = match held(t, m, dir, b".git") {
+            None => false,
+            Some(v) => true,
+        };
+        ripgrep_skip::Frame { dir: ripgrep_skip::full(d.as_str(), &here), own: rules(t, m, dir, b".rgignore"), dot: rules(t, m, dir, b".ignore"), git: rules(t, m, dir, b".gitignore"), repo: repo }
+    }
+
+    #[effects(alloc, io, nondet)]
     #[uses(ripgrep_find::filtered)]
     fn walk(args: Vec<String>, t: &[u8]) -> () {
         let o: ripgrep_args::Options = match ripgrep_args::read(args) {
@@ -67,34 +142,42 @@ mod driver {
             Ok(x1) => x1,
             Err(m1) => { print_str("exit 2\n"); return; },
         };
-        let mut from: usize = 0;
-        let mut part: usize = 0;
-        let mut on: bool = true;
-        for k in 0..t.len()
-            invariant ripgrep_find::read_all(fs.as_slice()), from <= part, part <= k,
+        let mut e: usize = 0;
+        while e < t.len() && t[e] != 3
+            decreases t.len() - e,
         {
-            if t[k] == b'\n' || t[k] == b'/' {
-                let path: String = std::utf8::from_utf8_lossy(&t[from..k]);
-                let name: String = std::utf8::from_utf8_lossy(&t[part..k]);
-                let shy: bool = !o.hidden && name.len() > 0 && name.as_bytes()[0] == b'.';
-                on = on && ripgrep_find::keeps(fs.as_slice(), path.as_str(), name.as_str(), t[k] == b'/', shy);
-                part = k + 1;
-                if t[k] == b'\n' {
-                    if on {
-                        print_str(path.as_str());
-                        print_str("\n");
+            e = e + 1;
+        }
+        let here: Option<String> = None;
+        let mut a: usize = 0;
+        for z in 0..e
+            invariant ripgrep_find::read_all(fs.as_slice()), a <= z,
+        {
+            if z < t.len() && t[z] == b'\n' {
+                let mut part: usize = a;
+                let mut on: bool = true;
+                let mut skip: Vec<ripgrep_skip::Frame> = ripgrep_skip::above("");
+                for k in a..z + 1
+                    invariant ripgrep_find::read_all(fs.as_slice()), ripgrep_skip::frames(skip.as_slice()), a <= part, part <= k, z < t.len(),
+                {
+                    if k == part && !o.ignored {
+                        let f: ripgrep_skip::Frame = told(t, e, &t[a..part]);
+                        ripgrep_skip::take(&mut skip, f);
                     }
-                    from = k + 1;
-                    on = true;
+                    if t[k] == b'\n' || t[k] == b'/' {
+                        let path: String = std::utf8::from_utf8_lossy(&t[a..k]);
+                        let name: String = std::utf8::from_utf8_lossy(&t[part..k]);
+                        let whole: String = ripgrep_skip::full(path.as_str(), &here);
+                        let shy: bool = !o.hidden && name.len() > 0 && name.as_bytes()[0] == b'.';
+                        on = on && ripgrep_find::keeps(fs.as_slice(), path.as_str(), name.as_str(), t[k] == b'/', shy, ripgrep_skip::verdict(skip.as_slice(), whole.as_str(), t[k] == b'/'));
+                        part = k + 1;
+                    }
                 }
+                if on {
+                    print_bytes(&t[a..z + 1]);
+                }
+                a = z + 1;
             }
         }
-    }
-
-    #[summary("Whether the command is `walk`: which of the files named by the text, one on each line, a walk from `.` comes to")]
-    #[effects(alloc, io, nondet)]
-    fn walked() -> bool {
-        let v: Vec<String> = std::env::args();
-        v.len() > 1 && v[1].as_str() == "walk"
     }
 }

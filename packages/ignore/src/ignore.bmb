@@ -1,0 +1,148 @@
+#[summary("Which files a .gitignore leaves out, proved to be what its last line that matches says, and that nothing below a directory left out is kept")]
+mod ignore {
+    #[summary("A line of the file: its pattern for the whole path, whether it began with ! and so keeps what it matches, and whether only directories are meant")]
+    struct Line { pattern: glob::Pattern, keep: bool, dirs: bool }
+
+    #[summary("The lines of a file, in order; a path is taken from the directory that the file is in")]
+    struct Rules { lines: Vec<Line> }
+
+    #[summary("Some directory above the path, whose name ends before place n, is left out")]
+    spec fn above(r: &Rules, s: &[u8], n: usize) -> bool {
+        exists|k: usize| k < n && k < s.len() && #[trigger] cut(s, k) && out(r, &s[0..k], true)
+    }
+
+    #[summary("A name ends before the / at k")]
+    spec fn cut(s: &[u8], k: usize) -> bool {
+        s[k] == b'/'
+    }
+
+    #[summary("The line that decides is the last one that hits; none when no line does")]
+    spec fn decides(r: &Rules, s: &[u8], dir: bool, v: Option<usize>) -> bool {
+        match v {
+            None => quiet(r, s, dir, 0),
+            Some(k) => k < r.lines.len() && hits(&r.lines[k], s, dir) && quiet(r, s, dir, k + 1),
+        }
+    }
+
+    #[summary("The line speaks of the path s, which is a directory or not")]
+    spec fn hits(l: &Line, s: &[u8], dir: bool) -> bool {
+        (dir || !l.dirs) && glob::fits(l.pattern.text.as_slice(), l.pattern.tokens.as_slice(), 0, std::str::char_vec(std::utf8::from_utf8_lossy(s).as_str()).as_slice(), 0, &manner())
+    }
+
+    #[summary("How names are matched: a / only by a /, and a . that begins a name like any other character")]
+    #[effects(pure)]
+    fn how() -> (o: glob::Options)
+        ensures o == manner(),
+    {
+        glob::Options { case_sensitive: true, require_literal_separator: true, require_literal_leading_dot: false }
+    }
+
+    #[summary("Whether the path itself is left out: the last line that hits it does not begin with !")]
+    #[effects(alloc)]
+    #[uses(decides, out)]
+    fn is_out(r: &Rules, s: &[u8], dir: bool) -> (b: bool)
+        requires ready(r),
+        ensures b == out(r, s, dir),
+    {
+        match last(r, s, dir) {
+            None => { proof { none_out(r, s, dir); } false },
+            Some(k) => { proof { one_out(r, s, dir, k); } !r.lines[k].keep },
+        }
+    }
+
+    #[summary("The last line that hits the path")]
+    #[effects(alloc)]
+    #[uses(decides, hits, quiet, ready)]
+    fn last(r: &Rules, s: &[u8], dir: bool) -> (v: Option<usize>)
+        requires ready(r),
+        ensures decides(r, s, dir, v),
+    {
+        let t: String = std::utf8::from_utf8_lossy(s);
+        let o: glob::Options = how();
+        let mut k: usize = r.lines.len();
+        while k > 0
+            invariant k <= r.lines.len(), ready(r), quiet(r, s, dir, k),
+            decreases k,
+        {
+            k = k - 1;
+            assert(glob::good(&r.lines[k].pattern));
+            if (dir || !r.lines[k].dirs) && glob::matches_with(&r.lines[k].pattern, t.as_str(), &o) {
+                return Some(k);
+            }
+        }
+        None
+    }
+
+    #[summary("Whether the file leaves the path out: itself, or a directory that it is in. What is below a directory left out cannot be kept by a later line")]
+    #[effects(alloc)]
+    #[uses(above, cut)]
+    fn leaves_out(r: &Rules, s: &[u8], dir: bool) -> (b: bool)
+        requires ready(r),
+        ensures b == (above(r, s, s.len()) || out(r, s, dir)),
+    {
+        for k in 0..s.len()
+            invariant ready(r), !above(r, s, k),
+        {
+            if s[k] == b'/' && is_out(r, &s[0..k], true) {
+                assert(cut(s, k));
+                return true;
+            }
+        }
+        is_out(r, s, dir)
+    }
+
+    spec fn manner() -> glob::Options {
+        glob::Options { case_sensitive: true, require_literal_separator: true, require_literal_leading_dot: false }
+    }
+
+    #[uses(decides, out, quiet)]
+    proof fn none_out(r: &Rules, s: &[u8], dir: bool)
+        requires quiet(r, s, dir, 0),
+        ensures !out(r, s, dir),
+    {}
+
+    #[uses(out, quiet)]
+    proof fn one_out(r: &Rules, s: &[u8], dir: bool, k: usize)
+        requires k < r.lines.len(), hits(&r.lines[k], s, dir), quiet(r, s, dir, k + 1),
+        ensures out(r, s, dir) == !r.lines[k].keep,
+    {}
+
+    #[summary("A path is left out when the last line that hits it does not keep it")]
+    spec fn out(r: &Rules, s: &[u8], dir: bool) -> bool {
+        exists|k: usize| k < r.lines.len() && #[trigger] hits(&r.lines[k], s, dir) && !r.lines[k].keep && quiet(r, s, dir, k + 1)
+    }
+
+    #[summary("No line from a on hits the path")]
+    spec fn quiet(r: &Rules, s: &[u8], dir: bool, a: usize) -> bool {
+        forall|k: usize| a <= k && k < r.lines.len() ==> !#[trigger] hits(&r.lines[k], s, dir)
+    }
+
+    #[summary("Reads the text of a .gitignore. A line that can match nothing is passed over, as git does")]
+    #[effects(alloc)]
+    #[uses(glob::good, ignore_line::read_well, ready)]
+    fn read(t: &[u8]) -> (r: Rules)
+        ensures ready(&r),
+    {
+        let mut v: Vec<Line> = Vec::new();
+        let mut a: usize = ignore_line::begin(t);
+        while a < t.len()
+            invariant a <= t.len(), forall|k: usize| k < v.len() ==> #[trigger] glob::good(&v[k].pattern),
+            decreases t.len() - a,
+        {
+            let b: usize = ignore_line::stop(t, a);
+            match ignore_line::line(&t[a..b]) {
+                None => {},
+                Some(l) => { v.push(l); },
+            }
+            if b == t.len() {
+                break;
+            }
+            a = b + 1;
+        }
+        Rules { lines: v }
+    }
+
+    spec fn ready(r: &Rules) -> bool {
+        forall|k: usize| k < r.lines.len() ==> #[trigger] glob::good(&r.lines[k].pattern)
+    }
+}

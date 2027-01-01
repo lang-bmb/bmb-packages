@@ -183,10 +183,10 @@ mod ripgrep_find {
         false
     }
 
-    #[summary("Whether the file is looked at: the last filter that matches it says so, also of a name that begins with a dot; when none does, it is unless some filter takes names, or it is hidden")]
+    #[summary("Whether the file is looked at: the last filter that matches it says so, also of a name that begins with a dot; when none does, it is unless some filter takes names, or it is hidden. Before those last two comes what a .gitignore said of it (`said`: true that it is left out, false that it is kept, which a hidden one is too)")]
     #[effects(alloc)]
     #[uses(read_all)]
-    fn keeps(v: &[Filter], path: &str, name: &str, dir: bool, shy: bool) -> bool
+    fn keeps(v: &[Filter], path: &str, name: &str, dir: bool, shy: bool, said: Option<bool>) -> bool
         requires read_all(v),
     {
         let o: glob::Options = glob::Options { case_sensitive: true, require_literal_separator: true, require_literal_leading_dot: false };
@@ -212,7 +212,10 @@ mod ripgrep_find {
         if met {
             r
         } else {
-            !shy && (dir || !takes)
+            match said {
+                None => !shy && (dir || !takes),
+                Some(gone) => !gone && (dir || !takes),
+            }
         }
     }
 

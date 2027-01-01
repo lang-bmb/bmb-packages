@@ -1,0 +1,23 @@
+{
+  "name": "ignore",
+  "version": "0.1.0",
+  "summary": "Which files a .gitignore leaves out, proved to be what its last line that matches says, and that nothing below a directory left out is kept",
+  "licence": "MIT",
+  "units": ["ignore", "ignore_line"],
+  "deps": {
+    "std": ["bytes", "str", "utf8"],
+    "packages": {
+      "glob": { "path": "../glob", "version": "0.2.0" }
+    }
+  },
+  "origin": {
+    "crate": "ignore",
+    "version": "0.4.25",
+    "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/ignore",
+    "commit": "57c190d56eedac90c061a238b63dbfed434fee50",
+    "licence": "Unlicense OR MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

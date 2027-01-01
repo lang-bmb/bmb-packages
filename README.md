@@ -49,6 +49,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`cookie_store`](packages/cookie_store) | the Rust crate `cookie_store` 0.22.1 | the cookies that a client of HTTP keeps (RFC 6265, section 5): which it takes, how they are kept, and the Cookie line of a request, proved to be read back as the cookies that go with it |
 | [`tar`](packages/tar) | the Rust crate `tar` 0.4.47 | the members of a tar archive in memory, with their GNU and pax long names, proved to be exactly what a specification of the format gives, and whether a name stays inside a directory; and writing files and directories into one, proved to be read back as what was put in |
 | [`glob`](packages/glob) | the Rust crate `glob` 0.3.3 | names matched against shell patterns with `*`, `**`, `?` and `[a-z]`, proved to answer what the pattern says |
+| [`ignore`](packages/ignore) | the Rust crate `ignore` 0.4.25, the reading of `.gitignore` | which files a `.gitignore` leaves out: proved that the last line that matches decides, and that nothing below a directory left out is kept |
 | [`regex_lite`](packages/regex_lite) | the Rust crate `regex-lite` 0.1.9 | regular expressions: what is found is proved to be a match in the textbook's sense, and no match before it is missed; where its groups matched, and replacing; the time is proportional to the text |
 
 ## Layout of a package

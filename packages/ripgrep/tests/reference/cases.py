@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cases.py RG > ../reference.txt: what ripgrep 16.0.0 answers on standard input to command lines drawn at random, and
 to one for each option. Left out are the command lines where the origin is known to answer otherwise (ORIGIN.md)."""
-import os, random, subprocess, sys, tempfile
+import os, posixpath, random, re, subprocess, sys, tempfile
 
 RG = sys.argv[1]
 R = random.Random(119)
@@ -70,6 +70,42 @@ for k in range(len(GLOBS) * 12):
     if g[0] in GLOBS[19:]:
         r.stdout = b'exit 2\n'
     print('walk|' + esc('\x02'.join(a).encode() + b'\x01' + ('\n'.join(NAMES) + '\n').encode()) + '|' + esc(r.stdout))
+# What the files of ignore rules leave out: the names of a tree, then after \x03 the name of each such file, \x02 and its text.
+PARTS = ['a', 'b', '*', '?', '.o', '*.o', '**', '/', '[ab]', '[!a]', 'a*', 'd', 'd/', '.a']
+TREE = ['.a', 'a', 'a.o', 'b', 'd/.a', 'd/a', 'd/b.o', 'd/d/a', 'd/d/b.o', 'd/d/d/a.o', 'e/a', 'e/b', 'e/d/a']
+
+
+def rule():
+    while True:
+        s = ''.join(R.choice(PARTS) for _ in range(R.choice([1, 1, 2, 3])))
+        if not re.search(r'[^/]\*\*|\*\*[^/]|//|^/', s):
+            return R.choice(['', '', '!', '/', '!/']) + s
+
+
+for k in range(260):
+    top = tempfile.mkdtemp(prefix='ripgrep-cases-')
+    for f in TREE:
+        os.makedirs(os.path.dirname(f'{top}/{f}'), exist_ok=True)
+        open(f'{top}/{f}', 'w').close()
+    held = {}
+    for d in ('', 'd/', 'd/d/', 'e/'):
+        for n, p in (('.gitignore', .6), ('.ignore', .25), ('.rgignore', .15)):
+            if R.random() < p:
+                held[d + n] = '\n'.join(rule() for _ in range(R.choice([1, 1, 2, 3]))) + '\n'
+                open(f'{top}/{d}{n}', 'w').write(held[d + n])
+        if R.random() < (.8 if d == '' else .08):
+            held[d + '.git'] = ''
+            os.mkdir(f'{top}/{d}.git')
+    a = ['--files', *(['-.'] if k % 4 == 1 else []), *(['--no-ignore'] if k % 13 == 2 else []), *(['--glob=' + R.choice(['*.o', '!a', 'd', '!*.o'])] if k % 5 == 3 else [])]
+    names = TREE + [x for x in held if x[-4:] != '.git']
+    names.sort(key=lambda x: x.split('/'))
+    r = subprocess.run([RG, '-j1', '--no-config', '--sort', 'path', *a], cwd=top, capture_output=True, env=dict(os.environ, HOME=top))
+    want = set(r.stdout.decode().split('\n'))
+    text = ''.join(x + '\n' for x in names) + ''.join(f'\x03{x}\x02{y}' for x, y in held.items())
+    print('walk|' + esc('\x02'.join(a).encode() + b'\x01' + text.encode()) + '|' + esc(''.join(x + '\n' for x in names if x in want).encode()))
+for here in ('', '/', '/a', '/a/b', '/a/b/', '/a//b'):
+    for p in ('', '.', '..', './', '../', 'c', './c', '../c', '../../c', '../../../c', 'c/..', 'c/../d', 'c//d/', 'c/./d', '...', '.c', '..c', 'cc', '/', '/c', '/c/', '/c/../d', '//c', '/..', '/../c', 'c/d/../..'):
+        print('full|' + esc(here.encode() + b'\x01' + p.encode()) + '|' + esc(posixpath.normpath('/' + posixpath.join(here, p)).strip('/').join(['/', '']).encode() if posixpath.normpath('/' + posixpath.join(here, p)).strip('/') else b''))
 n = 0
 while n < 700:
     a = [o for o in ('-i', '-S', '-w', '-v', '-n', '-H', '-o', '-F', '-x') if R.random() < .2]

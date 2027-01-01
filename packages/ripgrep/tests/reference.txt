@@ -1345,706 +1345,1122 @@ walk|--files\x02--glob=d/**\x02--glob=!/d\x02--glob=**/f.rs\x01.hid\na.txt\nb.rs
 walk|--files\x02-.\x02--glob=d/**\x02--glob=/a.txt\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\nd/.h/g.txt\nd/c.txt\n
 walk|--files\x02--glob=/*.txt\x02--glob=!.hid\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|a.txt\n
 walk|--files\x02-.\x02--glob=**/f.rs\x02--glob=.*\x02--glob=!e\x01.hid\na.txt\nb.rs\nd/.h/g.txt\nd/c.txt\nd/e/f.rs\nd/e/z\nz\n|.hid\n
-run|-i\x02-w\x02-H\x02-o\x02-B2\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-v\x02-e\x02-\x01a\n|a\nexit 0\n
-run|-v\x02--files-without-match\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
-run|-S\x02-e\x02foo\x01a|exit 1\n
-run|-S\x02-v\x02-n\x02-x\x02-A0\x02-e\x02[0-9]\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
-run|-S\x02-F\x02-B3\x02-e\x02foo\x01a|exit 1\n
-run|-n\x02-e\x02$\x02-e\x02a\x7cb\x01|exit 1\n
-run|-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|-w\x02-o\x02-e\x02^$\x01\n|\nexit 0\n
-run|-i\x02-H\x02-C1\x02-e\x02-\x01|exit 1\n
-run|-S\x02-H\x02-l\x02-e\x02^\x02-e\x02\\.\x01a|<stdin>\nexit 0\n
-run|-i\x02-x\x02-e\x02^\x01a|exit 1\n
-run|-H\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:foo bar\nexit 0\n
-run|-S\x02-v\x02-q\x02-m3\x02-e\x02-\x02-e\x02\xed\x95\x9c.\x01\n|exit 0\n
-run|-i\x02-n\x02-F\x02-q\x02-m1\x02-e\x02A\x01a\n|exit 0\n
-run|-v\x02-x\x02-m2\x02-e\x02o+\x02-e\x02[0-9]\x01\n|\nexit 0\n
-run|-o\x02--files-without-match\x02-e\x02.\x01\n|<stdin>\nexit 0\n
-run|-i\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|.hid\nexit 0\n
-run|-o\x02-e\x02^$\x01a\n|exit 1\n
-run|-i\x02-e\x02z\x02-e\x02a.\x01|exit 1\n
-run|-S\x02-o\x02-C3\x02-e\x02a\x01\n|exit 1\n
-run|-i\x02-H\x02-e\x02\xed\x95\x9c.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
-run|-e\x02a\x7cb\x01|exit 1\n
-run|--files-without-match\x02-e\x02a\x7cb\x01\n|<stdin>\nexit 0\n
-run|-B3\x02-e\x02(\x02-e\x02a\x01a|exit 2\n
-run|-w\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
-run|-w\x02-v\x02-F\x02-C2\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-S\x02-x\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|b\nc\nd\ne\nf\ng\nh\ni\nexit 0\n
-run|-H\x02-x\x02-q\x02-e\x02^\x02-e\x02a.\x01a|exit 1\n
-run|-e\x02.\x01|exit 1\n
-run|-v\x02-l\x02-e\x02z\x01a|<stdin>\nexit 0\n
-run|-i\x02-w\x02-F\x02-m1\x02-e\x02.\x01a\n|exit 1\n
-run|-S\x02-w\x02-A2\x02-e\x02z\x01a|exit 1\n
-run|-w\x02-e\x02\\n\x01a\n|exit 2\n
-run|-S\x02-x\x02-e\x02foo\x02-e\x02[0-9]\x01|exit 1\n
-run|-i\x02-F\x02-m1\x02-e\x02-\x01a|exit 1\n
-run|-i\x02-S\x02-q\x02-e\x02foo\x02-e\x02.\x01|exit 1\n
-run|-l\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
-run|-n\x02-F\x02-e\x02^\x01|exit 1\n
-run|-i\x02-v\x02-A2\x02-e\x02z\x01\n|\nexit 0\n
-run|-S\x02-w\x02-o\x02--count-matches\x02-e\x02z\x02-e\x02A\x01|exit 1\n
-run|-S\x02-o\x02-x\x02-e\x02\\n\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-n\x02-B2\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
-run|-w\x02-v\x02-H\x02-e\x02.\x01a|exit 1\n
-run|-w\x02-q\x02-e\x02A\x02-e\x02[0-9]\x01a\n|exit 1\n
-run|-S\x02-n\x02-F\x02-e\x02foo\x01\n|exit 1\n
-run|-w\x02-C2\x02-e\x02-\x01a|exit 1\n
-run|-v\x02-F\x02-A2\x02-e\x02.\x02-e\x02[0-9]\x01|exit 1\n
-run|-S\x02-F\x02-q\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-w\x02-H\x02-o\x02-e\x02\x01\n|<stdin>:\nexit 0\n
-run|-B3\x02-m1\x02-e\x02(\x01|exit 2\n
-run|-H\x02-x\x02-C3\x02-e\x02a\x7cb\x02-e\x02-\x01a|<stdin>:a\nexit 0\n
-run|--files-without-match\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-c\x02-m1\x02-e\x02(\x01\n|exit 2\n
-run|-i\x02-A2\x02-m2\x02-e\x02(\x01|exit 2\n
-run|-q\x02-e\x02[0-9]\x01a\n|exit 1\n
-run|-w\x02-l\x02-m3\x02-e\x02o+\x02-e\x02^$\x01a\n|exit 1\n
-run|-S\x02-A3\x02-e\x02\xed\x95\x9c.\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
-run|-B1\x02-e\x02a\x7cb\x02-e\x02.\x01|exit 1\n
-run|-n\x02-H\x02-x\x02-B1\x02-e\x02\xed\x95\x9c.\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-w\x02-v\x02-n\x02-e\x02A\x01a\n|1:a\nexit 0\n
-run|-H\x02-A0\x02-e\x02\xed\x95\x9c.\x02-e\x02^\x01a|<stdin>:a\nexit 0\n
-run|-o\x02-e\x02z\x01a\n|exit 1\n
-run|-S\x02-w\x02-H\x02--count-matches\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-v\x02-F\x02--files-without-match\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-n\x02-x\x02-e\x02a.\x01a|exit 1\n
-run|-n\x02--files-without-match\x02-e\x02[0-9]\x02-e\x02\\ba\x01a|exit 1\n
-run|-S\x02-F\x02-c\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
-run|-v\x02-n\x02-x\x02-B0\x02-e\x02-\x02-e\x02[0-9]\x01|exit 1\n
-run|-i\x02-S\x02-F\x02-C3\x02-m3\x02-e\x02a.\x01a\n|exit 1\n
-run|-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nx1 2027-01-01\nexit 0\n
-run|-o\x02-x\x02-e\x02a\x01a\n|a\nexit 0\n
-run|-S\x02-B0\x02-m2\x02-e\x02^\x01a|a\nexit 0\n
-run|-w\x02-e\x02foo\x01a|exit 1\n
-run|-i\x02-w\x02-m2\x02-e\x02foo\x01a|exit 1\n
-run|-n\x02-e\x02\\n\x01a|exit 2\n
-run|-w\x02-l\x02-m2\x02-e\x02\x01|exit 1\n
-run|-i\x02-S\x02-v\x02-n\x02-B3\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
-run|-S\x02-x\x02-m3\x02-e\x02(\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-v\x02-e\x02o+\x01|exit 1\n
-run|-o\x02-F\x02-q\x02-e\x02\\n\x01|exit 1\n
-run|-i\x02-n\x02-H\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:1:a1 a2\n<stdin>:5:a3\n<stdin>:10:a4\n<stdin>:11:a5\nexit 0\n
-run|-v\x02-n\x02-A2\x02-e\x02^$\x02-e\x02\\ba\x01a|exit 1\n
-run|-w\x02-n\x02-A2\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-c\x02-e\x02\\ba\x01a|1\nexit 0\n
-run|-e\x02\x01|exit 1\n
-run|-m2\x02-e\x02\\ba\x01a\n|a\nexit 0\n
-run|-v\x02-F\x02-B3\x02-e\x02z\x01\n|\nexit 0\n
-run|-i\x02-o\x02-e\x02o+\x01\n|exit 1\n
-run|-H\x02-o\x02-x\x02-A0\x02-e\x02^$\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-H\x02-c\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:3\nexit 0\n
-run|-n\x02-B0\x02-e\x02^$\x02-e\x02-\x01a\n|exit 1\n
-run|-v\x02-x\x02-c\x02-e\x02.\x01\n|1\nexit 0\n
-run|-i\x02-e\x02a.\x01|exit 1\n
-run|-w\x02--count-matches\x02-m3\x02-e\x02^$\x01\n|1\nexit 0\n
-run|-F\x02-A1\x02-e\x02$\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-w\x02-e\x02foo\x02-e\x02o+\x01a\n|exit 1\n
-run|-n\x02-q\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
-run|-S\x02-w\x02-B0\x02-e\x02a.\x02-e\x02foo\x01a\n|exit 1\n
-run|-w\x02-c\x02-m2\x02-e\x02\x02-e\x02\xed\x95\x9c.\x01\n|1\nexit 0\n
-run|-S\x02--count-matches\x02-m1\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1\nexit 0\n
-run|-S\x02-B1\x02-e\x02\\ba\x02-e\x02A\x01a\n|a\nexit 0\n
-run|-v\x02-n\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
-run|-w\x02-v\x02-n\x02-B1\x02-e\x02a\x7cb\x01|exit 1\n
-run|-S\x02-x\x02--count-matches\x02-e\x02a.\x02-e\x02$\x01|exit 1\n
-run|-w\x02-n\x02-H\x02-l\x02-e\x02A\x02-e\x02a\x01a\n|<stdin>\nexit 0\n
-run|-i\x02-e\x02^\x02-e\x02\xed\x95\x9c.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
-run|-B1\x02-e\x02A\x02-e\x02A\x01\n|exit 1\n
-run|--count-matches\x02-e\x02foo\x01a\n|exit 1\n
-run|-S\x02-w\x02-F\x02--count-matches\x02-e\x02$\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-n\x02-H\x02-x\x02-B0\x02-e\x02\\n\x01\n|exit 2\n
-run|-H\x02-m1\x02-e\x02a\x01a\n|<stdin>:a\nexit 0\n
-run|-w\x02-H\x02-C3\x02-e\x02\\.\x01a|exit 1\n
-run|-i\x02-n\x02-x\x02-B0\x02-m3\x02-e\x02^\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
-run|-x\x02-B2\x02-e\x02\\n\x01|exit 2\n
-run|-i\x02-c\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|5\nexit 0\n
-run|-w\x02-F\x02-A1\x02-e\x02^$\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-H\x02-x\x02-q\x02-m1\x02-e\x02\x01|exit 1\n
-run|-w\x02-n\x02-F\x02-C1\x02-e\x02$\x01\n|exit 1\n
-run|-e\x02\xed\x95\x9c.\x01\n|exit 1\n
-run|-i\x02-C2\x02-e\x02o+\x01\n|exit 1\n
-run|-S\x02-n\x02-q\x02-e\x02o+\x01a|exit 1\n
-run|-S\x02-e\x02\x01a\n|a\nexit 0\n
-run|-w\x02-n\x02-H\x02--files-without-match\x02-e\x02z\x01a|<stdin>\nexit 0\n
-run|-n\x02-o\x02-e\x02A\x01a\n|exit 1\n
-run|-w\x02-o\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-v\x02-n\x02-H\x02-F\x02-B2\x02-e\x02\xed\x95\x9c.\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:1:a1 a2\n<stdin>:2:b\n<stdin>:3:c\n<stdin>:4:d\n<stdin>:5:a3\n<stdin>:6:e\n<stdin>:7:f\n<stdin>:8:g\n<stdin>:9:h\n<stdin>:10:a4\n<stdin>:11:a5\n<stdin>:12:i\nexit 0\n
-run|-S\x02-v\x02--files-without-match\x02-m3\x02-e\x02(\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-l\x02-m3\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-A0\x02-e\x02^$\x02-e\x02.\x01\n|\nexit 0\n
-run|-S\x02-v\x02-C3\x02-e\x02-\x01\n|\nexit 0\n
-run|-w\x02-e\x02-\x02-e\x02a.\x01a|exit 1\n
-run|-S\x02-H\x02-o\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-H\x02-c\x02-e\x02^$\x02-e\x02[0-9]\x01\n|<stdin>:1\nexit 0\n
-run|-S\x02-v\x02-x\x02-q\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
-run|-o\x02-B2\x02-e\x02foo\x02-e\x02.\x01\n|exit 1\n
-run|-i\x02-e\x02\x02-e\x02$\x01a\n|a\nexit 0\n
-run|-S\x02-n\x02-A3\x02-e\x02\x01|exit 1\n
-run|-F\x02-A1\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-F\x02-A2\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-n\x02-o\x02-e\x02o+\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:\n2:\n3:\n4:\n5:\n6:\n7:\n8:\n9:\n10:\n11:\n12:\nexit 0\n
-run|-H\x02-C1\x02-e\x02\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:bar\n<stdin>:\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
-run|-v\x02-e\x02a.\x01|exit 1\n
-run|-w\x02-n\x02-e\x02a.\x01a\n|exit 1\n
-run|-F\x02-c\x02-e\x02-\x01a\n|exit 1\n
-run|-F\x02-A0\x02-e\x02z\x01\n|exit 1\n
-run|-F\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-w\x02-q\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-w\x02-c\x02-e\x02o+\x02-e\x02[0-9]\x01a|exit 1\n
-run|-x\x02-A1\x02-e\x02a.\x01a\n|exit 1\n
-run|-B3\x02-e\x02[0-9]\x01a\n|exit 1\n
-run|-o\x02-e\x02\\ba\x01|exit 1\n
-run|-w\x02-o\x02-m1\x02-e\x02A\x01a\n|exit 1\n
-run|-v\x02-e\x02$\x02-e\x02a\x01a\n|exit 1\n
-run|-w\x02-H\x02-c\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-A0\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
-run|-w\x02-H\x02-o\x02-A3\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-A3\x02-m1\x02-e\x02a.\x01a|exit 1\n
-run|-C3\x02-e\x02\\n\x01|exit 2\n
-run|-w\x02-n\x02-F\x02-C1\x02-e\x02foo\x01a\n|exit 1\n
-run|-w\x02-H\x02-o\x02-F\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-n\x02-e\x02[0-9]\x02-e\x02a.\x01\n|exit 1\n
-run|-S\x02-c\x02-e\x02a\x7cb\x02-e\x02^\x01a|1\nexit 0\n
-run|-n\x02-H\x02-o\x02-x\x02-A3\x02-e\x02.\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:2:b\n<stdin>:3:c\n<stdin>:4:d\n<stdin>-5-a3\n<stdin>:6:e\n<stdin>:7:f\n<stdin>:8:g\n<stdin>:9:h\n<stdin>-10-a4\n<stdin>-11-a5\n<stdin>:12:i\nexit 0\n
-run|-w\x02-H\x02--files-without-match\x02-e\x02[0-9]\x02-e\x02A\x01a|<stdin>\nexit 0\n
-run|-w\x02-l\x02-e\x02-\x02-e\x02z\x01a\n|exit 1\n
-run|-i\x02-S\x02-H\x02-e\x02a\x7cb\x01\n|exit 1\n
-run|-v\x02-H\x02-e\x02a.\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
-run|-w\x02-q\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-n\x02-e\x02a\x7cb\x02-e\x02^\x01\n|1:\nexit 0\n
-run|-v\x02-H\x02-A3\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>:b\n<stdin>:c\n<stdin>:d\n<stdin>:a3\n<stdin>:e\n<stdin>:f\n<stdin>:g\n<stdin>:h\n<stdin>:a4\n<stdin>:a5\n<stdin>:i\nexit 0\n
-run|-i\x02-S\x02-n\x02-e\x02foo\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n4:foo bar\n9:FOO\nexit 0\n
-run|-F\x02-x\x02-e\x02a\x02-e\x02A\x01a|a\nexit 0\n
-run|-i\x02-n\x02-B1\x02-e\x02a\x7cb\x01a\n|1:a\nexit 0\n
-run|-n\x02-H\x02-c\x02-e\x02a\x7cb\x02-e\x02foo\x01a\n|<stdin>:1\nexit 0\n
-run|-H\x02-o\x02-A2\x02-e\x02(\x01\n|exit 2\n
-run|-w\x02-n\x02-c\x02-e\x02\\ba\x01\n|exit 1\n
-run|-S\x02-w\x02-n\x02-B0\x02-m3\x02-e\x02$\x01\n|1:\nexit 0\n
-run|-S\x02-B1\x02-e\x02A\x01a|exit 1\n
-run|-w\x02-v\x02-A1\x02-e\x02.\x01\n|\nexit 0\n
-run|-l\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
-run|-w\x02-n\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|2:b\n3:c\n4:d\n6:e\n7:f\n8:g\n9:h\n12:i\nexit 0\n
-run|-S\x02-o\x02-e\x02foo\x01\n|exit 1\n
-run|-e\x02\xed\x95\x9c.\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|-F\x02-x\x02-B0\x02-m1\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-o\x02--files-without-match\x02-e\x02a.\x02-e\x02$\x01|<stdin>\nexit 0\n
-run|-v\x02-e\x02\\n\x01a|exit 2\n
-run|-C1\x02-e\x02a\x7cb\x01a|a\nexit 0\n
-run|-o\x02-F\x02-e\x02\\ba\x01\n|exit 1\n
-run|--count-matches\x02-m3\x02-e\x02a\x01\n|exit 1\n
-run|-i\x02-H\x02-x\x02--count-matches\x02-e\x02\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-v\x02-F\x02-A0\x02-e\x02a.\x01a\n|a\nexit 0\n
-run|-m2\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nexit 0\n
-run|-v\x02-n\x02-H\x02-x\x02-q\x02-e\x02a\x01\n|exit 0\n
-run|-H\x02-F\x02-C1\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-e\x02(\x01\n|exit 2\n
-run|-v\x02-H\x02-x\x02-q\x02-e\x02$\x01a\n|exit 0\n
-run|-S\x02-n\x02-o\x02-x\x02-C1\x02-e\x02^$\x01|exit 1\n
-run|-n\x02-H\x02-e\x02a\x01a|<stdin>:1:a\nexit 0\n
-run|-H\x02-c\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:12\nexit 0\n
-run|-o\x02-e\x02a.\x01|exit 1\n
-run|-S\x02-H\x02-x\x02-B2\x02-e\x02a.\x01\n|exit 1\n
-run|-i\x02-v\x02-n\x02-H\x02-m1\x02-e\x02a\x02-e\x02^\x01a|exit 1\n
-run|-H\x02-x\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-n\x02-H\x02-e\x02\\ba\x01a\n|<stdin>:1:a\nexit 0\n
-run|-n\x02-e\x02A\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
-run|-o\x02--files-without-match\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|--files-without-match\x02-e\x02\\n\x01|exit 2\n
-run|-H\x02-o\x02-m3\x02-e\x02foo\x02-e\x02-\x01a\n|exit 1\n
-run|-n\x02-o\x02-x\x02-e\x02(\x02-e\x02-\x01a\n|exit 2\n
-run|-S\x02-o\x02-e\x02o+\x01\n|exit 1\n
-run|-c\x02-e\x02\xed\x95\x9c.\x02-e\x02\\.\x01a\n|exit 1\n
-run|-S\x02-n\x02-e\x02^\x01a|1:a\nexit 0\n
-run|-B3\x02-e\x02a\x7cb\x02-e\x02.\x01a|a\nexit 0\n
-run|-e\x02a.\x01a|exit 1\n
-run|-i\x02-x\x02-A0\x02-m3\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
-run|-o\x02-c\x02-e\x02\xed\x95\x9c.\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|5\nexit 0\n
-run|-i\x02-B2\x02-e\x02[0-9]\x02-e\x02o+\x01|exit 1\n
-run|-B2\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nexit 0\n
-run|-H\x02-e\x02a.\x01|exit 1\n
-run|-S\x02-F\x02-x\x02-C1\x02-m2\x02-e\x02\xed\x95\x9c.\x02-e\x02(\x01|exit 1\n
-run|-S\x02-o\x02-F\x02-q\x02-m3\x02-e\x02a\x7cb\x01a\n|exit 1\n
-run|-o\x02-F\x02-e\x02a\x01|exit 1\n
-run|-v\x02-H\x02-x\x02-e\x02^\x01a|<stdin>:a\nexit 0\n
-run|-S\x02-e\x02^\x01a\n|a\nexit 0\n
-run|-i\x02-H\x02-q\x02-e\x02^$\x01a|exit 1\n
-run|-i\x02-F\x02-q\x02-m3\x02-e\x02(\x02-e\x02^\x01\n|exit 1\n
-run|-i\x02-B0\x02-e\x02o+\x01|exit 1\n
-run|-i\x02-w\x02-H\x02-A1\x02-e\x02$\x02-e\x02$\x01|exit 1\n
-run|-o\x02-F\x02-c\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-H\x02--count-matches\x02-e\x02\x01a\n|<stdin>:2\nexit 0\n
-run|-i\x02-o\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-n\x02-q\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-v\x02-e\x02A\x01\n|\nexit 0\n
-run|-H\x02-F\x02-e\x02\\ba\x02-e\x02a\x7cb\x01\n|exit 1\n
-run|--files-without-match\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-i\x02-S\x02--count-matches\x02-e\x02A\x01a\n|exit 1\n
-run|-i\x02-H\x02-o\x02-F\x02-e\x02o+\x01a\n|exit 1\n
-run|-x\x02--files-without-match\x02-e\x02a\x7cb\x01|<stdin>\nexit 0\n
-run|-v\x02-e\x02z\x01|exit 1\n
-run|-S\x02-n\x02-B2\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
-run|-n\x02-l\x02-e\x02[0-9]\x02-e\x02A\x01a\n|exit 1\n
-run|-v\x02-x\x02-l\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-w\x02-B2\x02-m1\x02-e\x02(\x01a\n|exit 2\n
-run|-S\x02-w\x02-F\x02-B0\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-w\x02-o\x02-F\x02-m2\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-H\x02-o\x02-F\x02-e\x02a.\x01\n|exit 1\n
-run|-S\x02-w\x02-v\x02-n\x02-H\x02-B0\x02-e\x02a\x01a\n|exit 1\n
-run|-H\x02-x\x02-e\x02[0-9]\x01a|exit 1\n
-run|-n\x02-B0\x02-e\x02o+\x01|exit 1\n
-run|-S\x02-w\x02-e\x02a.\x02-e\x02[0-9]\x01|exit 1\n
-run|-S\x02-w\x02--files-without-match\x02-e\x02$\x01a\n|<stdin>\nexit 0\n
-run|-w\x02-n\x02-c\x02-e\x02A\x01\n|exit 1\n
-run|-i\x02-v\x02-n\x02-A0\x02-e\x02A\x01\n|1:\nexit 0\n
-run|-n\x02--files-without-match\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-S\x02-v\x02-C3\x02-e\x02^$\x01|exit 1\n
-run|-F\x02-e\x02(\x01\n|exit 1\n
-run|-F\x02-x\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|--count-matches\x02-m2\x02-e\x02-\x02-e\x02o+\x01a\n|exit 1\n
-run|-v\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
-run|-S\x02-n\x02-o\x02--files-without-match\x02-e\x02foo\x01a\n|<stdin>\nexit 0\n
-run|-C3\x02-e\x02\x01|exit 1\n
-run|-H\x02-x\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|-S\x02-F\x02-A0\x02-m1\x02-e\x02.\x01\n|exit 1\n
-run|-i\x02-n\x02-l\x02-e\x02a\x7cb\x01|exit 1\n
-run|-H\x02-C1\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-F\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-S\x02-x\x02-l\x02-e\x02^$\x01\n|<stdin>\nexit 0\n
-run|-S\x02-n\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|5:Baz_1 a-b\nexit 0\n
-run|-v\x02-n\x02-H\x02-q\x02-m2\x02-e\x02\x02-e\x02\\.\x01a\n|exit 1\n
-run|-S\x02-B2\x02-e\x02^\x01\n|\nexit 0\n
-run|-v\x02-F\x02-x\x02-e\x02a\x7cb\x02-e\x02[0-9]\x01a\n|a\nexit 0\n
-run|-v\x02-B1\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\n--\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
-run|-A2\x02-e\x02\x01a\n|a\nexit 0\n
-run|-i\x02-w\x02-F\x02-C3\x02-e\x02-\x01a\n|exit 1\n
-run|-i\x02-H\x02-A1\x02-m1\x02-e\x02a\x01|exit 1\n
-run|-v\x02-n\x02-B2\x02-e\x02\\ba\x01a\n|exit 1\n
-run|-i\x02-w\x02-C2\x02-e\x02^$\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-o\x02-F\x02-x\x02-c\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-o\x02-x\x02-A0\x02-m3\x02-e\x02-\x02-e\x02^\x01|exit 1\n
-run|-v\x02-x\x02-c\x02-e\x02a\x7cb\x01|exit 1\n
-run|-i\x02-n\x02-e\x02.\x01|exit 1\n
-run|-S\x02-n\x02-o\x02-e\x02^$\x01|exit 1\n
-run|-F\x02-e\x02(\x01\n|exit 1\n
-run|-A3\x02-e\x02\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-v\x02-q\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|-i\x02-v\x02-x\x02-c\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
-run|-v\x02-n\x02-e\x02\x01a|exit 1\n
-run|-x\x02-e\x02foo\x02-e\x02a.\x01a|exit 1\n
-run|-i\x02-n\x02-x\x02-e\x02.\x01|exit 1\n
-run|-i\x02-H\x02-c\x02-e\x02a\x01\n|exit 1\n
-run|-F\x02-e\x02.\x01a\n|exit 1\n
-run|-F\x02-x\x02-B1\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nexit 0\n
-run|-S\x02-o\x02-A2\x02-e\x02o+\x01\n|exit 1\n
-run|-w\x02-F\x02-e\x02.\x01\n|exit 1\n
-run|-S\x02-F\x02-e\x02^$\x02-e\x02(\x01a\n|exit 1\n
-run|-S\x02-H\x02-x\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|--files-without-match\x02-e\x02a\x01|<stdin>\nexit 0\n
-run|-S\x02-x\x02-l\x02-e\x02$\x02-e\x02^$\x01\n|<stdin>\nexit 0\n
-run|-o\x02-e\x02^\x02-e\x02.\x01\n|\nexit 0\n
-run|-S\x02-A3\x02-e\x02(\x02-e\x02\\.\x01\n|exit 2\n
-run|-A1\x02-e\x02\x01a\n|a\nexit 0\n
-run|-F\x02-A2\x02-e\x02foo\x01\n|exit 1\n
-run|-v\x02-l\x02-e\x02foo\x02-e\x02^$\x01a\n|<stdin>\nexit 0\n
-run|-H\x02-x\x02-e\x02(\x02-e\x02^$\x01a\n|exit 2\n
-run|-c\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2\nexit 0\n
-run|-H\x02-e\x02\x02-e\x02\x01a|<stdin>:a\nexit 0\n
-run|-w\x02-m1\x02-e\x02\\ba\x02-e\x02[0-9]\x01\n|exit 1\n
-run|-S\x02-H\x02-o\x02-F\x02-x\x02-e\x02foo\x01\n|exit 1\n
-run|-S\x02-w\x02-e\x02\\.\x01\n|exit 1\n
-run|-B0\x02-e\x02^\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
-run|-v\x02-n\x02-c\x02-e\x02\\ba\x01|exit 1\n
-run|-v\x02-q\x02-m3\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
-run|-H\x02--files-without-match\x02-m3\x02-e\x02A\x02-e\x02\x01a|exit 1\n
-run|-i\x02-F\x02-x\x02-C0\x02-e\x02z\x01\n|exit 1\n
-run|-i\x02-H\x02-C1\x02-e\x02\\n\x01\n|exit 2\n
-run|-C3\x02-e\x02a\x7cb\x01a\n|a\nexit 0\n
-run|-H\x02-o\x02-F\x02-c\x02-e\x02\x01\n|<stdin>:1\nexit 0\n
-run|-i\x02-n\x02-o\x02-B2\x02-e\x02\\.\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-B0\x02-e\x02\\n\x01a\n|exit 2\n
-run|-i\x02-S\x02-l\x02-e\x02$\x01\n|<stdin>\nexit 0\n
-run|-F\x02-B1\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-F\x02-C2\x02-e\x02\\ba\x02-e\x02a\x7cb\x01a|exit 1\n
-run|-q\x02-e\x02\\n\x01\n|exit 2\n
-run|-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-H\x02-c\x02-e\x02\\.\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-i\x02-H\x02-o\x02-e\x02-\x01|exit 1\n
-run|-H\x02--count-matches\x02-e\x02a\x7cb\x01\n|exit 1\n
-run|-v\x02-x\x02-e\x02\xed\x95\x9c.\x02-e\x02$\x01a|a\nexit 0\n
-run|-v\x02-x\x02-q\x02-e\x02-\x02-e\x02\\ba\x01|exit 1\n
-run|-S\x02-o\x02-x\x02-e\x02foo\x01|exit 1\n
-run|--count-matches\x02-e\x02(\x01|exit 2\n
-run|-o\x02-x\x02-A3\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a3\ne\nf\ng\n--\na4\na5\ni\nexit 0\n
-run|-S\x02-v\x02-e\x02o+\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-i\x02-S\x02-v\x02-e\x02\x01a\n|exit 1\n
-run|-n\x02-e\x02^\x01a|1:a\nexit 0\n
-run|-i\x02-w\x02-c\x02-e\x02.\x02-e\x02a\x01|exit 1\n
-run|-S\x02-w\x02-e\x02a\x01a\n|a\nexit 0\n
-run|-H\x02-B0\x02-e\x02[0-9]\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\nexit 0\n
-run|-v\x02-F\x02-l\x02-e\x02-\x01\n|<stdin>\nexit 0\n
-run|-i\x02-H\x02-e\x02[0-9]\x02-e\x02(\x01a\n|exit 2\n
-run|-w\x02-B2\x02-e\x02.\x01a\n|a\nexit 0\n
-run|-i\x02-n\x02-x\x02-e\x02a\x7cb\x01a\n|1:a\nexit 0\n
-run|-w\x02-v\x02-C0\x02-e\x02^$\x01a|a\nexit 0\n
-run|-c\x02-e\x02^\x01\n|1\nexit 0\n
-run|-o\x02-e\x02$\x01a\n|\nexit 0\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/a*\n\x03.rgignore\x02.o\n\x03.git\x02\x03d/.gitignore\x02d/*\n!/.a\n!/.o\n\x03d/.ignore\x02!/dd\n[!a]d*.o\n/[!a]\n\x03d/d/.ignore\x02*.od/.a\n\x03d/d/.rgignore\x02[!a]\n\x03d/d/.git\x02|a\na.o\nb\nd/.a\nd/a\nd/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02!d?\n\x03.git\x02\x03d/d/.gitignore\x02!*\n\x03e/.rgignore\x02.ob\n![!a]\na*\n|.a\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/b\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a*\n\x03d/d/.ignore\x02!?\n\x03e/.gitignore\x02a*\n\x03e/.ignore\x02*.o\n!/*.o/\n[ab]\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=!a\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02/a\n\x03.git\x02\x03d/.gitignore\x02[!a][ab]\n!*\n!/*.od/b\n\x03e/.ignore\x02!/[ab]\n/.a??\n*d\n|a.o\nb\nd/.a\nd/.gitignore\nd/b.o\nd/d/b.o\nd/d/d/a.o\ne/b\n
+walk|--files\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.a\n!*.o\n\x03.ignore\x02!b\n\x03.rgignore\x02!.o*.o\n![ab]\n\x03.git\x02\x03d/.gitignore\x02[ab]\n!d\n!.o\n\x03d/d/.gitignore\x02!*.o\n\x03e/.ignore\x02/[!a]\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\n
+walk|--files\x02-.\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.o[!a]\n!/?\n!/*\n\x03.ignore\x02/*b[ab]\nd/.a\n[ab]\n\x03.git\x02\x03d/.gitignore\x02*.o/\n\x03d/.rgignore\x02!*.o\n\x03d/.git\x02\x03d/d/.gitignore\x02?\n\x03d/d/.ignore\x02[!a]\n!.a/\n/**\n\x03e/.ignore\x02!/?d/\n/[ab]\n\x03e/.git\x02|.a\n.gitignore\n.ignore\na.o\nd/.gitignore\nd/.rgignore\nd/b.o\nd/d/b.o\ne/.ignore\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.ignore\x02!/[!a]\n!/[ab]\n!/[!a]/\n\x03e/.rgignore\x02/*.o[!a]\n![!a]\n!.a[!a][!a]\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.a\n\x03.ignore\x02!d/\n\x03.git\x02\x03d/.gitignore\x02d/*.o\n/b\n![ab]/[!a]\n\x03d/d/.gitignore\x02!.a\n!?/\n!/d*.o\n\x03e/.gitignore\x02a\n*.o\n|.a\na\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/d/a.o\ne/b\n
+walk|--files\x02--glob=!*.o\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02?\n\x03d/d/.gitignore\x02/a.a\n!aa*\n|a\nb\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[!a].aa*\na*.a\n!/d\n\x03.git\x02\x03d/.gitignore\x02dd\n\x03d/.rgignore\x02?[ab]\n/.ad/[ab]\n\x03d/d/.ignore\x02*.od\n\x03e/.ignore\x02!d[ab][!a]\n|.a\n.gitignore\na\na.o\nb\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/?\n\x03d/.gitignore\x02!*d*.o\n\x03d/d/.gitignore\x02![!a]\n!*.o[ab]\na.ob\n\x03e/.gitignore\x02.o*.od/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.a\n\x03d/.gitignore\x02!/*\n!d\n!/[!a]\n\x03d/.ignore\x02/[!a]\n/*.o[ab]\n/*.o\n\x03d/.rgignore\x02/d/[ab]\n[!a]\n|a\na.o\nb\nd/a\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.gitignore\x02/*.o[!a]\n\x03d/d/.ignore\x02b\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x02--glob=d\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a\n\x03.ignore\x02d?\n.o\n\x03.rgignore\x02a*b\na\n![ab][!a]d/\n\x03.git\x02\x03d/.gitignore\x02!/d\n\x03d/.ignore\x02**\n!d/\n!/d/[ab]\n|
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02?\na*.o\na\n\x03.git\x02\x03d/.gitignore\x02!/d/[ab]*.o\n\x03d/d/.gitignore\x02**\n\x03d/d/.rgignore\x02**\n\x03e/.ignore\x02b\n*.o\n|
+walk|--files\x02--no-ignore\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02/a*.o.a\n*.o[!a]\n!.a[ab]*.o\n\x03d/d/.gitignore\x02!/.a?\ndd/\n\x03d/d/.ignore\x02/aa*.a\n\x03e/.gitignore\x02/d/\n\x03e/.rgignore\x02!/d/\n/?\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/d/d*\n!/a*\n\x03.ignore\x02a*\n\x03.git\x02\x03d/.gitignore\x02!/[!a]\n![!a]\n!.a[ab]\n\x03d/.git\x02\x03d/d/.gitignore\x02!d/\na*b.o\n\x03e/.gitignore\x02d/.ad/\n**\n/[!a][ab]\n|b\nd/b.o\nd/d/b.o\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d/d/\nba*.o\n/*\n\x03.git\x02\x03d/.gitignore\x02![!a]d\n\x03d/d/.git\x02\x03e/.ignore\x02/*[!a].a\n|
+walk|--files\x02--glob=!*.o\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!d\n\x03.ignore\x02*d\n!/*\n\x03.rgignore\x02![ab]\n!/??.o\n/.obd/\n\x03.git\x02\x03e/.gitignore\x02*[ab]a*\n\x03e/.rgignore\x02.o\n\x03e/.git\x02|.a\n.gitignore\n.ignore\n.rgignore\na\nb\nd/a\ne/a\ne/b\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[!a].oa\n\x03d/d/.gitignore\x02d\n!/dd*\n!/.a?.a\n\x03e/.gitignore\x02.a.o/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!/*.o\n[!a][!a]d/\n\x03d/d/.gitignore\x02/?.o?\n/a.o\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02[ab]a?\n\x03d/d/.gitignore\x02.o\n\x03d/d/.ignore\x02!/?[!a]*.o\n.o\na.ab\n\x03e/.gitignore\x02!/d/[ab]d\n/db\n|.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/a\n.o[!a]\n!?\n\x03.rgignore\x02!*.o[!a]\n!/ba\na*.o.o\n\x03.git\x02\x03d/.gitignore\x02.o\n\x03d/.ignore\x02*?/\n\x03d/d/.gitignore\x02!/a?\n\x03e/.git\x02|a\na.o\nb\nd/a\nd/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=*.o\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.gitignore\x02!d\n!/[ab]b*\n*.o.o\n\x03e/.gitignore\x02!/.a\na*/\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d\n!/.aa\na*\n\x03.git\x02\x03d/.gitignore\x02a*\n\x03d/d/.gitignore\x02/?\na*\n[ab]?a\n\x03d/d/.ignore\x02a*\n!/.a.a\n\x03e/.gitignore\x02*\n|b\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.o\n\x03.git\x02\x03d/.gitignore\x02!da*/\n\x03e/.ignore\x02!b\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*.o[!a]\n\x03.git\x02\x03d/.gitignore\x02b\n.o\n[!a]d/\n\x03d/d/.rgignore\x02![!a]\n\x03e/.rgignore\x02!a\na*?\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02?b\n\x03d/.gitignore\x02/.oa*\nd/.a\nab\n\x03e/.gitignore\x02!*\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d/a.a\n\x03.git\x02\x03d/.gitignore\x02?[!a]a*\n\x03d/d/.gitignore\x02!/[!a]\n\x03e/.gitignore\x02.oa\n\x03e/.rgignore\x02*\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/[!a]*.o\n!/a*.o\n\x03.git\x02\x03d/d/.gitignore\x02/b?\n/.a\n!/d/a\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.ignore\x02?\n\x03e/.ignore\x02/?a*\n!/?d\na*\n\x03e/.git\x02|a\na.o\nb\nd/b.o\ne/b\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!.ad?\na*\n/[ab]\n\x03d/.ignore\x02!*.o?d\n![!a]*.o.o\n\x03d/d/.gitignore\x02!/a*\n\x03e/.gitignore\x02d\n|a\na.o\nb\nd/b.o\nd/d/a\nd/d/b.o\ne/a\ne/b\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!/*.o\n\x03d/.ignore\x02![!a]\n\x03e/.rgignore\x02!a\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x02--glob=!a\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/[ab]d/*.o\n\x03.ignore\x02!/*.o[ab]\n!a*.o*.o\n.a\n\x03e/.ignore\x02/.o.a\nd/\n\x03e/.rgignore\x02!/dab\n!/b\n!/.o\n|.gitignore\n.ignore\na.o\nb\nd/b.o\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/.rgignore\ne/b\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02*.od/*\n\x03d/.ignore\x02.a??\n/ba*[ab]\n!/.aad\n\x03d/d/.gitignore\x02/.a\n[!a][ab]a\n!/a*\n\x03d/d/.ignore\x02aa.a\n\x03e/.ignore\x02d/\n[ab]?\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02/a*a*\n\x03d/d/.gitignore\x02![ab]*.o.a\n\x03e/.gitignore\x02/?\n\x03e/.ignore\x02a*/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/d/\nb[ab]\na*.o?\n\x03.ignore\x02!a*.a/\n\x03.git\x02\x03e/.gitignore\x02b\na*\n\x03e/.ignore\x02![!a]?a*\n**\nd/[ab]d/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a\nd/\n!/d/.o\n\x03.git\x02\x03d/.gitignore\x02/d\n[!a]b\n\x03d/d/.ignore\x02*\n[!a]b*.o\n!/d/a*.a\n\x03e/.gitignore\x02/*.od\n|.a\n.gitignore\na.o\nb\ne/.gitignore\ne/b\n
+walk|--files\x02--glob=!a\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/*.o\n\x03d/.gitignore\x02.a\n!*.o\n\x03d/d/.gitignore\x02b\n\x03d/d/.ignore\x02!/a*\n|a.o\nb\nd/b.o\nd/d/b.o\nd/d/d/a.o\ne/b\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/**\n!/d/\n\x03.git\x02\x03d/.ignore\x02d\n!*\n!**\n\x03d/d/.gitignore\x02[ab]\n[ab]\n\x03e/.gitignore\x02**\n|d/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!d/\n/b\n\x03.git\x02\x03d/.gitignore\x02[ab]\n??\n\x03d/d/.gitignore\x02a*\n|a\na.o\nd/b.o\nd/d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.a\n\x03.git\x02\x03e/.gitignore\x02[!a]\n/?.o[ab]\n!a\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02!/[ab]\n!/*.o[ab]\n\x03.git\x02\x03d/.gitignore\x02/a\n.o\nd.ad\n\x03d/.ignore\x02*[ab]\n\x03e/.gitignore\x02a*\n![!a]?\n!/.a[!a]\n\x03e/.ignore\x02**\n!/*.o\n|a\na.o\nb\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02--glob=d\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03d/.ignore\x02**\n\x03d/.rgignore\x02d/\n\x03d/d/.gitignore\x02!d\n/b/\n!b\n\x03e/.gitignore\x02/a\nd/.o?\n|
+walk|--files\x01.a\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02/[ab]\n!/[ab]\n?\n\x03.rgignore\x02/a*.a\n/?a\na*\n\x03.git\x02\x03d/.gitignore\x02!.a\n\x03d/d/.gitignore\x02!a*\n\x03e/.gitignore\x02/a\n\x03e/.rgignore\x02!/a*\n\x03e/.git\x02|
+walk|--files\x02-.\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!b\n\x03.rgignore\x02[!a]\n/[ab]\n!/*.o\n\x03.git\x02\x03d/d/.gitignore\x02!/b/d\n[ab]\n/d/\n\x03e/.gitignore\x02!d/\n|.a\n.gitignore\n.rgignore\na.o\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.gitignore\x02dd/\n[!a][ab]\n\x03d/d/.ignore\x02!?\n!a*\n\x03d/d/.git\x02\x03e/.gitignore\x02!/.o\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o\n/**\n\x03.rgignore\x02[!a]\n\x03d/d/.gitignore\x02!/a*.o[ab]\n\x03e/.gitignore\x02/*d/?\n.a*a*\n|a\na.o\n
+walk|--files\x02--glob=*.o\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03d/.gitignore\x02!/[ab]\n\x03d/d/.gitignore\x02!/?bd\n\x03e/.gitignore\x02!?.ad\n!.o\n!*.o/\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o[ab]\n\x03.ignore\x02!/[ab]\n!/*.o[ab]\n\x03d/d/.gitignore\x02!/*d/.o\n!/d*[!a]\n\x03e/.gitignore\x02d.o.a\n|.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[!a]??\n\x03.rgignore\x02d\n!/*.o\n/**\n\x03.git\x02\x03d/.gitignore\x02![!a]d/\na*[!a]\n\x03e/.gitignore\x02/?\n.o[ab]\n!a*\n\x03e/.ignore\x02/d\n|
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02/bd/d/\n/*\n\x03d/d/.gitignore\x02!/[ab]\n*.o\n\x03e/.gitignore\x02!/d\n|a\na.o\nb\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02[ab]\n!/[ab]\n!/?[!a]\n\x03.git\x02\x03d/.gitignore\x02/.ad?\n\x03d/d/.gitignore\x02!aab\n!.o\n/a*[ab]d\n\x03d/d/.rgignore\x02.a\n\x03e/.rgignore\x02*\n|a\na.o\nb\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x02--glob=!*.o\x01.a\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!a*/.a\n\x03.rgignore\x02.aa\n/d/a\n\x03.git\x02\x03d/d/.git\x02\x03e/.gitignore\x02.a\n\x03e/.rgignore\x02/.aa*\n/?\na\n|.a\n.ignore\n.rgignore\na\nb\nd/.a\nd/d/a\ne/.gitignore\ne/.rgignore\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/d\n\x03.ignore\x02!/*.od/\n/*.ob\n*\n\x03.git\x02\x03d/.gitignore\x02/*b?\n!b\n!d\n\x03d/.ignore\x02/*\n!/a\n\x03d/d/.gitignore\x02**\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d*.od/\n/d\n\x03e/.gitignore\x02d*.o[!a]\n!*/\n*.o*\n\x03e/.rgignore\x02[!a]\n\x03e/.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.a\n\x03.git\x02\x03d/.gitignore\x02!a*.a*.o\n\x03d/.git\x02\x03d/d/.ignore\x02!?.a\n\x03d/d/.rgignore\x02!?\nd/\n\x03e/.gitignore\x02*[ab]\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*.o/[ab]\n\x03.git\x02\x03d/d/.gitignore\x02!/d/\n*.o*\nd/\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d\n/d/b\n/?/d/\n\x03.git\x02\x03d/d/.ignore\x02![ab]a*.a\n\x03d/d/.rgignore\x02!*.o\n!/.a\n.o\n\x03e/.ignore\x02!/*.aa\n|a.o\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!.od\n\x03d/.git\x02\x03d/d/.gitignore\x02*\n!a?\n!/[!a]\n\x03d/d/.ignore\x02!b\n\x03d/d/.git\x02\x03e/.gitignore\x02!*.oa*.a\nb\n|a\na.o\nb\nd/a\nd/b.o\ne/a\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/d?\na\n!*.o\n\x03.ignore\x02!a*[!a]*.o\n\x03.git\x02\x03d/.gitignore\x02.a\nb.a[!a]\n\x03d/d/.ignore\x02d/b\n\x03d/d/.rgignore\x02/b*\n!d\n\x03e/.gitignore\x02!/ad\n!.a?.a\nb\n|a.o\nb\nd/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/?[ab]?\n\x03.git\x02\x03d/.gitignore\x02!/d\n/a\nb\n\x03d/d/.gitignore\x02[!a]\n\x03d/d/.rgignore\x02b\n\x03e/.gitignore\x02!/d\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.ignore\x02?\n/a\n!*.o[ab]\n\x03d/d/.gitignore\x02![ab]\n\x03d/d/.git\x02\x03e/.gitignore\x02!*\n|a\na.o\nb\nd/b.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!d/\n?.aa*\n\x03.git\x02\x03d/.gitignore\x02*.o\n**\n!/d/.a?\n\x03d/.ignore\x02*.od/d/\n\x03d/d/.gitignore\x02!d/.o[!a]\n/[ab]/\n!b\n\x03d/d/.git\x02\x03e/.gitignore\x02!*\nd\n/?.a*.o\n\x03e/.rgignore\x02.o\n!a*\nd/\n|a.o\nd/b.o\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[ab]b[!a]\n!??\n/d/\n\x03d/.gitignore\x02**\n!*.o*.o[ab]\n/*\n\x03d/.ignore\x02[ab]\n!/a*\n!/[ab]*.od\n\x03d/.git\x02\x03d/d/.gitignore\x02d\n!/.a/\n\x03d/d/.ignore\x02a*?d\n!/d\n/aa\n\x03d/d/.git\x02\x03e/.gitignore\x02/a??\n**\n!/.a\n|a\na.o\nb\nd/a\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/*/a\n!/[!a]\n\x03.ignore\x02/d/\nad/**\na.a.a\n\x03.git\x02\x03d/.gitignore\x02!.a\n\x03d/.ignore\x02.oa\n\x03e/.gitignore\x02!*.o\n*.o*.o\na\n\x03e/.ignore\x02!.a\na\nda*d/\n\x03e/.rgignore\x02[ab]/*.o\n|.a\n.gitignore\n.ignore\na\na.o\nb\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/b\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.ob.o\n[ab]\n.aa*\n\x03.git\x02\x03d/.gitignore\x02.o*.o\n\x03d/d/.ignore\x02/??\n!/b\n\x03d/d/.git\x02|a.o\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02--no-ignore\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!d/d/*\n!b\n\x03e/.gitignore\x02/d[!a]?\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=!a\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02![!a]\n\x03.ignore\x02!*.o\n?\n\x03.git\x02\x03d/d/.gitignore\x02[!a]*.o\n![ab]\n\x03d/d/.ignore\x02a*d[!a]\n/a*\n\x03e/.gitignore\x02!/[ab]d\n/d/?\na\n|a.o\n
+walk|--files\x02-.\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!/b[!a]\n.ob\n!d/\n\x03e/.gitignore\x02!/*.a.a\n!/.o/\n|.a\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02aa*\n/?b\n\x03d/d/.gitignore\x02.a*.o/\n\x03e/.gitignore\x02!/d/\n[!a]\n/a*\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.ignore\x02/*.o\n/b?.a\n\x03d/.rgignore\x02.a\n|a\na.o\nb\nd/a\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o.o?\n\x03.ignore\x02d/\n\x03.rgignore\x02/[ab]d/\n**\n\x03.git\x02\x03d/.gitignore\x02!.adb\n\x03d/d/.gitignore\x02!/d\n\x03e/.gitignore\x02*\n\x03e/.ignore\x02.ad*.o\n|
+walk|--files\x02-.\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02**\n\x03.git\x02\x03d/d/.gitignore\x02!d\n\x03e/.gitignore\x02/*\n\x03e/.ignore\x02.a\n?\n|a.o\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.oa*b\n\x03.rgignore\x02.a\n\x03.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!?[!a]\nd\n\x03.rgignore\x02!d?*\n!/.a\n\x03.git\x02\x03d/.gitignore\x02*.oba*\n/dba*\n/a*\n\x03d/.ignore\x02!/?\n\x03d/d/.gitignore\x02!/a.a\nad\n\x03d/d/.ignore\x02/*.ob[!a]\n\x03e/.ignore\x02.a\n|.a\na\na.o\nb\ne/a\ne/b\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/dad\n\x03.git\x02\x03d/d/.gitignore\x02!d/\n/a[!a]/\n\x03e/.gitignore\x02*.o.o\n\x03e/.rgignore\x02/d/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.gitignore\x02*\n!/*.a\n\x03d/d/.ignore\x02d\nad/d/\n\x03e/.gitignore\x02[!a]\n|.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\ne/.gitignore\ne/a\n
+walk|--files\x02--glob=!*.o\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03d/.gitignore\x02?a\n!/db[ab]\n\x03d/d/.gitignore\x02a*\n!b\n\x03e/.gitignore\x02/d/ba*\n|a\nb\nd/a\nd/d/a\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02?\n/.o\n\x03.git\x02\x03d/d/.ignore\x02[!a]\n/a[!a]\n\x03e/.gitignore\x02ad/\n|a.o\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02![!a][!a]\n\x03.git\x02\x03d/d/.gitignore\x02b\n/a\n\x03d/d/.rgignore\x02!/d/d\n\x03e/.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02a*\n!/.o\n\x03e/.gitignore\x02!bd/\n|.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/b.o\nd/d/b.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/*d\n\x03.git\x02\x03d/.ignore\x02/*.o\na*.od/\n!/a*\n\x03e/.gitignore\x02!/da*/\n!*.o\n.o\n|a\na.o\nb\nd/a\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=*.o\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.ignore\x02b\n\x03d/d/.rgignore\x02d/\n\x03e/.gitignore\x02*.o[ab][!a]\n|a.o\nd/b.o\nd/d/b.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.od\na*\n\x03.ignore\x02bd/\n\x03.git\x02\x03d/.gitignore\x02/.o.o\n!/[!a]a\n/d\n\x03d/.git\x02\x03d/d/.gitignore\x02/[!a]d/\n!/.a\n\x03d/d/.git\x02\x03e/.gitignore\x02**\n?\n!/.od/\n\x03e/.ignore\x02!/b/?\n?\na\n|b\nd/.a\nd/a\nd/b.o\n
+walk|--files\x02-.\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02/a*\n!.o\n\x03d/.rgignore\x02!/dd\n\x03d/d/.gitignore\x02b\n*/\n\x03e/.gitignore\x02!/[ab]\n/ad/[ab]\n!ad\n|.a\n.rgignore\nb\nd/.a\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!b\n\x03.git\x02\x03d/d/.gitignore\x02!/*[!a]\n/dd/\n\x03e/.ignore\x02*?\n!*.o\ndd\n|a\na.o\nb\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*\n\x03.ignore\x02a[ab]a\n![!a][ab]d/\n\x03.git\x02\x03d/.gitignore\x02!/.a\n\x03d/d/.gitignore\x02!.a/\n\x03e/.gitignore\x02.a\n|
+walk|--files\x02--glob=*.o\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!/b\n?.o\n\x03d/.ignore\x02?\n/[ab]*d/\n\x03d/.git\x02\x03e/.gitignore\x02!/[ab]\n|a.o\nd/b.o\n
+walk|--files\x02-.\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a*\n![ab]b\n/a.a\n\x03.rgignore\x02!/d[ab]\n?\n![!a]\n\x03.git\x02\x03d/.ignore\x02/?*\n\x03d/d/.gitignore\x02b/.a\n[!a]\n[ab]a\n\x03e/.gitignore\x02*\n|.a\n.gitignore\n.rgignore\nb\nd/d/.gitignore\nd/d/b.o\ne/b\n
+walk|--files\x01.a\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02*\n\x03.rgignore\x02![ab]\n!/*.o*.o\n\x03.git\x02\x03d/.gitignore\x02d\n/[!a]\n??/\n\x03d/d/.gitignore\x02/?b\n\x03e/.gitignore\x02/[!a]\nd/.aa*\n!/a*.ob\n|a\nb\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/b*.o\n!/d/\n\x03.git\x02\x03d/.gitignore\x02/d\n\x03d/d/.gitignore\x02/*.o\n/**\n\x03e/.ignore\x02/[!a]b\n|a\na.o\nb\nd/a\nd/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o\n.o[ab]\n\x03.git\x02\x03d/.ignore\x02!/a\n![ab]d*\n\x03d/d/.rgignore\x02/.o\n\x03e/.gitignore\x02/*\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x02--no-ignore\x02--glob=!*.o\x01.a\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!/d/*.o\n[!a]\n!ab[!a]\n\x03.rgignore\x02!ad*.o\n[!a].o\n?\n\x03.git\x02\x03d/.gitignore\x02!/[!a]d/\n*.o\nb/\n\x03d/d/.gitignore\x02/d/.oa\n!/*.o\nd/\n\x03e/.gitignore\x02d\n\x03e/.rgignore\x02db\n|.a\n.ignore\n.rgignore\na\nb\nd/.a\nd/.gitignore\nd/a\nd/d/.gitignore\nd/d/a\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02ab\n\x03.git\x02\x03d/.gitignore\x02!/[!a]a*\n\x03d/.rgignore\x02a.aa\n\x03d/d/.gitignore\x02??\n?d\n\x03d/d/.ignore\x02a\n\x03e/.gitignore\x02d/**\n/a/\n\x03e/.ignore\x02a*\n\x03e/.rgignore\x02![ab].o\n!?\nb\n|a\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/b.o\nd/d/d/a.o\ne/a\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/b\n\x03.ignore\x02dab\n\x03.rgignore\x02/a*\n\x03.git\x02\x03d/.gitignore\x02!/d\n!/*.o\n/b\n\x03d/.ignore\x02/[ab]\n\x03d/d/.gitignore\x02**\nb?a*\n!bd\n|d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02*.a\n\x03d/d/.gitignore\x02*\n!/.o\n!bd/\n\x03d/d/.rgignore\x02d/\n\x03e/.gitignore\x02a*\n\x03e/.ignore\x02/[ab]*.a\n.o\n\x03e/.rgignore\x02/.o\n!/[!a]b\n!?[ab]\n|a\na.o\nb\nd/a\nd/b.o\ne/b\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03e/.gitignore\x02!/[!a]\n\x03e/.ignore\x02.o\n/d\n|.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\n
+walk|--files\x02--glob=d\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a\n\x03.git\x02\x03e/.gitignore\x02!.o/\na\n!/b\n|
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.o\n*\nb\n\x03.git\x02\x03d/.gitignore\x02.o\n!d\n/d/d\n\x03d/.ignore\x02a*d/\n\x03e/.gitignore\x02!/abd/\n|
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.a\n?\n\x03.git\x02\x03d/.gitignore\x02!.o\n\x03d/d/.gitignore\x02!a\n|a.o\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02**\n\x03.git\x02\x03d/.gitignore\x02!/[ab]a*\n\x03d/d/.gitignore\x02aa\n!*\n\x03e/.gitignore\x02a*\n|
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/[!a]d/\n!/?d\n\x03d/.gitignore\x02![!a]\n?*\n*.o\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=*.o\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02/[!a]\n.o\n\x03d/.ignore\x02!/b/\n\x03d/d/.gitignore\x02!/.ad*.o\n!.a\n\x03d/d/.ignore\x02/d/\n\x03d/d/.rgignore\x02/[!a]\n\x03e/.rgignore\x02!/*.o??\n|a.o\nd/b.o\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02*.o\n\x03d/d/.gitignore\x02!/a*.o\n\x03d/d/.rgignore\x02*d/[!a]\n\x03e/.gitignore\x02?\n\x03e/.rgignore\x02!bb?\n!b\n|a\na.o\nb\nd/a\nd/d/a\ne/b\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!d/.ab\n\x03.git\x02\x03d/d/.gitignore\x02*.o*.o[!a]\n/[ab]/\n\x03d/d/.ignore\x02!/*\n\x03e/.gitignore\x02/[!a]/\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*.o/\n\x03.ignore\x02**\n\x03.git\x02\x03d/.gitignore\x02.a\n/.ad\n/a*\n\x03d/d/.gitignore\x02/b\n.o\n\x03d/d/.rgignore\x02/b\nd/\n!/[!a]a*[!a]\n\x03e/.gitignore\x02b[ab]*.o\n**\n!/[ab]\n\x03e/.ignore\x02!/[!a][!a][!a]\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.ignore\x02!/a*\n\x03e/.gitignore\x02/d/\n!/dd/d/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\n
+walk|--files\x02--glob=!a\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/a*\n**\n\x03.git\x02\x03d/.gitignore\x02!.a\n\x03e/.ignore\x02/b\n*[ab]?\na*\n\x03e/.rgignore\x02/.o*.o.o\n\x03e/.git\x02|
+walk|--files\x02-.\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.od/d\n!/a\n\x03.ignore\x02a*[!a]\n\x03.git\x02\x03d/.gitignore\x02a*.o.o\n/d/ba*\n\x03d/.ignore\x02!/.a\n*\n\x03d/d/.gitignore\x02!/.a\n[!a]\n\x03d/d/.ignore\x02a\n\x03e/.gitignore\x02![ab]*.o\n!/[ab]\n|.a\n.gitignore\n.ignore\na\nb\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.rgignore\x02da*\n\x03d/d/.gitignore\x02.o.o\n*.o.aa\n\x03e/.gitignore\x02/?\n!/a*\n\x03e/.rgignore\x02d\n\x03e/.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.o\n\x03d/.gitignore\x02!/.od\n!/*.o\n\x03d/.ignore\x02!/.od.a\n*\n\x03d/d/.gitignore\x02a*db\n*\n\x03e/.gitignore\x02!/*.o\n/[ab]\n!/b\n\x03e/.rgignore\x02!/b*\n|a\na.o\nb\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!.a\n\x03.git\x02\x03d/.ignore\x02!*.o\n\x03d/d/.gitignore\x02[!a]\n\x03d/d/.ignore\x02b[ab]b\n*.o[ab].a\n/a\n\x03e/.gitignore\x02/*\n\x03e/.git\x02|.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/b.o\n
+walk|--files\x02-.\x02--glob=!a\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/d/*.a\n\x03.ignore\x02*.o\n*\n\x03.git\x02\x03d/d/.gitignore\x02/.o*.o\n!?b[!a]\n\x03e/.gitignore\x02**\n!/*\n!*.oa[ab]\n\x03e/.ignore\x02/[!a]?.a\n|
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.gitignore\x02*d/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/**\n![!a]?.a\n\x03.git\x02\x03d/.gitignore\x02/?a*\n\x03e/.gitignore\x02!/?\n/a.o\n/.od/.o\n\x03e/.ignore\x02?\n!/ab[!a]\n|.a\n.gitignore\na\na.o\nb\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.a[ab]\n!b\n\x03.git\x02\x03d/.gitignore\x02*.o[!a]*\n/[ab]\n[!a]?\n\x03d/d/.rgignore\x02*b\n\x03e/.gitignore\x02bb\na\n\x03e/.ignore\x02d/a\n!/.o\n\x03e/.rgignore\x02!.a\n|a\na.o\nb\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/b\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03d/d/.gitignore\x02!?bd/\n/d/.ad/\n\x03e/.rgignore\x02.a*b\n!/.o\n*\n|.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02--glob=!*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!a*\n\x03.git\x02\x03d/.gitignore\x02!/[!a]\nd\n|a\nb\nd/a\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a*\n!.od\n!?*.oa\n\x03d/.ignore\x02**\n\x03d/.rgignore\x02!/d*.ob\ndd/.o\n[!a]\n\x03d/d/.gitignore\x02!a*\n\x03e/.gitignore\x02![!a]*.o\n.a*a*\n!/**\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02**\n\x03.ignore\x02b?\n\x03.rgignore\x02.o\n[ab]\n/[ab]\n\x03.git\x02\x03d/.gitignore\x02/.o*.o[ab]\n|
+walk|--files\x02-.\x01.a\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!/[!a]\n/**\n\x03.rgignore\x02.o[!a]\n\x03.git\x02\x03d/.gitignore\x02.a.o.a\n\x03e/.gitignore\x02.a\n!a*a*\n|
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.o.o\n/[ab]\n!*\n\x03.git\x02\x03d/.gitignore\x02a*b?\n\x03d/d/.gitignore\x02a*\n\x03d/d/.ignore\x02!/.o\n.a\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=!*.o\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02**\n!/.a\n\x03.git\x02\x03d/d/.gitignore\x02!*\n\x03d/d/.ignore\x02!/**\n!/*\n\x03e/.ignore\x02!d*\n|.a\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!.a[!a]\nd\n?\n\x03.rgignore\x02*\n\x03.git\x02\x03d/.gitignore\x02/d\n\x03d/.git\x02\x03d/d/.ignore\x02!*.oa\na*\n|
+walk|--files\x02-.\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!a\n/d/\n\x03.git\x02\x03d/.ignore\x02!/b\n/a*\n\x03d/d/.gitignore\x02b\n|.a\n.ignore\na\na.o\nb\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!a*\n\x03.git\x02\x03d/.gitignore\x02!/a*\n.a\n\x03d/d/.gitignore\x02![ab]a*\n\x03e/.gitignore\x02/a\n\x03e/.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02/.o\n\x03d/.ignore\x02!/d/\nd\n\x03d/d/.gitignore\x02!/*.o[!a]\n[ab]\n\x03e/.gitignore\x02**\n*\n\x03e/.ignore\x02**\n|a\na.o\nb\nd/a\nd/b.o\n
+walk|--files\x02--glob=d\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o\n?.a\n\x03.git\x02\x03d/.ignore\x02aa*\n\x03d/.rgignore\x02.a\n!a*\n\x03d/d/.gitignore\x02*.o[!a].a\n.o\n\x03e/.gitignore\x02/b\n/?\n!/?*[ab]\n\x03e/.ignore\x02/a\n?a\n![!a]a*.o\n\x03e/.rgignore\x02!/d\n|
+walk|--files\x02-.\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/*[!a]\n/[!a]/\n\x03.rgignore\x02/?.o/\n!/[ab]\n\x03.git\x02\x03e/.gitignore\x02!.oa*a\n*\n\x03e/.rgignore\x02b\n/.a\na\n\x03e/.git\x02|.a\na\nb\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02bb/\n\x03.rgignore\x02b\na*.ob\n!/.o\n\x03.git\x02\x03d/.gitignore\x02/a*\n\x03d/d/.gitignore\x02/*.o\n/d/\n*.o?d/\n\x03e/.gitignore\x02*\n*.o\n|a\na.o\nd/b.o\nd/d/a\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.ignore\x02.ad*\n![ab]*.o.o\n\x03.git\x02\x03d/.gitignore\x02/*.o[ab]\n!.o\n.a\n\x03d/.ignore\x02*a*\n!/d/a*b\n!/d/a*\n\x03d/.git\x02\x03d/d/.gitignore\x02!/.ad[ab]\n|a\na.o\nb\nd/b.o\nd/d/a\nd/d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02b\n\x03.ignore\x02!/[ab]b\n/[!a]\n!.o\n\x03.rgignore\x02.o*.o.o\n/?\n\x03.git\x02\x03d/d/.gitignore\x02!/.a*.o.o\n\x03e/.gitignore\x02!/*\n\x03e/.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x02--glob=!a\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.ab\n!/.a\n\x03.git\x02\x03d/.gitignore\x02!d/\n\x03d/d/.gitignore\x02[!a]\n|.a\n.gitignore\na.o\nb\nd/.a\nd/.gitignore\nd/b.o\nd/d/.gitignore\nd/d/b.o\ne/b\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!d\n!.oa\n!/a\n\x03d/d/.gitignore\x02.o[!a]\n!/a*?\n\x03e/.gitignore\x02!/a*.a*.o\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/d/b\n\x03.git\x02\x03d/.gitignore\x02*d/\n\x03d/d/.gitignore\x02/*.o\n\x03d/d/.ignore\x02!**\n\x03e/.gitignore\x02!.o\n|a\na.o\nb\nd/a\nd/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02**\n[ab]d/**\n/*.o\n\x03.ignore\x02d/\n!**\n?\n|.a\n.gitignore\n.ignore\na.o\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/b\n\x03.git\x02\x03d/.gitignore\x02**\nd\n**\n\x03d/d/.ignore\x02/[!a]\n!.o\n|.a\n.gitignore\na\na.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=!a\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02/*.o\n\x03.git\x02\x03d/.gitignore\x02!/??\n*\n*.oa*\n\x03d/.rgignore\x02/d/.o\n\x03e/.ignore\x02!a*\n\x03e/.rgignore\x02!/**\n\x03e/.git\x02|b\ne/.ignore\ne/.rgignore\ne/b\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.ignore\x02[ab]\n\x03.git\x02\x03d/.gitignore\x02!a[ab]d\n\x03d/d/.gitignore\x02!/.o\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[!a]*.o*\n/b\n*\n\x03d/.gitignore\x02[ab]?\n/b\na*\n\x03d/d/.gitignore\x02**\n\x03d/d/.ignore\x02a?\n\x03e/.gitignore\x02a*.ob\n.a/*.o\n!*.o\n\x03e/.ignore\x02!/.o\n!/[!a]\n!/a\n\x03e/.rgignore\x02!b/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/b\nd?\n\x03d/.ignore\x02!/b.o\n\x03e/.gitignore\x02!a*\n!*a*\na*\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03d/d/.gitignore\x02d/[!a]\nd/\n\x03d/d/.ignore\x02!/a*.o.o\n\x03d/d/.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=d\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d\n\x03.ignore\x02!/a\nd/\n\x03.git\x02\x03d/d/.rgignore\x02b\n\x03e/.ignore\x02a*\n[!a][!a]\nb\n|
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!*\n\x03.git\x02\x03d/.gitignore\x02!/.a\n\x03d/d/.ignore\x02/d/d[ab]\n!*.o\n\x03d/d/.rgignore\x02[!a][ab]\n!/d\n/.a\n\x03e/.gitignore\x02!?\n*/a\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\n
+walk|--files\x02-.\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/b\na[ab]\n\x03d/.gitignore\x02!/.o\n!**\n.o\n\x03d/d/.gitignore\x02!d\n\x03d/d/.ignore\x02!.a\n\x03e/.gitignore\x02/a?a\n\x03e/.ignore\x02!/a*d\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.ignore\x02a*.o/\n\x03d/d/.gitignore\x02![!a]\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/d/\n!/d/a*\n/?b.a\n\x03.rgignore\x02!/?a*\n\x03.git\x02\x03d/.gitignore\x02/d\n!/a[!a]*.o\n/**\n\x03d/d/.gitignore\x02[!a]*\n/?b\n\x03e/.rgignore\x02b\na.o\n|.a\na\na.o\nb\ne/a\ne/d/a\n
+walk|--files\x02--glob=!*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/d\nd/\na*\n\x03.git\x02\x03d/.gitignore\x02.a\n\x03d/d/.gitignore\x02/.oa*\n*\n!/.a[ab]\n\x03e/.gitignore\x02!?\n!d*\n\x03e/.ignore\x02!/.aa*\n|b\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[!a].o\n\x03.git\x02\x03e/.rgignore\x02ad*.o\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/d/a\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02d/.o\n\x03d/d/.gitignore\x02d/\n/d\n\x03e/.gitignore\x02[ab]*.o\n!/.o\n!/ad/\n\x03e/.ignore\x02!a*\na\n!/*.o\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/b\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02**/\nd?.o\n\x03.git\x02\x03d/d/.gitignore\x02[ab]\n|a\na.o\nb\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[!a]\n\x03.git\x02\x03d/.ignore\x02!a*\n\x03d/d/.rgignore\x02/a\n!/d/d/b\n**\n\x03e/.ignore\x02/.o\n!/a\n.a\n|a\na.o\n
+walk|--files\x02-.\x02--glob=*.o\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/?\n!a\n\x03.ignore\x02/d/\n!/ba*b\n\x03d/.ignore\x02!/a*b*.o\n\x03d/.rgignore\x02?/*.o\n!b/a*\n*.o\n\x03d/d/.gitignore\x02*.o\n\x03e/.gitignore\x02!b\n!a*\n\x03e/.ignore\x02!a*b\n|a.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.oba\n!*[ab]\n\x03.ignore\x02![!a]\n\x03.git\x02\x03d/.gitignore\x02/?ba\n.o\n\x03d/d/.gitignore\x02!*.o\n\x03e/.gitignore\x02!.o\n/.o\n\x03e/.rgignore\x02!/dda\n!/d/a[ab]\n!/*\n|.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*.oa\n\x03.ignore\x02/*[ab]\ndd/.o\n!/d\n\x03.git\x02\x03d/.gitignore\x02!d\n\x03d/.ignore\x02/a*[!a]a\n\x03e/.gitignore\x02/*\n!/dd\n|a.o\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03e/.gitignore\x02/a*b.a\n[ab]\n\x03e/.rgignore\x02d\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o\n\x03.git\x02\x03d/.gitignore\x02!a*d/.o\n\x03d/d/.gitignore\x02!a*/\n!/.o.o.a\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x02--glob=d\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.aa*\n/*?\n!a*?.a\n\x03.ignore\x02d/\n\x03.git\x02\x03d/.git\x02\x03d/d/.ignore\x02b\n\x03e/.gitignore\x02/[ab]d\n/**\n![ab]\n\x03e/.rgignore\x02?\n|
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03d/.gitignore\x02!a[!a]\n\x03d/.ignore\x02/d/\n!*.o\n\x03d/.rgignore\x02!.o\n[!a]\n!/b\n\x03d/d/.gitignore\x02!d/\n/.od/\n\x03e/.rgignore\x02*\nd/.a\n|a\na.o\nb\nd/a\nd/b.o\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!/**\n!/*\n[ab]\n\x03d/d/.ignore\x02.aa*\n.o\n\x03d/d/.git\x02\x03e/.gitignore\x02[!a]*.oa\n|a\na.o\nb\nd/.a\nd/.gitignore\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a?a*\nb\n\x03.git\x02\x03d/d/.ignore\x02![ab]\n?\n[!a]\n\x03e/.gitignore\x02aa*\n!.a\n|.a\n.gitignore\na\na.o\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/b.o\ne/.gitignore\ne/a\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!.o\n\x03.git\x02\x03d/.rgignore\x02?[ab][ab]\n/.a\n\x03d/d/.gitignore\x02*\n/*.oa\n\x03e/.gitignore\x02!**\n|a\na.o\nb\nd/a\nd/b.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=!a\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/?b\n[ab]\n\x03.ignore\x02![!a]*.o\n\x03.rgignore\x02!/.a\n/d/.o\n/.ad/\n\x03.git\x02\x03d/.gitignore\x02!a*[!a]\n\x03e/.gitignore\x02?\n|.a\na.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/[!a]d\n!d/d/\nbb*.o\n\x03.ignore\x02*.o\n!/.a.o\n!.a\n\x03.git\x02\x03d/.gitignore\x02b\n!/.o*.o\n\x03d/d/.gitignore\x02b/\n?\n*?\n\x03d/d/.rgignore\x02a\n\x03e/.gitignore\x02/dd\n\x03e/.ignore\x02*[!a].o\nd/\n/d\n|.a\na\nb\nd/.a\nd/a\ne/a\ne/b\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!*.o\n/[!a].a[ab]\n!/.a.o\n\x03d/d/.gitignore\x02!/**\n.oda\n\x03e/.rgignore\x02!?.a\n|.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03d/.gitignore\x02!a*d\n/*/\n!d\n\x03d/.ignore\x02!a\n\x03d/d/.ignore\x02/d/\n/a\n/?\n\x03d/d/.rgignore\x02[!a]*\n!/d\n\x03e/.gitignore\x02!/*a*b\n/*\n|a\na.o\nb\nd/a\nd/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d/\n\x03.git\x02\x03d/.gitignore\x02*.o\n.a\n\x03d/.git\x02\x03d/d/.gitignore\x02**\n/ba*[ab]\nb\n\x03d/d/.rgignore\x02?d\n!d/a*\n\x03e/.gitignore\x02d/\n!/.o\n\x03e/.rgignore\x02!**\n\x03e/.git\x02|a\na.o\nb\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a*d?\n\x03.git\x02\x03d/d/.ignore\x02a*.a\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!?\n/d\n!/a\n\x03.git\x02\x03d/.gitignore\x02!*.o\n!/a*\n/[!a]\n\x03d/.git\x02\x03d/d/.gitignore\x02a*a\na*\n|.a\n.gitignore\na\na.o\nb\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/?\na[!a]*.o\n\x03.git\x02\x03d/d/.gitignore\x02/.o/\n!/a*\n/.a\n\x03d/d/.ignore\x02![ab]/.a\n/a*\n!*.oa\n\x03e/.gitignore\x02.ada*\n\x03e/.rgignore\x02a*.o\n|a\na.o\nb\nd/a\nd/b.o\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.a\n/*\n?\n\x03d/.gitignore\x02/d\n*.o\n\x03d/.ignore\x02!/[ab][ab]a\n\x03d/d/.gitignore\x02*\n\x03d/d/.ignore\x02!/?d/?\n\x03d/d/.rgignore\x02/a[!a]\n\x03e/.gitignore\x02!/ab\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03d/.rgignore\x02!/*a*\n!a\n\x03d/d/.gitignore\x02[!a]\n\x03e/.gitignore\x02!*.od/\n!ba\nd/*.o\n|a\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x02--glob=d\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.a\n\x03.git\x02\x03d/.gitignore\x02[!a]\n\x03e/.gitignore\x02/a*\n!ba.a\n\x03e/.ignore\x02/[ab].a.o\n!/a\n\x03e/.rgignore\x02*?\n|
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02[ab]\n/a*\n\x03d/.ignore\x02!b\n*d/\nd?[ab]\n\x03d/d/.gitignore\x02!?\n\x03e/.gitignore\x02!b[!a]\n!/.o\n|a\na.o\nb\nd/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/b\n\x03.git\x02\x03d/d/.git\x02\x03e/.gitignore\x02/?a.a\n\x03e/.ignore\x02[ab]\n!/d\nb\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02!**\n\x03.git\x02\x03d/d/.gitignore\x02!/.a*\n![!a]\n/.o\n\x03e/.gitignore\x02[ab].a\na*\n/*\n\x03e/.git\x02|.a\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.gitignore\x02[ab]/d\n[!a]\n!*.o\n\x03d/d/.ignore\x02*.o\n\x03d/d/.rgignore\x02/?\n**\n/?*.o\n\x03e/.gitignore\x02!/.a\n|.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=!*.o\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!/[ab]/?\n.a\n\x03d/.ignore\x02!?*\n\x03d/d/.gitignore\x02!?\n\x03d/d/.ignore\x02*b[ab]\n\x03e/.gitignore\x02!.a\na*a\n|a\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/d/.gitignore\nd/d/.ignore\nd/d/a\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/?ad\n[!a]\n\x03.git\x02\x03d/d/.gitignore\x02.aa*[!a]\n\x03e/.gitignore\x02a?d/\n|a\na.o\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d/*\n\x03.git\x02\x03d/.gitignore\x02*\n|a\na.o\nb\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.a\nb[ab]\n\x03.ignore\x02!/*.ad\n\x03.git\x02\x03d/.gitignore\x02!b\n\x03d/.ignore\x02?d/d\n\x03e/.ignore\x02/*\n!/[ab]\n!/.a\n|.gitignore\n.ignore\na\na.o\nb\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.ignore\x02[ab]a*\n!.a\n\x03d/d/.gitignore\x02*.o\n\x03e/.gitignore\x02**\n?\n!/**\n|a\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=!*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[ab]\n\x03.git\x02\x03d/d/.gitignore\x02/d/\n\x03e/.gitignore\x02!?\n|e/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/[!a]\n\x03.git\x02\x03d/.gitignore\x02d/\n!/d\n/a*[!a]\n\x03d/.ignore\x02aa*[!a]\n\x03d/d/.gitignore\x02b\n\x03e/.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/?\n\x03.rgignore\x02!/d/\n!.o\n*.o\n\x03.git\x02\x03d/.gitignore\x02[ab]\n!?a*.o\n!d/??\n\x03d/.rgignore\x02!/.a\n!/a*.a[ab]\nd/\n\x03d/.git\x02\x03d/d/.ignore\x02da\n\x03e/.gitignore\x02**\n|.a\n.gitignore\n.rgignore\na\nb\nd/.a\nd/.gitignore\nd/.rgignore\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.ignore\x02a*\n\x03.git\x02\x03d/.ignore\x02!/.a\n\x03d/d/.ignore\x02!/?\n!/[!a]d\n[ab]\n|b\nd/.a\nd/b.o\nd/d/b.o\ne/b\n
+walk|--files\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02!*.o\n\x03d/d/.gitignore\x02/.o\n/d.o\n\x03e/.gitignore\x02!/a*\n\x03e/.rgignore\x02a*\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/b\n
+walk|--files\x02--glob=d\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03d/d/.rgignore\x02a*b\n\x03e/.gitignore\x02!b?d\n\x03e/.ignore\x02!?d[ab]\n!?*\n|
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o.a\n\x03.git\x02\x03d/.gitignore\x02!/a*\n\x03d/d/.gitignore\x02!/[ab]d/b\nab\n\x03e/.gitignore\x02da\n!*\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.rgignore\x02/?a*\n\x03d/d/.gitignore\x02!/d\n\x03e/.ignore\x02d/d/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02.o.o\n\x03d/d/.gitignore\x02.obb\n?/**\n\x03e/.gitignore\x02!.a.a[!a]\n!.oa*/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[ab]a*d\n\x03.rgignore\x02/?ad/\n[ab]\n/*.o\n\x03.git\x02\x03d/.gitignore\x02*.o\n\x03d/d/.git\x02\x03e/.gitignore\x02/*\n|d/d/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x02--glob=!a\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/d/bd/\n\x03.rgignore\x02?\n![ab]*a*\n.o*.o*\n\x03.git\x02\x03d/d/.gitignore\x02a\n\x03e/.gitignore\x02!/a*d\n.oa*\nd/d\n\x03e/.ignore\x02a[!a]\n!d/?\n![!a][!a]\n|.a\n.gitignore\n.rgignore\na.o\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02d/d\n/.a[!a]\n\x03d/d/.gitignore\x02/b[!a]\n\x03d/d/.ignore\x02d/\n\x03e/.gitignore\x02!/a*[ab]\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*.o\n\x03.ignore\x02/?a*[!a]\n\x03.git\x02\x03d/.gitignore\x02!/a\n\x03d/d/.gitignore\x02.o?*.o\n\x03e/.gitignore\x02![!a]a*[ab]\n!d/.o*\n\x03e/.ignore\x02/[ab]\n|a\nb\nd/a\nd/d/a\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/[!a]\n[!a]*\n\x03.git\x02\x03d/.gitignore\x02/**\n\x03d/.ignore\x02a*.o?\n\x03d/.rgignore\x02/d/\n\x03d/d/.ignore\x02/*\n.a[ab]\n\x03e/.ignore\x02d\n|a\na.o\n
+walk|--files\x02-.\x02--no-ignore\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02/**/\n\x03e/.gitignore\x02!/*.o\n/*\n!.a.od\n\x03e/.ignore\x02!a*\n|.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=*.o\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*d.a\n\x03.rgignore\x02!/b\n\x03.git\x02\x03d/.ignore\x02!**\n\x03d/d/.gitignore\x02!/*.o??\n!/[ab]\nda*/\n\x03e/.ignore\x02.a\n/[!a]d\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/a*\nd/\n\x03.ignore\x02!/[!a]\n\x03.git\x02\x03d/.git\x02\x03d/d/.gitignore\x02!a*\n![ab]\n*[!a]d\n\x03d/d/.ignore\x02/a\nb[ab]d\n\x03e/.gitignore\x02?\n!/.o\n|b\nd/a\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.rgignore\x02!.o?\n\x03e/.gitignore\x02**\n\x03e/.rgignore\x02d[!a]*.o\na*\n!a\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\n
+walk|--files\x02-.\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a.a/\n!*\n*\n\x03.rgignore\x02*.o.a\n!d/\n\x03.git\x02\x03d/.gitignore\x02*.o*.o\n!/*.o\n.o\n\x03d/.ignore\x02[ab]\n!*/\n!??b\n\x03d/.rgignore\x02.o.aa\n\x03e/.gitignore\x02.o\n|d/b.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!*.o\n\x03.ignore\x02[ab]\n\x03d/.ignore\x02!d/\n\x03d/d/.gitignore\x02d/d\n![!a]\n\x03d/d/.ignore\x02[ab].a\n\x03d/d/.rgignore\x02!a*a.a\n\x03e/.rgignore\x02!/d/.o\n!/a[ab]d/\n/?a*\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02--glob=d\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*.o\n\x03.git\x02\x03d/.ignore\x02!/b\n!/**\n\x03e/.gitignore\x02/b\n\x03e/.ignore\x02[ab].oa*\nd\n\x03e/.git\x02|
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/[ab]\n\x03.git\x02\x03d/.gitignore\x02?d/*.o\n!/[ab]\n\x03d/.ignore\x02a\n!a*\n[ab]\n\x03d/d/.ignore\x02![!a]?/\n!/?\n\x03d/d/.git\x02\x03e/.gitignore\x02a\n!/*/\n|a\na.o\nb\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/b\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.rgignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/**/\nd[ab][ab]\n!/a*\n\x03.git\x02\x03d/.rgignore\x02/*\n/[!a]\na\n|.a\n.gitignore\na\na.o\nb\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a*[!a]\n\x03.git\x02\x03d/.gitignore\x02.a\n\x03d/d/.gitignore\x02adb\n\x03d/d/.ignore\x02!ba*\n\x03e/.gitignore\x02!/?a\n|a\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.ignore\x02.a[!a].a\n!/?\n\x03e/.gitignore\x02/*.o\n!/a\n!/?\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=d\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d/\n[!a]\n[ab].ad/\n\x03.git\x02|
+walk|--files\x02-.\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/d\n.o.a\n\x03.rgignore\x02![!a].a.o\n\x03.git\x02\x03d/.ignore\x02!/a\n*.o\n*.o\n\x03d/d/.gitignore\x02**\n\x03e/.gitignore\x02!*.o*.o?\n\x03e/.ignore\x02/a.a*.o\n|.a\n.gitignore\n.rgignore\na\na.o\nb\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[ab]\n!/d\n\x03.git\x02\x03d/.gitignore\x02!?d/\n!/[ab].a\n\x03d/d/.gitignore\x02a*\n/d/\n/[!a]a*\n\x03d/d/.git\x02\x03e/.gitignore\x02a\n!/*.o.o\nd/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d/a\n![!a]\n!/*.aa\n\x03.ignore\x02a/?\n\x03d/.gitignore\x02![!a]\n![!a]\n!/**\n\x03d/.ignore\x02!.o[!a]a*\n[!a][ab]\n!/d\n\x03d/d/.gitignore\x02*.o\n\x03d/d/.ignore\x02/a.o\n/[ab]\n/b\n\x03e/.gitignore\x02!/?.a\na\n[!a]\n\x03e/.git\x02|a\na.o\nb\nd/a\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.a*d\n!d*d/\nd\n\x03.ignore\x02/*\n\x03d/.gitignore\x02/[!a][!a]a\n!/*\n.a\n\x03d/d/.gitignore\x02!*.o\n\x03e/.gitignore\x02/d\nada*\n|
+walk|--files\x02-.\x02--glob=!a\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02!*\n/aa*\n\x03.git\x02\x03d/.gitignore\x02!?\n![ab]\n\x03d/d/.gitignore\x02!/*.o*\n\x03e/.gitignore\x02/b?a*\n*a*.a\n|.a\n.rgignore\na.o\nb\nd/.a\nd/.gitignore\nd/b.o\nd/d/.gitignore\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/b\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02[!a]\n/.oba*\n\x03.git\x02\x03d/d/.gitignore\x02/a*/a\n!*.oa*\n!.oa\n\x03e/.gitignore\x02![ab][!a]a\na?\n?\n\x03e/.ignore\x02.aad\n.a?.o\n|a\na.o\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.a\n\x03.git\x02\x03d/.gitignore\x02.a\n!da\n\x03d/d/.gitignore\x02/a[ab].o\n!d\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*\n/a*\n\x03.git\x02\x03d/.git\x02\x03d/d/.gitignore\x02!.o[ab]*.o\n\x03e/.gitignore\x02?\n|
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/b\n\x03.git\x02\x03d/d/.gitignore\x02!d/\n\x03d/d/.rgignore\x02/d/b\n[ab]db\n\x03e/.rgignore\x02!.od[ab]\n!/*\na*\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/b\n
+walk|--files\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/[!a]\n\x03d/.gitignore\x02.ad/\n\x03d/d/.ignore\x02/.a\n!*.o.o\n\x03e/.gitignore\x02!/d/a/\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\n.ignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!a*.a\n\x03.ignore\x02!/[ab]\n\x03.rgignore\x02![ab]\n**\n\x03d/d/.gitignore\x02!*.o\n\x03e/.gitignore\x02!.a/a*\n|
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/b*.o\n/*.o\n!.o?\n\x03.git\x02\x03d/.gitignore\x02/[ab]?d/\n[ab]\n*.o\n\x03d/d/.gitignore\x02!a*\n\x03e/.gitignore\x02**\n/?[ab]\n/a\n|a\nb\nd/d/a\nd/d/d/a.o\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03d/.gitignore\x02![!a]/\n\x03d/d/.gitignore\x02[ab]\n!*.o[!a]a\n\x03d/d/.ignore\x02b.a*\n\x03e/.gitignore\x02!/d*.o*\nb\n![!a][ab]\n|.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d/\n\x03.ignore\x02!**\n!.a/\n\x03.git\x02\x03d/.gitignore\x02!/.o\n\x03d/d/.gitignore\x02!/[ab]\n|.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02?\n\x03.git\x02\x03d/.gitignore\x02/[!a]\n\x03e/.ignore\x02/a*/\n[ab]\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02![!a]a*\nb?a*\n[!a]*/\n\x03.git\x02\x03d/.gitignore\x02d\n|.a\na\na.o\nb\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.aa\n/d/\n!/?\n\x03.git\x02\x03d/.gitignore\x02*\n\x03d/.ignore\x02!/.aa*d\n\x03d/d/.gitignore\x02d\n\x03e/.gitignore\x02!/?.o.o\n**\n!/[!a]\n|.a\n.gitignore\na\na.o\nb\ne/b\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02da\n*[ab]\n\x03.ignore\x02/?*/\n!.ob.o\n\x03.git\x02\x03d/.gitignore\x02!/[!a][ab]\n\x03d/d/.gitignore\x02?[ab]\n\x03d/d/.rgignore\x02[!a]\n*.o/\n\x03d/d/.git\x02\x03e/.gitignore\x02b\na*\n!/.ab\n\x03e/.ignore\x02d/.o\nd\n!/[ab][!a]*.o\n\x03e/.rgignore\x02!b[ab]\na*b?\n|a.o\n
+walk|--files\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02!/d.ab\n\x03.git\x02\x03d/d/.gitignore\x02[ab]\n\x03d/d/.ignore\x02!.o\n/.od?\n!.a\n\x03d/d/.rgignore\x02!/*\n/.ab\n!?a*\n\x03e/.gitignore\x02!d\n|a\na.o\nb\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=!*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!d/d/\nb[!a].o\n\x03.git\x02\x03d/.ignore\x02!*\n\x03e/.gitignore\x02!a*\n!.aa[ab]\n\x03e/.ignore\x02/*\n|a\nb\nd/.a\nd/.ignore\nd/a\nd/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.a\n\x03.git\x02\x03d/.gitignore\x02/*.od/*\n!d/\n!a*\n\x03d/d/.gitignore\x02d/\n\x03e/.gitignore\x02/[!a]\n*.o\n|.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\ne/.gitignore\ne/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02b\n/.a\ndd/\n\x03.git\x02\x03d/.ignore\x02!/[!a]\n\x03d/d/.gitignore\x02/a\n\x03e/.gitignore\x02d/\n\x03e/.ignore\x02.oa*/\n|a\na.o\nd/a\nd/b.o\nd/d/b.o\nd/d/d/a.o\ne/a\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!/d\nd/a*.a\n\x03.git\x02\x03d/.gitignore\x02*[ab]\n\x03d/.ignore\x02[ab]b\n!d\n/[ab]\n\x03d/d/.gitignore\x02!/b\n\x03d/d/.ignore\x02[ab]\nb/*.o\n/.o\n|a\na.o\nb\nd/b.o\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02ba*[!a]\n!/**\na*\n\x03.git\x02\x03d/.gitignore\x02aad\n![ab].a.o\n.o.o\n\x03d/d/.ignore\x02!dd/\n|.a\n.gitignore\nb\nd/.a\nd/.gitignore\nd/b.o\nd/d/.ignore\nd/d/b.o\ne/b\n
+walk|--files\x02-.\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!.a.o[ab]\n!**\n!d/\n\x03.git\x02\x03d/.gitignore\x02/b\nd/\n\x03d/.rgignore\x02!a*\n\x03d/d/.gitignore\x02!d/\n\x03e/.gitignore\x02/.a[ab]\n|a.o\nd/b.o\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.ab*\n\x03.git\x02\x03d/.ignore\x02!/a*\n\x03d/d/.gitignore\x02.a?\n[!a]d[ab]\nd/[ab]\n\x03d/d/.ignore\x02a\n\x03e/.gitignore\x02/?a*\n/aa\n!d/b.o\n\x03e/.ignore\x02/[!a]/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02!/*d/\n\x03d/.ignore\x02!.o[ab]\n\x03d/d/.gitignore\x02!/a*d/[ab]\n\x03e/.gitignore\x02!/*.o\n!b\n!d\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/d\n\x03d/.gitignore\x02/**\n!/a\n[!a]\n\x03d/d/.gitignore\x02!/d\n\x03e/.gitignore\x02dd/*.o\n[!a]\n!/?*.o.a\n\x03e/.ignore\x02!/a*\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/[!a]d/\n\x03.ignore\x02!/b\n*\n??\n\x03.git\x02\x03e/.gitignore\x02**\na*.o*.o\n*d\n|
+walk|--files\x02--glob=d\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03d/.gitignore\x02?\n\x03d/d/.gitignore\x02!d\n/b\n\x03d/d/.rgignore\x02!/d[!a][ab]\n*.o/d\n\x03e/.gitignore\x02.a*.o\n\x03e/.ignore\x02/*.o?\n\x03e/.git\x02|
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/.o[!a]*.o\n\x03.ignore\x02.o\n\x03.git\x02\x03d/.gitignore\x02.oa*/\n\x03d/d/.gitignore\x02!/[ab]d\n/[ab]b*.o\nb[ab]?\n\x03e/.rgignore\x02!/d/\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/.a*\n/d/a*\na*\n\x03.ignore\x02a*.ob\n\x03.git\x02\x03d/.ignore\x02!/d/\n\x03d/.rgignore\x02/*.o\n**\n\x03d/d/.gitignore\x02a*[!a]*\n!d\nd/a/\n\x03e/.gitignore\x02!/*d/\n|b\ne/b\n
+walk|--files\x02-.\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02*.o\n\x03.ignore\x02?\n\x03.git\x02\x03d/.gitignore\x02a*\n/.od*.o\n?d/?\n\x03d/.rgignore\x02/**\n!/d/d\n\x03d/d/.gitignore\x02b\n*.o\n/a*\n\x03d/d/.ignore\x02/[!a]\n!.o*.o.a\n!*\n|.a\n.gitignore\n.ignore\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03d/.gitignore\x02[ab]\n\x03d/.rgignore\x02/*\n/[!a]d/d/\n[!a]\n\x03d/d/.gitignore\x02!*.oa.o\n\x03e/.gitignore\x02d\n[!a]*.o\n!/.a\n\x03e/.git\x02|a\na.o\nb\ne/a\ne/b\n
+walk|--files\x02--glob=!*.o\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02!.a\n\x03d/.gitignore\x02?a*\na\n/.o\n\x03d/.rgignore\x02!d/\n/a\n!/[!a]/\n\x03d/d/.gitignore\x02!.a\n\x03e/.gitignore\x02/*.oa*\n\x03e/.ignore\x02a*d\n!/.aab\n|.a\na\nb\nd/.a\nd/d/a\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02a\n!/b\nb/\n\x03.git\x02\x03d/.gitignore\x02/[ab]\n\x03d/d/.gitignore\x02*d/\n!?\n\x03d/d/.ignore\x02!/.aa?\n.o\n!b\n|a.o\nb\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/b\n
+walk|--files\x02-.\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02?ba*\n\x03.rgignore\x02*.o\n!*.o\n!d/\n\x03.git\x02\x03d/d/.gitignore\x02!/*\n/[ab]\nd\n\x03d/d/.ignore\x02*.o.o\na*\n\x03e/.gitignore\x02!/d/ad\n!/d\n/*/\n|.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.rgignore\x02![ab]\n\x03.git\x02\x03d/.gitignore\x02a*\n\x03d/d/.gitignore\x02!/.o\na*.a\n!/.o.o*.o\n\x03d/d/.ignore\x02/[!a]d\n[ab][ab]b\n![ab]\n\x03d/d/.rgignore\x02/**\n!/d/\n!/*\n\x03e/.gitignore\x02!/a\n!/**\n!**\n|a\na.o\nb\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02!/d/\n\x03d/d/.gitignore\x02!/d\n\x03e/.gitignore\x02?*a\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02--glob=*.o\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.ignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/b\n!/?[!a]\n!/.o\n\x03.git\x02\x03d/d/.ignore\x02!/.a\n!*dd\n|a.o\nd/b.o\nd/d/b.o\nd/d/d/a.o\n
+walk|--files\x02-.\x02--no-ignore\x01.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o[ab]\n!.o\n!/.o?a*\n\x03.git\x02\x03d/.gitignore\x02!/*.o*a*\n\x03e/.ignore\x02!/?\n|.a\n.gitignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.ignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/.ignore\nd/d/.rgignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.ignore\x02!.o\n\x03d/.rgignore\x02*.o\nb/\n\x03d/d/.gitignore\x02**\n!/b\n\x03d/d/.ignore\x02!/*.o\n/db\n\x03d/d/.rgignore\x02d/\n!a*\n\x03e/.gitignore\x02/[ab]\nd\n*b*.o\n|a\na.o\nb\nd/a\nd/d/a\n
+walk|--files\x01.a\n.gitignore\n.rgignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02d\n/a\nd/\n\x03.rgignore\x02*\n!/?.a\n\x03.git\x02\x03d/.gitignore\x02!/.o\n\x03d/.git\x02\x03d/d/.gitignore\x02!?\n*.o\n/.o\n\x03e/.gitignore\x02.ad/\n\x03e/.ignore\x02b\n|
+walk|--files\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/.ignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03d/.gitignore\x02!.od\nbb\na\n\x03d/.ignore\x02a*[ab][ab]\n\x03d/d/.gitignore\x02.o.o.a\n|a\na.o\nb\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x02-.\x02--glob=!a\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02/a?\n/*.o\n.o\n\x03.ignore\x02!/[ab]\n\x03.git\x02\x03d/d/.gitignore\x02!.a\n|.a\n.gitignore\n.ignore\nb\nd/.a\nd/b.o\nd/d/.gitignore\nd/d/b.o\nd/d/d/a.o\ne/b\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/.rgignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02/[ab]b\n\x03.git\x02\x03d/.gitignore\x02!/.a\n\x03d/.rgignore\x02d/\n!/*.o/**\nd\n\x03d/.git\x02\x03d/d/.gitignore\x02!/[!a]\n\x03e/.gitignore\x02!d/\n|a\na.o\nb\nd/.a\nd/a\nd/b.o\ne/a\ne/b\ne/d/a\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/a\ne/b\ne/d/a\n\x03.ignore\x02d\n!/d/\n!/.a\n\x03.git\x02\x03d/d/.gitignore\x02.a?/\n\x03e/.git\x02|.a\na\na.o\nb\nd/a\nd/b.o\ne/a\ne/b\n
+walk|--files\x01.a\n.ignore\na\na.o\nb\nd/.a\nd/.rgignore\nd/a\nd/b.o\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.ignore\x02!da*d/\n!*\nb\n\x03d/.rgignore\x02!/a\n/[ab].o\n[ab]\n\x03e/.gitignore\x02/b\n\x03e/.ignore\x02!.o\n|.a\n.ignore\na\na.o\nd/.a\nd/.rgignore\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.ignore\ne/a\ne/d/a\n
+walk|--files\x02-.\x01.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/.gitignore\x02*.o.a\n\x03d/d/.gitignore\x02d/\n!*\n?\n\x03e/.ignore\x02**\n|.a\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/b.o\n
+walk|--files\x02--glob=!a\x01.a\na\na.o\nb\nd/.a\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.ignore\ne/a\ne/b\ne/d/a\n\x03.git\x02\x03d/d/.gitignore\x02!/.o*\n.a\n?\n\x03e/.ignore\x02/[!a]da*\n|a.o\nb\nd/b.o\nd/d/b.o\ne/b\n
+walk|--files\x01.a\n.gitignore\n.ignore\na\na.o\nb\nd/.a\nd/.gitignore\nd/a\nd/b.o\nd/d/.gitignore\nd/d/a\nd/d/b.o\nd/d/d/a.o\ne/.gitignore\ne/.rgignore\ne/a\ne/b\ne/d/a\n\x03.gitignore\x02.o*\n[!a]/\n!/d[!a]d/\n\x03.ignore\x02!/a*\n\x03.git\x02\x03d/.gitignore\x02/a\n\x03d/.git\x02\x03d/d/.gitignore\x02!/d/b/\n.o\n\x03e/.gitignore\x02!/[ab]\n\x03e/.rgignore\x02d/\n[ab]\n|a\na.o\nb\n
+full|\x01|
+full|\x01.|
+full|\x01..|
+full|\x01./|
+full|\x01../|
+full|\x01c|/c
+full|\x01./c|/c
+full|\x01../c|/c
+full|\x01../../c|/c
+full|\x01../../../c|/c
+full|\x01c/..|
+full|\x01c/../d|/d
+full|\x01c//d/|/c/d
+full|\x01c/./d|/c/d
+full|\x01...|/...
+full|\x01.c|/.c
+full|\x01..c|/..c
+full|\x01cc|/cc
+full|\x01/|
+full|\x01/c|/c
+full|\x01/c/|/c
+full|\x01/c/../d|/d
+full|\x01//c|/c
+full|\x01/..|
+full|\x01/../c|/c
+full|\x01c/d/../..|
+full|/\x01|
+full|/\x01.|
+full|/\x01..|
+full|/\x01./|
+full|/\x01../|
+full|/\x01c|/c
+full|/\x01./c|/c
+full|/\x01../c|/c
+full|/\x01../../c|/c
+full|/\x01../../../c|/c
+full|/\x01c/..|
+full|/\x01c/../d|/d
+full|/\x01c//d/|/c/d
+full|/\x01c/./d|/c/d
+full|/\x01...|/...
+full|/\x01.c|/.c
+full|/\x01..c|/..c
+full|/\x01cc|/cc
+full|/\x01/|
+full|/\x01/c|/c
+full|/\x01/c/|/c
+full|/\x01/c/../d|/d
+full|/\x01//c|/c
+full|/\x01/..|
+full|/\x01/../c|/c
+full|/\x01c/d/../..|
+full|/a\x01|/a
+full|/a\x01.|/a
+full|/a\x01..|
+full|/a\x01./|/a
+full|/a\x01../|
+full|/a\x01c|/a/c
+full|/a\x01./c|/a/c
+full|/a\x01../c|/c
+full|/a\x01../../c|/c
+full|/a\x01../../../c|/c
+full|/a\x01c/..|/a
+full|/a\x01c/../d|/a/d
+full|/a\x01c//d/|/a/c/d
+full|/a\x01c/./d|/a/c/d
+full|/a\x01...|/a/...
+full|/a\x01.c|/a/.c
+full|/a\x01..c|/a/..c
+full|/a\x01cc|/a/cc
+full|/a\x01/|
+full|/a\x01/c|/c
+full|/a\x01/c/|/c
+full|/a\x01/c/../d|/d
+full|/a\x01//c|/c
+full|/a\x01/..|
+full|/a\x01/../c|/c
+full|/a\x01c/d/../..|/a
+full|/a/b\x01|/a/b
+full|/a/b\x01.|/a/b
+full|/a/b\x01..|/a
+full|/a/b\x01./|/a/b
+full|/a/b\x01../|/a
+full|/a/b\x01c|/a/b/c
+full|/a/b\x01./c|/a/b/c
+full|/a/b\x01../c|/a/c
+full|/a/b\x01../../c|/c
+full|/a/b\x01../../../c|/c
+full|/a/b\x01c/..|/a/b
+full|/a/b\x01c/../d|/a/b/d
+full|/a/b\x01c//d/|/a/b/c/d
+full|/a/b\x01c/./d|/a/b/c/d
+full|/a/b\x01...|/a/b/...
+full|/a/b\x01.c|/a/b/.c
+full|/a/b\x01..c|/a/b/..c
+full|/a/b\x01cc|/a/b/cc
+full|/a/b\x01/|
+full|/a/b\x01/c|/c
+full|/a/b\x01/c/|/c
+full|/a/b\x01/c/../d|/d
+full|/a/b\x01//c|/c
+full|/a/b\x01/..|
+full|/a/b\x01/../c|/c
+full|/a/b\x01c/d/../..|/a/b
+full|/a/b/\x01|/a/b
+full|/a/b/\x01.|/a/b
+full|/a/b/\x01..|/a
+full|/a/b/\x01./|/a/b
+full|/a/b/\x01../|/a
+full|/a/b/\x01c|/a/b/c
+full|/a/b/\x01./c|/a/b/c
+full|/a/b/\x01../c|/a/c
+full|/a/b/\x01../../c|/c
+full|/a/b/\x01../../../c|/c
+full|/a/b/\x01c/..|/a/b
+full|/a/b/\x01c/../d|/a/b/d
+full|/a/b/\x01c//d/|/a/b/c/d
+full|/a/b/\x01c/./d|/a/b/c/d
+full|/a/b/\x01...|/a/b/...
+full|/a/b/\x01.c|/a/b/.c
+full|/a/b/\x01..c|/a/b/..c
+full|/a/b/\x01cc|/a/b/cc
+full|/a/b/\x01/|
+full|/a/b/\x01/c|/c
+full|/a/b/\x01/c/|/c
+full|/a/b/\x01/c/../d|/d
+full|/a/b/\x01//c|/c
+full|/a/b/\x01/..|
+full|/a/b/\x01/../c|/c
+full|/a/b/\x01c/d/../..|/a/b
+full|/a//b\x01|/a/b
+full|/a//b\x01.|/a/b
+full|/a//b\x01..|/a
+full|/a//b\x01./|/a/b
+full|/a//b\x01../|/a
+full|/a//b\x01c|/a/b/c
+full|/a//b\x01./c|/a/b/c
+full|/a//b\x01../c|/a/c
+full|/a//b\x01../../c|/c
+full|/a//b\x01../../../c|/c
+full|/a//b\x01c/..|/a/b
+full|/a//b\x01c/../d|/a/b/d
+full|/a//b\x01c//d/|/a/b/c/d
+full|/a//b\x01c/./d|/a/b/c/d
+full|/a//b\x01...|/a/b/...
+full|/a//b\x01.c|/a/b/.c
+full|/a//b\x01..c|/a/b/..c
+full|/a//b\x01cc|/a/b/cc
+full|/a//b\x01/|
+full|/a//b\x01/c|/c
+full|/a//b\x01/c/|/c
+full|/a//b\x01/c/../d|/d
+full|/a//b\x01//c|/c
+full|/a//b\x01/..|
+full|/a//b\x01/../c|/c
+full|/a//b\x01c/d/../..|/a/b
+run|-C1\x02-m2\x02-e\x02foo\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-v\x02-n\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-w\x02-H\x02-C1\x02-e\x02\\ba\x01a|<stdin>:a\nexit 0\n
+run|-F\x02-q\x02-e\x02\xed\x95\x9c.\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-e\x02a\x7cb\x01a\n|a\nexit 0\n
+run|-x\x02-C3\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-C1\x02-m3\x02-e\x02$\x01a\n|a\nexit 0\n
+run|-w\x02-F\x02-m3\x02-e\x02a.\x02-e\x02o+\x01a\n|exit 1\n
+run|-F\x02-x\x02-C0\x02-e\x02a.\x02-e\x02\\.\x01|exit 1\n
+run|-c\x02-e\x02\x01\n|1\nexit 0\n
+run|-v\x02-n\x02-F\x02-m2\x02-e\x02^\x02-e\x02o+\x01\n|1:\nexit 0\n
 run|-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
-run|-w\x02-n\x02-H\x02-C1\x02-e\x02\x02-e\x02-\x01a|exit 1\n
-run|-e\x02^\x01a|a\nexit 0\n
-run|-i\x02-m3\x02-e\x02a.\x02-e\x02-\x01|exit 1\n
-run|-w\x02-v\x02-l\x02-e\x02A\x01|exit 1\n
-run|-i\x02-v\x02-n\x02-F\x02-m3\x02-e\x02\xed\x95\x9c.\x01a|1:a\nexit 0\n
-run|-S\x02-A3\x02-e\x02\\.\x02-e\x02(\x01\n|exit 2\n
-run|-x\x02-B1\x02-m3\x02-e\x02\\ba\x01|exit 1\n
-run|-S\x02--files-without-match\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-e\x02o+\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-i\x02-o\x02-C0\x02-m2\x02-e\x02^\x02-e\x02foo\x01|exit 1\n
-run|-i\x02-A0\x02-e\x02\x02-e\x02.\x01\n|\nexit 0\n
-run|-w\x02-v\x02-A1\x02-e\x02foo\x01\n|\nexit 0\n
-run|-i\x02-S\x02-n\x02-C0\x02-e\x02\xed\x95\x9c.\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
-run|-i\x02-S\x02-H\x02-C3\x02-e\x02A\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-n\x02-H\x02-o\x02--count-matches\x02-e\x02-\x01a\n|exit 1\n
-run|-H\x02-m1\x02-e\x02\xed\x95\x9c.\x02-e\x02(\x01a\n|exit 2\n
-run|-v\x02-F\x02-B0\x02-e\x02a\x7cb\x01a\n|a\nexit 0\n
-run|-i\x02-v\x02-H\x02-A1\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:bar\n<stdin>:\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>-.hid\n<stdin>:FOO\nexit 0\n
-run|-i\x02-n\x02-x\x02-C1\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-H\x02-o\x02--count-matches\x02-e\x02o+\x01a\n|exit 1\n
-run|-o\x02-e\x02foo\x01|exit 1\n
-run|-v\x02-n\x02-B3\x02-e\x02A\x01a\n|1:a\nexit 0\n
-run|-n\x02-o\x02-F\x02-B1\x02-e\x02a\x7cb\x01|exit 1\n
-run|-w\x02-v\x02-n\x02-H\x02-F\x02-B1\x02-e\x02\x02-e\x02^\x01\n|exit 1\n
-run|-q\x02-e\x02^$\x01a|exit 1\n
-run|-F\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-n\x02-x\x02-e\x02\\ba\x01a|1:a\nexit 0\n
-run|-C2\x02-e\x02\\ba\x02-e\x02.\x01a|a\nexit 0\n
-run|-m1\x02-e\x02(\x02-e\x02o+\x01a|exit 2\n
-run|-S\x02-n\x02-o\x02-x\x02-C3\x02-e\x02\x01\n|1:\nexit 0\n
-run|-v\x02-x\x02-A1\x02-e\x02(\x02-e\x02^\x01a\n|exit 2\n
-run|-F\x02-m3\x02-e\x02\\n\x01a\n|exit 1\n
-run|-H\x02-C3\x02-e\x02A\x01a|exit 1\n
-run|-i\x02-o\x02-c\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-v\x02-F\x02--files-without-match\x02-e\x02^$\x01|<stdin>\nexit 0\n
-run|-S\x02-v\x02-c\x02-e\x02foo\x02-e\x02[0-9]\x01\n|1\nexit 0\n
-run|-F\x02-x\x02-e\x02a.\x01a\n|exit 1\n
-run|-S\x02-H\x02-F\x02-B3\x02-e\x02\\.\x02-e\x02[0-9]\x01a|exit 1\n
-run|-S\x02-v\x02-C3\x02-e\x02\\ba\x02-e\x02a\x01a|exit 1\n
-run|-i\x02-H\x02-o\x02-F\x02-C2\x02-e\x02\\n\x01a\n|exit 1\n
-run|-v\x02-F\x02--files-without-match\x02-e\x02[0-9]\x02-e\x02A\x01a|exit 1\n
-run|-S\x02-H\x02-F\x02-c\x02-e\x02^\x02-e\x02^$\x01|exit 1\n
-run|-S\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nexit 0\n
-run|-H\x02-F\x02-A0\x02-e\x02\\.\x01\n|exit 1\n
-run|-o\x02-F\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-n\x02-e\x02a\x01a|1:a\nexit 0\n
-run|-w\x02-A0\x02-e\x02a\x7cb\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|b\nc\nd\ne\nf\ng\nh\ni\nexit 0\n
-run|-v\x02-H\x02-x\x02-C0\x02-e\x02[0-9]\x01|exit 1\n
-run|-S\x02-e\x02^$\x02-e\x02\\ba\x01\n|\nexit 0\n
-run|-i\x02-H\x02-A3\x02-e\x02\\ba\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>-b\n<stdin>-c\n<stdin>-d\n<stdin>:a3\n<stdin>-e\n<stdin>-f\n<stdin>-g\n--\n<stdin>:a4\n<stdin>:a5\n<stdin>-i\nexit 0\n
-run|-i\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-v\x02-e\x02A\x02-e\x02\\.\x01\n|\nexit 0\n
-run|-S\x02-x\x02-e\x02foo\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-w\x02-o\x02-c\x02-e\x02A\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-v\x02-n\x02-e\x02A\x01a\n|1:a\nexit 0\n
-run|-i\x02-n\x02-m3\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|-n\x02-A2\x02-e\x02\x01a\n|1:a\nexit 0\n
-run|-S\x02-H\x02-l\x02-m1\x02-e\x02\\ba\x01a\n|<stdin>\nexit 0\n
-run|-S\x02-o\x02-x\x02-e\x02\\ba\x01|exit 1\n
-run|-F\x02-e\x02a\x01a|a\nexit 0\n
-run|-x\x02-e\x02-\x01a\n|exit 1\n
-run|-w\x02-n\x02-F\x02-e\x02\x01\n|1:\nexit 0\n
-run|-w\x02-F\x02-e\x02\\n\x01a\n|exit 1\n
-run|-H\x02-C2\x02-e\x02\x01|exit 1\n
-run|-x\x02-C0\x02-e\x02A\x01a|exit 1\n
-run|-S\x02-v\x02--files-without-match\x02-e\x02o+\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-i\x02-F\x02-B2\x02-e\x02z\x01a\n|exit 1\n
-run|-v\x02-e\x02-\x02-e\x02^$\x01\n|exit 1\n
-run|-o\x02-B3\x02-e\x02a\x01\n|exit 1\n
-run|-S\x02-e\x02a\x7cb\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\na3\na4\na5\nexit 0\n
-run|-n\x02-H\x02-l\x02-e\x02\\ba\x01|exit 1\n
-run|-w\x02-n\x02--count-matches\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
-run|-w\x02-H\x02--files-without-match\x02-e\x02.\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-F\x02-e\x02a\x7cb\x01\n|exit 1\n
-run|-n\x02-x\x02-B0\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
-run|-m1\x02-e\x02.\x02-e\x02\xed\x95\x9c.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nexit 0\n
-run|--count-matches\x02-m1\x02-e\x02foo\x01a\n|exit 1\n
-run|-S\x02-m3\x02-e\x02\x01a|a\nexit 0\n
-run|-w\x02-v\x02-q\x02-e\x02a\x02-e\x02a.\x01|exit 1\n
-run|-S\x02-x\x02-c\x02-e\x02(\x02-e\x02a\x01a\n|exit 2\n
-run|-n\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n5:a3\n10:a4\n11:a5\nexit 0\n
-run|-v\x02--files-without-match\x02-e\x02\\.\x01|<stdin>\nexit 0\n
-run|-v\x02-e\x02\\ba\x01\n|\nexit 0\n
-run|-i\x02-w\x02-c\x02-e\x02a\x01a\n|1\nexit 0\n
-run|-w\x02-n\x02-F\x02-e\x02a\x01|exit 1\n
-run|-e\x02$\x02-e\x02$\x01a|a\nexit 0\n
-run|-S\x02-v\x02-A2\x02-e\x02^$\x01\n|exit 1\n
-run|-w\x02-n\x02-H\x02-e\x02\\.\x01a|exit 1\n
-run|-i\x02-n\x02-H\x02-o\x02--files-without-match\x02-m2\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-w\x02-n\x02-H\x02-o\x02-e\x02^\x01|exit 1\n
-run|-q\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
-run|-S\x02-H\x02-F\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-v\x02-H\x02-l\x02-e\x02a\x7cb\x02-e\x02a.\x01|exit 1\n
-run|-w\x02-n\x02-B1\x02-e\x02o+\x02-e\x02[0-9]\x01a\n|exit 1\n
-run|-i\x02-v\x02-H\x02-C0\x02-e\x02^\x01a\n|exit 1\n
-run|-n\x02-o\x02-x\x02-l\x02-e\x02a.\x01|exit 1\n
-run|-F\x02-m1\x02-e\x02\x02-e\x02\\.\x01a\n|a\nexit 0\n
-run|-i\x02-S\x02-C1\x02-e\x02a.\x01a\n|exit 1\n
-run|-x\x02-B2\x02-m3\x02-e\x02z\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\nexit 0\n
-run|-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-A2\x02-e\x02A\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-n\x02-H\x02-B0\x02-e\x02.\x01a\n|<stdin>:1:a\nexit 0\n
-run|-i\x02-H\x02-o\x02-A1\x02-e\x02^$\x01\n|<stdin>:\nexit 0\n
-run|-S\x02-v\x02-A2\x02-e\x02-\x02-e\x02^$\x01a|a\nexit 0\n
-run|-n\x02-x\x02-l\x02-m2\x02-e\x02[0-9]\x02-e\x02^\x01\n|<stdin>\nexit 0\n
-run|-v\x02-A0\x02-e\x02$\x02-e\x02\\.\x01|exit 1\n
-run|-i\x02-w\x02-C3\x02-e\x02-\x01\n|exit 1\n
-run|-v\x02-e\x02foo\x01a\n|a\nexit 0\n
-run|-w\x02-H\x02-F\x02-c\x02-e\x02\\.\x01|exit 1\n
-run|-B2\x02-e\x02^$\x01\n|\nexit 0\n
-run|-i\x02--count-matches\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|6\nexit 0\n
-run|-v\x02-e\x02z\x02-e\x02\x01|exit 1\n
-run|-w\x02-e\x02(\x01\n|exit 2\n
-run|-c\x02-m2\x02-e\x02$\x01\n|1\nexit 0\n
-run|-i\x02-w\x02-v\x02--count-matches\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
-run|-S\x02-n\x02-x\x02-e\x02\x02-e\x02\\ba\x01a\n|1:a\nexit 0\n
-run|-S\x02-v\x02-q\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
-run|-i\x02-n\x02-c\x02-e\x02.\x01\n|exit 1\n
-run|-H\x02-m2\x02-e\x02[0-9]\x01|exit 1\n
-run|-o\x02-B0\x02-e\x02[0-9]\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1\n2\n3\n4\n5\nexit 0\n
-run|-H\x02-B2\x02-e\x02-\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n--\n<stdin>-c\n<stdin>-d\n<stdin>:a3\n--\n<stdin>-g\n<stdin>-h\n<stdin>:a4\n<stdin>:a5\nexit 0\n
-run|-H\x02-c\x02-e\x02a\x01a|<stdin>:1\nexit 0\n
-run|-S\x02-o\x02-B3\x02-e\x02\\ba\x01a\n|a\nexit 0\n
-run|-w\x02-o\x02-B0\x02-e\x02a\x7cb\x02-e\x02a\x7cb\x01|exit 1\n
-run|-i\x02-w\x02-H\x02-e\x02a.\x01|exit 1\n
-run|-w\x02-e\x02a\x01a\n|a\nexit 0\n
-run|-i\x02-o\x02-F\x02-e\x02[0-9]\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a\na\na\na\na\nexit 0\n
-run|-S\x02-H\x02-B1\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n--\n<stdin>-\n<stdin>:foo bar\n--\n<stdin>-.hid\n<stdin>:FOO\nexit 0\n
-run|-o\x02-F\x02-e\x02$\x02-e\x02(\x01\n|exit 1\n
-run|-n\x02-F\x02-B1\x02-e\x02A\x01a|exit 1\n
-run|-i\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-v\x02-e\x02a.\x02-e\x02-\x01a|a\nexit 0\n
-run|-H\x02--files-without-match\x02-e\x02$\x01\n|exit 1\n
-run|-S\x02-w\x02-n\x02-m1\x02-e\x02a\x7cb\x01|exit 1\n
-run|-x\x02-A3\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
-run|-x\x02-e\x02z\x01a\n|exit 1\n
-run|-w\x02-F\x02-A1\x02-e\x02-\x01a\n|exit 1\n
-run|-i\x02-S\x02-x\x02-c\x02-m2\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1\nexit 0\n
-run|-n\x02-x\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-S\x02-H\x02-C0\x02-m1\x02-e\x02^\x02-e\x02-\x01|exit 1\n
-run|-C3\x02-e\x02A\x01|exit 1\n
-run|-i\x02-S\x02-H\x02-A0\x02-e\x02(\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|--files-without-match\x02-e\x02a\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-B0\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
-run|-i\x02-S\x02-v\x02-B2\x02-e\x02(\x01a\n|exit 2\n
-run|-i\x02-x\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nFOO\nexit 0\n
-run|-C1\x02-e\x02a\x7cb\x01a|a\nexit 0\n
-run|-H\x02-o\x02--files-without-match\x02-e\x02\\ba\x01\n|<stdin>\nexit 0\n
-run|-i\x02-v\x02-c\x02-e\x02(\x01|exit 2\n
-run|-e\x02.\x02-e\x02\\.\x01|exit 1\n
-run|-v\x02-x\x02-e\x02o+\x01a|a\nexit 0\n
-run|--count-matches\x02-e\x02^\x02-e\x02foo\x01|exit 1\n
-run|-S\x02-n\x02-H\x02--files-without-match\x02-e\x02a.\x01a|<stdin>\nexit 0\n
-run|-o\x02-x\x02-e\x02\\ba\x01a\n|a\nexit 0\n
-run|-x\x02-e\x02a\x02-e\x02\xed\x95\x9c.\x01a\n|a\nexit 0\n
-run|-A1\x02-e\x02.\x01a\n|a\nexit 0\n
-run|-H\x02-q\x02-e\x02z\x01a\n|exit 1\n
-run|-S\x02--files-without-match\x02-e\x02(\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-A1\x02-e\x02^$\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\n--\na3\ne\n--\na4\na5\ni\nexit 0\n
-run|-e\x02^$\x01|exit 1\n
-run|-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
-run|-S\x02-v\x02-e\x02^\x01|exit 1\n
-run|-e\x02o+\x01a\n|exit 1\n
-run|-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-w\x02-F\x02-A1\x02-e\x02z\x02-e\x02a\x7cb\x01a|exit 1\n
-run|-n\x02-H\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:1:foo\n<stdin>:2:bar\n<stdin>:4:foo bar\n<stdin>:5:Baz_1 a-b\n<stdin>:6:x1 2027-01-01\n<stdin>:7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:8:.hid\n<stdin>:9:FOO\nexit 0\n
-run|-S\x02-w\x02-n\x02-e\x02\\n\x01a\n|exit 2\n
-run|-v\x02-q\x02-m2\x02-e\x02\\ba\x02-e\x02(\x01\n|exit 2\n
-run|-w\x02-v\x02-e\x02\\.\x02-e\x02foo\x01a|a\nexit 0\n
-run|-i\x02-w\x02-H\x02-F\x02-e\x02\xed\x95\x9c.\x02-e\x02a.\x01\n|exit 1\n
-run|-F\x02--count-matches\x02-e\x02$\x01a\n|exit 1\n
-run|-i\x02-S\x02-w\x02-F\x02-e\x02^\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
-run|-w\x02-c\x02-e\x02.\x02-e\x02\\.\x01a\n|1\nexit 0\n
-run|-i\x02-F\x02--files-without-match\x02-e\x02.\x01|<stdin>\nexit 0\n
-run|-n\x02-H\x02-e\x02foo\x01|exit 1\n
-run|-o\x02-F\x02-x\x02-e\x02\\ba\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-n\x02-o\x02-x\x02-c\x02-m2\x02-e\x02a.\x01\n|exit 1\n
-run|-A2\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nfoo bar\nBaz_1 a-b\nexit 0\n
-run|-i\x02-w\x02--files-without-match\x02-e\x02\\n\x01a|exit 2\n
-run|--files-without-match\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-w\x02-o\x02-C0\x02-e\x02(\x01|exit 2\n
-run|-w\x02-F\x02-A2\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-e\x02z\x01a|exit 1\n
-run|-e\x02\\ba\x01a|a\nexit 0\n
-run|-v\x02-n\x02-H\x02-F\x02-C1\x02-e\x02\\.\x01\n|<stdin>:1:\nexit 0\n
-run|-S\x02-H\x02--files-without-match\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-w\x02-o\x02-F\x02-A0\x02-e\x02.\x01a\n|exit 1\n
-run|-n\x02-A1\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-S\x02-n\x02-e\x02z\x02-e\x02a\x01a\n|1:a\nexit 0\n
-run|-i\x02-w\x02--files-without-match\x02-e\x02\xed\x95\x9c.\x02-e\x02-\x01a\n|<stdin>\nexit 0\n
-run|-w\x02-H\x02-F\x02--files-without-match\x02-e\x02$\x02-e\x02[0-9]\x01\n|<stdin>\nexit 0\n
-run|-o\x02-F\x02-A3\x02-e\x02z\x01\n|exit 1\n
-run|-w\x02-c\x02-e\x02^\x01a|exit 1\n
-run|-x\x02-l\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-x\x02-B3\x02-e\x02\x01\n|\nexit 0\n
-run|-o\x02-C1\x02-e\x02^\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|\n\n\n\n\n\n\n\n\n\n\n\nexit 0\n
-run|-A1\x02-e\x02-\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n--\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
-run|-i\x02-F\x02-x\x02-A3\x02-m1\x02-e\x02\\ba\x02-e\x02a.\x01|exit 1\n
-run|-x\x02-A2\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-e\x02.\x01|exit 1\n
-run|-C0\x02-e\x02$\x01|exit 1\n
-run|-i\x02-v\x02-m1\x02-e\x02a.\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-w\x02-F\x02-c\x02-e\x02foo\x02-e\x02$\x01\n|exit 1\n
-run|-H\x02-l\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|--count-matches\x02-e\x02(\x01a\n|exit 2\n
-run|-w\x02-n\x02--files-without-match\x02-m3\x02-e\x02^\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-H\x02-o\x02-e\x02$\x01\n|<stdin>:\nexit 0\n
-run|-H\x02-o\x02-x\x02-B0\x02-e\x02\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-x\x02-c\x02-e\x02\\ba\x02-e\x02(\x01\n|exit 2\n
-run|-i\x02-n\x02-o\x02-x\x02-B3\x02-m3\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-v\x02-n\x02-B0\x02-e\x02z\x01a\n|1:a\nexit 0\n
-run|-i\x02-w\x02-C1\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-o\x02-C2\x02-e\x02-\x01a\n|exit 1\n
-run|--files-without-match\x02-e\x02a\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-H\x02--files-without-match\x02-e\x02a.\x01a|<stdin>\nexit 0\n
-run|-i\x02-w\x02-v\x02-A3\x02-e\x02a\x01\n|\nexit 0\n
-run|-H\x02-B1\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-v\x02-n\x02-H\x02-x\x02--count-matches\x02-e\x02\x01a\n|<stdin>:1\nexit 0\n
-run|-C0\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nexit 0\n
-run|-i\x02-o\x02-C2\x02-e\x02.\x01\n|exit 1\n
-run|-v\x02-H\x02--count-matches\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:12\nexit 0\n
-run|-C2\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
-run|-n\x02-x\x02-A0\x02-e\x02a.\x02-e\x02z\x01a\n|exit 1\n
-run|-n\x02-C0\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
-run|-e\x02A\x01a|exit 1\n
-run|-i\x02-v\x02-e\x02a\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-v\x02-n\x02-x\x02-m2\x02-e\x02^$\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\nexit 0\n
-run|-x\x02-q\x02-e\x02a.\x01a|exit 1\n
-run|-v\x02-C3\x02-e\x02-\x02-e\x02^$\x01|exit 1\n
-run|-S\x02-e\x02$\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
-run|-e\x02a\x7cb\x01\n|exit 1\n
-run|-S\x02-F\x02-e\x02o+\x01|exit 1\n
-run|-x\x02-l\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
-run|-S\x02-H\x02-B2\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>-\n<stdin>-foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\nexit 0\n
-run|-m3\x02-e\x02\xed\x95\x9c.\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-v\x02-A1\x02-e\x02foo\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-i\x02-H\x02-o\x02-C3\x02-m2\x02-e\x02foo\x01|exit 1\n
-run|-i\x02-o\x02-A3\x02-e\x02a.\x01a\n|exit 1\n
-run|-i\x02-H\x02-o\x02--count-matches\x02-m3\x02-e\x02[0-9]\x01|exit 1\n
-run|-n\x02--files-without-match\x02-e\x02foo\x01\n|<stdin>\nexit 0\n
-run|-n\x02-e\x02^\x01\n|1:\nexit 0\n
-run|-i\x02-v\x02-c\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|8\nexit 0\n
-run|-o\x02-B1\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1\n2\n--\nd\n3\n--\nh\n4\n5\nexit 0\n
-run|-v\x02-F\x02-A0\x02-e\x02$\x01\n|\nexit 0\n
-run|-i\x02-n\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|8:.hid\nexit 0\n
-run|-n\x02-F\x02-l\x02-e\x02(\x01a|exit 1\n
-run|-S\x02-n\x02-H\x02-x\x02--files-without-match\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-S\x02-F\x02-m1\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-H\x02-q\x02-e\x02.\x01a|exit 0\n
-run|-v\x02-n\x02-e\x02$\x01|exit 1\n
-run|-v\x02-x\x02--count-matches\x02-e\x02\\.\x01\n|1\nexit 0\n
-run|-w\x02-A0\x02-e\x02o+\x02-e\x02\\.\x01a\n|exit 1\n
-run|-w\x02-n\x02-F\x02-c\x02-e\x02a\x7cb\x02-e\x02\x01|exit 1\n
-run|-x\x02--count-matches\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-v\x02-m1\x02-e\x02$\x01a|exit 1\n
-run|-H\x02-x\x02-q\x02-e\x02(\x02-e\x02$\x01\n|exit 2\n
-run|-S\x02-v\x02-e\x02z\x01a|a\nexit 0\n
-run|-v\x02-F\x02-m2\x02-e\x02z\x01\n|\nexit 0\n
-run|-H\x02-A0\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-v\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-v\x02-C1\x02-e\x02z\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
-run|-i\x02-S\x02-o\x02-C0\x02-e\x02$\x01|exit 1\n
-run|--files-without-match\x02-e\x02$\x02-e\x02[0-9]\x01|<stdin>\nexit 0\n
-run|-w\x02-F\x02--count-matches\x02-e\x02\x02-e\x02(\x01\n|1\nexit 0\n
-run|-i\x02-n\x02-H\x02-x\x02-C0\x02-m2\x02-e\x02a\x7cb\x01a\n|<stdin>:1:a\nexit 0\n
-run|-c\x02-e\x02\\n\x01|exit 2\n
-run|-i\x02-w\x02-e\x02z\x02-e\x02(\x01\n|exit 2\n
-run|-i\x02-A1\x02-e\x02.\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
-run|-o\x02-l\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-H\x02-B1\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>-bar\n<stdin>:\nexit 0\n
-run|-S\x02-v\x02-F\x02--count-matches\x02-e\x02^$\x02-e\x02o+\x01a\n|1\nexit 0\n
-run|-w\x02-o\x02--count-matches\x02-e\x02o+\x01a\n|exit 1\n
-run|-v\x02-n\x02-B0\x02-e\x02-\x01|exit 1\n
-run|-F\x02-e\x02[0-9]\x01a\n|exit 1\n
-run|-o\x02--files-without-match\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-i\x02-S\x02-v\x02-H\x02-F\x02-e\x02z\x01\n|<stdin>:\nexit 0\n
-run|-o\x02-x\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
-run|-v\x02-e\x02.\x02-e\x02\x01\n|exit 1\n
-run|-q\x02-e\x02\\.\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
-run|-w\x02-c\x02-e\x02^$\x01\n|1\nexit 0\n
-run|-w\x02-v\x02-e\x02a\x7cb\x01\n|\nexit 0\n
-run|-w\x02-v\x02--files-without-match\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-A0\x02-e\x02A\x01a\n|exit 1\n
-run|-e\x02$\x01a|a\nexit 0\n
-run|-v\x02-n\x02-A2\x02-e\x02a\x7cb\x01\n|1:\nexit 0\n
-run|-S\x02-H\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\nexit 0\n
-run|-l\x02-e\x02$\x01\n|<stdin>\nexit 0\n
-run|-v\x02-x\x02-e\x02-\x02-e\x02o+\x01a|a\nexit 0\n
-run|-w\x02-v\x02-H\x02-e\x02^\x01a\n|<stdin>:a\nexit 0\n
-run|-H\x02-e\x02a\x7cb\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
-run|-i\x02-S\x02-w\x02-B2\x02-e\x02\\ba\x01a\n|a\nexit 0\n
-run|--files-without-match\x02-e\x02^\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-S\x02-H\x02-x\x02-B3\x02-e\x02(\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-w\x02-v\x02-n\x02-F\x02-l\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-n\x02-o\x02--count-matches\x02-e\x02a.\x01|exit 1\n
-run|-w\x02-e\x02a\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-w\x02-v\x02-n\x02-C3\x02-e\x02\\.\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
-run|-H\x02-l\x02-m3\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-S\x02-v\x02-F\x02--files-without-match\x02-e\x02\x01\n|<stdin>\nexit 0\n
-run|-B1\x02-e\x02A\x02-e\x02foo\x01a\n|exit 1\n
-run|-n\x02-H\x02-A1\x02-e\x02a.\x01a|exit 1\n
-run|-v\x02-e\x02^\x01a\n|exit 1\n
-run|-w\x02-F\x02-C0\x02-m1\x02-e\x02a\x7cb\x01\n|exit 1\n
-run|-i\x02-w\x02-B2\x02-e\x02z\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-x\x02-e\x02A\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nexit 0\n
-run|-F\x02-e\x02o+\x02-e\x02A\x01a\n|exit 1\n
-run|-i\x02-w\x02-o\x02-q\x02-e\x02\\ba\x01a\n|exit 0\n
-run|-S\x02-F\x02-e\x02^$\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
-run|-S\x02-o\x02-e\x02\\n\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
-run|-w\x02-e\x02\x01\n|\nexit 0\n
-run|-i\x02-S\x02-l\x02-e\x02o+\x01a|exit 1\n
-run|-H\x02-F\x02-m1\x02-e\x02-\x01a|exit 1\n
-run|-i\x02-n\x02-x\x02--files-without-match\x02-m3\x02-e\x02A\x01\n|<stdin>\nexit 0\n
-run|-n\x02-B3\x02-m2\x02-e\x02^$\x01a\n|exit 1\n
-run|-x\x02-C2\x02-m2\x02-e\x02z\x01|exit 1\n
-run|-H\x02-e\x02^\x01a\n|<stdin>:a\nexit 0\n
-run|-n\x02-H\x02-A3\x02-e\x02[0-9]\x01a|exit 1\n
-run|-F\x02--count-matches\x02-m1\x02-e\x02^\x01a\n|exit 1\n
-run|-A1\x02-e\x02\\ba\x02-e\x02\xed\x95\x9c.\x01a\n|a\nexit 0\n
-run|-S\x02-n\x02-F\x02-x\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-n\x02-F\x02-e\x02z\x02-e\x02-\x01|exit 1\n
-run|-S\x02-c\x02-e\x02$\x02-e\x02a\x7cb\x01a|1\nexit 0\n
-run|-n\x02-e\x02(\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|-v\x02-l\x02-e\x02[0-9]\x02-e\x02$\x01\n|exit 1\n
-run|-i\x02-S\x02-F\x02-e\x02A\x02-e\x02\\.\x01|exit 1\n
-run|-i\x02-B0\x02-m3\x02-e\x02\\.\x01\n|exit 1\n
-run|-v\x02-F\x02-A2\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
-run|-v\x02-n\x02-H\x02-x\x02-q\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
-run|-w\x02-n\x02-F\x02-A3\x02-e\x02\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-l\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-o\x02-C1\x02-e\x02\\ba\x02-e\x02foo\x01\n|exit 1\n
-run|-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
-run|-H\x02-F\x02-e\x02\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:bar\n<stdin>:\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
-run|-e\x02\\.\x01a\n|exit 1\n
-run|-n\x02-m1\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\nexit 0\n
-run|-w\x02-H\x02-l\x02-e\x02z\x02-e\x02a.\x01|exit 1\n
-run|-n\x02-C3\x02-e\x02z\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|2-bar\n3-\n4-foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7-\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8-.hid\n9-FOO\nexit 0\n
-run|-v\x02-H\x02-A2\x02-e\x02^\x01a\n|exit 1\n
-run|-S\x02-v\x02-m3\x02-e\x02^\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
-run|-i\x02-S\x02-e\x02^$\x01a\n|exit 1\n
-run|-B0\x02-m3\x02-e\x02o+\x02-e\x02a\x7cb\x01|exit 1\n
-run|-w\x02-n\x02-H\x02--files-without-match\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
-run|-n\x02--files-without-match\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
-run|-A0\x02-e\x02\\ba\x01|exit 1\n
-run|-w\x02-H\x02-B0\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
-run|-i\x02-n\x02-x\x02--files-without-match\x02-m3\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
-run|-A2\x02-e\x02\\ba\x01a|a\nexit 0\n
-run|-S\x02-n\x02-l\x02-e\x02[0-9]\x01\n|exit 1\n
-run|-w\x02--count-matches\x02-e\x02a\x01|exit 1\n
-run|-w\x02-n\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
-run|-F\x02--count-matches\x02-m2\x02-e\x02[0-9]\x01a\n|exit 1\n
-run|-n\x02-H\x02-m2\x02-e\x02\\ba\x01a|<stdin>:1:a\nexit 0\n
+run|-n\x02-A2\x02-e\x02a.\x01\n|exit 1\n
+run|-S\x02-o\x02-B2\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|\n\n\n\n\n\n\n\n\n\n\n\nexit 0\n
+run|-B0\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-q\x02-m2\x02-e\x02\\ba\x01a|exit 0\n
 run|-F\x02--count-matches\x02-m1\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-w\x02-F\x02-A1\x02-m3\x02-e\x02.\x01a|exit 1\n
+run|-w\x02-v\x02-m1\x02-e\x02\\n\x01a|exit 2\n
+run|-i\x02-x\x02-B1\x02-e\x02\\.\x02-e\x02a.\x01\n|exit 1\n
+run|-n\x02-B1\x02-m1\x02-e\x02\x01\n|1:\nexit 0\n
+run|-H\x02-q\x02-e\x02.\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-H\x02-e\x02\\ba\x02-e\x02a\x01|exit 1\n
+run|-H\x02-q\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-e\x02z\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|-i\x02-v\x02-H\x02-B0\x02-e\x02a\x7cb\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-e\x02\\ba\x02-e\x02\\ba\x01\n|\nexit 0\n
+run|-i\x02-F\x02-B1\x02-e\x02z\x01\n|exit 1\n
+run|-w\x02-F\x02-A1\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-o\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-x\x02-B2\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-v\x02-n\x02-F\x02-A2\x02-e\x02a.\x01|exit 1\n
+run|-i\x02-x\x02-e\x02o+\x01a\n|exit 1\n
+run|-i\x02-F\x02-e\x02a\x7cb\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-w\x02-e\x02a.\x01|exit 1\n
+run|-v\x02-H\x02-F\x02-A1\x02-e\x02.\x01a\n|<stdin>:a\nexit 0\n
+run|-S\x02-F\x02-x\x02--files-without-match\x02-e\x02^$\x01\n|<stdin>\nexit 0\n
+run|-A3\x02-e\x02[0-9]\x02-e\x02foo\x01a|exit 1\n
+run|-i\x02-H\x02-o\x02-F\x02-A1\x02-m3\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a\n<stdin>:a\n<stdin>-b\n--\n<stdin>:a\n<stdin>-e\n--\n<stdin>:a\n<stdin>:a\nexit 0\n
+run|-x\x02-A2\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-i\x02-v\x02-H\x02-F\x02--files-without-match\x02-e\x02a\x7cb\x01|<stdin>\nexit 0\n
+run|-w\x02-A3\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-F\x02-q\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-x\x02-e\x02$\x01|exit 1\n
+run|-i\x02-m1\x02-e\x02o+\x02-e\x02a\x01a|a\nexit 0\n
+run|-C3\x02-e\x02\\ba\x01|exit 1\n
+run|-H\x02-F\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-w\x02-H\x02-F\x02-C1\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-A1\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-C3\x02-e\x02A\x01a\n|exit 1\n
+run|-F\x02-A3\x02-e\x02foo\x02-e\x02foo\x01a|exit 1\n
+run|-i\x02-v\x02-n\x02-H\x02-F\x02-B2\x02-e\x02$\x02-e\x02-\x01a\n|<stdin>:1:a\nexit 0\n
+run|-n\x02-C0\x02-m1\x02-e\x02\\ba\x01\n|exit 1\n
+run|-w\x02-B3\x02-e\x02[0-9]\x01|exit 1\n
+run|-v\x02-H\x02--files-without-match\x02-e\x02-\x01\n|exit 1\n
+run|-i\x02-n\x02-e\x02\\ba\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n5:a3\n10:a4\n11:a5\nexit 0\n
+run|-i\x02-w\x02-H\x02-l\x02-m1\x02-e\x02a\x7cb\x01a|<stdin>\nexit 0\n
+run|-x\x02-c\x02-e\x02a\x01|exit 1\n
+run|-S\x02-C3\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-S\x02-H\x02-F\x02-e\x02a\x01a\n|<stdin>:a\nexit 0\n
+run|-A0\x02-e\x02A\x01\n|exit 1\n
+run|-H\x02-B2\x02-e\x02a\x7cb\x01a|<stdin>:a\nexit 0\n
+run|-i\x02-S\x02-v\x02-c\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|12\nexit 0\n
+run|-S\x02-v\x02-H\x02-A3\x02-e\x02^$\x02-e\x02$\x01a\n|exit 1\n
+run|-w\x02-e\x02[0-9]\x01|exit 1\n
+run|-e\x02\xed\x95\x9c.\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
+run|-q\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-S\x02-v\x02-B0\x02-e\x02o+\x01a\n|a\nexit 0\n
+run|-w\x02-v\x02-n\x02-H\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:1:a1 a2\n<stdin>:2:b\n<stdin>:3:c\n<stdin>:4:d\n<stdin>:5:a3\n<stdin>:6:e\n<stdin>:7:f\n<stdin>:8:g\n<stdin>:9:h\n<stdin>:10:a4\n<stdin>:11:a5\n<stdin>:12:i\nexit 0\n
+run|-o\x02-F\x02-q\x02-m1\x02-e\x02a\x01a\n|exit 0\n
+run|-i\x02-w\x02--files-without-match\x02-e\x02A\x01\n|<stdin>\nexit 0\n
+run|-v\x02-B2\x02-e\x02\\n\x01\n|exit 2\n
+run|-i\x02-w\x02-o\x02-m2\x02-e\x02z\x01|exit 1\n
+run|-S\x02-o\x02-C0\x02-m1\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|\n\n\n\n\n\nexit 0\n
+run|-H\x02--files-without-match\x02-e\x02a\x01|<stdin>\nexit 0\n
+run|-F\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-F\x02-e\x02(\x01|exit 1\n
+run|-o\x02-m1\x02-e\x02$\x01\n|\nexit 0\n
+run|-i\x02-w\x02-H\x02-o\x02--files-without-match\x02-m3\x02-e\x02^$\x01a\n|<stdin>\nexit 0\n
+run|-S\x02-x\x02-e\x02o+\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-F\x02-q\x02-e\x02o+\x02-e\x02a\x7cb\x01|exit 1\n
+run|-o\x02-c\x02-e\x02\\ba\x02-e\x02a\x7cb\x01|exit 1\n
+run|-S\x02-v\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-S\x02-F\x02-B2\x02-e\x02\x01|exit 1\n
+run|-i\x02-S\x02-q\x02-e\x02$\x01|exit 1\n
+run|-w\x02-e\x02\\.\x01a|exit 1\n
+run|-B0\x02-e\x02-\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-v\x02-H\x02-B1\x02-e\x02\\n\x01a\n|exit 2\n
+run|-S\x02-n\x02--count-matches\x02-e\x02a\x01|exit 1\n
+run|-w\x02-e\x02\x02-e\x02^\x01a|exit 1\n
+run|-n\x02-e\x02\\.\x01\n|exit 1\n
+run|-q\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|--files-without-match\x02-e\x02foo\x01\n|<stdin>\nexit 0\n
+run|-H\x02-C0\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:\nexit 0\n
+run|-i\x02-S\x02-H\x02-C1\x02-e\x02a.\x01|exit 1\n
+run|-i\x02-n\x02-H\x02-c\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-w\x02-n\x02-e\x02[0-9]\x01|exit 1\n
+run|-C2\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|x1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-w\x02-o\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-S\x02-H\x02-o\x02-F\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-n\x02-o\x02-F\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-i\x02-w\x02-v\x02--files-without-match\x02-e\x02^$\x01a|exit 1\n
+run|-i\x02-x\x02-e\x02\x01a|exit 1\n
+run|-S\x02-H\x02-B1\x02-e\x02foo\x01|exit 1\n
+run|-H\x02-o\x02-F\x02-e\x02(\x01|exit 1\n
+run|-e\x02a\x7cb\x01\n|exit 1\n
+run|-x\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-S\x02-v\x02-m3\x02-e\x02o+\x01\n|\nexit 0\n
+run|-v\x02-n\x02-e\x02o+\x01|exit 1\n
+run|-w\x02-n\x02-H\x02-m2\x02-e\x02A\x01|exit 1\n
+run|-H\x02-q\x02-e\x02-\x01\n|exit 1\n
+run|-o\x02--count-matches\x02-e\x02[0-9]\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|10\nexit 0\n
+run|-S\x02-n\x02-x\x02-A3\x02-e\x02(\x01\n|exit 2\n
+run|-H\x02--files-without-match\x02-m2\x02-e\x02A\x01a\n|<stdin>\nexit 0\n
+run|-S\x02-B3\x02-e\x02foo\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\n--\nf\ng\nh\na4\na5\nexit 0\n
+run|-w\x02-F\x02-C1\x02-m2\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-x\x02-B0\x02-m2\x02-e\x02$\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:\nexit 0\n
+run|-i\x02-A1\x02-e\x02A\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-i\x02-F\x02-A1\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|.hid\nFOO\nexit 0\n
+run|-H\x02-x\x02-c\x02-m1\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-c\x02-e\x02foo\x01a|exit 1\n
+run|-v\x02-n\x02-B1\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2-bar\n3:\n--\n5-Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-i\x02-w\x02-c\x02-e\x02A\x01\n|exit 1\n
+run|-i\x02-w\x02--count-matches\x02-e\x02foo\x01|exit 1\n
+run|-v\x02-n\x02-H\x02-e\x02o+\x01a|<stdin>:1:a\nexit 0\n
+run|-o\x02--count-matches\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|19\nexit 0\n
+run|-v\x02-x\x02-A2\x02-e\x02^\x01a|a\nexit 0\n
+run|-i\x02-w\x02--files-without-match\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-H\x02-o\x02-e\x02\\.\x01a\n|exit 1\n
+run|-B2\x02-e\x02\xed\x95\x9c.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
+run|-S\x02-v\x02-n\x02-F\x02-x\x02-A2\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-F\x02-x\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-o\x02-e\x02a.\x02-e\x02A\x01a\n|exit 1\n
+run|-H\x02-x\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-A1\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:bar\n<stdin>-\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>-x1 2027-01-01\nexit 0\n
+run|-S\x02-w\x02-v\x02-e\x02A\x01|exit 1\n
+run|-i\x02-S\x02-v\x02-n\x02-H\x02-F\x02-A3\x02-e\x02a.\x02-e\x02\xed\x95\x9c.\x01\n|<stdin>:1:\nexit 0\n
+run|-i\x02-e\x02foo\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nexit 0\n
+run|--files-without-match\x02-e\x02foo\x02-e\x02\xed\x95\x9c.\x01a|<stdin>\nexit 0\n
+run|-S\x02-n\x02-x\x02-e\x02$\x01\n|1:\nexit 0\n
+run|-H\x02-l\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-v\x02-B3\x02-e\x02a\x01\n|\nexit 0\n
+run|-i\x02--count-matches\x02-e\x02^\x02-e\x02o+\x01\n|1\nexit 0\n
+run|-o\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-S\x02-w\x02-v\x02-F\x02-C1\x02-e\x02o+\x01\n|\nexit 0\n
+run|-S\x02-n\x02-o\x02-F\x02-e\x02.\x01a\n|exit 1\n
+run|-S\x02-v\x02-x\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-S\x02-o\x02-C3\x02-e\x02z\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-S\x02-w\x02-v\x02-F\x02-A2\x02-e\x02(\x01a|a\nexit 0\n
+run|-F\x02-A2\x02-e\x02.\x01\n|exit 1\n
+run|-i\x02-H\x02-e\x02a\x02-e\x02\xed\x95\x9c.\x01a\n|<stdin>:a\nexit 0\n
+run|-o\x02-F\x02-B2\x02-e\x02$\x01\n|exit 1\n
+run|-i\x02-w\x02-n\x02-C0\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-H\x02-x\x02--files-without-match\x02-m2\x02-e\x02a\x7cb\x01|<stdin>\nexit 0\n
+run|-i\x02-A1\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-A0\x02-e\x02a\x01a|a\nexit 0\n
+run|-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nexit 0\n
+run|-F\x02-x\x02-e\x02\\ba\x01a\n|exit 1\n
+run|-i\x02-w\x02-H\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-v\x02-n\x02-x\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-e\x02^\x02-e\x02.\x01a|a\nexit 0\n
+run|-w\x02-C1\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-w\x02-v\x02-n\x02-A0\x02-e\x02a.\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|2:b\n3:c\n4:d\n6:e\n7:f\n8:g\n9:h\n12:i\nexit 0\n
+run|-i\x02-w\x02-n\x02-B2\x02-e\x02a.\x01\n|exit 1\n
+run|-w\x02-n\x02-F\x02-C1\x02-e\x02\\.\x02-e\x02o+\x01|exit 1\n
+run|-w\x02-n\x02-e\x02a.\x01|exit 1\n
+run|-i\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-o\x02-x\x02-C2\x02-e\x02^\x02-e\x02(\x01\n|exit 2\n
+run|-w\x02-n\x02-e\x02(\x02-e\x02\\ba\x01a\n|exit 2\n
+run|-i\x02-S\x02-w\x02-v\x02-B1\x02-e\x02(\x02-e\x02A\x01\n|exit 2\n
+run|-i\x02-F\x02-C0\x02-m3\x02-e\x02-\x01\n|exit 1\n
+run|-c\x02-e\x02\\n\x01\n|exit 2\n
+run|-i\x02-e\x02a\x7cb\x01a|a\nexit 0\n
+run|-S\x02-o\x02-c\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-x\x02-q\x02-e\x02\x01|exit 1\n
+run|-n\x02-B0\x02-m2\x02-e\x02a\x01a\n|1:a\nexit 0\n
+run|-w\x02-o\x02-l\x02-e\x02[0-9]\x02-e\x02\\.\x01\n|exit 1\n
+run|-v\x02-n\x02-C1\x02-e\x02\x01a|exit 1\n
+run|-i\x02-w\x02-e\x02\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|-i\x02-S\x02-o\x02-e\x02.\x01a\n|a\nexit 0\n
+run|-H\x02-C0\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>:a3\n<stdin>:a4\n<stdin>:a5\nexit 0\n
+run|-o\x02-F\x02-q\x02-e\x02o+\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-i\x02-w\x02-v\x02-n\x02-F\x02-e\x02^\x01a|1:a\nexit 0\n
+run|-i\x02-S\x02-n\x02-H\x02-F\x02-x\x02-e\x02o+\x01|exit 1\n
+run|-i\x02-w\x02-H\x02-q\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-C1\x02-e\x02foo\x01a\n|exit 1\n
+run|-o\x02-l\x02-e\x02a\x7cb\x01a\n|<stdin>\nexit 0\n
+run|-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-n\x02-o\x02-F\x02--files-without-match\x02-e\x02-\x02-e\x02^$\x01\n|<stdin>\nexit 0\n
+run|-e\x02^\x01|exit 1\n
+run|-n\x02-l\x02-e\x02^\x02-e\x02^$\x01\n|<stdin>\nexit 0\n
+run|-v\x02-F\x02-q\x02-e\x02\\n\x01a\n|exit 0\n
+run|-C0\x02-e\x02z\x01a\n|exit 1\n
+run|-o\x02-C0\x02-e\x02\\n\x01|exit 2\n
+run|-x\x02-C3\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-i\x02-H\x02-B3\x02-e\x02\\ba\x01|exit 1\n
+run|-o\x02--files-without-match\x02-e\x02A\x02-e\x02A\x01\n|<stdin>\nexit 0\n
+run|-S\x02-w\x02-o\x02-e\x02a\x01\n|exit 1\n
+run|-e\x02foo\x01\n|exit 1\n
+run|-H\x02-e\x02(\x01a|exit 2\n
+run|-i\x02-o\x02-c\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-m3\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|b\nc\nd\nexit 0\n
+run|-S\x02-e\x02A\x01\n|exit 1\n
+run|-o\x02-x\x02-l\x02-e\x02A\x01\n|exit 1\n
+run|-i\x02-n\x02-F\x02-x\x02-C2\x02-e\x02^\x02-e\x02-\x01\n|exit 1\n
+run|-n\x02-B2\x02-e\x02foo\x01a\n|exit 1\n
+run|-S\x02-c\x02-e\x02a\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|4\nexit 0\n
+run|-i\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-w\x02-H\x02-l\x02-m2\x02-e\x02\x01a|exit 1\n
+run|-v\x02-e\x02A\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nFOO\nexit 0\n
+run|-v\x02-c\x02-e\x02^\x02-e\x02\\ba\x01|exit 1\n
+run|-n\x02-m1\x02-e\x02$\x01\n|1:\nexit 0\n
+run|-v\x02-A1\x02-e\x02^\x01a\n|exit 1\n
+run|-i\x02-H\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-i\x02-c\x02-e\x02foo\x01\n|exit 1\n
+run|-w\x02-v\x02-n\x02-B0\x02-e\x02\xed\x95\x9c.\x01a\n|1:a\nexit 0\n
+run|-H\x02-x\x02-c\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-l\x02-e\x02(\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-e\x02.\x01|exit 1\n
+run|-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-v\x02-F\x02-B0\x02-e\x02[0-9]\x01\n|\nexit 0\n
+run|-v\x02-n\x02-C2\x02-e\x02-\x02-e\x02[0-9]\x01\n|1:\nexit 0\n
+run|-n\x02-H\x02-q\x02-e\x02^$\x01a|exit 1\n
+run|-A0\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-w\x02-n\x02-o\x02-F\x02-A3\x02-e\x02A\x01\n|exit 1\n
+run|-n\x02-H\x02-q\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-C2\x02-m1\x02-e\x02A\x02-e\x02^\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nexit 0\n
+run|-v\x02-n\x02-H\x02-q\x02-e\x02\\ba\x01a\n|exit 1\n
+run|-v\x02-n\x02-A2\x02-e\x02o+\x02-e\x02$\x01a\n|exit 1\n
+run|-e\x02a.\x01a|exit 1\n
+run|-v\x02-F\x02-A0\x02-e\x02a\x01|exit 1\n
+run|-S\x02-n\x02-F\x02-x\x02-e\x02\\.\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-i\x02-o\x02-x\x02-e\x02^\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-e\x02.\x01\n|\nexit 0\n
+run|-w\x02-v\x02-A2\x02-e\x02a\x7cb\x02-e\x02$\x01a|exit 1\n
+run|-w\x02-H\x02-l\x02-e\x02\\n\x01|exit 2\n
+run|-i\x02-e\x02^\x01a\n|a\nexit 0\n
+run|-i\x02-H\x02-e\x02\\n\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-F\x02-x\x02-B2\x02-e\x02a\x02-e\x02a\x01|exit 1\n
+run|-S\x02-e\x02a\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-v\x02-q\x02-e\x02o+\x01a\n|exit 0\n
+run|-S\x02-o\x02-A0\x02-e\x02^\x01|exit 1\n
+run|-i\x02-n\x02-H\x02-C1\x02-e\x02\\n\x01\n|exit 2\n
+run|-e\x02o+\x01a|exit 1\n
+run|-S\x02-w\x02-n\x02-A2\x02-e\x02[0-9]\x02-e\x02foo\x01a|exit 1\n
+run|-i\x02-w\x02-C2\x02-m1\x02-e\x02\\.\x01a\n|exit 1\n
+run|-i\x02-l\x02-m2\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-v\x02-n\x02-H\x02-x\x02-C0\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-m2\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nexit 0\n
+run|-F\x02-x\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-w\x02-H\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02--count-matches\x02-e\x02foo\x01\n|exit 1\n
+run|-i\x02-o\x02-x\x02-l\x02-e\x02\\n\x01\n|exit 2\n
+run|-i\x02-v\x02-x\x02-B1\x02-e\x02^\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-o\x02-x\x02-e\x02z\x01a\n|exit 1\n
+run|-w\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-x\x02-e\x02z\x02-e\x02-\x01\n|exit 1\n
+run|-S\x02--files-without-match\x02-e\x02z\x02-e\x02A\x01a\n|<stdin>\nexit 0\n
+run|-F\x02--files-without-match\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-S\x02-w\x02-C2\x02-e\x02a.\x01a\n|exit 1\n
+run|-w\x02-o\x02-F\x02--files-without-match\x02-e\x02A\x01a\n|<stdin>\nexit 0\n
+run|-S\x02-H\x02-F\x02-C2\x02-e\x02A\x01a\n|exit 1\n
+run|-n\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-F\x02-e\x02\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>:b\n<stdin>:c\n<stdin>:d\n<stdin>:a3\n<stdin>:e\n<stdin>:f\n<stdin>:g\n<stdin>:h\n<stdin>:a4\n<stdin>:a5\n<stdin>:i\nexit 0\n
+run|-n\x02-B0\x02-m2\x02-e\x02-\x01|exit 1\n
+run|-H\x02-q\x02-e\x02z\x01a|exit 1\n
+run|-x\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-v\x02-n\x02--count-matches\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|7\nexit 0\n
+run|-C2\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-S\x02-o\x02-F\x02-c\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|--files-without-match\x02-m3\x02-e\x02(\x02-e\x02\\ba\x01a\n|exit 2\n
+run|-S\x02-e\x02o+\x01\n|exit 1\n
+run|-i\x02-x\x02-e\x02(\x01a\n|exit 2\n
+run|-n\x02-e\x02a.\x01|exit 1\n
+run|-m2\x02-e\x02A\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-c\x02-e\x02\x01|exit 1\n
+run|-A1\x02-m1\x02-e\x02^$\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nfoo bar\nexit 0\n
+run|-n\x02-e\x02a\x7cb\x01|exit 1\n
+run|-A2\x02-e\x02\xed\x95\x9c.\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-n\x02-e\x02(\x02-e\x02o+\x01a\n|exit 2\n
+run|-x\x02-q\x02-e\x02^\x01\n|exit 0\n
+run|-S\x02-e\x02foo\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-e\x02\\ba\x02-e\x02[0-9]\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-w\x02-n\x02-o\x02-C3\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-B1\x02-m2\x02-e\x02a\x01a\n|a\nexit 0\n
+run|-S\x02-w\x02-v\x02-e\x02[0-9]\x01a|a\nexit 0\n
+run|-x\x02-e\x02o+\x01|exit 1\n
+run|-w\x02-v\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-B2\x02-e\x02\x01\n|\nexit 0\n
+run|-S\x02-w\x02-n\x02-q\x02-e\x02-\x01a\n|exit 1\n
+run|-n\x02-o\x02-e\x02.\x01\n|exit 1\n
+run|-i\x02-S\x02-B1\x02-m3\x02-e\x02foo\x01\n|exit 1\n
+run|-S\x02-w\x02-v\x02-e\x02a\x02-e\x02(\x01|exit 2\n
+run|-B1\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|-i\x02-B1\x02-e\x02a.\x02-e\x02\x01a|a\nexit 0\n
+run|-A0\x02-e\x02(\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-H\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-e\x02.\x01a|a\nexit 0\n
+run|-w\x02-n\x02-H\x02-F\x02-e\x02A\x01\n|exit 1\n
+run|-v\x02-C3\x02-e\x02o+\x02-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-S\x02-v\x02-n\x02-l\x02-e\x02[0-9]\x01a\n|<stdin>\nexit 0\n
+run|-H\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-S\x02-n\x02-H\x02-e\x02a.\x01\n|exit 1\n
+run|-i\x02-v\x02--count-matches\x02-e\x02$\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-S\x02-H\x02-F\x02-l\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-n\x02-H\x02-F\x02-e\x02foo\x01a|exit 1\n
+run|-S\x02-w\x02-m3\x02-e\x02\\n\x01\n|exit 2\n
+run|-w\x02-e\x02\x01a\n|exit 1\n
+run|-w\x02-v\x02-n\x02--files-without-match\x02-m2\x02-e\x02(\x01\n|exit 2\n
+run|-S\x02-o\x02-B2\x02-e\x02foo\x01a\n|exit 1\n
+run|-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-F\x02-B1\x02-e\x02a.\x02-e\x02$\x01a\n|exit 1\n
+run|-n\x02-H\x02-o\x02--files-without-match\x02-e\x02\xed\x95\x9c.\x02-e\x02(\x01|exit 2\n
+run|-w\x02-C1\x02-e\x02\\ba\x01|exit 1\n
+run|-A3\x02-e\x02-\x01|exit 1\n
+run|-i\x02-A1\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-B1\x02-m1\x02-e\x02\\.\x01a|exit 1\n
+run|-H\x02-B0\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:foo bar\nexit 0\n
+run|-o\x02-x\x02-e\x02$\x01a\n|exit 1\n
+run|-n\x02-H\x02-B3\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:1:a1 a2\n<stdin>:2:b\n<stdin>:3:c\n<stdin>:4:d\n<stdin>:5:a3\n<stdin>:6:e\n<stdin>:7:f\n<stdin>:8:g\n<stdin>:9:h\n<stdin>:10:a4\n<stdin>:11:a5\n<stdin>:12:i\nexit 0\n
+run|-S\x02-o\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-x\x02-q\x02-e\x02a\x7cb\x01a\n|exit 0\n
+run|-e\x02.\x01|exit 1\n
+run|-o\x02-q\x02-e\x02\xed\x95\x9c.\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-n\x02--count-matches\x02-m3\x02-e\x02A\x01|exit 1\n
+run|-n\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-w\x02-o\x02-F\x02-e\x02a\x01|exit 1\n
+run|-w\x02-F\x02--files-without-match\x02-m3\x02-e\x02o+\x01|<stdin>\nexit 0\n
+run|-i\x02-n\x02-F\x02-B1\x02-m1\x02-e\x02foo\x02-e\x02o+\x01\n|exit 1\n
+run|-S\x02-A2\x02-e\x02^\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-n\x02--files-without-match\x02-e\x02A\x01\n|<stdin>\nexit 0\n
+run|-c\x02-e\x02\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|12\nexit 0\n
+run|-i\x02-w\x02-n\x02-C0\x02-m2\x02-e\x02o+\x01\n|exit 1\n
+run|-w\x02-n\x02-F\x02-A2\x02-e\x02-\x01|exit 1\n
+run|-x\x02-e\x02$\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-C2\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-i\x02-S\x02-n\x02-F\x02-x\x02-A0\x02-m2\x02-e\x02\x02-e\x02\\ba\x01a|exit 1\n
+run|-n\x02-o\x02-q\x02-m1\x02-e\x02o+\x01\n|exit 1\n
+run|-F\x02-A0\x02-e\x02a.\x01a\n|exit 1\n
+run|-v\x02-n\x02-x\x02-l\x02-m1\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-B1\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo bar\nBaz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-F\x02-l\x02-e\x02$\x02-e\x02a\x7cb\x01a|exit 1\n
+run|-q\x02-m3\x02-e\x02z\x01a|exit 1\n
+run|-i\x02-v\x02-H\x02-F\x02-C3\x02-e\x02foo\x02-e\x02(\x01\n|<stdin>:\nexit 0\n
+run|-x\x02-e\x02\\ba\x02-e\x02\\.\x01a\n|a\nexit 0\n
+run|-S\x02-w\x02-H\x02-o\x02-e\x02a\x7cb\x02-e\x02^$\x01a\n|<stdin>:a\nexit 0\n
+run|--files-without-match\x02-m3\x02-e\x02.\x02-e\x02a\x7cb\x01\n|<stdin>\nexit 0\n
+run|-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-H\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:bar\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\nexit 0\n
+run|-x\x02-e\x02$\x02-e\x02a\x7cb\x01a|a\nexit 0\n
+run|-w\x02-A3\x02-e\x02\\n\x01a|exit 2\n
+run|-w\x02-m2\x02-e\x02o+\x02-e\x02a.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\nexit 0\n
+run|-H\x02-A1\x02-e\x02A\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-B2\x02-e\x02\\n\x01\n|exit 2\n
+run|-F\x02-B3\x02-e\x02^\x02-e\x02a.\x01|exit 1\n
+run|-q\x02-m3\x02-e\x02\\.\x01a\n|exit 1\n
+run|-i\x02-v\x02-x\x02-A3\x02-e\x02\x01a|a\nexit 0\n
+run|-o\x02-C0\x02-e\x02a\x7cb\x01|exit 1\n
+run|-i\x02-S\x02-F\x02--files-without-match\x02-e\x02a\x7cb\x01\n|<stdin>\nexit 0\n
+run|-S\x02-B1\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-F\x02-e\x02foo\x01a|exit 1\n
+run|-n\x02-C1\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-n\x02-e\x02o+\x01|exit 1\n
+run|-i\x02-n\x02-H\x02-F\x02-A3\x02-e\x02(\x02-e\x02-\x01|exit 1\n
+run|-F\x02-m3\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-S\x02-m3\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-w\x02-H\x02--files-without-match\x02-e\x02\xed\x95\x9c.\x01a\n|<stdin>\nexit 0\n
+run|-i\x02-S\x02--files-without-match\x02-e\x02\\ba\x02-e\x02^\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-v\x02-c\x02-e\x02$\x01a\n|exit 1\n
+run|-i\x02-x\x02-e\x02z\x02-e\x02\\ba\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-B1\x02-e\x02\\ba\x02-e\x02foo\x01|exit 1\n
+run|-C0\x02-e\x02foo\x01\n|exit 1\n
+run|-w\x02-q\x02-e\x02z\x02-e\x02foo\x01a|exit 1\n
+run|-H\x02-o\x02-x\x02-m3\x02-e\x02o+\x01a\n|exit 1\n
+run|--count-matches\x02-e\x02$\x02-e\x02-\x01a\n|1\nexit 0\n
+run|-S\x02-H\x02-F\x02-e\x02a\x7cb\x01a\n|exit 1\n
+run|-i\x02-o\x02-m1\x02-e\x02(\x02-e\x02^$\x01|exit 2\n
+run|-m3\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\nfoo bar\nBaz_1 a-b\nexit 0\n
+run|-i\x02-o\x02-x\x02-c\x02-e\x02\\ba\x01a\n|1\nexit 0\n
+run|-o\x02-A1\x02-e\x02foo\x01a\n|exit 1\n
+run|-n\x02-c\x02-m2\x02-e\x02foo\x01|exit 1\n
+run|-x\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-n\x02-A3\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|5:Baz_1 a-b\n6-x1 2027-01-01\n7-\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8-.hid\nexit 0\n
+run|-F\x02-l\x02-m3\x02-e\x02^\x01a|exit 1\n
+run|-n\x02-A2\x02-m3\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\nexit 0\n
+run|-v\x02-e\x02foo\x01a|a\nexit 0\n
+run|-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-v\x02-n\x02-F\x02-x\x02--files-without-match\x02-e\x02.\x01|<stdin>\nexit 0\n
+run|-w\x02-e\x02.\x02-e\x02^\x01|exit 1\n
+run|-w\x02-o\x02-q\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-e\x02\xed\x95\x9c.\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-S\x02-v\x02-C0\x02-e\x02\\n\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-n\x02-x\x02-e\x02\\n\x01\n|exit 2\n
+run|-i\x02-w\x02-e\x02\\ba\x02-e\x02o+\x01a|a\nexit 0\n
+run|-S\x02-x\x02-c\x02-e\x02\\.\x02-e\x02a.\x01\n|exit 1\n
+run|-q\x02-e\x02^\x01a\n|exit 0\n
+run|-w\x02-o\x02-A1\x02-e\x02a.\x01|exit 1\n
+run|-i\x02-w\x02-n\x02-H\x02-C2\x02-e\x02-\x01a\n|exit 1\n
+run|-S\x02-H\x02-A0\x02-m1\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:bar\nexit 0\n
+run|-S\x02--count-matches\x02-e\x02A\x02-e\x02^$\x01\n|1\nexit 0\n
+run|-H\x02-c\x02-m3\x02-e\x02\\.\x01a\n|exit 1\n
+run|-S\x02-H\x02-x\x02-B0\x02-e\x02.\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-v\x02-n\x02-e\x02a\x01a\n|exit 1\n
+run|-F\x02-e\x02a.\x02-e\x02A\x01a|exit 1\n
+run|-S\x02-x\x02-q\x02-e\x02(\x02-e\x02\\.\x01\n|exit 2\n
+run|-v\x02-e\x02(\x02-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-i\x02-w\x02-c\x02-e\x02.\x01|exit 1\n
+run|-i\x02-S\x02-n\x02-o\x02-C3\x02-e\x02z\x01|exit 1\n
+run|-H\x02-A2\x02-m3\x02-e\x02a\x02-e\x02o+\x01|exit 1\n
+run|-S\x02-x\x02-e\x02foo\x01a|exit 1\n
+run|-v\x02-n\x02-x\x02-B1\x02-e\x02z\x02-e\x02^$\x01|exit 1\n
+run|-i\x02-e\x02a\x01|exit 1\n
+run|-c\x02-e\x02A\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-i\x02--files-without-match\x02-m3\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-i\x02-S\x02-c\x02-e\x02[0-9]\x01a|exit 1\n
+run|-i\x02-A3\x02-e\x02[0-9]\x01|exit 1\n
+run|-n\x02-A2\x02-e\x02z\x02-e\x02^\x01|exit 1\n
+run|-S\x02-o\x02-e\x02\\.\x01|exit 1\n
+run|-i\x02-H\x02-F\x02-c\x02-e\x02A\x01a\n|<stdin>:1\nexit 0\n
+run|-S\x02-F\x02-x\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-v\x02-n\x02-l\x02-e\x02\\ba\x01\n|<stdin>\nexit 0\n
+run|-F\x02-A2\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-m1\x02-e\x02a\x7cb\x02-e\x02A\x01a\n|a\nexit 0\n
+run|-v\x02-C0\x02-e\x02\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-S\x02-q\x02-m3\x02-e\x02\\.\x02-e\x02$\x01|exit 1\n
+run|-w\x02-v\x02-H\x02-e\x02[0-9]\x01\n|<stdin>:\nexit 0\n
+run|-n\x02-e\x02^\x01a|1:a\nexit 0\n
+run|-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|Baz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|--files-without-match\x02-e\x02\\n\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-i\x02-S\x02-w\x02-B2\x02-e\x02^\x01\n|\nexit 0\n
+run|-n\x02-F\x02-B2\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-F\x02-x\x02-A3\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-w\x02-n\x02-q\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-i\x02-S\x02-x\x02-e\x02foo\x01|exit 1\n
+run|-o\x02-C3\x02-m2\x02-e\x02A\x01\n|exit 1\n
+run|-w\x02-v\x02-H\x02-c\x02-e\x02\xed\x95\x9c.\x02-e\x02^$\x01a\n|<stdin>:1\nexit 0\n
+run|-v\x02-H\x02-F\x02-x\x02-e\x02z\x02-e\x02$\x01a\n|<stdin>:a\nexit 0\n
+run|-S\x02-w\x02-v\x02-H\x02-e\x02^\x02-e\x02a.\x01a\n|<stdin>:a\nexit 0\n
+run|-x\x02-e\x02[0-9]\x02-e\x02\\ba\x01a|a\nexit 0\n
+run|-C1\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-S\x02-n\x02--files-without-match\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-A1\x02-m2\x02-e\x02a\x01|exit 1\n
+run|-H\x02-x\x02-e\x02a.\x02-e\x02o+\x01a|exit 1\n
+run|-i\x02-w\x02-H\x02-o\x02--files-without-match\x02-e\x02-\x01a\n|<stdin>\nexit 0\n
+run|-i\x02-v\x02-F\x02-c\x02-e\x02^$\x02-e\x02(\x01a\n|1\nexit 0\n
+run|-o\x02-x\x02-e\x02\x02-e\x02(\x01|exit 2\n
+run|-i\x02-C2\x02-e\x02(\x01\n|exit 2\n
+run|-e\x02a.\x01a\n|exit 1\n
+run|-w\x02-H\x02--count-matches\x02-e\x02-\x01\n|exit 1\n
+run|-i\x02-S\x02-A2\x02-e\x02A\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-i\x02-x\x02-m3\x02-e\x02^\x01|exit 1\n
+run|-x\x02-C0\x02-e\x02^$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nexit 0\n
+run|-F\x02-x\x02-c\x02-m1\x02-e\x02-\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-w\x02-H\x02-F\x02-e\x02-\x01a|exit 1\n
+run|-i\x02-n\x02-e\x02\\ba\x01\n|exit 1\n
+run|-w\x02-e\x02[0-9]\x01a|exit 1\n
+run|-i\x02-A0\x02-e\x02^$\x01|exit 1\n
+run|-w\x02-e\x02\\.\x01|exit 1\n
+run|-i\x02-S\x02-c\x02-m2\x02-e\x02.\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|2\nexit 0\n
+run|-n\x02-F\x02-A2\x02-e\x02o+\x01|exit 1\n
+run|-w\x02-C2\x02-m1\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-H\x02-e\x02.\x01|exit 1\n
+run|-o\x02-C1\x02-e\x02\x01a\n|\n\nexit 0\n
+run|-i\x02-S\x02-q\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-i\x02-S\x02-n\x02-H\x02-o\x02-F\x02-l\x02-e\x02\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-e\x02a\x7cb\x02-e\x02^$\x01a\n|a\nexit 0\n
+run|-i\x02-v\x02-n\x02-A2\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|1:a1 a2\n2:b\n3:c\n4:d\n5:a3\n6:e\n7:f\n8:g\n9:h\n10:a4\n11:a5\n12:i\nexit 0\n
+run|-o\x02-A0\x02-e\x02.\x01\n|exit 1\n
+run|-n\x02-x\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-w\x02-v\x02-F\x02-e\x02^\x02-e\x02-\x01\n|\nexit 0\n
+run|-v\x02-n\x02-H\x02-e\x02\x01\n|exit 1\n
+run|-i\x02-S\x02-H\x02-A2\x02-e\x02\x01\n|<stdin>:\nexit 0\n
+run|-A1\x02-e\x02\\n\x01a\n|exit 2\n
+run|-v\x02-F\x02-e\x02^\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-m2\x02-e\x02\\.\x01a|exit 1\n
+run|-o\x02-F\x02--count-matches\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-n\x02-H\x02-B2\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-v\x02-n\x02-F\x02-C2\x02-e\x02\x01a\n|exit 1\n
+run|-o\x02-e\x02^$\x01|exit 1\n
+run|-i\x02-x\x02-B1\x02-e\x02\\n\x01\n|exit 2\n
+run|-i\x02-S\x02-v\x02-B0\x02-e\x02\x02-e\x02a\x7cb\x01|exit 1\n
+run|-x\x02-B2\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-i\x02-w\x02-H\x02-o\x02-C1\x02-m3\x02-e\x02o+\x02-e\x02-\x01\n|exit 1\n
+run|-i\x02-S\x02-l\x02-e\x02\x01|exit 1\n
+run|-S\x02-w\x02-F\x02-e\x02a\x01a|a\nexit 0\n
+run|-i\x02-S\x02-o\x02-e\x02A\x02-e\x02a\x01|exit 1\n
+run|-i\x02-F\x02-x\x02-B0\x02-e\x02A\x01a\n|a\nexit 0\n
+run|-i\x02-q\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-o\x02-A0\x02-e\x02o+\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-w\x02-v\x02-H\x02-A3\x02-e\x02-\x02-e\x02foo\x01\n|<stdin>:\nexit 0\n
+run|-o\x02-C2\x02-e\x02.\x01a\n|a\nexit 0\n
+run|-H\x02-q\x02-e\x02$\x02-e\x02.\x01|exit 1\n
+run|-n\x02-m3\x02-e\x02^$\x02-e\x02-\x01\n|1:\nexit 0\n
+run|-S\x02-n\x02-B0\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-i\x02-H\x02-o\x02-x\x02--count-matches\x02-e\x02o+\x01\n|exit 1\n
+run|-i\x02-S\x02-w\x02-n\x02-B2\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-n\x02-c\x02-e\x02A\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-w\x02-v\x02-q\x02-e\x02-\x01|exit 1\n
+run|-v\x02-e\x02.\x02-e\x02(\x01a|exit 2\n
+run|-S\x02-F\x02-B2\x02-e\x02^$\x02-e\x02o+\x01\n|exit 1\n
+run|-i\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-F\x02-A0\x02-e\x02$\x01a\n|exit 1\n
+run|-e\x02\x01a|a\nexit 0\n
+run|-i\x02-H\x02-c\x02-e\x02a\x01|exit 1\n
+run|-n\x02-x\x02--count-matches\x02-e\x02A\x01a\n|exit 1\n
+run|-H\x02-F\x02-c\x02-e\x02\x02-e\x02a\x01|exit 1\n
+run|-n\x02-x\x02-l\x02-e\x02A\x01a|exit 1\n
+run|-H\x02-B2\x02-e\x02a\x01a\n|<stdin>:a\nexit 0\n
+run|-i\x02-w\x02-n\x02-H\x02-C2\x02-e\x02^\x02-e\x02\\ba\x01\n|<stdin>:1:\nexit 0\n
+run|-n\x02-C0\x02-e\x02a\x7cb\x02-e\x02^$\x01|exit 1\n
+run|-v\x02-n\x02-x\x02-B1\x02-e\x02\xed\x95\x9c.\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-i\x02-n\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-n\x02-F\x02-C0\x02-m2\x02-e\x02\\ba\x01|exit 1\n
+run|-w\x02-H\x02-C1\x02-e\x02a.\x01|exit 1\n
+run|-w\x02-F\x02-B1\x02-e\x02\\ba\x01|exit 1\n
+run|-i\x02-S\x02-w\x02-v\x02-F\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-v\x02-H\x02-A0\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:bar\n<stdin>:\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
+run|-i\x02-S\x02-F\x02-c\x02-e\x02z\x01a|exit 1\n
+run|-x\x02-e\x02\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-i\x02-S\x02-F\x02-e\x02o+\x01a|exit 1\n
+run|-H\x02-c\x02-e\x02foo\x02-e\x02foo\x01a|exit 1\n
+run|-S\x02-w\x02-H\x02-o\x02-F\x02--count-matches\x02-m3\x02-e\x02(\x01|exit 1\n
+run|-v\x02-A3\x02-e\x02.\x02-e\x02o+\x01|exit 1\n
+run|-H\x02-e\x02z\x01a|exit 1\n
+run|-i\x02-H\x02--files-without-match\x02-e\x02[0-9]\x01a\n|<stdin>\nexit 0\n
+run|-v\x02-c\x02-e\x02-\x02-e\x02A\x01a|1\nexit 0\n
+run|-x\x02-A0\x02-m1\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-i\x02-C2\x02-e\x02o+\x01|exit 1\n
+run|-B1\x02-e\x02z\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-n\x02-e\x02$\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-i\x02-S\x02-n\x02-o\x02-q\x02-e\x02a.\x01|exit 1\n
+run|-S\x02-w\x02-o\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-S\x02-F\x02-C2\x02-m1\x02-e\x02z\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\nexit 0\n
+run|-v\x02-e\x02-\x02-e\x02a\x7cb\x01a\n|exit 1\n
+run|-C0\x02-e\x02o+\x01a\n|exit 1\n
+run|-n\x02-A0\x02-e\x02A\x02-e\x02\xed\x95\x9c.\x01a\n|exit 1\n
+run|-S\x02-F\x02--files-without-match\x02-e\x02^\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-w\x02-F\x02-q\x02-e\x02\\ba\x01a|exit 1\n
+run|-n\x02-m2\x02-e\x02^\x02-e\x02o+\x01a|1:a\nexit 0\n
+run|-v\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|b\nc\nd\ne\nf\ng\nh\ni\nexit 0\n
+run|-S\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-i\x02-S\x02-x\x02-q\x02-e\x02\xed\x95\x9c.\x02-e\x02\x01a\n|exit 1\n
+run|-n\x02-F\x02-e\x02o+\x01a\n|exit 1\n
+run|-S\x02-w\x02-m3\x02-e\x02-\x01a|exit 1\n
+run|-e\x02^$\x02-e\x02o+\x01|exit 1\n
+run|-H\x02-x\x02-C1\x02-e\x02o+\x01a|exit 1\n
+run|-S\x02-B1\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|-n\x02-F\x02-q\x02-e\x02foo\x01a|exit 1\n
+run|-S\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-w\x02-A2\x02-e\x02$\x02-e\x02^$\x01a\n|exit 1\n
+run|-n\x02-H\x02-o\x02-m2\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:1:a\n<stdin>:1:1\n<stdin>:1: \n<stdin>:1:a\n<stdin>:1:2\n<stdin>:2:b\nexit 0\n
+run|-w\x02-n\x02-F\x02-B1\x02-e\x02o+\x01a|exit 1\n
+run|-S\x02-n\x02-e\x02\xed\x95\x9c.\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-v\x02-n\x02-q\x02-e\x02\\n\x01a\n|exit 2\n
+run|-w\x02-c\x02-e\x02a\x02-e\x02.\x01|exit 1\n
+run|-e\x02$\x01a|a\nexit 0\n
+run|-w\x02-H\x02--files-without-match\x02-e\x02\\n\x01|exit 2\n
+run|-F\x02-e\x02foo\x01a\n|exit 1\n
+run|-i\x02-S\x02-x\x02-q\x02-e\x02o+\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-i\x02-F\x02-l\x02-e\x02z\x01|exit 1\n
+run|-C0\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-x\x02-l\x02-e\x02-\x01\n|<stdin>\nexit 0\n
+run|-H\x02-F\x02-B2\x02-e\x02\\.\x01|exit 1\n
+run|-i\x02-S\x02-w\x02-e\x02[0-9]\x02-e\x02(\x01|exit 2\n
+run|-n\x02-x\x02-B2\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-c\x02-e\x02a\x01a\n|1\nexit 0\n
+run|-S\x02-e\x02\\ba\x02-e\x02\\ba\x01|exit 1\n
+run|-S\x02-F\x02-c\x02-e\x02\x02-e\x02[0-9]\x01a|1\nexit 0\n
+run|-n\x02-H\x02-B2\x02-m1\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-e\x02(\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 2\n
+run|-i\x02-S\x02-l\x02-e\x02o+\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-B1\x02-e\x02foo\x01a|exit 1\n
+run|-v\x02-n\x02-H\x02-C3\x02-e\x02foo\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>-1-foo\n<stdin>:2:bar\n<stdin>:3:\n<stdin>-4-foo bar\n<stdin>:5:Baz_1 a-b\n<stdin>:6:x1 2027-01-01\n<stdin>:7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:8:.hid\n<stdin>:9:FOO\nexit 0\n
+run|-H\x02-A0\x02-e\x02a\x7cb\x01|exit 1\n
+run|-o\x02-F\x02-e\x02(\x01\n|exit 1\n
+run|-m2\x02-e\x02.\x01|exit 1\n
+run|-i\x02-o\x02-B0\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-x\x02-e\x02a.\x01a|a\nexit 0\n
+run|-S\x02-F\x02-c\x02-e\x02\\.\x01a|exit 1\n
+run|-c\x02-e\x02\x01\n|1\nexit 0\n
+run|-i\x02-S\x02-c\x02-m2\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|2\nexit 0\n
+run|-v\x02-A3\x02-e\x02(\x02-e\x02\\ba\x01|exit 2\n
+run|-v\x02-n\x02--count-matches\x02-e\x02foo\x01\n|1\nexit 0\n
+run|-n\x02-C2\x02-e\x02\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|1:foo\n2:bar\n3:\n4:foo bar\n5:Baz_1 a-b\n6:x1 2027-01-01\n7:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n8:.hid\n9:FOO\nexit 0\n
+run|-m2\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-v\x02-F\x02-m2\x02-e\x02$\x01a|a\nexit 0\n
+run|-F\x02-C1\x02-e\x02.\x01a|exit 1\n
+run|-S\x02-B2\x02-e\x02\\ba\x01a\n|a\nexit 0\n
+run|-H\x02--files-without-match\x02-m1\x02-e\x02$\x02-e\x02^\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-n\x02-H\x02-o\x02-x\x02-q\x02-e\x02(\x01\n|exit 2\n
+run|-v\x02-C2\x02-e\x02[0-9]\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-q\x02-m3\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-n\x02-H\x02-c\x02-e\x02A\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-o\x02--count-matches\x02-e\x02$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|12\nexit 0\n
+run|-F\x02-x\x02-C1\x02-e\x02(\x02-e\x02.\x01|exit 1\n
+run|-i\x02-m1\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-w\x02-o\x02-F\x02-A2\x02-e\x02^$\x02-e\x02a.\x01a\n|exit 1\n
+run|-v\x02-e\x02foo\x02-e\x02-\x01a\n|a\nexit 0\n
+run|-c\x02-m3\x02-e\x02\x02-e\x02\xed\x95\x9c.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|3\nexit 0\n
+run|-n\x02-C2\x02-e\x02o+\x01|exit 1\n
+run|-e\x02a\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\na3\na4\na5\nexit 0\n
+run|-v\x02-H\x02-C2\x02-e\x02\\ba\x01\n|<stdin>:\nexit 0\n
+run|-v\x02-F\x02-l\x02-e\x02A\x01|exit 1\n
+run|-l\x02-e\x02-\x01|exit 1\n
+run|-S\x02-o\x02-e\x02$\x02-e\x02-\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|\n\n\n\n\n\n\n\n\n\n\n\nexit 0\n
+run|-S\x02-o\x02-A0\x02-m1\x02-e\x02[0-9]\x01a\n|exit 1\n
+run|-i\x02-w\x02-B3\x02-e\x02A\x01|exit 1\n
+run|-C2\x02-e\x02a\x01a|a\nexit 0\n
+run|-A2\x02-m2\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nexit 0\n
+run|-v\x02-A2\x02-e\x02z\x01a\n|a\nexit 0\n
+run|-v\x02-x\x02-c\x02-e\x02a\x7cb\x01|exit 1\n
+run|-i\x02-n\x02-F\x02--files-without-match\x02-e\x02\\.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>\nexit 0\n
+run|-w\x02-F\x02-q\x02-e\x02[0-9]\x01|exit 1\n
+run|-S\x02-H\x02-o\x02-x\x02--files-without-match\x02-e\x02\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>\nexit 0\n
+run|-S\x02-C3\x02-e\x02a\x01a|a\nexit 0\n
+run|-F\x02-C2\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-i\x02-n\x02-q\x02-e\x02$\x01\n|exit 0\n
+run|-w\x02-o\x02-C3\x02-e\x02\\n\x01|exit 2\n
+run|-e\x02z\x01|exit 1\n
+run|-H\x02-o\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a\n<stdin>:a\n<stdin>:b\n<stdin>:a\n<stdin>:a\n<stdin>:a\nexit 0\n
+run|-H\x02-C0\x02-e\x02\\.\x02-e\x02$\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>:bar\n<stdin>:\n<stdin>:foo bar\n<stdin>:Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
+run|-i\x02-n\x02-H\x02-C1\x02-m2\x02-e\x02\\.\x01a\n|exit 1\n
+run|-w\x02-n\x02-q\x02-e\x02.\x02-e\x02[0-9]\x01a\n|exit 0\n
+run|-H\x02-e\x02-\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-v\x02-n\x02-e\x02a.\x02-e\x02.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-v\x02-n\x02-H\x02-F\x02-B2\x02-e\x02\xed\x95\x9c.\x02-e\x02o+\x01a|<stdin>:1:a\nexit 0\n
+run|-w\x02-o\x02-F\x02-e\x02\\ba\x02-e\x02(\x01\n|exit 1\n
+run|-v\x02-F\x02-A3\x02-e\x02o+\x01\n|\nexit 0\n
+run|-i\x02-C1\x02-e\x02\x02-e\x02a\x7cb\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\nexit 0\n
+run|-n\x02-x\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-i\x02-H\x02-x\x02-e\x02a.\x01a|exit 1\n
+run|-w\x02-F\x02-B3\x02-m3\x02-e\x02$\x02-e\x02.\x01a|exit 1\n
+run|-w\x02-m2\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-H\x02-F\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-n\x02-F\x02-C3\x02-e\x02-\x01a\n|exit 1\n
+run|-q\x02-e\x02\\n\x01a|exit 2\n
+run|-w\x02-n\x02-A3\x02-e\x02\xed\x95\x9c.\x01\n|exit 1\n
+run|-S\x02-n\x02-x\x02-c\x02-e\x02z\x01\n|exit 1\n
+run|-i\x02-e\x02(\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 2\n
+run|-A0\x02-e\x02o+\x02-e\x02foo\x01a|exit 1\n
+run|-F\x02-l\x02-e\x02^$\x01a\n|exit 1\n
+run|-i\x02-S\x02-n\x02-F\x02-A3\x02-e\x02\\.\x01\n|exit 1\n
+run|-i\x02-q\x02-e\x02\\ba\x01|exit 1\n
+run|-S\x02-v\x02-H\x02-B1\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|<stdin>:foo\n<stdin>-bar\n<stdin>:\n--\n<stdin>-Baz_1 a-b\n<stdin>:x1 2027-01-01\n<stdin>:\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n<stdin>:.hid\n<stdin>:FOO\nexit 0\n
+run|-w\x02-H\x02-F\x02--files-without-match\x02-e\x02\x01\n|exit 1\n
+run|-w\x02-v\x02-e\x02[0-9]\x02-e\x02foo\x01a\n|a\nexit 0\n
+run|--files-without-match\x02-e\x02o+\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-o\x02-x\x02-e\x02[0-9]\x02-e\x02foo\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-i\x02-e\x02\xed\x95\x9c.\x02-e\x02^$\x01a|exit 1\n
+run|-i\x02-S\x02-v\x02-n\x02-C3\x02-e\x02\\.\x01\n|1:\nexit 0\n
+run|-S\x02-H\x02-o\x02-A2\x02-e\x02o+\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-C2\x02-e\x02a\x7cb\x01\n|exit 1\n
+run|-B1\x02-e\x02a\x02-e\x02z\x01|exit 1\n
+run|-n\x02-q\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 0\n
+run|-e\x02o+\x01a\n|exit 1\n
+run|-w\x02-B0\x02-e\x02a\x02-e\x02^$\x01\n|\nexit 0\n
+run|-F\x02-x\x02-C1\x02-e\x02\\.\x01\n|exit 1\n
+run|-C1\x02-e\x02\\ba\x02-e\x02^\x01\n|\nexit 0\n
+run|-i\x02-S\x02-o\x02-A2\x02-e\x02[0-9]\x01|exit 1\n
+run|-S\x02-H\x02-C2\x02-e\x02-\x01a|exit 1\n
+run|-w\x02-v\x02-H\x02-e\x02\xed\x95\x9c.\x01a\n|<stdin>:a\nexit 0\n
+run|-w\x02-v\x02-n\x02-H\x02-F\x02--files-without-match\x02-e\x02A\x01a|exit 1\n
+run|-v\x02-C2\x02-e\x02\\.\x02-e\x02A\x01a|a\nexit 0\n
+run|-w\x02--files-without-match\x02-m1\x02-e\x02foo\x01|<stdin>\nexit 0\n
+run|-q\x02-m3\x02-e\x02foo\x02-e\x02a\x7cb\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 0\n
+run|-i\x02-v\x02-n\x02-F\x02-A0\x02-e\x02A\x01a|exit 1\n
+run|-S\x02-H\x02-F\x02-C2\x02-e\x02foo\x01a\n|exit 1\n
+run|-n\x02-H\x02--count-matches\x02-e\x02foo\x01\n|exit 1\n
+run|-w\x02--count-matches\x02-e\x02-\x02-e\x02foo\x01a\n|exit 1\n
+run|-w\x02-F\x02-e\x02z\x01|exit 1\n
+run|-S\x02-q\x02-e\x02\xed\x95\x9c.\x01a|exit 1\n
+run|-w\x02-e\x02\\.\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-H\x02-e\x02(\x01\n|exit 2\n
+run|-S\x02-n\x02-x\x02-q\x02-e\x02\x01|exit 1\n
+run|-i\x02-S\x02-A3\x02-e\x02.\x02-e\x02-\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\nexit 0\n
+run|-S\x02--count-matches\x02-e\x02\\.\x02-e\x02o+\x01|exit 1\n
+run|-n\x02--count-matches\x02-e\x02^\x01|exit 1\n
+run|-e\x02\\ba\x01a|a\nexit 0\n
+run|-S\x02-H\x02-o\x02-F\x02-B1\x02-e\x02.\x01\n|exit 1\n
+run|-i\x02-S\x02-H\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|<stdin>:a1 a2\n<stdin>:a3\n<stdin>:a4\n<stdin>:a5\nexit 0\n
+run|-v\x02-H\x02--count-matches\x02-e\x02(\x01a\n|exit 2\n
+run|-n\x02-c\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-i\x02-S\x02-H\x02-x\x02-e\x02.\x02-e\x02z\x01\n|exit 1\n
+run|-i\x02-S\x02-v\x02-n\x02-x\x02-q\x02-m3\x02-e\x02(\x01a\n|exit 2\n
+run|-v\x02-c\x02-e\x02a\x01|exit 1\n
+run|-S\x02-n\x02-C2\x02-e\x02(\x01|exit 2\n
+run|-o\x02-F\x02-e\x02.\x01a\n|exit 1\n
+run|-S\x02-m3\x02-e\x02\x01|exit 1\n
+run|-n\x02--files-without-match\x02-e\x02a.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|exit 1\n
+run|-v\x02-F\x02--count-matches\x02-e\x02\xed\x95\x9c.\x01|exit 1\n
+run|-v\x02-B1\x02-e\x02\\ba\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\n--\na5\ni\nexit 0\n
+run|-i\x02-e\x02[0-9]\x01\n|exit 1\n
+run|-v\x02-B1\x02-e\x02.\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\n\xed\x95\x9c\xea\xb8\x80 \xc3\xa9\n.hid\nFOO\n|bar\n\nexit 0\n
+run|-S\x02-F\x02-e\x02$\x01a\n|exit 1\n
+run|-i\x02-B0\x02-e\x02A\x02-e\x02A\x01a\n|a\nexit 0\n
+run|-i\x02-w\x02-e\x02$\x02-e\x02^$\x01a1 a2\nb\nc\nd\na3\ne\nf\ng\nh\na4\na5\ni\n|exit 1\n
+run|-S\x02-w\x02-n\x02-o\x02-F\x02-q\x02-m2\x02-e\x02^\x01\n|exit 1\n
 run|-r\x02-\x02-e\x02a\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|b-r\nfoo b-r\nB-z_1 --b\nexit 0\n
 run|-r\x02-\x02-e\x02(o)(o)?\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|f-\nf- bar\nexit 0\n
 run|-r\x02-\x02-e\x02(?P<n>[ab])\x01foo\nbar\n\nfoo bar\nBaz_1 a-b\nx1 2027-01-01\nFOO\n|--r\nfoo --r\nB-z_1 ---\nexit 0\n

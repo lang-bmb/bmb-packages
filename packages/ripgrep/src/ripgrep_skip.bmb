@@ -1,0 +1,231 @@
+#[summary("Which files a walk passes over because a .gitignore, .ignore or .rgignore says so, of the directory walked, of those in it and of those above it")]
+mod ripgrep_skip {
+    #[summary("A directory, by its full name, and what its files say: own is .rgignore, dot is .ignore, git is .gitignore; repo tells whether it has a .git")]
+    struct Frame { dir: String, own: ignore::Rules, dot: ignore::Rules, git: ignore::Rules, repo: bool }
+
+    #[summary("The directories above the one named full, the topmost first")]
+    #[effects(alloc, io, nondet)]
+    #[uses(frames, tame)]
+    fn above(full: &str) -> (a: Vec<Frame>)
+        ensures frames(a.as_slice()),
+    {
+        let mut v: Vec<Frame> = Vec::new();
+        for k in 1..full.len()
+            invariant frames(v.as_slice()),
+        {
+            if full.as_bytes()[k] == b'/' {
+                let d: String = upto(full.as_bytes(), k);
+                enter(&mut v, d.as_str(), d.as_str());
+            }
+        }
+        v
+    }
+
+    #[summary("Takes in what the directory says, whose name here is d and whose full name is full")]
+    #[effects(alloc, io, nondet)]
+    fn enter(v: &mut Vec<Frame>, d: &str, full: &str) -> ()
+        requires frames(v.as_slice()),
+        ensures frames(v.as_slice()),
+    {
+        let f: Frame = look(d, full);
+        take(v, f);
+    }
+
+    spec fn frames(v: &[Frame]) -> bool {
+        forall|k: usize| k < v.len() ==> #[trigger] tame(&v[k])
+    }
+
+    #[summary("The name of p from the root, without `.`, `..` and doubled `/`; from the directory we are in when that is not known")]
+    #[effects(alloc)]
+    fn full(p: &str, here: &Option<String>) -> String {
+        let mut out: Vec<u8> = Vec::new();
+        if p.len() == 0 || p.as_bytes()[0] != b'/' {
+            match here {
+                None => {},
+                Some(w) => { join(&mut out, w.as_bytes()); },
+            }
+        }
+        join(&mut out, p.as_bytes());
+        std::utf8::from_utf8_lossy(out.as_slice())
+    }
+
+    #[summary("The directory we are in, as the shell names it")]
+    #[effects(alloc, io, nondet)]
+    fn here() -> Option<String> {
+        match std::env::var("PWD") {
+            None => None,
+            Some(w) => if w.len() > 0 && w.as_bytes()[0] == b'/' { Some(w) } else { None },
+        }
+    }
+
+    #[summary("Goes from out along the names of p")]
+    #[effects(alloc)]
+    fn join(out: &mut Vec<u8>, p: &[u8]) -> () {
+        let mut a: usize = 0;
+        for k in 0..p.len() + 1
+            invariant a <= k,
+        {
+            if k == p.len() || p[k] == b'/' {
+                let n: usize = k - a;
+                if n == 2 && p[a] == b'.' && p[a + 1] == b'.' {
+                    up(out);
+                } else if n > 0 && !(n == 1 && p[a] == b'.') {
+                    out.push(b'/');
+                    out.extend_from_slice(&p[a..k]);
+                }
+                a = k + 1;
+            }
+        }
+    }
+
+    #[summary("Drops the last directory entered")]
+    #[effects(pure)]
+    #[uses(frames)]
+    fn leave(v: &mut Vec<Frame>) -> ()
+        requires frames(v.as_slice()),
+        ensures frames(v.as_slice()), old(v).len() > 0 ==> v.len() == old(v).len() - 1,
+    {
+        if v.len() > 0 {
+            v.truncate(v.len() - 1);
+        }
+    }
+
+    #[summary("w has one more than v, and the others are as tame")]
+    spec fn longer(v: &[Frame], w: &[Frame]) -> bool {
+        w.len() == v.len() + 1 && (forall|k: usize| k < v.len() ==> #[trigger] tame(&w[k]) == tame(&v[k]))
+    }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(tame)]
+    fn look(d: &str, full: &str) -> (f: Frame)
+        ensures tame(&f),
+    {
+        Frame { dir: String::from(full), own: rules(d, "/.rgignore"), dot: rules(d, "/.ignore"), git: rules(d, "/.gitignore"), repo: there(d, "/.git") }
+    }
+
+    #[uses(frames, longer)]
+    proof fn more(v: &[Frame], w: &[Frame])
+        requires frames(v), longer(v, w), tame(&w[v.len()]),
+        ensures frames(w),
+    {}
+
+    #[effects(pure)]
+    fn none(x: &Option<bool>) -> bool {
+        match x {
+            None => true,
+            Some(y) => false,
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn rules(d: &str, name: &str) -> (r: ignore::Rules)
+        ensures ignore::ready(&r),
+    {
+        let mut p: String = String::from(d);
+        p.push_str(name);
+        match std::fs::read(p.as_str()) {
+            Ok(t) => ignore::read(t.as_slice()),
+            Err(e) => ignore::read(b""),
+        }
+    }
+
+    #[summary("What one file says of the path that begins at from: that it is left out (true), that it is kept (false), or nothing")]
+    #[effects(alloc)]
+    #[uses(ignore::decides)]
+    fn said(r: &ignore::Rules, s: &[u8], from: usize, dir: bool) -> Option<bool>
+        requires ignore::ready(r), from <= s.len(),
+    {
+        match ignore::last(r, &s[from..s.len()], dir) {
+            None => None,
+            Some(k) => Some(!r.lines[k].keep),
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(longer)]
+    fn take(v: &mut Vec<Frame>, f: Frame) -> ()
+        requires frames(v.as_slice()), tame(&f),
+        ensures frames(v.as_slice()),
+    {
+        v.push(f);
+        proof {
+            more(old(v).as_slice(), v.as_slice());
+        }
+    }
+
+    spec fn tame(f: &Frame) -> bool {
+        ignore::ready(&f.own) && ignore::ready(&f.dot) && ignore::ready(&f.git)
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn there(d: &str, name: &str) -> bool {
+        let mut p: String = String::from(d);
+        p.push_str(name);
+        match std::fs::metadata(p.as_str()) {
+            Ok(m) => true,
+            Err(e) => false,
+        }
+    }
+
+    #[effects(pure)]
+    fn up(out: &mut Vec<u8>) -> () {
+        let mut n: usize = out.len();
+        while n > 0 && n <= out.len() && out[n - 1] != b'/'
+            decreases n,
+        {
+            n = n - 1;
+        }
+        if n > 0 {
+            out.truncate(n - 1);
+        }
+    }
+
+    #[effects(alloc)]
+    fn upto(s: &[u8], k: usize) -> String
+        requires k <= s.len(),
+    {
+        std::utf8::from_utf8_lossy(&s[0..k])
+    }
+
+    #[summary("What the files of all the directories say of the path: the nearest that says anything, a .rgignore before a .ignore before a .gitignore. A .gitignore speaks only in a repository, and not from outside it")]
+    #[effects(alloc)]
+    #[uses(frames, tame)]
+    fn verdict(v: &[Frame], full: &str, dir: bool) -> Option<bool>
+        requires frames(v),
+    {
+        let mut own: Option<bool> = None;
+        let mut dot: Option<bool> = None;
+        let mut git: Option<bool> = None;
+        let mut outside: bool = false;
+        let mut repo: bool = false;
+        let mut k: usize = v.len();
+        while k > 0
+            invariant k <= v.len(), frames(v),
+            decreases k,
+        {
+            k = k - 1;
+            assert(tame(&v[k]));
+            let n: usize = v[k].dir.len() + 1;
+            if n <= full.len() {
+                if none(&own) {
+                    own = said(&v[k].own, full.as_bytes(), n, dir);
+                }
+                if none(&dot) {
+                    dot = said(&v[k].dot, full.as_bytes(), n, dir);
+                }
+                if !outside && none(&git) {
+                    git = said(&v[k].git, full.as_bytes(), n, dir);
+                }
+            }
+            repo = repo || v[k].repo;
+            outside = outside || v[k].repo;
+        }
+        if !none(&own) {
+            return own;
+        }
+        if !none(&dot) || !repo {
+            return dot;
+        }
+        git
+    }
+}
