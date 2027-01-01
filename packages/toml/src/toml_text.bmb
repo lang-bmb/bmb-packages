@@ -1,5 +1,35 @@
 #[summary("The text that a string or a part of a key of TOML stands for: its characters, with the escapes read")]
 mod toml_text {
+    #[summary("What a backslash at the end of a line leaves out")]
+    spec fn airy(t: &[u8], i: usize, m: usize) -> bool {
+        m <= t.len() && (forall|k: usize| i <= k && k < m ==> #[trigger] t[k] == 32 || t[k] == 9 || t[k] == 10 || t[k] == 13)
+    }
+
+    #[uses(even, lands, past, std::utf8::cont, std::utf8::second3, std::utf8::second4, std::utf8::seq_len, toml_scan::basic_to, toml_scan::plain, toml_scan::unit)]
+    proof fn basic_lands(t: &[u8], j: usize)
+        requires j <= t.len(), toml_scan::basic_to(t, j) != 0,
+        ensures j < toml_scan::basic_to(t, j), toml_scan::basic_to(t, j) <= t.len(), lands(t, j, 34, toml_scan::basic_to(t, j) - 1),
+        decreases t.len() - j,
+    {
+        if t[j] != 34 {
+            basic_lands(t, j + toml_scan::unit(t, j));
+            if t[j] != 92 {
+                lands_on(t, j, j + toml_scan::unit(t, j), 34, toml_scan::basic_to(t, j) - 1);
+            }
+        }
+    }
+
+    #[uses(airy, toml_scan::blank_to)]
+    proof fn blank_airy(t: &[u8], i: usize)
+        requires i <= t.len(),
+        ensures i <= toml_scan::blank_to(t, i), toml_scan::blank_to(t, i) <= t.len(), airy(t, i, toml_scan::blank_to(t, i)),
+        decreases t.len() - i,
+    {
+        if i < t.len() && (t[i] == 32 || t[i] == 9) {
+            blank_airy(t, i + 1);
+        }
+    }
+
     #[summary("The UTF-8 bytes of `c` stand in `u` at `k`")]
     spec fn coded(u: &[u8], k: usize, c: u32) -> bool {
         k + wide(c) <= u.len() && (if c < 128 { u[k] == c } else if c < 2048 { u[k] == 192 + c / 64 && u[k + 1] == 128 + c % 64 } else if c < 65536 { u[k] == 224 + c / 4096 && u[k + 1] == 128 + c / 64 % 64 && u[k + 2] == 128 + c % 64 } else { u[k] == 240 + c / 262144 && u[k + 1] == 128 + c / 4096 % 64 && u[k + 2] == 128 + c / 64 % 64 && u[k + 3] == 128 + c % 64 })
@@ -47,6 +77,11 @@ mod toml_text {
             return 27;
         }
         e as u32
+    }
+
+    #[summary("No backslash that begins an escape stands from `i` to `m`")]
+    spec fn even(t: &[u8], i: usize, m: usize, q: u8) -> bool {
+        m <= t.len() && (forall|k: usize| i <= k && k < m ==> q != 34 || #[trigger] t[k] != 92)
     }
 
     #[summary("Where the text of the string at `a` begins: past its quotes, and past a line end right after three of them")]
@@ -114,12 +149,59 @@ mod toml_text {
         }
     }
 
+    #[summary("Bytes that are no backslash are read one by one")]
+    #[uses(even, lands, past)]
+    proof fn lands_on(t: &[u8], i: usize, m: usize, q: u8, z: usize)
+        requires i <= m, m <= z, even(t, i, m, q), lands(t, m, q, z),
+        ensures lands(t, i, q, z),
+        decreases m - i,
+    {
+        if i < m {
+            lands_on(t, i + 1, m, q, z);
+        }
+    }
+
     #[summary("Where the quotes that end the string from `a` to `e` begin")]
     spec fn last(t: &[u8], a: usize, e: usize) -> usize {
         if toml_scan::three(t, a, t[a]) {
             e - 3
         } else {
             e - 1
+        }
+    }
+
+    #[uses(airy, even, lands, past, std::utf8::cont, std::utf8::second3, std::utf8::second4, std::utf8::seq_len, toml_scan::eol, toml_scan::lined, toml_scan::lines_to, toml_scan::plain, toml_scan::spare, toml_scan::three)]
+    proof fn lines_land(t: &[u8], j: usize, q: u8)
+        requires j <= t.len(), q == 34 || q == 39, toml_scan::lines_to(t, j, q) != 0,
+        ensures j + 3 <= toml_scan::lines_to(t, j, q), toml_scan::lines_to(t, j, q) <= t.len(), t[toml_scan::lines_to(t, j, q) - 3] == q, lands(t, j, q, toml_scan::lines_to(t, j, q) - 3),
+        decreases t.len() - j,
+    {
+        if toml_scan::three(t, j, q) {
+            lands_on(t, j, toml_scan::lines_to(t, j, q) - 3, q, toml_scan::lines_to(t, j, q) - 3);
+        } else {
+            lines_land(t, j + toml_scan::lined(t, j, q), q);
+            if q == 34 && t[j] == 92 {
+                if toml_scan::esc(t, j) == 0 {
+                    blank_airy(t, j + 1);
+                    trim_on(t, j + 1, j + toml_scan::lined(t, j, q));
+                    slide(t, j + toml_scan::lined(t, j, q), q, toml_scan::lines_to(t, j, q) - 3);
+                }
+            } else {
+                one_even(t, j, q);
+                lands_on(t, j, j + toml_scan::lined(t, j, q), q, toml_scan::lines_to(t, j, q) - 3);
+            }
+        }
+    }
+
+    #[uses(even, lands, toml_scan::literal_to, toml_scan::plain)]
+    proof fn literal_lands(t: &[u8], j: usize)
+        requires j <= t.len(), toml_scan::literal_to(t, j) != 0,
+        ensures j < toml_scan::literal_to(t, j), toml_scan::literal_to(t, j) <= t.len(), lands(t, j, 39, toml_scan::literal_to(t, j) - 1),
+        decreases t.len() - j,
+    {
+        if t[j] != 39 {
+            literal_lands(t, j + toml_scan::plain(t, j));
+            lands_on(t, j, j + toml_scan::plain(t, j), 39, toml_scan::literal_to(t, j) - 1);
         }
     }
 
@@ -148,6 +230,12 @@ mod toml_text {
         }
         z
     }
+
+    #[uses(even, std::utf8::cont, std::utf8::second3, std::utf8::second4, std::utf8::seq_len, toml_scan::eol, toml_scan::lined, toml_scan::plain)]
+    proof fn one_even(t: &[u8], j: usize, q: u8)
+        requires j < t.len(), q != 34 || t[j] != 92, j + toml_scan::lined(t, j, q) <= t.len(),
+        ensures even(t, j, j + toml_scan::lined(t, j, q), q),
+    {}
 
     #[summary("Where the text goes on after what stands at `j`: between `\"` an escape is one, and so is a backslash at the end of a line with the white space after it; every other byte is one")]
     spec fn past(t: &[u8], j: usize, q: u8) -> usize {
@@ -209,6 +297,18 @@ mod toml_text {
         }
     }
 
+    #[summary("A text that comes to `z` comes there also from past the white space at `i`, when none stands at `z`")]
+    #[uses(lands, past, trim_to)]
+    proof fn slide(t: &[u8], i: usize, q: u8, z: usize)
+        requires lands(t, i, q, z), i <= z, z < t.len(), t[z] == q, q == 34 || q == 39,
+        ensures lands(t, trim_to(t, i), q, z), trim_to(t, i) <= z, i <= trim_to(t, i),
+        decreases t.len() - i,
+    {
+        if i < z && (t[i] == 32 || t[i] == 9 || t[i] == 10 || t[i] == 13) {
+            slide(t, i + 1, q, z);
+        }
+    }
+
     #[summary("The text between quotes `q` from `a` is read up to `j`")]
     spec fn so(u: &[u8], t: &[u8], a: usize, q: u8, j: usize, e: usize) -> bool {
         a <= j && j <= t.len() && says(u, 0, t, a, q, u.len(), j) && lands(t, a, q, e) == lands(t, j, q, e)
@@ -235,6 +335,21 @@ mod toml_text {
             return None;
         }
         tell(t, i, j, q)
+    }
+
+    #[summary("The text of a string that stands from `a` to `e` is read to its end")]
+    #[uses(first, lands, last, past, toml_scan::eol, toml_scan::three, toml_tape::string_to)]
+    proof fn string_lands(t: &[u8], a: usize, e: usize)
+        requires a < t.len(), t[a] == 34 || t[a] == 39, e == toml_tape::string_to(t, a), e != 0,
+        ensures first(t, a) <= last(t, a, e), lands(t, first(t, a), t[a], last(t, a, e)),
+    {
+        if toml_scan::three(t, a, t[a]) {
+            lines_land(t, a + 3, t[a]);
+        } else if t[a] == 34 {
+            basic_lands(t, a + 1);
+        } else {
+            literal_lands(t, a + 1);
+        }
     }
 
     #[summary("`r` is the text of the string that stands from `a` to `e`, quotes and all")]
@@ -288,6 +403,17 @@ mod toml_text {
             j = j + 1;
         }
         j
+    }
+
+    #[uses(airy, trim_to)]
+    proof fn trim_on(t: &[u8], i: usize, m: usize)
+        requires i <= m, airy(t, i, m),
+        ensures trim_to(t, i) == trim_to(t, m),
+        decreases m - i,
+    {
+        if i < m {
+            trim_on(t, i + 1, m);
+        }
     }
 
     #[summary("Where the white space and the line ends from `i` end: what a backslash at the end of a line leaves out")]

@@ -1,7 +1,7 @@
 #[summary("A TOML text written as JSON, its tables in the order of the text")]
 mod toml2json {
-    #[summary("Why there is no JSON. `Encoding`, `Grammar`, `Name`: the text is not TOML; `Large`: an integer that 64 bits do not hold, `Number`: `inf` or `nan`, which JSON has no number for; each with the name of the entry")]
-    enum Fault { Encoding, Grammar, Large(String), Name, Number(String) }
+    #[summary("Why there is no JSON. `Broken`: what was written is not JSON, which would be a fault of this program and is looked at before it is given out; `Encoding`, `Grammar`, `Name`: the text is not TOML; `Large`: an integer that 64 bits do not hold, `Number`: `inf` or `nan`, which JSON has no number for; each with the name of the entry")]
+    enum Fault { Broken, Encoding, Grammar, Large(String), Name, Number(String) }
 
     #[summary("How to write. `compact`: no white space; `typed`: every value as `{\"type\":..,\"value\":\"..\"}`, as the decoders of toml-test do")]
     struct Form { compact: bool, typed: bool }
@@ -24,59 +24,25 @@ mod toml2json {
 
     #[summary("The text `t` as JSON, or why not (the origin's `examples/toml2json.rs`)")]
     #[effects(alloc)]
-    #[uses(toml::sound, toml_names::fine, toml_names::once, toml_view::linked, toml_view::nearest)]
-    fn convert(t: &[u8], form: &Form) -> (r: Result<String, Fault>) {
+    #[uses(converted, late, of_value, std::json::short, std::utf8::valid_result, toml::parsed)]
+    fn convert(t: &[u8], form: &Form) -> (r: Result<String, Fault>)
+        ensures converted(t, &r),
+    {
         if !std::utf8::is_valid(t) {
             return Err(Fault::Encoding);
         }
-        let d: toml::Doc = match toml::parse(t) {
-            Ok(x) => x,
-            Err(f) => { return match f { toml::Fault::Grammar => Err(Fault::Grammar), toml::Fault::Name => Err(Fault::Name), }; },
-        };
-        let l: toml_view::Links = toml_view::links(&d);
-        let n: usize = d.entries.len();
-        let mut out: String = String::new();
-        let mut i: usize = 0;
-        let mut deep: usize = 0;
-        for step in 0..n
-            invariant i < n, deep <= step, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
-        {
-            if d.entries[i].named {
-                name(&mut out, d.entries[i].name.as_slice(), form);
-            }
-            let inner: bool = match open(&mut out, t, &d, i, form) {
-                Ok(b) => b,
-                Err(e) => { return Err(e); },
-            };
-            if inner && l.first[i] < n {
-                deep = deep + 1;
-                line(&mut out, deep, form);
-                i = l.first[i];
-            } else {
-                if inner {
-                    close(&mut out, &d, i);
-                }
-                while i > 0 && l.after[i] >= n
-                    invariant i < n, deep <= step, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
-                    decreases i,
-                {
-                    i = d.entries[i].up;
-                    if deep > 0 {
-                        deep = deep - 1;
-                    }
-                    line(&mut out, deep, form);
-                    close(&mut out, &d, i);
-                }
-                if i == 0 {
-                    break;
-                }
-                out.push(',');
-                line(&mut out, deep, form);
-                i = l.after[i];
-            }
+        match toml::parse(t) {
+            Ok(d) => { match write(t, &d, form) { Ok(s) => { if s.len() < 1152921504606846975 && std::json::is_json(s.as_bytes()) { return Ok(s); } Err(Fault::Broken) }, Err(w) => Err(w), } },
+            Err(f) => { match f { toml::Fault::Grammar => Err(Fault::Grammar), toml::Fault::Name => Err(Fault::Name), } },
         }
-        out.push('\n');
-        Ok(out)
+    }
+
+    #[summary("What is given out is JSON; and a text is refused as no UTF-8, no TOML or for its names only when it is so")]
+    spec fn converted(t: &[u8], r: &Result<String, Fault>) -> bool {
+        match r {
+            Ok(s) => std::json::text_is(s.as_bytes()),
+            Err(f) => match f { Fault::Broken => true, Fault::Encoding => !std::utf8::valid(t), Fault::Grammar => !toml::is_toml(t), Fault::Large(a) => true, Fault::Name => toml::is_toml(t), Fault::Number(b) => true, },
+        }
     }
 
     #[summary("The date as RFC 3339 writes it: a `T` between the day and the time, and `Z`")]
@@ -117,7 +83,10 @@ mod toml2json {
 
     #[summary("Writes a number that is no `i64` with the digits it has in the text, without `_` and a `+` at its front: no digit is rounded")]
     #[effects(alloc)]
-    fn float(out: &mut String, s: &[u8], at: &[u8], form: &Form) -> (r: Result<bool, Fault>) {
+    #[uses(late_open, of_value)]
+    fn float(out: &mut String, s: &[u8], at: &[u8], form: &Form) -> (r: Result<bool, Fault>)
+        ensures late_open(&r),
+    {
         let mut v: Vec<u8> = Vec::new();
         let mut whole: bool = true;
         let mut wild: bool = false;
@@ -144,6 +113,20 @@ mod toml2json {
         Ok(false)
     }
 
+    spec fn late(r: &Result<String, Fault>) -> bool {
+        match r {
+            Ok(s) => true,
+            Err(f) => of_value(f),
+        }
+    }
+
+    spec fn late_open(r: &Result<bool, Fault>) -> bool {
+        match r {
+            Ok(b) => true,
+            Err(f) => of_value(f),
+        }
+    }
+
     #[summary("A new line, with two spaces for each level")]
     #[effects(alloc)]
     fn line(out: &mut String, deep: usize, form: &Form) -> () {
@@ -160,6 +143,7 @@ mod toml2json {
     fn message(f: &Fault) -> String {
         let mut s: String = String::new();
         match f {
+            Fault::Broken => { s.push_str("what was written is not JSON: this is a fault of the program"); },
             Fault::Encoding => { s.push_str("the text is not UTF-8"); },
             Fault::Grammar => { s.push_str("the text is not TOML"); },
             Fault::Large(n) => { s.push_str("an integer that 64 bits do not hold: "); s.push_str(n.as_str()); },
@@ -175,15 +159,33 @@ mod toml2json {
         either(out, form.compact, ":", ": ");
     }
 
+    #[summary("The fault is that of a value")]
+    spec fn of_value(f: &Fault) -> bool {
+        match f {
+            Fault::Broken => false,
+            Fault::Encoding => false,
+            Fault::Grammar => false,
+            Fault::Large(a) => true,
+            Fault::Name => false,
+            Fault::Number(b) => true,
+        }
+    }
+
     #[summary("Writes the value of entry `i`, or what begins a table or an array, and then gives true")]
     #[effects(alloc)]
-    #[uses(toml::sound, toml_names::fine, toml_view::ends, toml_view::stands, toml_view::starts, toml_view::told, toml_view::valued)]
+    #[uses(late_open, of_value, toml::sound, toml_names::fine, toml_view::ends, toml_view::stands, toml_view::starts, toml_view::told)]
     fn open(out: &mut String, t: &[u8], d: &toml::Doc, i: usize, form: &Form) -> (r: Result<bool, Fault>)
-        requires i < d.entries.len(), d.marks.len() == d.entries.len(),
+        requires toml::of(t, d), i < d.entries.len(), d.marks.len() == d.entries.len(),
+        ensures late_open(&r),
     {
         match toml_view::value(t, d, i) {
-            None => Err(Fault::Grammar),
-            Some(v) => match v { toml_view::Value::Array => { out.push('['); Ok(true) }, toml_view::Value::Bool(b) => { if b { plain(out, "true", "bool", form); } else { plain(out, "false", "bool", form); } Ok(false) }, toml_view::Value::Date(a, e) => { let s: String = date(&t[a..e]); if form.typed { let k: String = date_kind(&t[a..e]); plain(out, s.as_str(), k.as_str(), form); } else { std::json::push_string(out, s.as_str()); } Ok(false) }, toml_view::Value::Integer(n) => { let mut s1: String = String::new(); std::num::push_i64(&mut s1, n); plain(out, s1.as_str(), "integer", form); Ok(false) }, toml_view::Value::Number(a1, e1) => float(out, &t[a1..e1], d.entries[i].name.as_slice(), form), toml_view::Value::Table => { out.push('{'); Ok(true) }, toml_view::Value::Text(s2) => { if form.typed { let u: String = std::utf8::from_utf8_lossy(s2.as_slice()); plain(out, u.as_str(), "string", form); } else { text(out, s2.as_slice()); } Ok(false) }, },
+            toml_view::Value::Array => { out.push('['); Ok(true) },
+            toml_view::Value::Bool(b) => { if b { plain(out, "true", "bool", form); } else { plain(out, "false", "bool", form); } Ok(false) },
+            toml_view::Value::Date(a, e) => { let s: String = date(&t[a..e]); if form.typed { let k: String = date_kind(&t[a..e]); plain(out, s.as_str(), k.as_str(), form); } else { std::json::push_string(out, s.as_str()); } Ok(false) },
+            toml_view::Value::Integer(n) => { let mut s1: String = String::new(); std::num::push_i64(&mut s1, n); plain(out, s1.as_str(), "integer", form); Ok(false) },
+            toml_view::Value::Number(a1, e1) => float(out, &t[a1..e1], d.entries[i].name.as_slice(), form),
+            toml_view::Value::Table => { out.push('{'); Ok(true) },
+            toml_view::Value::Text(s2) => { if form.typed { let u: String = std::utf8::from_utf8_lossy(s2.as_slice()); plain(out, u.as_str(), "string", form); } else { text(out, s2.as_slice()); } Ok(false) },
         }
     }
 
@@ -206,5 +208,58 @@ mod toml2json {
     fn text(out: &mut String, s: &[u8]) -> () {
         let u: String = std::utf8::from_utf8_lossy(s);
         std::json::push_string(out, u.as_str());
+    }
+
+    #[summary("Writes what was read from `t`, every entry once")]
+    #[effects(alloc)]
+    #[uses(late, late_open, toml::sound, toml_names::fine, toml_names::once, toml_view::linked, toml_view::nearest)]
+    fn write(t: &[u8], d: &toml::Doc, form: &Form) -> (r: Result<String, Fault>)
+        requires toml::of(t, d),
+        ensures late(&r),
+    {
+        let l: toml_view::Links = toml_view::links(d);
+        let n: usize = d.entries.len();
+        let mut out: String = String::new();
+        let mut i: usize = 0;
+        let mut deep: usize = 0;
+        for step in 0..n
+            invariant i < n, deep <= step, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
+        {
+            if d.entries[i].named {
+                name(&mut out, d.entries[i].name.as_slice(), form);
+            }
+            let inner: bool = match open(&mut out, t, d, i, form) {
+                Ok(b) => b,
+                Err(e) => { return Err(e); },
+            };
+            if inner && l.first[i] < n {
+                deep = deep + 1;
+                line(&mut out, deep, form);
+                i = l.first[i];
+            } else {
+                if inner {
+                    close(&mut out, d, i);
+                }
+                while i > 0 && l.after[i] >= n
+                    invariant i < n, deep <= step, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
+                    decreases i,
+                {
+                    i = d.entries[i].up;
+                    if deep > 0 {
+                        deep = deep - 1;
+                    }
+                    line(&mut out, deep, form);
+                    close(&mut out, d, i);
+                }
+                if i == 0 {
+                    break;
+                }
+                out.push(',');
+                line(&mut out, deep, form);
+                i = l.after[i];
+            }
+        }
+        out.push('\n');
+        Ok(out)
     }
 }

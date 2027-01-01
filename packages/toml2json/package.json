@@ -1,6 +1,6 @@
 {
   "name": "toml2json",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "A program that writes a TOML file as JSON, its tables in the order of the file and its numbers digit for digit",
   "licence": "MIT",
   "units": ["toml2json", "toml2json_args", "main"],
@@ -8,7 +8,7 @@
     "std": ["bytes", "json", "num", "str", "utf8"],
     "packages": {
       "lexopt": { "path": "../lexopt", "version": "0.1.0" },
-      "toml": { "path": "../toml", "version": "0.1.0" }
+      "toml": { "path": "../toml", "version": "0.2.0" }
     }
   },
   "origin": {

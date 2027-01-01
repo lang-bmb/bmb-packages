@@ -57,6 +57,22 @@ mod toml_view {
         d.nodes[d.marks[i].node].start
     }
 
+    #[summary("The text of the string that stands from `a` to `e`")]
+    #[effects(alloc)]
+    #[uses(toml_text::string_told)]
+    fn text(t: &[u8], a: usize, e: usize) -> (r: Vec<u8>)
+        requires a < e, e <= t.len(), t[a] == 34 || t[a] == 39, e == toml_tape::string_to(t, a),
+        ensures toml_text::string_told(t, a, e, &Some(r)),
+    {
+        proof {
+            toml_text::string_lands(t, a, e);
+        }
+        match toml_text::string(t, a, e) {
+            None => Vec::new(),
+            Some(s) => s,
+        }
+    }
+
     #[summary("`r` is what entry `i` is: an integer and a string have the value that `toml_scan::integer` and `toml_text::string` give")]
     spec fn told(t: &[u8], d: &toml::Doc, i: usize, r: &Value) -> bool {
         match r {
@@ -72,54 +88,40 @@ mod toml_view {
 
     #[summary("What entry `i` of `d` is, which was read from the text `t`. Entry 0 is the table of the whole text")]
     #[effects(alloc)]
-    #[uses(ends, stands, starts, told, toml::sound, toml_names::fine, valued)]
-    fn value(t: &[u8], d: &toml::Doc, i: usize) -> (r: Option<Value>)
-        requires i < d.entries.len(),
-        ensures valued(t, d, i, &r),
+    #[uses(ends, stands, starts, told, toml::of, toml::sound, toml_names::fine, toml_names::hows, toml_names::placed, toml_tape::fit, toml_tape::sure, toml_text::string_told)]
+    fn value(t: &[u8], d: &toml::Doc, i: usize) -> (r: Value)
+        requires toml::of(t, d), i < d.entries.len(),
+        ensures told(t, d, i, &r),
     {
         let how: u8 = d.marks[i].how;
         if how < 4 {
-            return Some(Value::Table);
+            return Value::Table;
         }
         if how == 4 {
-            return Some(Value::Array);
+            return Value::Array;
         }
         let c: usize = d.marks[i].node;
-        if how > 5 || c >= d.nodes.len() {
-            return None;
+        proof {
+            assert(toml_tape::fit(d.nodes.as_slice(), c, t));
         }
         let a: usize = d.nodes[c].start;
         let e: usize = d.nodes[c].end;
-        if a >= e || e > t.len() {
-            return None;
-        }
         let k: u8 = d.nodes[c].kind;
         if k == 1 {
-            return match toml_text::string(t, a, e) { None => None, Some(s) => Some(Value::Text(s)), };
+            return Value::Text(text(t, a, e));
         }
         if k == 2 {
-            return match toml_scan::integer(t, a, e) { None => Some(Value::Number(a, e)), Some(n) => Some(Value::Integer(n)), };
+            return match toml_scan::integer(t, a, e) { None => Value::Number(a, e), Some(n) => Value::Integer(n), };
         }
         if k == 3 {
-            return Some(Value::Date(a, e));
+            return Value::Date(a, e);
         }
         if k == 4 {
-            return Some(Value::Bool(t[a] == b't'));
+            return Value::Bool(t[a] == b't');
         }
         if k == 5 {
-            return Some(Value::Array);
+            return Value::Array;
         }
-        if k == 6 {
-            return Some(Value::Table);
-        }
-        None
-    }
-
-    #[summary("None: entry `i` is a value, and its bytes are not in `t`, or are not what its kind says. That is not so when `d` is what `toml::parse` gave for `t`, which is tested, not proved")]
-    spec fn valued(t: &[u8], d: &toml::Doc, i: usize, r: &Option<Value>) -> bool {
-        match r {
-            None => d.marks[i].how > 4 && !stands(t, d, i, 2) && !stands(t, d, i, 3) && !stands(t, d, i, 4) && !stands(t, d, i, 5) && !stands(t, d, i, 6),
-            Some(v) => told(t, d, i, v),
-        }
+        Value::Table
     }
 }

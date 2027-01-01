@@ -97,6 +97,11 @@ mod toml_tape {
         }
     }
 
+    #[summary("Node `c` is a value whose bytes are in the text, a string to its last quote; or a head, or a pair with its value after it")]
+    spec fn fit(v: &[Node], c: usize, t: &[u8]) -> bool {
+        0 < v[c].kind && v[c].kind < 10 && (v[c].kind < 7 ==> v[c].start < v[c].end && v[c].end <= t.len()) && (v[c].kind == 1 ==> (t[v[c].start] == 34 || t[v[c].start] == 39) && v[c].end == string_to(t, v[c].start)) && (v[c].kind == 7 ==> c + 1 < v.len() && v[c + 1].kind < 7)
+    }
+
     #[summary("Where the value of the pair at `i` begins: past the key, an `=` and the spaces around it; 0 when they are not there")]
     spec fn given(t: &[u8], i: usize) -> usize {
         if key_to(t, i) != 0 && is(t, toml_scan::blank_to(t, key_to(t, i)), 61) {
@@ -113,10 +118,10 @@ mod toml_tape {
 
     #[summary("Reads the head at `j` into `v`: where it ends, 0 when none is there")]
     #[effects(alloc)]
-    #[uses(bars, head_key, head_shut, head_to, headed, is, is_key_to, line, line_to, same, toml_scan::ended, toml_scan::is_blank_to, toml_scan::moved, toml_scan::upto)]
+    #[uses(bars, fit, head_key, head_shut, head_to, headed, is, is_key_to, line, line_to, same, sure, toml_scan::ended, toml_scan::is_blank_to, toml_scan::moved, toml_scan::upto)]
     fn head(t: &[u8], j: usize, v: &mut Vec<Node>) -> (r: usize)
         requires is(t, j, 91),
-        ensures headed(old(v).as_slice(), v.as_slice(), t, j, r),
+        ensures headed(old(v).as_slice(), v.as_slice(), t, j, r), r != 0 ==> sure(v.as_slice(), old(v).len(), v.len(), t),
     {
         let two: bool = j + 1 < t.len() && t[j + 1] == b'[';
         let n: usize = if two {
@@ -376,7 +381,7 @@ mod toml_tape {
     #[uses(depth, headed, is, line, line_to, paired, toml_scan::at, toml_scan::upto)]
     fn line_end(t: &[u8], j: usize, v: &mut Vec<Node>) -> (r: usize)
         requires toml_scan::at(t, j),
-        ensures headed(old(v).as_slice(), v.as_slice(), t, j, r),
+        ensures headed(old(v).as_slice(), v.as_slice(), t, j, r), r != 0 ==> sure(v.as_slice(), old(v).len(), v.len(), t),
     {
         if t[j] == b'[' {
             return head(t, j, v);
@@ -448,8 +453,8 @@ mod toml_tape {
     #[effects(alloc)]
     #[uses(gone, headed, is_closed, is_space_to, lined, same, toml_scan::at, toml_scan::moved, toml_scan::upto, went)]
     fn more(t: &[u8], b: usize, j: usize, v: &mut Vec<Node>) -> (r: usize)
-        requires gone(v.as_slice(), t, b, j), toml_scan::at(t, j),
-        ensures went(v.as_slice(), t, b, j, r),
+        requires gone(v.as_slice(), t, b, j), toml_scan::at(t, j), sure(v.as_slice(), 0, v.len(), t),
+        ensures went(v.as_slice(), t, b, j, r), r != 0 ==> sure(v.as_slice(), 0, v.len(), t),
     {
         let m: usize = v.len();
         let e: usize = line_end(t, j, v);
@@ -458,6 +463,8 @@ mod toml_tape {
         }
         let z: usize = space_end(t, e);
         proof {
+            sure_kept(old(v).as_slice(), v.as_slice(), 0, m, t);
+            sure_on(v.as_slice(), 0, m, v.len(), t);
             lines_kept(old(v).as_slice(), v.as_slice(), 0, t, b, m, j);
             lines_on(v.as_slice(), 0, t, b, m, j, z);
         }
@@ -466,10 +473,10 @@ mod toml_tape {
 
     #[summary("Writes into node `m` where its pair ends")]
     #[effects(pure)]
-    #[uses(held, one, one_to, same)]
+    #[uses(fit, held, kind_of, one, one_to, same, sure)]
     fn name(t: &[u8], j: usize, e: usize, m: usize, g: usize, d: usize, v: &mut Vec<Node>) -> ()
-        requires m + 1 < v.len(), j < t.len(), g == given(t, j), j < g, g <= t.len(), e == value_to(t, g, d), held(v.as_slice(), m + 1, t, g, d), v[m + 1].next == v.len(),
-        ensures same(old(v).as_slice(), v.as_slice(), 0, m), one(v.as_slice(), m, t, j, d, 6), v[m].next == v.len(),
+        requires m + 1 < v.len(), j < t.len(), g == given(t, j), j < g, g <= t.len(), e == value_to(t, g, d), held(v.as_slice(), m + 1, t, g, d), v[m + 1].next == v.len(), sure(v.as_slice(), m + 1, v.len(), t),
+        ensures same(old(v).as_slice(), v.as_slice(), 0, m), one(v.as_slice(), m, t, j, d, 6), v[m].next == v.len(), sure(v.as_slice(), m, v.len(), t),
     {
         let n: usize = v.len();
         v[m] = Node { kind: 7, start: j, end: e, next: n };
@@ -538,7 +545,7 @@ mod toml_tape {
     #[uses(is_given, one, one_to, paired, put, same, toml_scan::upto)]
     fn pair(t: &[u8], j: usize, d: usize, v: &mut Vec<Node>) -> (r: usize)
         requires toml_scan::upto(t, j),
-        ensures paired(old(v).as_slice(), v.as_slice(), t, j, d, r),
+        ensures paired(old(v).as_slice(), v.as_slice(), t, j, d, r), r != 0 ==> sure(v.as_slice(), old(v).len(), v.len(), t),
         decreases 3 * d + 1,
     {
         let g: usize = after_key(t, j);
@@ -600,9 +607,9 @@ mod toml_tape {
 
     #[summary("The nodes of the text `t`, none when it is not lines of TOML")]
     #[effects(alloc)]
-    #[uses(begin, gone, is_space_to, lined, lines, tape, toml_scan::at, toml_scan::moved, toml_scan::upto, toml_scan::word3, went)]
+    #[uses(begin, gone, is_space_to, lined, lines, sure, surely, tape, toml_scan::at, toml_scan::moved, toml_scan::upto, toml_scan::word3, went)]
     fn read(t: &[u8]) -> (r: Option<Vec<Node>>)
-        ensures tape(t, &r),
+        ensures tape(t, &r), surely(t, &r),
     {
         let mut o: usize = 0;
         if t.len() > 2 && t[0] == 239 && t[1] == 187 && t[2] == 191 {
@@ -612,7 +619,7 @@ mod toml_tape {
         let mut v: Vec<Node> = Vec::new();
         let mut j: usize = b;
         while j < t.len()
-            invariant b == begin(t), gone(v.as_slice(), t, b, j),
+            invariant b == begin(t), gone(v.as_slice(), t, b, j), sure(v.as_slice(), 0, v.len(), t),
             decreases t.len() - j,
         {
             let n: usize = more(t, b, j, &mut v);
@@ -699,10 +706,10 @@ mod toml_tape {
 
     #[summary("Writes into node `a` where the array or the table that ends at `j` ends")]
     #[effects(pure)]
-    #[uses(held, rest_to, same, sealed, so, value_to)]
+    #[uses(fit, held, rest_to, same, sealed, so, sure, value_to)]
     fn seal(t: &[u8], i: usize, j: usize, k: u8, a: usize, d: usize, v: &mut Vec<Node>) -> ()
-        requires a < v.len(), i < j, j < t.len(), t[j] == shut(k), k == kind_of(t, i), k >= 5, d > 0, i < space_to(t, i + 1), space_to(t, i + 1) <= t.len(), so(v.as_slice(), a + 1, t, space_to(t, i + 1), d - 1, k, j),
-        ensures sealed(old(v).as_slice(), v.as_slice(), a, t, i, d),
+        requires a < v.len(), i < j, j < t.len(), t[j] == shut(k), k == kind_of(t, i), k >= 5, d > 0, i < space_to(t, i + 1), space_to(t, i + 1) <= t.len(), so(v.as_slice(), a + 1, t, space_to(t, i + 1), d - 1, k, j), v[a].kind == k, v[a].start == i, sure(v.as_slice(), a + 1, v.len(), t),
+        ensures sealed(old(v).as_slice(), v.as_slice(), a, t, i, d), sure(v.as_slice(), a, v.len(), t),
     {
         let n: usize = v.len();
         v[a] = Node { kind: k, start: i, end: j + 1, next: n };
@@ -783,8 +790,8 @@ mod toml_tape {
     #[effects(alloc)]
     #[uses(is_given, is_shut, is_space_to, next_at, one, one_to, put, rest_to, run, same, so, stepped, toml_scan::moved, toml_scan::upto)]
     fn step(t: &[u8], c: usize, b: usize, j: usize, d: usize, k: u8, v: &mut Vec<Node>) -> (r: usize)
-        requires so(v.as_slice(), c, t, b, d, k, j), j < t.len(), t[j] != shut(k), k == 5 || k == 6,
-        ensures stepped(old(v).as_slice(), v.as_slice(), c, t, b, d, k, j, r),
+        requires so(v.as_slice(), c, t, b, d, k, j), j < t.len(), t[j] != shut(k), k == 5 || k == 6, sure(v.as_slice(), c, v.len(), t),
+        ensures stepped(old(v).as_slice(), v.as_slice(), c, t, b, d, k, j, r), r != 0 ==> sure(v.as_slice(), c, v.len(), t),
         decreases 3 * d + 2,
     {
         let m: usize = v.len();
@@ -808,6 +815,8 @@ mod toml_tape {
             return 0;
         }
         proof {
+            sure_kept(old(v).as_slice(), v.as_slice(), c, m, t);
+            sure_on(v.as_slice(), c, m, v.len(), t);
             run_kept(old(v).as_slice(), v.as_slice(), c, t, b, d, k, m, j);
             run_one(v.as_slice(), m, t, j, d, k, z);
             run_on(v.as_slice(), c, t, b, d, k, m, j, v.len(), z);
@@ -828,6 +837,31 @@ mod toml_tape {
             toml_scan::basic_to(t, i + 1)
         } else {
             toml_scan::literal_to(t, i + 1)
+        }
+    }
+
+    #[summary("Every node from `a` to `b` is fit")]
+    spec fn sure(v: &[Node], a: usize, b: usize, t: &[u8]) -> bool {
+        b <= v.len() && (forall|c: usize| a <= c && c < b ==> #[trigger] fit(v, c, t))
+    }
+
+    #[uses(fit, same, sure)]
+    proof fn sure_kept(v: &[Node], w: &[Node], a: usize, b: usize, t: &[u8])
+        requires sure(v, a, b, t), same(v, w, a, v.len()), v.len() <= w.len(),
+        ensures sure(w, a, b, t),
+    {}
+
+    #[uses(sure)]
+    proof fn sure_on(v: &[Node], a: usize, b: usize, c: usize, t: &[u8])
+        requires sure(v, a, b, t), sure(v, b, c, t), a <= b, b <= c,
+        ensures sure(v, a, c, t),
+    {}
+
+    #[summary("Every node that was read is fit")]
+    spec fn surely(t: &[u8], r: &Option<Vec<Node>>) -> bool {
+        match r {
+            None => true,
+            Some(v) => sure(v.as_slice(), 0, v.len(), t),
         }
     }
 
@@ -852,10 +886,10 @@ mod toml_tape {
 
     #[summary("Reads the value at `i` into `v`: where it ends, 0 when none is there")]
     #[effects(alloc)]
-    #[uses(held, is_kind, is_leaf_to, is_shut, is_space_to, put, rest_to, run, same, sealed, so, stepped, toml_scan::at, toml_scan::ended, toml_scan::moved, toml_scan::upto, value_to)]
+    #[uses(fit, held, is, is_kind, is_leaf_to, is_shut, is_space_to, kind_of, leaf_to, put, rest_to, run, same, sealed, so, stepped, sure, toml_scan::at, toml_scan::ended, toml_scan::moved, toml_scan::upto, value_to)]
     fn value(t: &[u8], i: usize, d: usize, v: &mut Vec<Node>) -> (r: usize)
         requires toml_scan::upto(t, i),
-        ensures put(old(v).as_slice(), v.as_slice(), t, i, d, r),
+        ensures put(old(v).as_slice(), v.as_slice(), t, i, d, r), r != 0 ==> sure(v.as_slice(), old(v).len(), v.len(), t),
         decreases 3 * d,
     {
         if i >= t.len() {
@@ -876,7 +910,7 @@ mod toml_tape {
         let q: u8 = closer(k);
         let mut j: usize = b;
         while j < t.len() && t[j] != q
-            invariant i < b, a < v.len(), same(old(v).as_slice(), v.as_slice(), 0, a), so(v.as_slice(), a + 1, t, b, d - 1, k, j),
+            invariant i < b, a < v.len(), same(old(v).as_slice(), v.as_slice(), 0, a), so(v.as_slice(), a + 1, t, b, d - 1, k, j), v[a].kind == k, v[a].start == i, sure(v.as_slice(), a + 1, v.len(), t),
             decreases t.len() - j,
         {
             let n: usize = step(t, a + 1, b, j, d - 1, k, v);

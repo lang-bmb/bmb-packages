@@ -14,7 +14,7 @@ mod driver {
     #[effects(alloc)]
     #[uses(toml::sound, toml_names::fine, toml_names::once, toml_view::linked, toml_view::nearest)]
     fn inner(out: &mut Vec<u8>, t: &[u8], d: &toml::Doc, l: &toml_view::Links, i: usize, left: usize) -> ()
-        requires i < d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
+        requires toml::of(t, d), i < d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
         decreases 2 * left,
     {
         out.push(b' ');
@@ -57,7 +57,7 @@ mod driver {
     }
 
     #[effects(alloc)]
-    #[uses(toml::sound, toml_names::fine, toml_names::once)]
+    #[uses(toml::parsed, toml::sound, toml_names::fine, toml_names::once)]
     fn one(out: &mut Vec<u8>, t: &[u8]) -> () {
         match toml::parse(t) {
             Ok(d) => { let l: toml_view::Links = toml_view::links(&d); thing(out, t, &d, &l, 0, d.entries.len()); },
@@ -93,14 +93,19 @@ mod driver {
 
     #[summary("Writes entry `i`: a table as `{` name value .. `}`, an array as `[` value .. `]`, the rest as a digit for the kind and the text")]
     #[effects(alloc)]
-    #[uses(toml::sound, toml_names::fine, toml_names::once, toml_view::ends, toml_view::linked, toml_view::nearest, toml_view::stands, toml_view::starts, toml_view::told, toml_view::valued)]
+    #[uses(toml::sound, toml_names::fine, toml_names::once, toml_view::ends, toml_view::linked, toml_view::nearest, toml_view::stands, toml_view::starts, toml_view::told)]
     fn thing(out: &mut Vec<u8>, t: &[u8], d: &toml::Doc, l: &toml_view::Links, i: usize, left: usize) -> ()
-        requires i < d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
+        requires toml::of(t, d), i < d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
         decreases 2 * left + 1,
     {
         match toml_view::value(t, d, i) {
-            None => { out.push(b'?'); },
-            Some(v) => { match v { toml_view::Value::Array => { out.push(b'['); inner(out, t, d, l, i, left); out.push(b']'); }, toml_view::Value::Bool(b) => { out.extend_from_slice(b"4 "); if b { out.extend_from_slice(b"true"); } else { out.extend_from_slice(b"false"); } }, toml_view::Value::Date(a, e) => { out.extend_from_slice(b"3 "); show(out, &t[a..e]); }, toml_view::Value::Integer(n) => { out.extend_from_slice(b"2 "); whole(out, n); }, toml_view::Value::Number(a1, e1) => { out.extend_from_slice(b"2 f"); show(out, &t[a1..e1]); }, toml_view::Value::Table => { out.push(b'{'); inner(out, t, d, l, i, left); out.push(b'}'); }, toml_view::Value::Text(u) => { out.extend_from_slice(b"1 "); show(out, u.as_slice()); }, } },
+            toml_view::Value::Array => { out.push(b'['); inner(out, t, d, l, i, left); out.push(b']'); },
+            toml_view::Value::Bool(b) => { out.extend_from_slice(b"4 "); if b { out.extend_from_slice(b"true"); } else { out.extend_from_slice(b"false"); } },
+            toml_view::Value::Date(a, e) => { out.extend_from_slice(b"3 "); show(out, &t[a..e]); },
+            toml_view::Value::Integer(n) => { out.extend_from_slice(b"2 "); whole(out, n); },
+            toml_view::Value::Number(a1, e1) => { out.extend_from_slice(b"2 f"); show(out, &t[a1..e1]); },
+            toml_view::Value::Table => { out.push(b'{'); inner(out, t, d, l, i, left); out.push(b'}'); },
+            toml_view::Value::Text(u) => { out.extend_from_slice(b"1 "); show(out, u.as_slice()); },
         }
         out.push(b' ');
     }

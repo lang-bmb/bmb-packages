@@ -1,6 +1,6 @@
 {
   "name": "toml",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "TOML 1.1 read: the tables, arrays and values of a text, by a reader that is proved equal to the grammar, with each name once in its table, strings with their escapes read, and integers",
   "licence": "MIT",
   "units": ["toml", "toml_names", "toml_scan", "toml_tape", "toml_text", "toml_view"],

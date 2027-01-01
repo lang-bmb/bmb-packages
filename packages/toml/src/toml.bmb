@@ -22,9 +22,14 @@ mod toml {
         toml_tape::lined(t, toml_tape::begin(t))
     }
 
+    #[summary("`d` is what was read from `t`, as far as `toml_view::value` needs it: every node and every entry is one of its values, tables and arrays")]
+    spec fn of(t: &[u8], d: &Doc) -> bool {
+        toml_tape::sure(d.nodes.as_slice(), 0, d.nodes.len(), t) && toml_names::hows(d.marks.as_slice()) && toml_names::placed(d.marks.as_slice(), d.nodes.as_slice())
+    }
+
     #[summary("Reads the text `t` (Rust: `t.parse::<toml::Table>()`)")]
     #[effects(alloc)]
-    #[uses(is_toml, parsed, sound, toml_names::fine, toml_names::once, toml_tape::tape)]
+    #[uses(is_toml, of, parsed, sound, toml_names::fine, toml_names::hows, toml_names::once, toml_names::placed, toml_tape::surely, toml_tape::tape)]
     fn parse(t: &[u8]) -> (r: Result<Doc, Fault>)
         ensures parsed(t, &r),
     {
@@ -37,7 +42,7 @@ mod toml {
     #[summary("The nodes of `d` are the lines of `t`, each with what is in it, and no two names of one table are the same; or the text is not lines of TOML; or a name stands where it may not")]
     spec fn parsed(t: &[u8], r: &Result<Doc, Fault>) -> bool {
         match r {
-            Ok(d) => is_toml(t) && toml_tape::lines(d.nodes.as_slice(), 0, t, toml_tape::begin(t), d.nodes.len(), t.len()) && toml_names::once(d.entries.as_slice()),
+            Ok(d) => is_toml(t) && of(t, d) && toml_tape::lines(d.nodes.as_slice(), 0, t, toml_tape::begin(t), d.nodes.len(), t.len()) && toml_names::once(d.entries.as_slice()),
             Err(f) => match f { Fault::Grammar => !is_toml(t), Fault::Name => is_toml(t), },
         }
     }
