@@ -39,6 +39,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`json_writer`](packages/json_writer) | the Rust crate `json-writer` 0.4.0 | a JSON text written value after value, with no tree of it in memory: what is written is proved to be JSON, and calls in a wrong order are refused |
 | [`toml2json`](packages/toml2json) | the program `toml2json` of the Rust crate `toml` 1.2.3 | a program: a TOML file written as JSON, its tables in the order of the file and its numbers digit for digit |
 | [`gron`](packages/gron) | the Go program `gron` 0.7.1 | a program: each value of a JSON text on a line of its own behind the path to it, and such lines put together to JSON again, proved to leave nothing out and to add nothing |
+| [`diffy`](packages/diffy) | the Rust crate `diffy` 0.4.2 | patches in the unified form: reading one, applying it, making one of two texts. Every line of the patch is done where it fits and nothing else changes; a patch that is made gives the new text |
 | [`punycode`](packages/punycode) | the module `punycode` of the Rust crate `idna` 1.1.0 | text of any characters as the ASCII letters that names of hosts need (RFC 3492): reading gives exactly the text that the standard says, and what is written reads back to the text |
 | [`sd`](packages/sd) | the Rust program `sd` 1.0.0 | a program: what a pattern matches in files replaced, proved to change nothing outside the matches and to pass over none |
 | [`ripgrep`](packages/ripgrep) | the Rust program `ripgrep` 16.0.0 | a program: the lines of files and directories that a pattern matches, proved to leave none out; a small part of the origin's options |
@@ -97,7 +98,7 @@ Results are JSON rows on standard output; gotgan writes the test drivers to `pac
 
 ## Tools
 
-[`tools/rust2bmb`](tools/rust2bmb) rewrites a Rust source file into the shape of a BMB unit and reports, with file and line, every construct it does not rewrite. It writes no contracts. It is the first step of a port, and its reports measure which Rust idioms fall outside the BMB surface; the numbers for each port are in the tool's README and in the package's `ORIGIN.md`. It also writes, from the origin's signatures, the two programs that are asked the same questions, and [`tools/reference`](tools/reference) draws the questions, compares the answers and stores them as cases.
+[`tools/rust2bmb`](tools/rust2bmb) rewrites a Rust source file into the shape of a BMB unit and reports, with file and line, every construct it does not rewrite. It writes no contracts. It is the first step of a port, and its reports measure which Rust idioms fall outside the BMB surface; the numbers for each port are in the tool's README and in the package's `ORIGIN.md`. It also writes, from the origin's signatures, the two programs that are asked the same questions, and [`tools/reference`](tools/reference) draws the questions, compares the answers and stores them as cases. [`tools/mutants`](tools/mutants) makes wrong programs of a package and counts which of them its proof refuses and which its cases find.
 
 ## Licence
 

@@ -1,0 +1,516 @@
+|read\x1f--- original\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|48\nSo8\noriginaln8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- original\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|48\nSo8\noriginaln8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- original\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|48\nSo8\noriginaln8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- original\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|48\nSo8\noriginaln8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- ori"ginal\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|read\x1f--- ori"ginal\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f--- ori"ginal\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f--- ori"ginal\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f--- "ori\\"g\x0dinal"\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|read\x1f--- "ori\\"g\x0dinal"\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f--- "ori\\"g\x0dinal"\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f--- "ori\\"g\x0dinal"\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f\\\n--- "ori\\"g\\tinal"\n+++ "mo\\0\\t\\r\\n\\\\dified"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|57\nSo10\nori"g\x09inaln13\nmo\x00\x09\x0d\n\\dified@1;0;1;1;+12\nOathbringer\n
+|read\x1f\\\n--- "ori\\"g\\tinal"\n+++ "mo\\0\\t\\r\\n\\\\dified"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|57\nSo10\nori"g\x09inaln13\nmo\x00\x09\x0d\n\\dified@1;0;1;1;+12\nOathbringer\n
+|read\x1f\\\n--- "ori\\"g\\tinal"\n+++ "mo\\0\\t\\r\\n\\\\dified"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|57\nSo10\nori"g\x09inaln13\nmo\x00\x09\x0d\n\\dified@1;0;1;1;+12\nOathbringer\n
+|read\x1f\\\n--- "ori\\"g\\tinal"\n+++ "mo\\0\\t\\r\\n\\\\dified"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|57\nSo10\nori"g\x09inaln13\nmo\x00\x09\x0d\n\\dified@1;0;1;1;+12\nOathbringer\n
+|read\x1f+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|37\nSn8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|37\nSn8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|37\nSn8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|37\nSn8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|37\nSo8\noriginal@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|37\nSo8\noriginal@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|37\nSo8\noriginal@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|37\nSo8\noriginal@1;0;1;1;+12\nOathbringer\n
+|read\x1f+++ modified\n--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|48\nSo8\noriginaln8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f+++ modified\n--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|48\nSo8\noriginaln8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f+++ modified\n--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|48\nSo8\noriginaln8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f+++ modified\n--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|48\nSo8\noriginaln8\nmodified@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- original\n--- modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|read\x1f--- original\n--- modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f--- original\n--- modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f--- original\n--- modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f\n@@ -1,3 +1,4 @@\n a (id) {\n-  id\n+  my\n+  id\n }\n\x1f\x1f\x1e|51\nS@1;3;1;4; 9\na (id) {\n-5\n  id\n+5\n  my\n+5\n  id\n 2\n}\n
+|read\x1f\n@@ -1,3 +1,4 @@\n a (id) {\n-  id\n+  my\n+  id\n }\n\x1fa\n\x1f\x1e|51\nS@1;3;1;4; 9\na (id) {\n-5\n  id\n+5\n  my\n+5\n  id\n 2\n}\n
+|read\x1f\n@@ -1,3 +1,4 @@\n a (id) {\n-  id\n+  my\n+  id\n }\n\x1fa\na\x1f\x1e|51\nS@1;3;1;4; 9\na (id) {\n-5\n  id\n+5\n  my\n+5\n  id\n 2\n}\n
+|read\x1f\n@@ -1,3 +1,4 @@\n a (id) {\n-  id\n+  my\n+  id\n }\n\x1fa\na\n\x1f\x1e|51\nS@1;3;1;4; 9\na (id) {\n-5\n  id\n+5\n  my\n+5\n  id\n 2\n}\n
+|read\x1f\x1f\x1f\x1e|1\nS
+|read\x1f\x1fa\n\x1f\x1e|1\nS
+|read\x1f\x1fa\na\x1f\x1e|1\nS
+|read\x1f\x1fa\na\n\x1f\x1e|1\nS
+|read\x1ftext\n\x1f\x1f\x1e|1\nS
+|read\x1ftext\n\x1fa\n\x1f\x1e|1\nS
+|read\x1ftext\n\x1fa\na\x1f\x1e|1\nS
+|read\x1ftext\n\x1fa\na\n\x1f\x1e|1\nS
+|read\x1f--- a\n+++ b\n\x1f\x1f\x1e|9\nSo1\nan1\nb
+|read\x1f--- a\n+++ b\n\x1fa\n\x1f\x1e|9\nSo1\nan1\nb
+|read\x1f--- a\n+++ b\n\x1fa\na\x1f\x1e|9\nSo1\nan1\nb
+|read\x1f--- a\n+++ b\n\x1fa\na\n\x1f\x1e|9\nSo1\nan1\nb
+|read\x1f--- a\x1f\x1f\x1e|1\nN
+|read\x1f--- a\x1fa\n\x1f\x1e|1\nN
+|read\x1f--- a\x1fa\na\x1f\x1e|1\nN
+|read\x1f--- a\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f--- \n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|29\nSo0\n@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- \n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|29\nSo0\n@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- \n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|29\nSo0\n@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- \n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|29\nSo0\n@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- "\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|read\x1f--- "\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f--- "\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f--- "\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f--- ""\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|29\nSo0\n@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- ""\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|29\nSo0\n@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- ""\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|29\nSo0\n@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- ""\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|29\nSo0\n@1;0;1;1;+12\nOathbringer\n
+|read\x1f--- "a\\q"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|read\x1f--- "a\\q"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f--- "a\\q"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f--- "a\\q"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f@@ -0,0 +1 @@ fn main() {\n+x\n\\ No newline at end of file\n\x1f\x1f\x1e|14\nS@0;0;1;1;+1\nx
+|read\x1f@@ -0,0 +1 @@ fn main() {\n+x\n\\ No newline at end of file\n\x1fa\n\x1f\x1e|14\nS@0;0;1;1;+1\nx
+|read\x1f@@ -0,0 +1 @@ fn main() {\n+x\n\\ No newline at end of file\n\x1fa\na\x1f\x1e|14\nS@0;0;1;1;+1\nx
+|read\x1f@@ -0,0 +1 @@ fn main() {\n+x\n\\ No newline at end of file\n\x1fa\na\n\x1f\x1e|14\nS@0;0;1;1;+1\nx
+|read\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n\x1f\x1f\x1e|19\nS@1;1;1;1;-1\na+2\na\n
+|read\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n\x1fa\n\x1f\x1e|19\nS@1;1;1;1;-1\na+2\na\n
+|read\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n\x1fa\na\x1f\x1e|19\nS@1;1;1;1;-1\na+2\na\n
+|read\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n\x1fa\na\n\x1f\x1e|19\nS@1;1;1;1;-1\na+2\na\n
+|read\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n-b\n\x1f\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n-b\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n-b\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n-b\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n a\n\\ No newline at end of file\n+b\n\x1f\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n a\n\\ No newline at end of file\n+b\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n a\n\\ No newline at end of file\n+b\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n a\n\\ No newline at end of file\n+b\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +0,0 @@\n-\n\\ No newline at end of file\n\x1f\x1f\x1e|13\nS@1;1;0;0;-0\n
+|read\x1f@@ -1 +0,0 @@\n-\n\\ No newline at end of file\n\x1fa\n\x1f\x1e|13\nS@1;1;0;0;-0\n
+|read\x1f@@ -1 +0,0 @@\n-\n\\ No newline at end of file\n\x1fa\na\x1f\x1e|13\nS@1;1;0;0;-0\n
+|read\x1f@@ -1 +0,0 @@\n-\n\\ No newline at end of file\n\x1fa\na\n\x1f\x1e|13\nS@1;1;0;0;-0\n
+|read\x1f@@ -1 +1 @@\n\\ No newline at end of file\n\x1f\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n\\ No newline at end of file\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n\\ No newline at end of file\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n\\ No newline at end of file\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n\n\x1f\x1f\x1e|14\nS@1;1;1;1; 1\n\n
+|read\x1f@@ -1 +1 @@\n\n\x1fa\n\x1f\x1e|14\nS@1;1;1;1; 1\n\n
+|read\x1f@@ -1 +1 @@\n\n\x1fa\na\x1f\x1e|14\nS@1;1;1;1; 1\n\n
+|read\x1f@@ -1 +1 @@\n\n\x1fa\na\n\x1f\x1e|14\nS@1;1;1;1; 1\n\n
+|read\x1f@@ -1 +0,0 @@\n-a\n@@ -1 +0,0 @@\n-a\n\x1f\x1f\x1e|1\nN
+|read\x1f@@ -1 +0,0 @@\n-a\n@@ -1 +0,0 @@\n-a\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +0,0 @@\n-a\n@@ -1 +0,0 @@\n-a\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f@@ -1 +0,0 @@\n-a\n@@ -1 +0,0 @@\n-a\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +0,0 @@\n-a\n@@ -2 +0,0 @@\n-a\n\x1f\x1f\x1e|29\nS@1;1;0;0;-2\na\n@2;1;0;0;-2\na\n
+|read\x1f@@ -1 +0,0 @@\n-a\n@@ -2 +0,0 @@\n-a\n\x1fa\n\x1f\x1e|29\nS@1;1;0;0;-2\na\n@2;1;0;0;-2\na\n
+|read\x1f@@ -1 +0,0 @@\n-a\n@@ -2 +0,0 @@\n-a\n\x1fa\na\x1f\x1e|29\nS@1;1;0;0;-2\na\n@2;1;0;0;-2\na\n
+|read\x1f@@ -1 +0,0 @@\n-a\n@@ -2 +0,0 @@\n-a\n\x1fa\na\n\x1f\x1e|29\nS@1;1;0;0;-2\na\n@2;1;0;0;-2\na\n
+|read\x1f@@ -1 +1 @@\n-a\n+b\n@x\n\x1f\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n-a\n+b\n@x\n\x1fa\n\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n-a\n+b\n@x\n\x1fa\na\x1f\x1e|1\nN
+|read\x1f@@ -1 +1 @@\n-a\n+b\n@x\n\x1fa\na\n\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,4 +1,4 @@\n \xc3\xa9\n {\n }\n-}\n\\ No newline at end of file\n+}\n\x1f\xc3\xa9\n{\n}\n}\x1f\x1e|47\nSo3\na\x09xn3\nb/x@1;4;1;4; 3\n\xc3\xa9\n 2\n{\n 2\n}\n-1\n}+2\n}\n
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,14 +1,14 @@\n++\n @@\n --- a\n +\n }\n-\n b\n @@\n a\n {\n +\n-+\n+-\n \xc3\xa9\n }\n\\ No newline at end of file\n+}\n\x1f@@\n--- a\n+\n}\n\nb\n@@\na\n{\n+\n+\n\xc3\xa9\n}\n}\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a/x\n@@ -1,6 +1,3 @@\n-\\\n-a\n-x y\n\n }\n @@\n@@ -11,3 +8,5 @@\n\n --- a\n\n+b\n+\\\n\x1f\\\na\nx y\n\n}\n@@\n@@\nx y\n\n-\n\n--- a\n\n\x1f\x1e|85\nSo3\na/x@1;6;1;3;-2\n\\\n-2\na\n-4\nx y\n 1\n\n 2\n}\n 3\n@@\n@11;3;8;5; 1\n\n 6\n--- a\n 1\n\n+2\nb\n+2\n\\\n
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -15,9 +15,8 @@\n \xc3\xa9\n {\n a\n-@@\n+}\n\n \\\n }\n +\n-+\n\x1f\\\nx y\n+\nx y\n{\n--- a\n\n \nx y\n+\n\xc3\xa9\n{\n@@\n\n\\\n}\n+\n+\n\x1f\x1e|75\nSo3\na\x09xn3\nb/x@15;9;15;8; 3\n\xc3\xa9\n 2\n{\n 2\na\n-3\n@@\n+2\n}\n 1\n\n 2\n\\\n 2\n}\n 2\n+\n-2\n+\n
+|read\x1f--- a b\n+++ b/x\n@@ -1,11 +1,7 @@\n b\n }\n c\n-x y\n-{\n-+\n--\n-@@\n+a\n \\\n a\n @@\n\x1fb\n\\\n}\nc\nx y\n{\n+\n-\n@@\n\\\na\n@@\na\n \n}\n\\\n{\n\\\n}\n\xc3\xa9\n\x1f\x1e|87\nSo3\na bn3\nb/x@1;11;1;7; 2\nb\n 2\n}\n 2\nc\n-4\nx y\n-2\n{\n-2\n+\n-2\n-\n-3\n@@\n+2\na\n 2\n\\\n 2\na\n 3\n@@\n
+|read\x1f--- original\n+++ modified\n@@ -1,6 +1,4 @@\n -\n-@@\n- \n --- a\n x y\n \xc3\xa9\n@@ -15,4 +13,4 @@\n }\n c\n x y\n-}\n++\n\x1f}\n@@\n \na\na\n+\n}\n{\n{\n\\\nx y\n}\nc\nx y\n}\n\x1f\x1e|108\nSo8\noriginaln8\nmodified@1;6;1;4; 2\n-\n-3\n@@\n-2\n \n 6\n--- a\n 4\nx y\n 3\n\xc3\xa9\n@15;4;13;4; 2\n}\n 2\nc\n 4\nx y\n-2\n}\n+2\n+\n
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,5 +1,6 @@\n x y\n-\xc3\xa9\n+--- a\n+@@\n }\n \xc3\xa9\n -\n@@ -14,4 +15,4 @@\n \xc3\xa9\n c\n {\n-b\n+b\n\\ No newline at end of file\n\x1fx y\n\xc3\xa9\n}\n\xc3\xa9\n-\n@@\n\xc3\xa9\na\n}\n\n--- a\nc\nx y\n\xc3\xa9\nc\n{\nb\n\x1f\x1e|102\nSo3\na/xn3\nb/x@1;5;1;6; 4\nx y\n-3\n\xc3\xa9\n+6\n--- a\n+3\n@@\n 2\n}\n 3\n\xc3\xa9\n 2\n-\n@14;4;15;4; 3\n\xc3\xa9\n 2\nc\n 2\n{\n-2\nb\n+1\nb
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n\x1f \n\n \nb\n}\n\xc3\xa9\nc\n-\n \nb\nc\nc\n \nx y\nc\n--- a\n \n--- a\n\xc3\xa9\n \n\\\n \n@@\n\\\n-\n@@\n\x1f\x1e|13\nSo3\na bn3\nb/x
+|read\x1f--- original\n+++ modified\n\x1f+\n}\n+\n\xc3\xa9\n\n \nb\n \n\\\nx y\n+\n\xc3\xa9\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1f--- original\n+++ modified\n@@ -1,12 +1,12 @@\n+ \n c\n a\n \\\n-c\n @@\n \\\n x y\n---- a\n-+\n+c\n+\n x y\n {\n\n\x1fc\n--- a\n+\n\\\na\nx y\n{\n\n\x1f\x1e|116\nSo8\noriginaln8\nmodified@1;12;1;12;+2\n \n 2\nc\n 2\na\n 2\n\\\n-2\nc\n 3\n@@\n 2\n\\\n 4\nx y\n-6\n--- a\n-2\n+\n+2\nc\n+1\n\n 4\nx y\n 2\n{\n 1\n\n
+|read\x1f--- original\n+++ modified\n@@ -6,4 +6,4 @@\n c\n-b\n a\n x y\n-{\n\\ No newline at end of file\n+{\n\x1f\\\nc\n+\n\xc3\xa9\n \nc\na\nx y\n{\x1f\x1e|1\nN
+|read\x1f--- a/x\n+++ b/x\n\x1f+\n\x1f\x1e|13\nSo3\na/xn3\nb/x
+|read\x1f--- original\n+++ modified\n \xc3\xa9\n\n @@\n+ \n b\n --- a\n+b\n +\n  \n x y\n@@ -17,5 +19,4 @@\n a\n c\n\n-{\n--\n+{\n\\ No newline at end of file\n\x1f+\n\xc3\xa9\n\n@@\nb\n--- a\n+\n \nx y\n@@\na\n-\n\xc3\xa9\n{\n+\n \na\nc\n\n{\n-\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -1,5 +1,6 @@\n x y\n-\n+\xc3\xa9\n+ \n  \n }\n -\n\x1fx y\n\n \n}\n-\n}\n\xc3\xa9\n+\nc\x1f\x1e|69\nSo8\noriginaln8\nmodified@1;5;1;6; 4\nx y\n-1\n\n+3\n\xc3\xa9\n+2\n \n 2\n \n 2\n}\n 2\n-\n
+|read\x1f--- original\n+++ modified\n@@ -5,18 +5,17 @@\n }\n b\n -\n-a\n-+\n b\n+{\n +\n {\n }\n-c\n+\xc3\xa9\n {\n c\n -\n b\n \xc3\xa9\n-\xc3\xa9\n+@@\n }\n-+\n\\ No newline at end of file\n++\n\x1f@@\nc\n\xc3\xa9\nx y\n}\nb\n-\na\n+\nb\n+\n+\n}\nc\n{\nc\n-\nb\n\xc3\xa9\n\xc3\xa9\n}\n+\n\x1f\x1e|147\nSo8\noriginaln8\nmodified@5;18;5;17; 2\n}\n 2\nb\n 2\n-\n-2\na\n-2\n+\n 2\nb\n+2\n{\n 2\n+\n 2\n{\n 2\n}\n-2\nc\n+3\n\xc3\xa9\n 2\n{\n 2\nc\n 2\n-\n 2\nb\n 3\n\xc3\xa9\n-3\n\xc3\xa9\n+3\n@@\n 2\n}\n-1\n++2\n+\n
+|read\x1f--- original\n+++ modified\n@@ -16,3 +16,4 @@\n @@\n c\n --- a\n+\n\x1f--- a\na\nb\n+\nb\n{\n}\na\n\n\n}\n\xc3\xa9\n+\nc\nb\n@@\nc\n--- a\n\x1f\x1e|58\nSo8\noriginaln8\nmodified@16;3;16;4; 3\n@@\n 2\nc\n 6\n--- a\n+1\n\n
+|read\x1f--- a b\n+++ b/x\n@@ -9,4 +9,4 @@\n -\n b\n\n---- a\n+--- a\n\\ No newline at end of file\n\x1f \nx y\n{\n \nx y\n \n\\\n@@\n-\nb\n\n--- a\x1f\x1e|53\nSo3\na bn3\nb/x@9;4;9;4; 2\n-\n 2\nb\n 1\n\n-6\n--- a\n+5\n--- a
+|read\x1f--- a b\n+++ b/x\n@@ -9,6 +9,8 @@\n b\n\\b\n -\n+b\n+}\n \xc3\xa9\n @@\n b\n\x1f \n\\\n\xc3\xa9\n-\n@@\n+\n-\n+\nb\nb\n-\n\xc3\xa9\n@@\nb\n \n\n}\n\xc3\xa9\n}\nx y\n{\n\\\n@@\n--- a\n-\n \nc\nx y\n\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n\x1f\xc3\xa9\n--- a\n-\n\n+\n \na\n-\nc\n-\n}\n{\n \n\xc3\xa9\n \n\n-\nb\nx y\n\xc3\xa9\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1f--- original\n+++ modified\n@@ -0,0 +1 @@\n+\\\n\\ No newline at end of file\n\x1f \n}\n}\n--- a\n\x1f\x1e|36\nSo8\noriginaln8\nmodified@0;0;1;1;+1\n\\
+|read\x1f+++ "x\\n"\n--- a b\n+++ b/x\n@@ -8,6 +8,8 @@\n {\n {\n c\n+c\n+\n b\n x y\n }\n@@ -17,4 +19,4 @@\n x y\n --- a\n c\n-c\n+c\n\\ No newline at end of file\n\x1fa\n \n}\n}\n-\n@@\n@@\n{\n{\nc\nb\nx y\n}\n}\n-\nb\nx y\n--- a\nc\nc\n\x1f\x1e|1\nN
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -12,12 +12,11 @@\n \\\n\n c\n+c\n+ \n  \n +\n x y\n-c\n-a\n-\\\n {\n --- a\n\n\x1f\\\na\n}\n-\n{\n\xc3\xa9\n}\n--- a\n\\\nx y\nx y\n{\n\\\n\\\n\nc\n \n+\nx y\nc\na\n\\\n{\n--- a\n\n \n}\nb\n--- a\n@@\n\x1f\x1e|100\nSo3\na\x09xn3\nb/x@12;12;12;11; 2\n\\\n 1\n\n 2\nc\n+2\nc\n+2\n \n 2\n \n 2\n+\n 4\nx y\n-2\nc\n-2\na\n-2\n\\\n 2\n{\n 6\n--- a\n 1\n\n
+|read\x1f--- original\n+++ modified\n@@ -6,10 +6,6 @@\n \\\n -\n \xc3\xa9\n-c\n\\ No newline at end of file\n-\xc3\xa9\n-c\n-c\n  \n {\n  \n@@ -18,7 +14,6 @@\n +\n c\n \xc3\xa9\n-b\n\n @@\n a\n\x1f--- a\n+\n\xc3\xa9\na\na\n\\\n-\n\xc3\xa9\nc\n\xc3\xa9\nc\nc\n \n{\n \n+\n\xc3\xa9\n+\nc\n\xc3\xa9\nb\n\n@@\na\nc\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -26,4 +26,4 @@\n \\\n \\\n @@\n-\xc3\xa9\n\\ No newline at end of file\n+\xc3\xa9\n\x1f\\\n--- a\nb\n+\nc\n}\nx y\n--- a\n-\nc\nx y\n}\n}\n\n \n \n\\\n \n{\nx y\n-\nc\n\\\n\\\n\\\n@@\n\xc3\xa9\x1f\x1e|61\nSo8\noriginaln8\nmodified@26;4;26;4; 2\n\\\n 2\n\\\n 3\n@@\n-2\n\xc3\xa9+3\n\xc3\xa9\n
+|read\x1f--- a/x\n+++ b/x\n@@ -1,5 +1,4 @@\n \xc3\xa9\n-+\n c\n c\n  \n@@ -7,8 +7,6 @@\n\n \xc3\xa9\n \\\n-}\n-}\n a\n @@\n --- a\n\x1f\xc3\xa9\n+\nc\nc\n \n+\n\n\xc3\xa9\n\\\n}\n}\na\n@@\n--- a\n+\n\\\n\x1f\x1e|102\nSo3\na/xn3\nb/x@1;5;1;4; 3\n\xc3\xa9\n-2\n+\n 2\nc\n 2\nc\n 2\n \n@7;8;7;6; 1\n\n 3\n\xc3\xa9\n 2\n\\\n-2\n}\n-2\n}\n 2\na\n 3\n@@\n 6\n--- a\n
+|read\x1f--- original\n+++ modified\n@@ -1,2 +1,6 @@\n+++ "x\\n"\n++\n+b\n+--- a\n+@@\n c\n }\n\x1fc\n}\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n\x1f+\n\\\nx y\na\n\nx y\n@@\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1f--- a/x\n+++ b/x\n@@ -15,5 +15,7 @@\n {\n --- a\n @@\n+{\n+b\n }\n {\n\x1f\n{\n \n\nc\n \n+\nc\n\\\n-\nx y\n\n \n \n\xc3\xa9\n}\n \n{\n--- a\n@@\n}\n{\n\x1f\x1e|64\nSo3\na/xn3\nb/x@15;5;15;7; 2\n{\n 6\n--- a\n 3\n@@\n+2\n{\n+2\nb\n 2\n}\n 2\n{\n
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -11,8 +11,6 @@\n a\n x y\n  \n---- a\n-}\n \\\n --- a\n-c\n\\ No newline at end of file\n+c\n\x1f+\n\n{\n}\nb\n}\na\nb\nx y\n \n--- a\n}\n\\\n--- a\nc\n\x1f\x1e|78\nSo3\na\x09xn3\nb/x@11;8;11;6; 2\na\n 4\nx y\n 2\n \n-6\n--- a\n-2\n}\n 2\n\\\n 6\n--- a\n-1\nc+2\nc\n
+|read\x1f--- original\n+++ modified\n@@ -5,6 +5,5 @@\n @@\n -\n  \n-x y\n+ \n +\n--\n\x1fc\na\nb\n@@\n\\\n@@\n-\n \nx y\n\x1f\x1e|70\nSo8\noriginaln8\nmodified@5;6;5;5; 3\n@@\n 2\n-\n 2\n \n-4\nx y\n+2\n \n 2\n+\n-2\n-\n
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -1,9 +1,6 @@\n \\\n-c\n-@@\n-\xc3\xa9\n --- a\n-x y\n+\xc3\xa9\n\n-x y\n\\ No newline at end of file\n+x y\n\x1f\\\nc\n@@\n\xc3\xa9\n--- a\nx y\n\n-\nx y\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -7,11 +7,13 @@\n c\n --- a\n }\n+@@\n+c\n +\n }\n  \n {\n-c\n+x y\n }\n b\n {\n\x1f \n--- a\na\n+\n\\\n--- a\nc\n--- a\n}\n+\n}\n \n}\nb\n{\n}\n\xc3\xa9\na\n\x1f\x1e|111\nSo8\noriginaln8\nmodified@7;11;7;13; 2\nc\n 6\n--- a\n 2\n}\n+3\n@@\n+2\nc\n 2\n+\n 2\n}\n 2\n \n 2\n{\n-2\nc\n+4\nx y\n 2\n}\n 2\nb\n 2\n{\n
+|read\x1f--- original\n+++ modified\n@@ -1 +1,2 @@\n  \n+b\n\\ No newline at end of file\n\x1f \n \n\x1f\x1e|41\nSo8\noriginaln8\nmodified@1;1;1;2; 2\n \n+1\nb
+|read\x1f--- original\n+++ modified\n@@ -1,4 +1,4 @@\n-x y\n+{\n --- a\n -\n @@\n@@ -8,8 +8,6 @@\n a\n c\n  \n---- a\n-\\\n \\\n {\n x y\n@@ -19,8 +17,3 @@\n \\\n\n +\n-x y\n-+\n-c\n-@@\n-}\n\x1fx y\n--- a\n-\n@@\nx y\nx y\n\\\na\nc\n \n--- a\n\\\n\\\n{\nx y\n \n-\n\xc3\xa9\n\\\n\n+\nx y\n+\nc\n@@\n}\n\x1f\x1e|172\nSo8\noriginaln8\nmodified@1;4;1;4;-4\nx y\n+2\n{\n 6\n--- a\n 2\n-\n 3\n@@\n@8;8;8;6; 2\na\n 2\nc\n 2\n \n-6\n--- a\n-2\n\\\n 2\n\\\n 2\n{\n 4\nx y\n@19;8;17;3; 2\n\\\n 1\n\n 2\n+\n-4\nx y\n-2\n+\n-2\nc\n-3\n@@\n-2\n}\n
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,7 +1,4 @@\n\\}\n- \n-\n-b\n+@@\n --- a\n-\\\n c\n\x1f}\n \n\nb\n--- a\n\\\nc\n\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -5,8 +5,6 @@\n\n \\\n --- a\n- \n-b\n b\n\n +\n@@ -13,72 +11,16 @@\n -\n @@\n b\n+\xc3\xa9\n+b\n c\n+\xc3\xa9\n a\n-a\n }\n \xc3\xa9\n++\n a\n }\n\n---- a\n\\ No newline at end of file\n+\n+--- a\n\x1f+\n\nb\n\\\n\n\\\n--- a\n \nb\nb\n\n+\n-\n@@\nb\nc\na\na\n}\n\xc3\xa9\na\n}\n\n--- a\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -11,4 +11,4 @@\n b\n\n b\n-a\n\\ No newline at end of file\n+a\n\x1fx y\n\xc3\xa9\n+\n\n@@\n\\\n-\n-\n@@\n\xc3\xa9\nb\na\nb\n\nb\na\x1f\x1e|47\nSo3\na bn3\nb/x@11;4;11;4; 2\nb\n 1\n\n 2\nb\n-1\na+2\na\n
+|read\x1f--- original\n+++ modified\n\x1f+\n{\n\xc3\xa9\n \n\n+\nc\n{\n}\n--- a\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1f--- original\n+++ modified\n@@ -1,4 +1,2 @@\n---- a\n-x y\n a\n \xc3\xa9\n\x1f--- a\nx y\na\n\xc3\xa9\n\x1f\x1e|59\nSo8\noriginaln8\nmodified@1;4;1;2;-6\n--- a\n-4\nx y\n 2\na\n 3\n\xc3\xa9\n
+|read\x1f--- original\n+++ modified\n@@ -1 +1 @@\n-x y\n\\ No newline at end of file\n+}\n\\ No newline at end of file\n\x1fx y\x1f\x1e|42\nSo8\noriginaln8\nmodified@1;1;1;1;-3\nx y+1\n}
+|read\x1f--- original\n+++ modified\n@@ -1,2 +1,3 @@\n\n a\n+--- a\n\x1f\na\n\x1f\x1e|50\nSo8\noriginaln8\nmodified@1;2;1;3; 1\n\n 2\na\n+6\n--- a\n
+|read\x1f--- original\n@@ -1,10 +1,7 @@\n---- a\n+x y\n  \n  \n --- a\n --- a\n\n-\n-a\n-\xc3\xa9\n }\n\x1f--- a\n \n \n--- a\n--- a\n\n\na\n\xc3\xa9\n}\n\x1f\x1e|90\nSo8\noriginal@1;10;1;7;-6\n--- a\n+4\nx y\n 2\n \n 2\n \n 6\n--- a\n 6\n--- a\n 1\n\n-1\n\n-2\na\n-3\n\xc3\xa9\n 2\n}\n
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1, +1,7 @@\n-\\\n+{\n x y\n+c\n +\n --- a\n b\n-\\\n+a\n\x1f\\\nx y\n+\n--- a\nb\n\\\n\x1f\x1e|1\nN
+|read\x1f--- a/x\n+++ b/x\n\x1f{\nx y\n@@\nx y\n-\nb\n-\na\nc\nx y\na\n@@\n--- a\nc\n+\n}\n\\\n@@\na\n\\\nx y\n \nb\n \n}\n-\nb\n \na\n\x1f\x1e|13\nSo3\na/xn3\nb/x
+|read\x1f--- original\n+++ modified\n@@ -6,5 +6,3 @@\n }\n b\n {\n---- a\n- \n\\ No newline at end of file\n\x1f\\\nc\n \n}\n+\n}\n\nb\n{\n--- a\n \n\x1f\x1e|60\nSo8\noriginaln8\nmodified@6;5;6;3; 2\n}\n 2\nb\n 2\n{\n-6\n--- a\n-1\n 
+|read\x1f--- original\n+++ modified\n\x1f}\n+\n\xc3\xa9\n@@\nb\nc\n--- a\n{\n@@\nx y\nx y\n\\\n{\n{\n\xc3\xa9\n\\\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,6 +1,8 @@\n  \n \\\n c\n+}\n+-\n\n -\n +\n@@ -14,9 +16,8 @@\n b\n a\n  \n-{\n-}\n---- a\n+@@\n+@@\n x y\n -\n +\n@@ -23,4 +24,4 @@\n  \n -\n -\n- \n+b\n\x1f \n\\\nc\n\n-\n+\nx y\n-\nb\n+\n-\nc\n\xc3\xa9\nb\na\n \n{\n}\n--- a\nx y\nx y\n-\n+\n \n-\n-\n@@\n\x1f\x1e|171\nSo3\na\x09xn3\nb/x@1;6;1;8; 2\n \n 2\n\\\n 2\nc\n+2\n}\n+2\n-\n 1\n\n 2\n-\n 2\n+\n@14;9;16;8; 2\nb\n 2\na\n 2\n \n-2\n{\n-2\n}\n-6\n--- a\n+3\n@@\n+3\n@@\n 4\nx y\n 2\n-\n 2\n+\n@23;4;24;4; 2\n \n 2\n-\n 2\n-\n-2\n \n+2\nb\n
+|read\x1f--- original\n+++ modified\n@@ -6,9 +6,6 @@\n \xc3\xa9\n {\n  \n-}\n-\n-\\\n \xc3\xa9\n \\\n -\n\x1fa\nc\na\nx y\n@@\n\xc3\xa9\n{\n \n}\n\n\\\n\xc3\xa9\n\\\n-\n-\n}\n--- a\n-\n+\n \n@@\n\xc3\xa9\n-\nx y\nx y\x1f\x1e|78\nSo8\noriginaln8\nmodified@6;9;6;6; 3\n\xc3\xa9\n 2\n{\n 2\n \n-2\n}\n-1\n\n-2\n\\\n 3\n\xc3\xa9\n 2\n\\\n 2\n-\n
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,3 +,,2 @@\n-c\n+{\n }\n-+\n\x1fc\n}\n+\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -1,5 +1,5 @@\n x y\n-{\n+\xc3\xa9\n +\n-a\n+\n \xc3\xa9\n\x1fx y\n{\n+\na\n\xc3\xa9\n\x1f\x1e|70\nSo8\noriginaln8\nmodified@1;5;1;5; 4\nx y\n-2\n{\n+3\n\xc3\xa9\n 2\n+\n-2\na\n+1\n\n 3\n\xc3\xa9\n
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,3 +1,5 @@\n+\\\n+\\\n -\n x y\n\n-@ -9,7 +11,7 @@\n {\n  \n +\n-\n+@@\n a\n \\\n x y\n@@ -16,6 +18,6 @@\n }\n +\n x y\n-@@\n+{\n b\n +\n\x1f-\nx y\n\n}\n@@\n\\\nb\n{\n{\n \n+\n\na\n\\\nx y\n}\n+\nx y\n@@\nb\n+\n\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a b\n--- a\x09b\n+++ b/x\n\x1f\\\n-\n}\nx y\n--- a\n\xc3\xa9\nx y\n \nx y\n+\nx y\n{\nx y\n+\n\xc3\xa9\n--- a\n\xc3\xa9\n \n@@\n \nc\nx y\n@@\n\xc3\xa9\nc\nx y\n}\nc\n\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3,11 +3,13 @@\n a\n -\n +\n-+\n+-\n  \n --- a\n }\n --- a\n+@@\n+a\n a\n b\n b\n\x1f--- a\n\xc3\xa9\na\n-\n+\n+\n \n--- a\n}\n--- a\na\nb\nb\n{\na\n+\n \n@@\n \n}\n}\n-\n--- a\n\x1f\x1e|103\nSo3\na/xn3\nb/x@3;11;3;13; 2\na\n 2\n-\n 2\n+\n-2\n+\n+2\n-\n 2\n \n 6\n--- a\n 2\n}\n 6\n--- a\n+3\n@@\n+2\na\n 2\na\n 2\nb\n 2\nb\n
+|read\x1f--- a b\n+++ b/x\n@@ -2,15 +2,18 @@\n  \n +\n  \n+b\n x y\n  \n \\\n +\n++\n \\\n  \n +\n -\n }\n+\n @@\n\n \\\n\x1f \n+\n \nx y\n \n\\\n+\n\\\n \n+\n-\n\\\n{\n@@\n\x1f\x1e|115\nSo3\na bn3\nb/x@2;15;2;18; 2\n \n 2\n+\n 2\n \n+2\nb\n 4\nx y\n 2\n \n 2\n\\\n 2\n+\n+2\n+\n 2\n\\\n 2\n \n 2\n+\n 2\n-\n 2\n}\n+1\n\n 3\n@@\n 1\n\n 2\n\\\n
+|read\x1f--- original\n+++ modified\n\x1f{\na\nb\n+\n\xc3\xa9\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1f--- a/x\n+++ b/x\n@@ -1,17 +1,22 @@\n +\n--\n-a\n---- a\n b\n \\\n x y\n --- a\n +\n++\n+\\\n {\n --- a\n \\\n b\n+b\n+--- a\n  \n --- a\n++\n+\xc3\xa9\n+\\\n+b\n  \n c\n\x1f+\n-\na\n--- a\nb\n\\\nx y\n--- a\n+\nb\n \n--- a\n \nc\n\nx y\n\n--- a\x1f\x1e|172\nSo3\na/xn3\nb/x@1;17;1;22; 2\n+\n-2\n-\n-2\na\n-6\n--- a\n 2\nb\n 2\n\\\n 4\nx y\n 6\n--- a\n 2\n+\n+2\n+\n+2\n\\\n 2\n{\n 6\n--- a\n 2\n\\\n 2\nb\n+2\nb\n+6\n--- a\n 2\n \n 6\n--- a\n+2\n+\n+3\n\xc3\xa9\n+2\n\\\n+2\nb\n 2\n \n 2\nc\n
+|read\x1f--- original\n+++ modified\n@@ -1,11 +1,15 @@\n  \n {\n @@\n+ \n+\\\n --- a\n }\n+\n x y\n-\n }\n+ \n+}\n }\n \xc3\xa9\n -\n@@ -13,5 +17,3 @@\n @@\n b\n a\n-}\n-\\\n\x1f \n{\n@@\n--- a\n}\nx y\n\n}\n}\n\xc3\xa9\n-\n{\n@@\nb\na\n}\n\\\n\x1f\x1e|157\nSo8\noriginaln8\nmodified@1;11;1;15; 2\n \n 2\n{\n 3\n@@\n+2\n \n+2\n\\\n 6\n--- a\n 2\n}\n+1\n\n 4\nx y\n-1\n\n 2\n}\n+2\n \n+2\n}\n 2\n}\n 3\n\xc3\xa9\n 2\n-\n@13;5;17;3; 3\n@@\n 2\nb\n 2\na\n-2\n}\n-2\n\\\n
+|read\x1f--- original\n+++ modified\n@@ -1,11 +1,15 @@\n \\\n  \n  \n+\\\n @@\n\n @@\n+@@\n+-\n -\n \xc3\xa9\n+--- a\n @@\n\n -\n@@ -12,4 +16,3 @@\n c\n \xc3\xa9\n }\n-c\n\x1f\\\n \n \n@@\n\n@@\n-\n\xc3\xa9\n@@\n\n-\nc\n\xc3\xa9\n}\nc\n\x1f\x1e|148\nSo8\noriginaln8\nmodified@1;11;1;15; 2\n\\\n 2\n \n 2\n \n+2\n\\\n 3\n@@\n 1\n\n 3\n@@\n+3\n@@\n+2\n-\n 2\n-\n 3\n\xc3\xa9\n+6\n--- a\n 3\n@@\n 1\n\n 2\n-\n@12;4;16;3; 2\nc\n 3\n\xc3\xa9\n 2\n}\n-2\nc\n
+|read\x1f--- a b\n+++ b/x\n\x1f\nc\n--- a\nx y\n\x1f\x1e|13\nSo3\na bn3\nb/x
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,5 +1,6 @@\n b\n\n+ \n \xc3\xa9\n\n x y\n@@ -0,6 +9,10 @@\n  \n +\n -\n+-\n+ \n+a\n+b\n a\n }\n a\n@@ -19,3 +24,4 @@\n b\n \\\n\n+-\n\\ No newline at end of file\n\x1fb\n\n\xc3\xa9\n\nx y\n\xc3\xa9\n--- a\n \n+\n-\na\n}\na\n{\n \n{\n\xc3\xa9\n\nb\n\\\n\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n\x1f+\n-\n-\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -2,7 +2,4 @@\n x y\n -\n b\n--\n-}\n-}\n --- a\n\x1fa\nx y\n-\nb\n-\n}\n}\n--- a\n\x1f\x1e|63\nSo3\na\x09xn3\nb/x@2;7;2;4; 4\nx y\n 2\n-\n 2\nb\n-2\n-\n-2\n}\n-2\n}\n 6\n--- a\n
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -14,10 +14,13 @@\n \xc3\xa9\n x y\n b\n++\n c\n\n\n +\n  \n+b\n+--- a\n x y\n a\n\x1fx y\n@@\n\xc3\xa9\n+\nx y\n+\n \n\n--- a\n \nx y\nc\na\n\xc3\xa9\nx y\nb\nc\n\n\n+\n \nx y\na\n\x1f\x1e|98\nSo3\na/xn3\nb/x@14;10;14;13; 3\n\xc3\xa9\n 4\nx y\n 2\nb\n+2\n+\n 2\nc\n 1\n\n 1\n\n 2\n+\n 2\n \n+2\nb\n+6\n--- a\n 4\nx y\n 2\na\n
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,5 +1,6 @@\n x y\n+--- a\n {\n }\n \\\n\x1fx y\nx y\n{\n}\n\\\nx y\n--- a\n\xc3\xa9\na\n\xc3\xa9\n \n\x1f\x1e|1\nN
+|read\x1f--- a b\n+++ b/x\n@@ -1,6 +1,9 @@\n @@\n {\n+@@\n+{\n }\n {\n+ \n }\n -\n\x1f@@\n{\n}\n\x1f\x1e|69\nSo3\na bn3\nb/x@1;6;1;9; 3\n@@\n 2\n{\n+3\n@@\n+2\n{\n 2\n}\n 2\n{\n+2\n \n 2\n}\n 2\n-\n
+|read\x1f--- original\n+++ modified\n@@ -1,7 +1,6 @@\n-}\n+{\n --- a\n \xc3\xa9\n-a\n x y\n a\n {\n@@ -10,7 +9,6 @@\n +\n \\\n x y\n-b\n @@\n a\n }\n@@ -18,4 +16,4 @@\n \xc3\xa9\n --- a\n +\n- \n+ \n\\ No newline at end of file\n\x1f}\n--- a\n\xc3\xa9\na\nx y\n--- a\nc\nb\n\\\nx y\nb\n@@\na\n}\n+\n\xc3\xa9\n--- a\n+\n \n\x1f\x1e|167\nSo8\noriginaln8\nmodified@1;7;1;6;-2\n}\n+2\n{\n 6\n--- a\n 3\n\xc3\xa9\n-2\na\n 4\nx y\n 2\na\n 2\n{\n@10;7;9;6; 2\n+\n 2\n\\\n 4\nx y\n-2\nb\n 3\n@@\n 2\na\n 2\n}\n@18;4;16;4; 3\n\xc3\xa9\n 6\n--- a\n 2\n+\n-2\n \n+1\n 
+|read\x1f--- original\n+++ modified\n@@ -1,4 +1,3 @@\n-x y\n-x y\n-}\n+{\n -\n\x1fx y\nx y\n}\n-\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -15,8 +25,6 @@\n {\n -\n @@\n-}\n-\\\n\n --- a\n \xc3\xa9\n\x1f\\\n-\n \n--- a\n--- a\n}\na\n\xc3\xa9\n+\n+\n+\n-\n \n}\n{\n-\n@@\n}\n\\\n\n--- a\n\xc3\xa9\nx y\nc\na\n-\n--- a\nb\n\x1f\x1e|79\nSo8\noriginaln8\nmodified@15;8;25;6; 2\n{\n 2\n-\n 3\n@@\n-2\n}\n-2\n\\\n 1\n\n 6\n--- a\n 3\n\xc3\xa9\n
+|read\x1f--- original\n+++ modified\n@@ -1,10 +1,9 @@\n-\\\n b\n \xc3\xa9\n-a\n-@@\n\n +\n+b\n++\n --- a\n {\n c\n@@ -11,9 +1,,6 @@\n +\n \\\n\n-b\n-\n--\n -\n --- a\n\n\x1f\\\nb\n\xc3\xa9\na\n@@\n\n+\n--- a\n{\nc\n+\n\\\n\nb\n\n-\n-\n--- a\n\n}\n--- a\n@@\n\\\n@@\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -1,12 +1,9 @@\n --- a\n x y\n-}\n-{\n  \n c\n c\n+c\n x y\n-{\n-b\n++\n  \n-a\n\x1f--- a\nx y\n--- a\n}\n{\n \nc\nc\nx y\n{\nb\n\xc3\xa9\na\n\x1f\x1e|111\nSo8\noriginaln8\nmodified@1;12;1;9; 6\n--- a\n 4\nx y\n-2\n}\n-2\n{\n 2\n \n 2\nc\n 2\nc\n+2\nc\n 4\nx y\n-2\n{\n-2\nb\n+2\n+\n 2\n \n-2\na\n
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -0,0 +1,3 @@\n+b\n\n+\xc3\xa9\n+x y\n\\ No newline at end of file\n\x1f\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -20,6 +20,8 @@\n -\n }\n x y\n+}\n+\n --- a\n @@\n x y\n\x1f@@\na\na\na\n{\n \n@@\n \n\\\n+\nc\n\xc3\xa9\nc\nx y\n\\\n{\n-\n}\nx y\n--- a\n@@\nx y\n}\n\x1f\x1e|72\nSo3\na bn3\nb/x@20;6;20;8; 2\n-\n 2\n}\n 4\nx y\n+2\n}\n+1\n\n 6\n--- a\n 3\n@@\n 4\nx y\n
+|read\x1f--- original\n+++ modified\n\x1f-\nc\n \n\xc3\xa9\n \n{\nc\n}\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -2,9 +2,10 @@\n  \n  \n  \n+}\n -\n +\n  \n \xc3\xa9\n @@\n-a\n\\ No newline at end of file\n+a\n\x1fc\n \n\xc3\xa9\n \n \n-\n+\n \n--- a\n}\n\xc3\xa9\n@@\na\n\x1f\x1e|79\nSo3\na/xn3\nb/x@2;9;2;10; 2\n \n 2\n \n 2\n \n+2\n}\n 2\n-\n 2\n+\n 2\n \n 3\n\xc3\xa9\n 3\n@@\n-1\na+2\na\n
+|read\x1f--- original\n+++ modified\n@@ -7,13 +7,15 @@\n \xc3\xa9\n c\n x y\n-@@\n-+\n \\\n\n+--- a\n+\xc3\xa9\n+\n b\n --- a\n b\n c\n }\n---- a\n\\ No newline at end of file\n+\n+--- a\n\x1f\nx y\n+\n\\\n{\n\n\xc3\xa9\nc\nx y\n@@\n+\n\\\n\nb\n--- a\nb\nc\n}\n--- a\x1f\x1e|141\nSo8\noriginaln8\nmodified@7;13;7;15; 3\n\xc3\xa9\n 2\nc\n 4\nx y\n-3\n@@\n-2\n+\n 2\n\\\n 1\n\n+6\n--- a\n+3\n\xc3\xa9\n+1\n\n 2\nb\n 6\n--- a\n 2\nb\n 2\nc\n 2\n}\n-5\n--- a+1\n\n+6\n--- a\n
+|read\x1f--- original\n+++ modified\n@@ -1,9 +1,13 @@\n b\n+--- a\n+\xc3\xa9\n x y\n {\n  \n-\n \\\n+--- a\n @@\n a\n  \n+}\n+@@\n\x1fb\nx y\n{\n \n\n-\n@@\na\n\\\n}\n \n\x1f\x1e|115\nSo8\noriginaln8\nmodified@1;9;1;13; 2\nb\n+6\n--- a\n+3\n\xc3\xa9\n 4\nx y\n 2\n{\n 2\n \n-1\n\n 2\n\\\n+6\n--- a\n 3\n@@\n 2\na\n 2\n \n+2\n}\n+3\n@@\n
+|read\x1f--- original\n+++ modified\n@@ -3,4 +3,5 @@\n +\n b\n \\\n-\n+}\n+c\n\x1fx y\nx y\n+\nb\n\\\n\n\x1f\x1e|61\nSo8\noriginaln8\nmodified@3;4;3;5; 2\n+\n 2\nb\n 2\n\\\n-1\n\n+2\n}\n+2\nc\n
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -2,15 +2,17 @@\n +\n --- a\n @@\n+@@\n x y\n \xc3\xa9\n+{\n\n  \n a\n --- a\n c\n+\n --- a\n---- a\n x y\n x y\n\n@@ -21,4 +23,5 @@\n --- a\n +\n +\n++\n  \n\x1f\xc3\xa9\n+\n--- a\n@@\nx y\n\xc3\xa9\n\n \na\n--- a\nc\n--- a\n--- a\nx y\nx y\n\n{\n+\n \n}\n--- a\n+\n+\n \n\x1f\x1e|176\nSo3\na bn3\nb/x@2;15;2;17; 2\n+\n 6\n--- a\n 3\n@@\n+3\n@@\n 4\nx y\n 3\n\xc3\xa9\n+2\n{\n 1\n\n 2\n \n 2\na\n 6\n--- a\n 2\nc\n+1\n\n 6\n--- a\n-6\n--- a\n 4\nx y\n 4\nx y\n 1\n\n@21;4;23;5; 6\n--- a\n 2\n+\n 2\n+\n+2\n+\n 2\n \n
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -2,7 +2,7 @@\n\n {\n x y\n-+\n+ \n x y\n -\n\n\x1fx y\n{\nx y\n+\nx y\n-\n\n\n-\n--- a\n\xc3\xa9\n}\n}\nb\n-\na\n@@\na\n\x1f\x1e|64\nSo3\na\x09xn3\nb/x@2;7;2;7; 1\n\n 2\n{\n 4\nx y\n-2\n+\n+2\n \n 4\nx y\n 2\n-\n 1\n\n
+|read\x1f--- original\n+++ modified\n\x1fx y\nb\n{\n{\n\xc3\xa9\n+\nb\n+\n}\nx y\n{\n\xc3\xa9\n--- a\n \n+\n \n-\n@@\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1f--- original\n+++ modified\n@@ -1,12 +1,6 @@\n {\n @@\n-a\n-+\n- \n-\xc3\xa9\n-\\\n--\n-}\n+@@\n c\n \xc3\xa9\n \xc3\xa9\n@@ -14,6 +8,8 @@\n {\n  \n b\n+-\n+-\n {\n \xc3\xa9\n }\n@@ -26,4 +22,4 @@\n }\n a\n \xc3\xa9\n-\xc3\xa9\n\\ No newline at end of file\n+\xc3\xa9\n\x1f{\n@@\na\n+\n \n\xc3\xa9\n\\\n-\n}\nc\n\xc3\xa9\n\xc3\xa9\nx y\n{\n \nb\n{\n\xc3\xa9\n}\n}\n}\n-\n+\n+\nx y\n}\na\n\xc3\xa9\n\xc3\xa9\x1f\x1e|192\nSo8\noriginaln8\nmodified@1;12;1;6; 2\n{\n 3\n@@\n-2\na\n-2\n+\n-2\n \n-3\n\xc3\xa9\n-2\n\\\n-2\n-\n-2\n}\n+3\n@@\n 2\nc\n 3\n\xc3\xa9\n 3\n\xc3\xa9\n@14;6;8;8; 2\n{\n 2\n \n 2\nb\n+2\n-\n+2\n-\n 2\n{\n 3\n\xc3\xa9\n 2\n}\n@26;4;22;4; 2\n}\n 2\na\n 3\n\xc3\xa9\n-2\n\xc3\xa9+3\n\xc3\xa9\n
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -7,9 +7,6 @@\n\n c\n \xc3\xa9\n-c\n-\xc3\xa9\n-b\n +\n -\n {\n@@ -22,8 +19,8 @@\n  \n \xc3\xa9\n\\-\n-a\n+x y\n \\\n b\n }\n---- a\n+--- a\n\\ No newline at end of file\n\x1f}\nx y\na\nc\n-\n-\n\nc\n\xc3\xa9\nc\n\xc3\xa9\nb\n+\n-\n{\nx y\n+\n{\n-\n-\n{\n \n\xc3\xa9\n-\na\n\\\nb\n}\n--- a\n\x1f\x1e|1\nN
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -15,6 +15,8 @@\n \\\n @@\n a\n+-\n+ \n \\\n x y\n\x1fc\n \n+\nb\nc\n \nx y\n\\\n--- a\n \n\n\nb\n \n\\\n@@\na\n\\\nx y\n \n}\n{\n\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -1,4 +1,4 @@\n a\n @@\n {\n--\n+-\n\\ No newline at end of file\n\x1fa\n@@\n{\n-\n\x1f\x1e|47\nSo3\na bn3\nb/x@1;4;1;4; 2\na\n 3\n@@\n 2\n{\n-2\n-\n+1\n-
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,10 +1,13 @@\n +\n \\\n-c\n+\n+\xc3\xa9\n x y\n a\n \\\n \xc3\xa9\n+@@\n+\n \\\n --- a\n --- a\n\x1f\\\n+\n\\\nc\n\\\n\xc3\xa9\n\x1f\x1e|105\nSo3\na\x09xn3\nb/x@1;10;1;13; 2\n+\n 2\n\\\n-2\nc\n+1\n\n+3\n\xc3\xa9\n 4\nx y\n 2\na\n 2\n\\\n 3\n\xc3\xa9\n+3\n@@\n+1\n\n 2\n\\\n 6\n--- a\n 6\n--- a\n
+|read\x1f--- a b\n+++ b/x\n@@ -1,11 +1,16 @@\n+x y\n @@\n+\n -\n \xc3\xa9\n \\\n -\n+x y\n+-\n+\n\n --- a\n a\n a\n @@\n-a\n\\ No newline at end of file\n+a\n\x1f@@\n-\n\xc3\xa9\n\\\n-\n\n--- a\na\na\n@@\na\x1f\x1e|116\nSo3\na bn3\nb/x@1;11;1;16;+4\nx y\n 3\n@@\n+1\n\n 2\n-\n 3\n\xc3\xa9\n 2\n\\\n 2\n-\n+4\nx y\n+2\n-\n+1\n\n 1\n\n 6\n--- a\n 2\na\n 2\na\n 3\n@@\n-1\na+2\na\n
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n\x1f--- a\n\xc3\xa9\n \n\xc3\xa9\nx y\n--- a\n\x1f\x1e|13\nSo3\na/xn3\nb/x
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -16,14 +16,6 @@\n +\n\n \\\n-x y\n-}\n-@@\n-{\n {\n-\xc3\xa9\n-\xc3\xa9\n---- a\n-x y\n x y\n {\n\x1fb\n--- a\n--- a\n\xc3\xa9\n--- a\n\xc3\xa9\n{\n+\n{\n\\\n\xc3\xa9\n-\n-\nb\nx y\n+\n--- a\n+\n\n\\\nx y\n}\n@@\n{\n{\n\xc3\xa9\n\xc3\xa9\n--- a\nx y\nx y\n{\n\x1f\x1e|107\nSo3\na\x09xn3\nb/x@16;14;16;6; 2\n+\n 1\n\n 2\n\\\n-4\nx y\n-2\n}\n-3\n@@\n-2\n{\n 2\n{\n-3\n\xc3\xa9\n-3\n\xc3\xa9\n-6\n--- a\n-4\nx y\n 4\nx y\n 2\n{\n
+|read\x1f--- original\n+++ modified\n@@ -10,4 +16,4 @@\n c\n +\n {\n-+\n\\ No newline at end of file\n++\n\x1f}\na\n}\n@@\n@@\n-\n\nx y\n@@\n\n\\\n@@\n-\n\\\n--- a\nc\n+\n{\n+\x1f\x1e|58\nSo8\noriginaln8\nmodified@10;4;16;4; 2\nc\n 2\n+\n 2\n{\n-1\n++2\n+\n
+|read\x1f--- original\n+++ modified\n@@ -7,3 +7,11 @@\n  \n +\n a\n+}\n+{\n+\xc3\xa9\n+}\n -\n--\n  \n \xc3\xa9\n }\n@@ -15,11 +18,7 @@\n {\n {\n a\n-\n-\\\n b\n -\n b\n --- a\n-{\n---- a\n\\ No newline at end of file\n\x1fa\n \n}\nx y\n\\\na\n \n+\na\n-\n-\n \n\xc3\xa9\n}\n{\n{\na\n\n\\\nb\n-\nb\n--- a\n{\n--- a\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -3,4 +3,4 @@\n \xc3\xa9\n a\n \xc3\xa9\n-\n+\xc3\xa9\n\x1f+\n\xc3\xa9\n\xc3\xa9\na\n\xc3\xa9\n{\n{\n\n \n\x1f\x1e|59\nSo8\noriginaln8\nmodified@3;4;3;4; 3\n\xc3\xa9\n 2\na\n 3\n\xc3\xa9\n-1\n\n+3\n\xc3\xa9\n
+|read\x1f--- original\n+++ modified\n@@ -1,9 +1,15 @@\n \\\n \\\n++\n+x y\n -\n-a\n+x y\n \\\n+\xc3\xa9\n \\\n --- a\n++\n+a\n  \n+--- a\n @@\n\x1f\\\n\\\n-\na\n\\\n\\\n--- a\n \n\x1f\x1e|127\nSo8\noriginaln8\nmodified@1;9;1;15; 2\n\\\n 2\n\\\n+2\n+\n+4\nx y\n 2\n-\n-2\na\n+4\nx y\n 2\n\\\n+3\n\xc3\xa9\n 2\n\\\n 6\n--- a\n+2\n+\n+2\na\n 2\n \n+6\n--- a\n 3\n@@\n
+|read\x1f--- a b\n+++ b/x\n@@ -1 +1 @@\n@@ -7,7 +7,7 @@\n  \n +\n -\n-}\n+b\n\n a\n b\n\x1f\n{\n\xc3\xa9\n\\\n--- a\n\\\n \n+\n-\n}\n\na\nb\n\xc3\xa9\nx y\nx y\n\x1f\x1e|1\nN
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -3,11 +3,13 @@\n \\\n \\\n {\n+\n a\n b\n a\n a\n a\n+a\n x y\n -\n -\n@@ -14,8 +16,6 @@\n }\n a\n \xc3\xa9\n-a\n-x y\n\n @@\n\n\x1fa\n+\n\\\n\\\n{\na\nb\na\na\na\nx y\n-\n-\n}\na\n\xc3\xa9\na\nx y\n\n@@\n\n\x1f\x1e|143\nSo3\na\x09xn3\nb/x@3;11;3;13; 2\n\\\n 2\n\\\n 2\n{\n+1\n\n 2\na\n 2\nb\n 2\na\n 2\na\n 2\na\n+2\na\n 4\nx y\n 2\n-\n 2\n-\n@14;8;16;6; 2\n}\n 2\na\n 3\n\xc3\xa9\n-2\na\n-4\nx y\n 1\n\n 3\n@@\n 1\n\n
+|read\x1f--- original\n+++ modified\n@@ -5,6 +5,8 @@\n\n\n c\n+-\n+a\n  \n }\n b\n\x1f \n\\\n-\n{\n--- a\nb\n}\nc\n\n\nc\n \n}\nb\na\n}\n-\n\\\nc\nb\x1f\x1e|70\nSo8\noriginaln8\nmodified@5;6;5;8; 1\n\n 1\n\n 2\nc\n+2\n-\n+2\na\n 2\n \n 2\n}\n 2\nb\n
+|read\x1f--- original\n+++ modified\n@@ -2,9 +2,6 @@\n }\n\n --- a\n-c\n-b\n-a\n\n a\n \\\n\x1f\n}\n\n--- a\nc\nb\na\n\na\n\\\n\\\n\na\nb\nb\n}\x1f\x1e|79\nSo8\noriginaln8\nmodified@2;9;2;6; 2\n}\n 1\n\n 6\n--- a\n-2\nc\n-2\nb\n-2\na\n 1\n\n 2\na\n 2\n\\\n
+|read\x1f--- a b\n+++ b/x\n@@ -1,7 +1,6 @@\n \\\n-a\n \\\n  \n }\n\n--\n++\n\x1f\\\na\n\\\n \n}\n\n-\n\x1f\x1e|61\nSo3\na bn3\nb/x@1;7;1;6; 2\n\\\n-2\na\n 2\n\\\n 2\n \n 2\n}\n 1\n\n-2\n-\n+2\n+\n
+|read\x1f--- original\n+++ modified\n@@ -24,6 +24,4 @@\n x y\n a\n -\n-c\n- \n-c\n+c\n\\ No newline at end of file\n\x1fc\n\xc3\xa9\n--- a\nb\n\nb\n}\n}\n+\n \nx y\n \n-\n}\n{\n-\n+\n@@\n-\n-\n-\n+\n@@\nx y\na\n-\nc\n \nc\n\x1f\x1e|70\nSo8\noriginaln8\nmodified@24;6;24;4; 4\nx y\n 2\na\n 2\n-\n-2\nc\n-2\n \n-2\nc\n+1\nc
+|read\x1f--- original\n+++ modified\n@@ -8,7 +8,7 @@\n \xc3\xa9\n  \n\n--\n+b\n --- a\n -\n c\n\x1f--- a\n--- a\nc\nc\nc\nb\n{\n\xc3\xa9\n \n\n-\n--- a\n-\nc\x1f\x1e|76\nSo8\noriginaln8\nmodified@8;7;8;7; 3\n\xc3\xa9\n 2\n \n 1\n\n-2\n-\n+2\nb\n 6\n--- a\n 2\n-\n 2\nc\n
+|read\x1f--- original\n+++ modified\n@@ -5,11 +5,16 @@\n\n --- a\n -\n-\\\n+\xc3\xa9\n+-\n -\n x y\n+\n {\n+c\n+\xc3\xa9\n+\\\n -\n {\n {\n-}\n+}\n\\ No newline at end of file\n\x1fx y\na\na\n\\\n\n--- a\n-\n\\\n-\nx y\n{\n-\n{\n{\n}\n\x1f\x1e|129\nSo8\noriginaln8\nmodified@5;11;5;16; 1\n\n 6\n--- a\n 2\n-\n-2\n\\\n+3\n\xc3\xa9\n+2\n-\n 2\n-\n 4\nx y\n+1\n\n 2\n{\n+2\nc\n+3\n\xc3\xa9\n+2\n\\\n 2\n-\n 2\n{\n 2\n{\n-2\n}\n+1\n}
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,4 +1,6 @@\n+{\n+{\n\n -\n x y\n- \n\\ No newline at end of file\n+ \n\x1f\n-\nx y\n \x1f\x1e|57\nSo3\na/xn3\nb/x@1;4;1;6;+2\n{\n+2\n{\n 1\n\n 2\n-\n 4\nx y\n-1\n +2\n \n
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -14,3 +14,4 @@\n c\n c\n }\n+}\n\x1f@@\nc\nx y\n{\n-\n\n+\n}\nb\n \n\n\n}\nc\nc\n}\n\x1f\x1e|44\nSo3\na/xn3\nb/x@14;3;14;4; 2\nc\n 2\nc\n 2\n}\n+2\n}\n
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n\x1f\n--- a\n\\\n{\n\nb\n@@\n--- a\n--- a\n\n\xc3\xa9\nx y\n-\nc\n\xc3\xa9\n\\\n{\n{\n--- a\n\\\n\x1f\x1e|13\nSo3\na\x09xn3\nb/x
+|read\x1f--- original\n+++ modified\n@@ -25,4 +25,4 @@\n @@\n -\n +\n-{\n\\ No newline at end of file\n+{\n\x1f@@\nx y\na\na\nx y\n-\nc\n@@\nb\nx y\n\xc3\xa9\n-\n--- a\n\\\n\xc3\xa9\n--- a\n \n\xc3\xa9\n-\n}\n\xc3\xa9\nb\n@@\n-\n+\n{\n\x1f\x1e|59\nSo8\noriginaln8\nmodified@25;4;25;4; 3\n@@\n 2\n-\n 2\n+\n-1\n{+2\n{\n
+|read\x1f--- original\n+++ modified\n@@ -6,15 +6,18 @@\n\n -\n  \n+\xc3\xa9\n+ \n {\n {\n  \n {\n  \n-@@\n+\n +\n a\n  \n+-\n c\n --- a\n  \n\\ No newline at end of file\n\x1f{\n-\na\nc\n-\n\n-\n \n{\n{\n \n{\n \n@@\n+\na\n \nc\n--- a\n \x1f\x1e|132\nSo8\noriginaln8\nmodified@6;15;6;18; 1\n\n 2\n-\n 2\n \n+3\n\xc3\xa9\n+2\n \n 2\n{\n 2\n{\n 2\n \n 2\n{\n 2\n \n-3\n@@\n+1\n\n 2\n+\n 2\na\n 2\n \n+2\n-\n 2\nc\n 6\n--- a\n 1\n 
+|read\x1f--- a b\n+++ b/x\n@@ -1,3 +1,3 @@\n-+\n--\n+{\n+\n x y\n\x1f+\n-\nx y\n\x1f\x1e|48\nSo3\na bn3\nb/x@1;3;1;3;-2\n+\n-2\n-\n+2\n{\n+1\n\n 4\nx y\n
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n\x1f}\nc\n\xc3\xa9\n\\\n@@\n+\na\n+\nx y\n\\\nx y\n{\n\\\n@@\nc\n\xc3\xa9\n\x1f\x1e|13\nSo3\na\x09xn3\nb/x
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,7 +1,8 @@\n {\n -\n @@\n+{\n+a\n \\\n --- a\n --- a\n\x1f{\n-\n@@\n\n\\\n--- a\n--- a\nx y\n \n{\nb\n\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -8,8 +8,10 @@\n c\n x y\n\n+\n+x y\n +\n @@\n b\n -\n- \n\\ No newline at end of file\n+ \n\x1fa\n\xc3\xa9\n\n\xc3\xa9\na\n@@\n--- a\nc\nx y\n\n+\n@@\nb\n-\n \nb\n\x1f\x1e|80\nSo3\na/xn3\nb/x@8;8;8;10; 2\nc\n 4\nx y\n 1\n\n+1\n\n+4\nx y\n 2\n+\n 3\n@@\n 2\nb\n 2\n-\n-1\n +2\n \n
+|read\x1f--- a/x\n+++ b/x\n@@ -1,7 +1,4 @@\n-@@\n-x y\n-x y\n- \n+-\n c\n x y\n \xc3\xa9\n@@ -9,6 +6,4 @@\n  \n \xc3\xa9\n {\n-}\n-\n- \n+@@\n\\ No newline at end of file\n\x1f@@\nx y\nx y\n \nc\nc\nx y\n\xc3\xa9\nx y\n \n\xc3\xa9\n{\n}\n\n \x1f\x1e|114\nSo3\na/xn3\nb/x@1;7;1;4;-3\n@@\n-4\nx y\n-4\nx y\n-2\n \n+2\n-\n 2\nc\n 4\nx y\n 3\n\xc3\xa9\n@9;6;6;4; 2\n \n 3\n\xc3\xa9\n 2\n{\n-2\n}\n-1\n\n-2\n \n+2\n@@
+|read\x1f--- original\n+++ modified\n@@ -1,5 +1,4 @@\n b\n-b\n x y\n +\n c\n@@ -6,6 +5,7 @@\n @@\n +\n c\n+x y\n @@\n @@\n x y\n@@ -16,8 +16,11 @@\n\n \xc3\xa9\n @@\n+-\n+@@\n @@\n +\n  \n+\\\n -\n }\n\x1fb\nb\nx y\n+\nc\n@@\n+\nc\n@@\n@@\nx y\n{\n\xc3\xa9\na\n\xc3\xa9\n\n\xc3\xa9\n@@\n@@\n+\n \n-\n}\n\x1f\x1e|180\nSo8\noriginaln8\nmodified@1;5;1;4; 2\nb\n-2\nb\n 4\nx y\n 2\n+\n 2\nc\n@6;6;5;7; 3\n@@\n 2\n+\n 2\nc\n+4\nx y\n 3\n@@\n 3\n@@\n 4\nx y\n@16;8;16;11; 1\n\n 3\n\xc3\xa9\n 3\n@@\n+2\n-\n+3\n@@\n 3\n@@\n 2\n+\n 2\n \n+2\n\\\n 2\n-\n 2\n}\n
+|read\x1f--- a b\n+++ b/x\n@@ -26,4 +26,1 @@\n\n @@\n --- a\n-c\n\\ No newline at end of file\n+c\n\x1f+\n@@\n-\nx y\nb\nc\n+\nx y\n{\n+\n\xc3\xa9\n\\\n{\n@@\nx y\nc\n-\nc\n-\nc\n\xc3\xa9\n\n\n}\n}\n\n@@\n--- a\nc\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n+c\n@@ -1,9 +1,10 @@\n c\n -\n x y\n--\n- \n-+\n+c\n+b\n+--- a\n+x y\n a\n +\n @@\n@@ -11,4 +12,5 @@\n @@\n  \n \\\n+@@\n \\\n\x1fc\n-\nx y\n-\n \n+\na\n+\n@@\n\\\n@@\n \n\\\n\\\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -1,10 +1,12 @@\n+-\n \\\n \xc3\xa9\n -\n+{\n x y\n-\xc3\xa9\n }\n+}\n @@\n -\n-@@\n+a\n \\\n\x1f\\\n+\n-\n-\n+\n}\n@@\n-\n@@\n\\\n\x1f\x1e|110\nSo8\noriginaln8\nmodified@1;10;1;12;+2\n-\n 2\n\\\n 3\n\xc3\xa9\n 2\n-\n+2\n{\n 4\nx y\n-3\n\xc3\xa9\n 2\n}\n+2\n}\n 3\n@@\n 2\n-\n-3\n@@\n+2\na\n 2\n\\\n
+|read\x1f--- original\n+++ modified\n@@ -5,6 +5,8 @@\n\n }\n {\n+++ "x\\n"\n++\n+\n  \n\n -\n\x1f\xc3\xa9\n--- a\n{\n+\n\n}\n{\n \n\n-\n+\n\\\n+\n--- a\n}\nc\na\n+\n--- a\n\x1f\x1e|1\nN
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,9 +1,7 @@\n b\n+c\n +\n-a\n }\n -\n-b\n-}\n-+\n-c\n\\ No newline at end of file\n+\n+}\n\\ No newline at end of file\n\x1fb\n+\na\n}\n-\nb\n}\n+\nc\x1f\x1e|79\nSo3\na\x09xn3\nb/x@1;9;1;7; 2\nb\n+2\nc\n 2\n+\n-2\na\n 2\n}\n 2\n-\n-2\nb\n-2\n}\n-2\n+\n-1\nc+1\n\n+1\n}
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,18 +1,22 @@\n x y\n c\n+\xc3\xa9\n+c\n +\n c\n+ \n {\n -\n \xc3\xa9\n }\n++\n \\\n-\\\n --- a\n -\n+\n+\\\n \xc3\xa9\n c\n a\n--\n }\n c\n\x1fx y\nc\n+\nc\nc\n{\n-\n\xc3\xa9\n}\n\\\n\\\n--- a\n-\n\xc3\xa9\nc\na\n-\n}\n \nc\n\x1f\x1e|152\nSo3\na\x09xn3\nb/x@1;18;1;22; 4\nx y\n 2\nc\n+3\n\xc3\xa9\n+2\nc\n 2\n+\n 2\nc\n+2\n \n 2\n{\n 2\n-\n 3\n\xc3\xa9\n 2\n}\n+2\n+\n 2\n\\\n-2\n\\\n 6\n--- a\n 2\n-\n+1\n\n+2\n\\\n 3\n\xc3\xa9\n 2\nc\n 2\na\n-2\n-\n 2\n}\n 2\nc\n
+|read\x1f--- original\n+++ modified\n@@ -6,17 +6,15 @@\n a\n  \n {\n+--- a\n+-\n x y\n\n b\n-}\n-b\n {\n }\n }\n {\n-b\n-{\n-+\n+\n -\n-b\n+b\n\\ No newline at end of file\n\x1f}\na\n\\\n\\\n \na\n \n{\nx y\n\nb\n}\nb\n{\n}\n}\n{\nb\n{\n+\n-\nb\n\x1f\x1e|142\nSo8\noriginaln8\nmodified@6;17;6;15; 2\na\n 2\n \n 2\n{\n+6\n--- a\n+2\n-\n 4\nx y\n 1\n\n 2\nb\n-2\n}\n-2\nb\n 2\n{\n 2\n}\n 2\n}\n 2\n{\n-2\nb\n-2\n{\n-2\n+\n+1\n\n 2\n-\n-2\nb\n+1\nb
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,7 +,9 @@\n\n a\n+a\n\n --- a\n-+\n-@@\n }\n+\\\n+ \n+}\n\x1f\na\n\n--- a\n+\n@@\n}\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -20,4 +20,4 @@\n }\n a\n -\n-c\n\\ No newline at end of file\n+c\n\x1fa\nx y\n@@\nc\n\\\nx y\n-\n\xc3\xa9\na\n-\nb\n{\n{\n\n--- a\n--- a\nb\n+\nc\n}\na\n-\nc\x1f\x1e|58\nSo8\noriginaln8\nmodified@20;4;20;4; 2\n}\n 2\na\n 2\n-\n-1\nc+2\nc\n
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -0,0 +1 @@\n+c\n\x1f\x1f\x1e|27\nSo3\na\x09xn3\nb/x@0;0;1;1;+2\nc\n
+|read\x1f--- original\n+++ modified\n@@ -3,5 +3,7 @@\n @@\n {\n \\\n+b\n+\n -\n @@\n\\ No newline at end of file\n\x1f\\\nx y\n+\n\n@@\n{\n\\\n-\n@@\n\x1f\x1e|67\nSo8\noriginaln8\nmodified@3;5;3;7; 3\n@@\n 2\n{\n 2\n\\\n+2\nb\n+1\n\n 2\n-\n 2\n@@
+|read\x1f--- original\n+++ modified\n@@ -7,14 +7,10 @@\n b\n  \n @@\n+ \n+@@\n \xc3\xa9\n-a\n-\xc3\xa9\n +\n x y\n  \n-+\n---- a\n a\n---- a\n-\xc3\xa9\n\\ No newline at end of file\n\x1f\xc3\xa9\nb\na\nx y\n+\n\nb\n \n@@\n\xc3\xa9\na\n\xc3\xa9\n+\nx y\n \n+\n--- a\na\n--- a\n\xc3\xa9\x1f\x1e|128\nSo8\noriginaln8\nmodified@7;14;7;10; 2\nb\n 2\n \n 3\n@@\n+2\n \n+3\n@@\n 3\n\xc3\xa9\n-2\na\n-3\n\xc3\xa9\n 2\n+\n 4\nx y\n 2\n \n-2\n+\n-6\n--- a\n 2\na\n-6\n--- a\n-2\n\xc3\xa9
+|read\x1f--- a/x\n+++ b/x\n@@ -1,5 +1,4 @@\n--\n+@@\n+ \n x y\n --- a\n +\n-}\n\x1f-\nx y\n--- a\n+\n}\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -1,4 +1 @@\n b\n-x y\n-c\n-@@\n\x1f\n-\nb\nx y\nc\n@@\n\x1f\x1e|55\nSo8\noriginaln8\nmodified@1;4;1;1; 2\nb\n-4\nx y\n-2\nc\n-3\n@@\n
+|read\x1f--- original\n+++ modified\n@@ -3,7 +3,6 @@\n a\n --- a\n  \n-\\\n x y\n \\\n a\n@@ -15,10 +14,11 @@\n -\n \xc3\xa9\n a\n \xc3\xa9\n---- a\n \\\n+b\n \\\n \xc3\xa9\n+a\n @@\n b\n \xc3\xa9\n\x1f@@\n \na\n--- a\n \n\\\nx y\n\\\na\n\xc3\xa9\n+\nb\nb\n--- a\n-\n\xc3\xa9\n\xc3\xa9\n--- a\n\\\n\\\n\xc3\xa9\n@@\nb\n\xc3\xa9\n@@\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -1,2 +1,3 @@\n x y\n--\n+a\n+a\n\\ No newline at end of file\n\x1f\x1f\x1e|53\nSo8\noriginaln8\nmodified@1;2;1;3; 4\nx y\n-2\n-\n+2\na\n+1\na
+|read\x1f--- original\n+++ modified\n@@ -2,9 +2,6 @@\n a\n --- a\n {\n-}\n-+\n-{\n +\n -\n -\n@@ -17,6 +14,8 @@\n }\n a\n -\n+--- a\n+\\\n b\n {\n @@\n\x1f--- a\na\n--- a\n{\n}\n+\n{\n+\n-\n\n\n}\na\n-\nb\n{\n@@\n-\n{\n\x1f\x1e|137\nSo8\noriginaln8\nmodified@2;9;2;6; 2\na\n 6\n--- a\n 2\n{\n-2\n}\n-2\n+\n-2\n{\n 2\n+\n 2\n-\n 2\n-\n@17;6;14;8; 2\n}\n 2\na\n 2\n-\n+6\n--- a\n+2\n\\\n 2\nb\n 2\n{\n 3\n@@\n
+|read\x1f--- original\n+++ modified\n@@ -5,12 +5,13 @@\n  \n }\n }\n-\\\n  \n\n }\n c\n \\\n+b\n+\n --- a\n +\n --- a\n@@ -18,8 +19,10 @@\n }\n }\n +\n+\\\n+\xc3\xa9\n @@\n x y\n {\n a\n-c\n+c\n\\ No newline at end of file\n\x1f\xc3\xa9\na\n\n@@\n \n \n}\n}\n\\\n \n\n}\nc\n\\\n--- a\n\n--- a\na\n}\n}\n+\n@@\nx y\n{\na\nc\n\x1f\x1e|180\nSo8\noriginaln8\nmodified@5;12;5;13; 2\n \n 2\n}\n 2\n}\n-2\n\\\n 2\n \n 1\n\n 2\n}\n 2\nc\n 2\n\\\n+2\nb\n+1\n\n 6\n--- a\n 2\n+\n 6\n--- a\n@18;8;19;10; 2\n}\n 2\n}\n 2\n+\n+2\n\\\n+3\n\xc3\xa9\n 3\n@@\n 4\nx y\n 2\n{\n 2\na\n-2\nc\n+1\nc
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,11 +1,10 @@\n \\\n --- a\n-\xc3\xa9\n --- a\n-\xc3\xa9\n+b\n +\n +\n x y\n +\n {\n-}\n\\ No newline at end of file\n+}\n\x1f\\\n--- a\n\xc3\xa9\n--- a\n\xc3\xa9\n+\n+\nx y\n+\nb\n+\n{\n}\n\x1f\x1e|100\nSo3\na\x09xn3\nb/x@1;11;1;10; 2\n\\\n 6\n--- a\n-3\n\xc3\xa9\n 6\n--- a\n-3\n\xc3\xa9\n+2\nb\n 2\n+\n 2\n+\n 4\nx y\n 2\n+\n 2\n{\n-1\n}+2\n}\n
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -1,8 +1,3 @@\n-x y\n-{\n-}\n-b\n--\n }\n c\n x y\n\x1fx y\nc\nx y\n\x1f\x1e|66\nSo3\na bn3\nb/x@1;8;1;3;-4\nx y\n-2\n{\n-2\n}\n-2\nb\n-2\n-\n 2\n}\n 2\nc\n 4\nx y\n
+|read\x1f--- original\n+++ modified\n@@ -1,3 +1 @@\n- \n-c\n-}\n\\ No newline at end of file\n+}\n\x1f \na\n}\n\x1f\x1e|51\nSo8\noriginaln8\nmodified@1;3;1;1;-2\n \n-2\nc\n-1\n}+2\n}\n
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1,3 @@\n-@@\n\\ No newline at end of file\n+\xc3\xa9\n+x y\n+@@\n\x1f@@\x1f\x1e|46\nSo3\na/xn3\nb/x@1;1;1;3;-2\n@@+3\n\xc3\xa9\n+4\nx y\n+3\n@@\n
+|read\x1f--- original\n+++ modified\n\x1f--- a\n-\nx y\n\n-\n\x1f\x1e|23\nSo8\noriginaln8\nmodified
+|read\x1f--- original\n+++ modified\n@@ -1,9 +1,15 @@\n {\n x y\n++\n+}\n+c\n -\n+{\n \\\n  \n \xc3\xa9\n+\\\n+\n a\n --- a\n @@\n\x1f{\n}\n \n\xc3\xa9\n\x1f\x1e|115\nSo8\noriginaln8\nmodified@1;9;1;15; 2\n{\n 4\nx y\n+2\n+\n+2\n}\n+2\nc\n 2\n-\n+2\n{\n 2\n\\\n 2\n \n 3\n\xc3\xa9\n+2\n\\\n+1\n\n 2\na\n 6\n--- a\n 3\n@@\n
+|read\x1f--- original\n+++ modified\n@@ -1,16 +1,14 @@\n  \n }\n\n-\\\n---- a\n  \n-x y\n-}\n+\\\n --- a\n-@@\n -\n b\n b\n+ \n+ \n b\n {\n\n@@ -19,4 +17,4 @@\n @@\n \\\n {\n-x y\n+x y\n\\ No newline at end of file\n\x1f \n}\n\n\\\n--- a\n \nx y\n}\n--- a\n@@\n-\nb\nb\nb\n{\n\nb\nx y\n@@\n\\\n{\nx y\n\x1f\x1e|178\nSo8\noriginaln8\nmodified@1;16;1;14; 2\n \n 2\n}\n 1\n\n-2\n\\\n-6\n--- a\n 2\n \n-4\nx y\n-2\n}\n+2\n\\\n 6\n--- a\n-3\n@@\n 2\n-\n 2\nb\n 2\nb\n+2\n \n+2\n \n 2\nb\n 2\n{\n 1\n\n@19;4;17;4; 3\n@@\n 2\n\\\n 2\n{\n-4\nx y\n+3\nx y
+|read\x1f--- original\n+++ modified\n@@ -1,12 +1,12 @@\n-a\n---- a\n }\n {\n @@\n a\n+x y\n\n-b\n+a\n -\n+{\n @@\n --- a\n  \n@@ -15,6 +15,8 @@\n --- a\n {\n b\n+a\n+x y\n\n a\n\n\x1fa\n--- a\n}\n{\n@@\na\n\nb\n-\n@@\n--- a\n \nb\n\n--- a\n{\nb\n\na\n\n--- a\nc\n\xc3\xa9\n\xc3\xa9\n--- a\n--- a\na\n\x1f\x1e|175\nSo8\noriginaln8\nmodified@1;12;1;12;-2\na\n-6\n--- a\n 2\n}\n 2\n{\n 3\n@@\n 2\na\n+4\nx y\n 1\n\n-2\nb\n+2\na\n 2\n-\n+2\n{\n 3\n@@\n 6\n--- a\n 2\n \n@15;6;15;8; 6\n--- a\n 2\n{\n 2\nb\n+2\na\n+4\nx y\n 1\n\n 2\na\n 1\n\n
+|read\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -5,4 +5,3 @@\n x y\n x y\n x y\n-@@\n\x1fx y\n+\n{\n+\nx y\n@@\n\n\x1f\x1e|49\nSo3\na\x09xn3\nb/x@5;4;5;3; 4\nx y\n 4\nx y\n 4\nx y\n-3\n@@\n
+|read\x1f--- original\n+++ modified\n@@ -1,6 +1,8 @@\n x y\n a\n x y\n+\\\n+{\n a\n {\n--\n\\ No newline at end of file\n+}\n\\ No newline at end of file\n\x1f@@\na\nb\na\n{\n-\n\x1f\x1e|79\nSo8\noriginaln8\nmodified@1;6;1;8; 4\nx y\n 2\na\n 4\nx y\n+2\n\\\n+2\n{\n 2\na\n 2\n{\n-1\n-+1\n}
+|read\x1f--- original\n+++ modified\n@@ -1,8 +3,9 @@\n a\n-c\n-x y\n +\n-x y\n+{\n+ \n+a\n+@@\n +\n x y\n  \n\x1fa\nc\nx y\n+\nx y\n+\nx y\n \n\xc3\xa9\na\n\n\n \n\\\n+\n \nx y\na\n\xc3\xa9\n \n\nx y\n\x1f\x1e|99\nSo8\noriginaln8\nmodified@1;8;3;9; 2\na\n-2\nc\n-4\nx y\n 2\n+\n-4\nx y\n+2\n{\n+2\n \n+2\na\n+3\n@@\n 2\n+\n 4\nx y\n 2\n \n
+|read\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n\x1f{\n\n\xc3\xa9\n--- a\n}\n\x1f\x1e|13\nSo3\na bn3\nb/x
+|read\x1f--- a/x\n+++ b/x\n@@ -1,1 +1,16 @@\n +\n-{\n+@@\n\n b\n c\n -\n x y\n+c\n @@\n @@\n x y\n+\xc3\xa9\n+@@\n --- a\n -\n +\n@@ -18,4 +21,4 @@\n {\n @@\n  \n-+\n+--- a\n\x1f+\n{\n\nb\nc\n-\nx y\n@@\n@@\nx y\n--- a\n-\n+\n{\n{\n\xc3\xa9\n\n{\n@@\n \n+\n\x1f\x1e|1\nN
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,15 +1,12 @@\n---- a\n+ \n }\n\n+\n+\xc3\xa9\n @@\n -\n x y\n\\ No newline at end of file\n b\n--\n---- a\n-a\n- \n-{\n \xc3\xa9\n x y\n }\n@@ -17,4 +14,4 @@\n {\n -\n c\n-\xc3\xa9\n\\ No newline at end of file\n+\xc3\xa9\n\x1f--- a\n}\n\n@@\n-\nx y\nb\n-\n--- a\na\n \n{\n\xc3\xa9\nx y\n}\n\xc3\xa9\n{\n-\nc\n\xc3\xa9\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -1,2 +1,5 @@\n+a\n+ \n+\xc3\xa9\n+\\\n c\n-@@\n\x1fc\n@@\n\x1f\x1e|64\nSo8\noriginaln8\nmodified@1;2;1;5;+2\na\n+2\n \n+3\n\xc3\xa9\n+2\n\\\n 2\nc\n-3\n@@\n
+|read\x1f--- original\n+++ modified\n@@ -0,0 +1,2 @@\n+\n+-\n\\ No newline at end of file\n\x1f\x1f\x1e|40\nSo8\noriginaln8\nmodified@0;0;1;2;+1\n\n+1\n-
+|read\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1 +1,2 @@\n-c\n+\xc3\xa9\n+{\n\x1f \nx y\n--- a\n\x1f\x1e|38\nSo3\na\x09xn3\nb/x@1;1;1;2;-2\nc\n+3\n\xc3\xa9\n+2\n{\n
+|read\x1f--- original\n+++ modified\n@@ -1,12 +1,1 @@\n +\n +\n-x y\n+c\n +\n  \n @@\n -\n \xc3\xa9\n-a\n-b\n-@@\n-{\n\x1f+\n+\nx y\n+\n \n@@\n-\n\xc3\xa9\na\nb\n@@\n{\n\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -1,15 +1,23 @@\n @@\n+\\\n+--- a\n  \n+}\n@@ -1 +1 @@\n+a\n -\n \\\n @@\n-{\n+b\n +\n+a\n+c\n x y\n +\n  \n\n -\n+@@\n+a\n x y\n x y\n }\n@@ -20,4 +28,4 @@\n  \n a\n {\n---- a\n\\ No newline at end of file\n+--- a\n\x1f@@\n \n-\n\\\n@@\n{\n+\nx y\n+\n \n\n-\nx y\nx y\n}\n\\\n\\\nx y\n\n \na\n{\n--- a\x1f\x1e|1\nN
+|read\x1f--- original\n+++ modified\n@@ -2,7 +2,7 @@\n b\n -\n -\n-{\n+-\n +\n --- a\n +\n@@ -9,11 +9,10 @@\n  \n b\n\n-{\n+b\n \\\n-@@\n x y\n -\n +\n +\n-\\\n+\\\n\\ No newline at end of file\n\x1f@@\nb\n-\n-\n{\n+\n--- a\n+\n \nb\n\n{\n\\\n@@\nx y\n-\n+\n+\n\\\n\x1f\x1e|153\nSo8\noriginaln8\nmodified@2;7;2;7; 2\nb\n 2\n-\n 2\n-\n-2\n{\n+2\n-\n 2\n+\n 6\n--- a\n 2\n+\n@9;11;9;10; 2\n \n 2\nb\n 1\n\n-2\n{\n+2\nb\n 2\n\\\n-3\n@@\n 4\nx y\n 2\n-\n 2\n+\n 2\n+\n-2\n\\\n+1\n\\
+|read\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,5 +1,6 @@\n \\\n {\n+c\n --- a\n b\n x y\n@@ -20,5 +21,3 @@\n {\n \\\n c\n---- a\n-+\n\x1f\\\n{\n--- a\nb\nx y\n\n@@\n\\\n\n-\n\xc3\xa9\nx y\n--- a\n\\\nc\n}\n\n \nc\n{\n\\\nc\n--- a\n+\n\x1f\x1e|98\nSo3\na/xn3\nb/x@1;5;1;6; 2\n\\\n 2\n{\n+2\nc\n 6\n--- a\n 2\nb\n 4\nx y\n@20;5;21;3; 2\n{\n 2\n\\\n 2\nc\n-6\n--- a\n-2\n+\n
+|apply\x1f--- original\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|16\nS12\nOathbringer\n
+|apply\x1f--- original\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|18\nS14\nOathbringer\na\n
+|apply\x1f--- original\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|19\nS15\nOathbringer\na\na
+|apply\x1f--- original\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|20\nS16\nOathbringer\na\na\n
+|apply\x1f--- ori"ginal\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|apply\x1f--- ori"ginal\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f--- ori"ginal\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f--- ori"ginal\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f--- "ori\\"g\x0dinal"\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|apply\x1f--- "ori\\"g\x0dinal"\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f--- "ori\\"g\x0dinal"\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f--- "ori\\"g\x0dinal"\n+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f\\\n--- "ori\\"g\\tinal"\n+++ "mo\\0\\t\\r\\n\\\\dified"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|16\nS12\nOathbringer\n
+|apply\x1f\\\n--- "ori\\"g\\tinal"\n+++ "mo\\0\\t\\r\\n\\\\dified"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|18\nS14\nOathbringer\na\n
+|apply\x1f\\\n--- "ori\\"g\\tinal"\n+++ "mo\\0\\t\\r\\n\\\\dified"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|19\nS15\nOathbringer\na\na
+|apply\x1f\\\n--- "ori\\"g\\tinal"\n+++ "mo\\0\\t\\r\\n\\\\dified"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|20\nS16\nOathbringer\na\na\n
+|apply\x1f+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|16\nS12\nOathbringer\n
+|apply\x1f+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|18\nS14\nOathbringer\na\n
+|apply\x1f+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|19\nS15\nOathbringer\na\na
+|apply\x1f+++ modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|20\nS16\nOathbringer\na\na\n
+|apply\x1f--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|16\nS12\nOathbringer\n
+|apply\x1f--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|18\nS14\nOathbringer\na\n
+|apply\x1f--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|19\nS15\nOathbringer\na\na
+|apply\x1f--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|20\nS16\nOathbringer\na\na\n
+|apply\x1f+++ modified\n--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|16\nS12\nOathbringer\n
+|apply\x1f+++ modified\n--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|18\nS14\nOathbringer\na\n
+|apply\x1f+++ modified\n--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|19\nS15\nOathbringer\na\na
+|apply\x1f+++ modified\n--- original\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|20\nS16\nOathbringer\na\na\n
+|apply\x1f--- original\n--- modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|apply\x1f--- original\n--- modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f--- original\n--- modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f--- original\n--- modified\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f\n@@ -1,3 +1,4 @@\n a (id) {\n-  id\n+  my\n+  id\n }\n\x1f\x1f\x1e|3\nE1;
+|apply\x1f\n@@ -1,3 +1,4 @@\n a (id) {\n-  id\n+  my\n+  id\n }\n\x1fa\n\x1f\x1e|3\nE1;
+|apply\x1f\n@@ -1,3 +1,4 @@\n a (id) {\n-  id\n+  my\n+  id\n }\n\x1fa\na\x1f\x1e|3\nE1;
+|apply\x1f\n@@ -1,3 +1,4 @@\n a (id) {\n-  id\n+  my\n+  id\n }\n\x1fa\na\n\x1f\x1e|3\nE1;
+|apply\x1f\x1f\x1f\x1e|3\nS0\n
+|apply\x1f\x1fa\n\x1f\x1e|5\nS2\na\n
+|apply\x1f\x1fa\na\x1f\x1e|6\nS3\na\na
+|apply\x1f\x1fa\na\n\x1f\x1e|7\nS4\na\na\n
+|apply\x1ftext\n\x1f\x1f\x1e|3\nS0\n
+|apply\x1ftext\n\x1fa\n\x1f\x1e|5\nS2\na\n
+|apply\x1ftext\n\x1fa\na\x1f\x1e|6\nS3\na\na
+|apply\x1ftext\n\x1fa\na\n\x1f\x1e|7\nS4\na\na\n
+|apply\x1f--- a\n+++ b\n\x1f\x1f\x1e|3\nS0\n
+|apply\x1f--- a\n+++ b\n\x1fa\n\x1f\x1e|5\nS2\na\n
+|apply\x1f--- a\n+++ b\n\x1fa\na\x1f\x1e|6\nS3\na\na
+|apply\x1f--- a\n+++ b\n\x1fa\na\n\x1f\x1e|7\nS4\na\na\n
+|apply\x1f--- a\x1f\x1f\x1e|1\nN
+|apply\x1f--- a\x1fa\n\x1f\x1e|1\nN
+|apply\x1f--- a\x1fa\na\x1f\x1e|1\nN
+|apply\x1f--- a\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f--- \n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|16\nS12\nOathbringer\n
+|apply\x1f--- \n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|18\nS14\nOathbringer\na\n
+|apply\x1f--- \n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|19\nS15\nOathbringer\na\na
+|apply\x1f--- \n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|20\nS16\nOathbringer\na\na\n
+|apply\x1f--- "\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|apply\x1f--- "\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f--- "\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f--- "\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f--- ""\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|16\nS12\nOathbringer\n
+|apply\x1f--- ""\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|18\nS14\nOathbringer\na\n
+|apply\x1f--- ""\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|19\nS15\nOathbringer\na\na
+|apply\x1f--- ""\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|20\nS16\nOathbringer\na\na\n
+|apply\x1f--- "a\\q"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1f\x1f\x1e|1\nN
+|apply\x1f--- "a\\q"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f--- "a\\q"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f--- "a\\q"\n@@ -1,0 +1,1 @@\n+Oathbringer\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f@@ -0,0 +1 @@ fn main() {\n+x\n\\ No newline at end of file\n\x1f\x1f\x1e|4\nS1\nx
+|apply\x1f@@ -0,0 +1 @@ fn main() {\n+x\n\\ No newline at end of file\n\x1fa\n\x1f\x1e|6\nS3\nxa\n
+|apply\x1f@@ -0,0 +1 @@ fn main() {\n+x\n\\ No newline at end of file\n\x1fa\na\x1f\x1e|7\nS4\nxa\na
+|apply\x1f@@ -0,0 +1 @@ fn main() {\n+x\n\\ No newline at end of file\n\x1fa\na\n\x1f\x1e|8\nS5\nxa\na\n
+|apply\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n\x1f\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n\x1fa\n\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n\x1fa\na\x1f\x1e|7\nS4\na\na\n
+|apply\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n\x1fa\na\n\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n-b\n\x1f\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n-b\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n-b\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n-a\n\\ No newline at end of file\n-b\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n a\n\\ No newline at end of file\n+b\n\x1f\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n a\n\\ No newline at end of file\n+b\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n a\n\\ No newline at end of file\n+b\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n a\n\\ No newline at end of file\n+b\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +0,0 @@\n-\n\\ No newline at end of file\n\x1f\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +0,0 @@\n-\n\\ No newline at end of file\n\x1fa\n\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +0,0 @@\n-\n\\ No newline at end of file\n\x1fa\na\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +0,0 @@\n-\n\\ No newline at end of file\n\x1fa\na\n\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +1 @@\n\\ No newline at end of file\n\x1f\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n\\ No newline at end of file\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n\\ No newline at end of file\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n\\ No newline at end of file\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n\n\x1f\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +1 @@\n\n\x1fa\n\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +1 @@\n\n\x1fa\na\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +1 @@\n\n\x1fa\na\n\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +0,0 @@\n-a\n@@ -1 +0,0 @@\n-a\n\x1f\x1f\x1e|1\nN
+|apply\x1f@@ -1 +0,0 @@\n-a\n@@ -1 +0,0 @@\n-a\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +0,0 @@\n-a\n@@ -1 +0,0 @@\n-a\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f@@ -1 +0,0 @@\n-a\n@@ -1 +0,0 @@\n-a\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +0,0 @@\n-a\n@@ -2 +0,0 @@\n-a\n\x1f\x1f\x1e|3\nE1;
+|apply\x1f@@ -1 +0,0 @@\n-a\n@@ -2 +0,0 @@\n-a\n\x1fa\n\x1f\x1e|3\nE2;
+|apply\x1f@@ -1 +0,0 @@\n-a\n@@ -2 +0,0 @@\n-a\n\x1fa\na\x1f\x1e|3\nE2;
+|apply\x1f@@ -1 +0,0 @@\n-a\n@@ -2 +0,0 @@\n-a\n\x1fa\na\n\x1f\x1e|3\nS0\n
+|apply\x1f@@ -1 +1 @@\n-a\n+b\n@x\n\x1f\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n-a\n+b\n@x\n\x1fa\n\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n-a\n+b\n@x\n\x1fa\na\x1f\x1e|1\nN
+|apply\x1f@@ -1 +1 @@\n-a\n+b\n@x\n\x1fa\na\n\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,4 +1,4 @@\n \xc3\xa9\n {\n }\n-}\n\\ No newline at end of file\n+}\n\x1f\xc3\xa9\n{\n}\n}\x1f\x1e|12\nS9\n\xc3\xa9\n{\n}\n}\n
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,14 +1,14 @@\n++\n @@\n --- a\n +\n }\n-\n b\n @@\n a\n {\n +\n-+\n+-\n \xc3\xa9\n }\n\\ No newline at end of file\n+}\n\x1f@@\n--- a\n+\n}\n\nb\n@@\na\n{\n+\n+\n\xc3\xa9\n}\n}\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a/x\n@@ -1,6 +1,3 @@\n-\\\n-a\n-x y\n\n }\n @@\n@@ -11,3 +8,5 @@\n\n --- a\n\n+b\n+\\\n\x1f\\\na\nx y\n\n}\n@@\n@@\nx y\n\n-\n\n--- a\n\n\x1f\x1e|32\nS28\n\n}\n@@\n@@\nx y\n\n-\n\n--- a\n\nb\n\\\n
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -15,9 +15,8 @@\n \xc3\xa9\n {\n a\n-@@\n+}\n\n \\\n }\n +\n-+\n\x1f\\\nx y\n+\nx y\n{\n--- a\n\n \nx y\n+\n\xc3\xa9\n{\n@@\n\n\\\n}\n+\n+\n\x1f\x1e|3\nE1;
+|apply\x1f--- a b\n+++ b/x\n@@ -1,11 +1,7 @@\n b\n }\n c\n-x y\n-{\n-+\n--\n-@@\n+a\n \\\n a\n @@\n\x1fb\n\\\n}\nc\nx y\n{\n+\n-\n@@\n\\\na\n@@\na\n \n}\n\\\n{\n\\\n}\n\xc3\xa9\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,6 +1,4 @@\n -\n-@@\n- \n --- a\n x y\n \xc3\xa9\n@@ -15,4 +13,4 @@\n }\n c\n x y\n-}\n++\n\x1f}\n@@\n \na\na\n+\n}\n{\n{\n\\\nx y\n}\nc\nx y\n}\n\x1f\x1e|3\nE1;
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,5 +1,6 @@\n x y\n-\xc3\xa9\n+--- a\n+@@\n }\n \xc3\xa9\n -\n@@ -14,4 +15,4 @@\n \xc3\xa9\n c\n {\n-b\n+b\n\\ No newline at end of file\n\x1fx y\n\xc3\xa9\n}\n\xc3\xa9\n-\n@@\n\xc3\xa9\na\n}\n\n--- a\nc\nx y\n\xc3\xa9\nc\n{\nb\n\x1f\x1e|55\nS51\nx y\n--- a\n@@\n}\n\xc3\xa9\n-\n@@\n\xc3\xa9\na\n}\n\n--- a\nc\nx y\n\xc3\xa9\nc\n{\nb
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n\x1f \n\n \nb\n}\n\xc3\xa9\nc\n-\n \nb\nc\nc\n \nx y\nc\n--- a\n \n--- a\n\xc3\xa9\n \n\\\n \n@@\n\\\n-\n@@\n\x1f\x1e|69\nS65\n \n\n \nb\n}\n\xc3\xa9\nc\n-\n \nb\nc\nc\n \nx y\nc\n--- a\n \n--- a\n\xc3\xa9\n \n\\\n \n@@\n\\\n-\n@@\n
+|apply\x1f--- original\n+++ modified\n\x1f+\n}\n+\n\xc3\xa9\n\n \nb\n \n\\\nx y\n+\n\xc3\xa9\n\x1f\x1e|31\nS27\n+\n}\n+\n\xc3\xa9\n\n \nb\n \n\\\nx y\n+\n\xc3\xa9\n
+|apply\x1f--- original\n+++ modified\n@@ -1,12 +1,12 @@\n+ \n c\n a\n \\\n-c\n @@\n \\\n x y\n---- a\n-+\n+c\n+\n x y\n {\n\n\x1fc\n--- a\n+\n\\\na\nx y\n{\n\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -6,4 +6,4 @@\n c\n-b\n a\n x y\n-{\n\\ No newline at end of file\n+{\n\x1f\\\nc\n+\n\xc3\xa9\n \nc\na\nx y\n{\x1f\x1e|1\nN
+|apply\x1f--- a/x\n+++ b/x\n\x1f+\n\x1f\x1e|5\nS2\n+\n
+|apply\x1f--- original\n+++ modified\n \xc3\xa9\n\n @@\n+ \n b\n --- a\n+b\n +\n  \n x y\n@@ -17,5 +19,4 @@\n a\n c\n\n-{\n--\n+{\n\\ No newline at end of file\n\x1f+\n\xc3\xa9\n\n@@\nb\n--- a\n+\n \nx y\n@@\na\n-\n\xc3\xa9\n{\n+\n \na\nc\n\n{\n-\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -1,5 +1,6 @@\n x y\n-\n+\xc3\xa9\n+ \n  \n }\n -\n\x1fx y\n\n \n}\n-\n}\n\xc3\xa9\n+\nc\x1f\x1e|27\nS23\nx y\n\xc3\xa9\n \n \n}\n-\n}\n\xc3\xa9\n+\nc
+|apply\x1f--- original\n+++ modified\n@@ -5,18 +5,17 @@\n }\n b\n -\n-a\n-+\n b\n+{\n +\n {\n }\n-c\n+\xc3\xa9\n {\n c\n -\n b\n \xc3\xa9\n-\xc3\xa9\n+@@\n }\n-+\n\\ No newline at end of file\n++\n\x1f@@\nc\n\xc3\xa9\nx y\n}\nb\n-\na\n+\nb\n+\n+\n}\nc\n{\nc\n-\nb\n\xc3\xa9\n\xc3\xa9\n}\n+\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -16,3 +16,4 @@\n @@\n c\n --- a\n+\n\x1f--- a\na\nb\n+\nb\n{\n}\na\n\n\n}\n\xc3\xa9\n+\nc\nb\n@@\nc\n--- a\n\x1f\x1e|49\nS45\n--- a\na\nb\n+\nb\n{\n}\na\n\n\n}\n\xc3\xa9\n+\nc\nb\n@@\nc\n--- a\n\n
+|apply\x1f--- a b\n+++ b/x\n@@ -9,4 +9,4 @@\n -\n b\n\n---- a\n+--- a\n\\ No newline at end of file\n\x1f \nx y\n{\n \nx y\n \n\\\n@@\n-\nb\n\n--- a\x1f\x1e|3\nE1;
+|apply\x1f--- a b\n+++ b/x\n@@ -9,6 +9,8 @@\n b\n\\b\n -\n+b\n+}\n \xc3\xa9\n @@\n b\n\x1f \n\\\n\xc3\xa9\n-\n@@\n+\n-\n+\nb\nb\n-\n\xc3\xa9\n@@\nb\n \n\n}\n\xc3\xa9\n}\nx y\n{\n\\\n@@\n--- a\n-\n \nc\nx y\n\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n\x1f\xc3\xa9\n--- a\n-\n\n+\n \na\n-\nc\n-\n}\n{\n \n\xc3\xa9\n \n\n-\nb\nx y\n\xc3\xa9\n\x1f\x1e|51\nS47\n\xc3\xa9\n--- a\n-\n\n+\n \na\n-\nc\n-\n}\n{\n \n\xc3\xa9\n \n\n-\nb\nx y\n\xc3\xa9\n
+|apply\x1f--- original\n+++ modified\n@@ -0,0 +1 @@\n+\\\n\\ No newline at end of file\n\x1f \n}\n}\n--- a\n\x1f\x1e|17\nS13\n\\ \n}\n}\n--- a\n
+|apply\x1f+++ "x\\n"\n--- a b\n+++ b/x\n@@ -8,6 +8,8 @@\n {\n {\n c\n+c\n+\n b\n x y\n }\n@@ -17,4 +19,4 @@\n x y\n --- a\n c\n-c\n+c\n\\ No newline at end of file\n\x1fa\n \n}\n}\n-\n@@\n@@\n{\n{\nc\nb\nx y\n}\n}\n-\nb\nx y\n--- a\nc\nc\n\x1f\x1e|1\nN
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -12,12 +12,11 @@\n \\\n\n c\n+c\n+ \n  \n +\n x y\n-c\n-a\n-\\\n {\n --- a\n\n\x1f\\\na\n}\n-\n{\n\xc3\xa9\n}\n--- a\n\\\nx y\nx y\n{\n\\\n\\\n\nc\n \n+\nx y\nc\na\n\\\n{\n--- a\n\n \n}\nb\n--- a\n@@\n\x1f\x1e|80\nS76\n\\\na\n}\n-\n{\n\xc3\xa9\n}\n--- a\n\\\nx y\nx y\n{\n\\\n\\\n\nc\nc\n \n \n+\nx y\n{\n--- a\n\n \n}\nb\n--- a\n@@\n
+|apply\x1f--- original\n+++ modified\n@@ -6,10 +6,6 @@\n \\\n -\n \xc3\xa9\n-c\n\\ No newline at end of file\n-\xc3\xa9\n-c\n-c\n  \n {\n  \n@@ -18,7 +14,6 @@\n +\n c\n \xc3\xa9\n-b\n\n @@\n a\n\x1f--- a\n+\n\xc3\xa9\na\na\n\\\n-\n\xc3\xa9\nc\n\xc3\xa9\nc\nc\n \n{\n \n+\n\xc3\xa9\n+\nc\n\xc3\xa9\nb\n\n@@\na\nc\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -26,4 +26,4 @@\n \\\n \\\n @@\n-\xc3\xa9\n\\ No newline at end of file\n+\xc3\xa9\n\x1f\\\n--- a\nb\n+\nc\n}\nx y\n--- a\n-\nc\nx y\n}\n}\n\n \n \n\\\n \n{\nx y\n-\nc\n\\\n\\\n\\\n@@\n\xc3\xa9\x1f\x1e|73\nS69\n\\\n--- a\nb\n+\nc\n}\nx y\n--- a\n-\nc\nx y\n}\n}\n\n \n \n\\\n \n{\nx y\n-\nc\n\\\n\\\n\\\n@@\n\xc3\xa9\n
+|apply\x1f--- a/x\n+++ b/x\n@@ -1,5 +1,4 @@\n \xc3\xa9\n-+\n c\n c\n  \n@@ -7,8 +7,6 @@\n\n \xc3\xa9\n \\\n-}\n-}\n a\n @@\n --- a\n\x1f\xc3\xa9\n+\nc\nc\n \n+\n\n\xc3\xa9\n\\\n}\n}\na\n@@\n--- a\n+\n\\\n\x1f\x1e|36\nS32\n\xc3\xa9\nc\nc\n \n+\n\n\xc3\xa9\n\\\na\n@@\n--- a\n+\n\\\n
+|apply\x1f--- original\n+++ modified\n@@ -1,2 +1,6 @@\n+++ "x\\n"\n++\n+b\n+--- a\n+@@\n c\n }\n\x1fc\n}\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n\x1f+\n\\\nx y\na\n\nx y\n@@\n\x1f\x1e|22\nS18\n+\n\\\nx y\na\n\nx y\n@@\n
+|apply\x1f--- a/x\n+++ b/x\n@@ -15,5 +15,7 @@\n {\n --- a\n @@\n+{\n+b\n }\n {\n\x1f\n{\n \n\nc\n \n+\nc\n\\\n-\nx y\n\n \n \n\xc3\xa9\n}\n \n{\n--- a\n@@\n}\n{\n\x1f\x1e|57\nS53\n\n{\n \n\nc\n \n+\nc\n\\\n-\nx y\n\n \n \n\xc3\xa9\n}\n \n{\n--- a\n@@\n{\nb\n}\n{\n
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -11,8 +11,6 @@\n a\n x y\n  \n---- a\n-}\n \\\n --- a\n-c\n\\ No newline at end of file\n+c\n\x1f+\n\n{\n}\nb\n}\na\nb\nx y\n \n--- a\n}\n\\\n--- a\nc\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -5,6 +5,5 @@\n @@\n -\n  \n-x y\n+ \n +\n--\n\x1fc\na\nb\n@@\n\\\n@@\n-\n \nx y\n\x1f\x1e|3\nE1;
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -1,9 +1,6 @@\n \\\n-c\n-@@\n-\xc3\xa9\n --- a\n-x y\n+\xc3\xa9\n\n-x y\n\\ No newline at end of file\n+x y\n\x1f\\\nc\n@@\n\xc3\xa9\n--- a\nx y\n\n-\nx y\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -7,11 +7,13 @@\n c\n --- a\n }\n+@@\n+c\n +\n }\n  \n {\n-c\n+x y\n }\n b\n {\n\x1f \n--- a\na\n+\n\\\n--- a\nc\n--- a\n}\n+\n}\n \n}\nb\n{\n}\n\xc3\xa9\na\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1 +1,2 @@\n  \n+b\n\\ No newline at end of file\n\x1f \n \n\x1f\x1e|8\nS5\n \nb \n
+|apply\x1f--- original\n+++ modified\n@@ -1,4 +1,4 @@\n-x y\n+{\n --- a\n -\n @@\n@@ -8,8 +8,6 @@\n a\n c\n  \n---- a\n-\\\n \\\n {\n x y\n@@ -19,8 +17,3 @@\n \\\n\n +\n-x y\n-+\n-c\n-@@\n-}\n\x1fx y\n--- a\n-\n@@\nx y\nx y\n\\\na\nc\n \n--- a\n\\\n\\\n{\nx y\n \n-\n\xc3\xa9\n\\\n\n+\nx y\n+\nc\n@@\n}\n\x1f\x1e|53\nS49\n{\n--- a\n-\n@@\nx y\nx y\n\\\na\nc\n \n\\\n{\nx y\n \n-\n\xc3\xa9\n\\\n\n+\n
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,7 +1,4 @@\n\\}\n- \n-\n-b\n+@@\n --- a\n-\\\n c\n\x1f}\n \n\nb\n--- a\n\\\nc\n\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -5,8 +5,6 @@\n\n \\\n --- a\n- \n-b\n b\n\n +\n@@ -13,72 +11,16 @@\n -\n @@\n b\n+\xc3\xa9\n+b\n c\n+\xc3\xa9\n a\n-a\n }\n \xc3\xa9\n++\n a\n }\n\n---- a\n\\ No newline at end of file\n+\n+--- a\n\x1f+\n\nb\n\\\n\n\\\n--- a\n \nb\nb\n\n+\n-\n@@\nb\nc\na\na\n}\n\xc3\xa9\na\n}\n\n--- a\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -11,4 +11,4 @@\n b\n\n b\n-a\n\\ No newline at end of file\n+a\n\x1fx y\n\xc3\xa9\n+\n\n@@\n\\\n-\n-\n@@\n\xc3\xa9\nb\na\nb\n\nb\na\x1f\x1e|40\nS36\nx y\n\xc3\xa9\n+\n\n@@\n\\\n-\n-\n@@\n\xc3\xa9\nb\na\nb\n\nb\na\n
+|apply\x1f--- original\n+++ modified\n\x1f+\n{\n\xc3\xa9\n \n\n+\nc\n{\n}\n--- a\x1f\x1e|27\nS23\n+\n{\n\xc3\xa9\n \n\n+\nc\n{\n}\n--- a
+|apply\x1f--- original\n+++ modified\n@@ -1,4 +1,2 @@\n---- a\n-x y\n a\n \xc3\xa9\n\x1f--- a\nx y\na\n\xc3\xa9\n\x1f\x1e|8\nS5\na\n\xc3\xa9\n
+|apply\x1f--- original\n+++ modified\n@@ -1 +1 @@\n-x y\n\\ No newline at end of file\n+}\n\\ No newline at end of file\n\x1fx y\x1f\x1e|4\nS1\n}
+|apply\x1f--- original\n+++ modified\n@@ -1,2 +1,3 @@\n\n a\n+--- a\n\x1f\na\n\x1f\x1e|12\nS9\n\na\n--- a\n
+|apply\x1f--- original\n@@ -1,10 +1,7 @@\n---- a\n+x y\n  \n  \n --- a\n --- a\n\n-\n-a\n-\xc3\xa9\n }\n\x1f--- a\n \n \n--- a\n--- a\n\n\na\n\xc3\xa9\n}\n\x1f\x1e|27\nS23\nx y\n \n \n--- a\n--- a\n\n}\n
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1, +1,7 @@\n-\\\n+{\n x y\n+c\n +\n --- a\n b\n-\\\n+a\n\x1f\\\nx y\n+\n--- a\nb\n\\\n\x1f\x1e|1\nN
+|apply\x1f--- a/x\n+++ b/x\n\x1f{\nx y\n@@\nx y\n-\nb\n-\na\nc\nx y\na\n@@\n--- a\nc\n+\n}\n\\\n@@\na\n\\\nx y\n \nb\n \n}\n-\nb\n \na\n\x1f\x1e|77\nS73\n{\nx y\n@@\nx y\n-\nb\n-\na\nc\nx y\na\n@@\n--- a\nc\n+\n}\n\\\n@@\na\n\\\nx y\n \nb\n \n}\n-\nb\n \na\n
+|apply\x1f--- original\n+++ modified\n@@ -6,5 +6,3 @@\n }\n b\n {\n---- a\n- \n\\ No newline at end of file\n\x1f\\\nc\n \n}\n+\n}\n\nb\n{\n--- a\n \n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n\x1f}\n+\n\xc3\xa9\n@@\nb\nc\n--- a\n{\n@@\nx y\nx y\n\\\n{\n{\n\xc3\xa9\n\\\n\x1f\x1e|48\nS44\n}\n+\n\xc3\xa9\n@@\nb\nc\n--- a\n{\n@@\nx y\nx y\n\\\n{\n{\n\xc3\xa9\n\\\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,6 +1,8 @@\n  \n \\\n c\n+}\n+-\n\n -\n +\n@@ -14,9 +16,8 @@\n b\n a\n  \n-{\n-}\n---- a\n+@@\n+@@\n x y\n -\n +\n@@ -23,4 +24,4 @@\n  \n -\n -\n- \n+b\n\x1f \n\\\nc\n\n-\n+\nx y\n-\nb\n+\n-\nc\n\xc3\xa9\nb\na\n \n{\n}\n--- a\nx y\nx y\n-\n+\n \n-\n-\n@@\n\x1f\x1e|3\nE2;
+|apply\x1f--- original\n+++ modified\n@@ -6,9 +6,6 @@\n \xc3\xa9\n {\n  \n-}\n-\n-\\\n \xc3\xa9\n \\\n -\n\x1fa\nc\na\nx y\n@@\n\xc3\xa9\n{\n \n}\n\n\\\n\xc3\xa9\n\\\n-\n-\n}\n--- a\n-\n+\n \n@@\n\xc3\xa9\n-\nx y\nx y\x1f\x1e|62\nS58\na\nc\na\nx y\n@@\n\xc3\xa9\n{\n \n\xc3\xa9\n\\\n-\n-\n}\n--- a\n-\n+\n \n@@\n\xc3\xa9\n-\nx y\nx y
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,3 +,,2 @@\n-c\n+{\n }\n-+\n\x1fc\n}\n+\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -1,5 +1,5 @@\n x y\n-{\n+\xc3\xa9\n +\n-a\n+\n \xc3\xa9\n\x1fx y\n{\n+\na\n\xc3\xa9\n\x1f\x1e|17\nS13\nx y\n\xc3\xa9\n+\n\n\xc3\xa9\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,3 +1,5 @@\n+\\\n+\\\n -\n x y\n\n-@ -9,7 +11,7 @@\n {\n  \n +\n-\n+@@\n a\n \\\n x y\n@@ -16,6 +18,6 @@\n }\n +\n x y\n-@@\n+{\n b\n +\n\x1f-\nx y\n\n}\n@@\n\\\nb\n{\n{\n \n+\n\na\n\\\nx y\n}\n+\nx y\n@@\nb\n+\n\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a b\n--- a\x09b\n+++ b/x\n\x1f\\\n-\n}\nx y\n--- a\n\xc3\xa9\nx y\n \nx y\n+\nx y\n{\nx y\n+\n\xc3\xa9\n--- a\n\xc3\xa9\n \n@@\n \nc\nx y\n@@\n\xc3\xa9\nc\nx y\n}\nc\n\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3,11 +3,13 @@\n a\n -\n +\n-+\n+-\n  \n --- a\n }\n --- a\n+@@\n+a\n a\n b\n b\n\x1f--- a\n\xc3\xa9\na\n-\n+\n+\n \n--- a\n}\n--- a\na\nb\nb\n{\na\n+\n \n@@\n \n}\n}\n-\n--- a\n\x1f\x1e|73\nS69\n--- a\n\xc3\xa9\na\n-\n+\n-\n \n--- a\n}\n--- a\n@@\na\na\nb\nb\n{\na\n+\n \n@@\n \n}\n}\n-\n--- a\n
+|apply\x1f--- a b\n+++ b/x\n@@ -2,15 +2,18 @@\n  \n +\n  \n+b\n x y\n  \n \\\n +\n++\n \\\n  \n +\n -\n }\n+\n @@\n\n \\\n\x1f \n+\n \nx y\n \n\\\n+\n\\\n \n+\n-\n\\\n{\n@@\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n\x1f{\na\nb\n+\n\xc3\xa9\n\x1f\x1e|15\nS11\n{\na\nb\n+\n\xc3\xa9\n
+|apply\x1f--- a/x\n+++ b/x\n@@ -1,17 +1,22 @@\n +\n--\n-a\n---- a\n b\n \\\n x y\n --- a\n +\n++\n+\\\n {\n --- a\n \\\n b\n+b\n+--- a\n  \n --- a\n++\n+\xc3\xa9\n+\\\n+b\n  \n c\n\x1f+\n-\na\n--- a\nb\n\\\nx y\n--- a\n+\nb\n \n--- a\n \nc\n\nx y\n\n--- a\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,11 +1,15 @@\n  \n {\n @@\n+ \n+\\\n --- a\n }\n+\n x y\n-\n }\n+ \n+}\n }\n \xc3\xa9\n -\n@@ -13,5 +17,3 @@\n @@\n b\n a\n-}\n-\\\n\x1f \n{\n@@\n--- a\n}\nx y\n\n}\n}\n\xc3\xa9\n-\n{\n@@\nb\na\n}\n\\\n\x1f\x1e|50\nS46\n \n{\n@@\n \n\\\n--- a\n}\n\nx y\n}\n \n}\n}\n\xc3\xa9\n-\n{\n@@\nb\na\n
+|apply\x1f--- original\n+++ modified\n@@ -1,11 +1,15 @@\n \\\n  \n  \n+\\\n @@\n\n @@\n+@@\n+-\n -\n \xc3\xa9\n+--- a\n @@\n\n -\n@@ -12,4 +16,3 @@\n c\n \xc3\xa9\n }\n-c\n\x1f\\\n \n \n@@\n\n@@\n-\n\xc3\xa9\n@@\n\n-\nc\n\xc3\xa9\n}\nc\n\x1f\x1e|48\nS44\n\\\n \n \n\\\n@@\n\n@@\n@@\n-\n-\n\xc3\xa9\n--- a\n@@\n\n-\nc\n\xc3\xa9\n}\n
+|apply\x1f--- a b\n+++ b/x\n\x1f\nc\n--- a\nx y\n\x1f\x1e|17\nS13\n\nc\n--- a\nx y\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,5 +1,6 @@\n b\n\n+ \n \xc3\xa9\n\n x y\n@@ -0,6 +9,10 @@\n  \n +\n -\n+-\n+ \n+a\n+b\n a\n }\n a\n@@ -19,3 +24,4 @@\n b\n \\\n\n+-\n\\ No newline at end of file\n\x1fb\n\n\xc3\xa9\n\nx y\n\xc3\xa9\n--- a\n \n+\n-\na\n}\na\n{\n \n{\n\xc3\xa9\n\nb\n\\\n\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n\x1f+\n-\n-\n\x1f\x1e|9\nS6\n+\n-\n-\n
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -2,7 +2,4 @@\n x y\n -\n b\n--\n-}\n-}\n --- a\n\x1fa\nx y\n-\nb\n-\n}\n}\n--- a\n\x1f\x1e|20\nS16\na\nx y\n-\nb\n--- a\n
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -14,10 +14,13 @@\n \xc3\xa9\n x y\n b\n++\n c\n\n\n +\n  \n+b\n+--- a\n x y\n a\n\x1fx y\n@@\n\xc3\xa9\n+\nx y\n+\n \n\n--- a\n \nx y\nc\na\n\xc3\xa9\nx y\nb\nc\n\n\n+\n \nx y\na\n\x1f\x1e|74\nS70\nx y\n@@\n\xc3\xa9\n+\nx y\n+\n \n\n--- a\n \nx y\nc\na\n\xc3\xa9\nx y\nb\n+\nc\n\n\n+\n \nb\n--- a\nx y\na\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,5 +1,6 @@\n x y\n+--- a\n {\n }\n \\\n\x1fx y\nx y\n{\n}\n\\\nx y\n--- a\n\xc3\xa9\na\n\xc3\xa9\n \n\x1f\x1e|1\nN
+|apply\x1f--- a b\n+++ b/x\n@@ -1,6 +1,9 @@\n @@\n {\n+@@\n+{\n }\n {\n+ \n }\n -\n\x1f@@\n{\n}\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,7 +1,6 @@\n-}\n+{\n --- a\n \xc3\xa9\n-a\n x y\n a\n {\n@@ -10,7 +9,6 @@\n +\n \\\n x y\n-b\n @@\n a\n }\n@@ -18,4 +16,4 @@\n \xc3\xa9\n --- a\n +\n- \n+ \n\\ No newline at end of file\n\x1f}\n--- a\n\xc3\xa9\na\nx y\n--- a\nc\nb\n\\\nx y\nb\n@@\na\n}\n+\n\xc3\xa9\n--- a\n+\n \n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,4 +1,3 @@\n-x y\n-x y\n-}\n+{\n -\n\x1fx y\nx y\n}\n-\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -15,8 +25,6 @@\n {\n -\n @@\n-}\n-\\\n\n --- a\n \xc3\xa9\n\x1f\\\n-\n \n--- a\n--- a\n}\na\n\xc3\xa9\n+\n+\n+\n-\n \n}\n{\n-\n@@\n}\n\\\n\n--- a\n\xc3\xa9\nx y\nc\na\n-\n--- a\nb\n\x1f\x1e|76\nS72\n\\\n-\n \n--- a\n--- a\n}\na\n\xc3\xa9\n+\n+\n+\n-\n \n}\n{\n-\n@@\n\n--- a\n\xc3\xa9\nx y\nc\na\n-\n--- a\nb\n
+|apply\x1f--- original\n+++ modified\n@@ -1,10 +1,9 @@\n-\\\n b\n \xc3\xa9\n-a\n-@@\n\n +\n+b\n++\n --- a\n {\n c\n@@ -11,9 +1,,6 @@\n +\n \\\n\n-b\n-\n--\n -\n --- a\n\n\x1f\\\nb\n\xc3\xa9\na\n@@\n\n+\n--- a\n{\nc\n+\n\\\n\nb\n\n-\n-\n--- a\n\n}\n--- a\n@@\n\\\n@@\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -1,12 +1,9 @@\n --- a\n x y\n-}\n-{\n  \n c\n c\n+c\n x y\n-{\n-b\n++\n  \n-a\n\x1f--- a\nx y\n--- a\n}\n{\n \nc\nc\nx y\n{\nb\n\xc3\xa9\na\n\x1f\x1e|3\nE1;
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -0,0 +1,3 @@\n+b\n\n+\xc3\xa9\n+x y\n\\ No newline at end of file\n\x1f\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -20,6 +20,8 @@\n -\n }\n x y\n+}\n+\n --- a\n @@\n x y\n\x1f@@\na\na\na\n{\n \n@@\n \n\\\n+\nc\n\xc3\xa9\nc\nx y\n\\\n{\n-\n}\nx y\n--- a\n@@\nx y\n}\n\x1f\x1e|67\nS63\n@@\na\na\na\n{\n \n@@\n \n\\\n+\nc\n\xc3\xa9\nc\nx y\n\\\n{\n-\n}\nx y\n}\n\n--- a\n@@\nx y\n}\n
+|apply\x1f--- original\n+++ modified\n\x1f-\nc\n \n\xc3\xa9\n \n{\nc\n}\n\x1f\x1e|21\nS17\n-\nc\n \n\xc3\xa9\n \n{\nc\n}\n
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -2,9 +2,10 @@\n  \n  \n  \n+}\n -\n +\n  \n \xc3\xa9\n @@\n-a\n\\ No newline at end of file\n+a\n\x1fc\n \n\xc3\xa9\n \n \n-\n+\n \n--- a\n}\n\xc3\xa9\n@@\na\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -7,13 +7,15 @@\n \xc3\xa9\n c\n x y\n-@@\n-+\n \\\n\n+--- a\n+\xc3\xa9\n+\n b\n --- a\n b\n c\n }\n---- a\n\\ No newline at end of file\n+\n+--- a\n\x1f\nx y\n+\n\\\n{\n\n\xc3\xa9\nc\nx y\n@@\n+\n\\\n\nb\n--- a\nb\nc\n}\n--- a\x1f\x1e|59\nS55\n\nx y\n+\n\\\n{\n\n\xc3\xa9\nc\nx y\n\\\n\n--- a\n\xc3\xa9\n\nb\n--- a\nb\nc\n}\n\n--- a\n
+|apply\x1f--- original\n+++ modified\n@@ -1,9 +1,13 @@\n b\n+--- a\n+\xc3\xa9\n x y\n {\n  \n-\n \\\n+--- a\n @@\n a\n  \n+}\n+@@\n\x1fb\nx y\n{\n \n\n-\n@@\na\n\\\n}\n \n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -3,4 +3,5 @@\n +\n b\n \\\n-\n+}\n+c\n\x1fx y\nx y\n+\nb\n\\\n\n\x1f\x1e|22\nS18\nx y\nx y\n+\nb\n\\\n}\nc\n
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -2,15 +2,17 @@\n +\n --- a\n @@\n+@@\n x y\n \xc3\xa9\n+{\n\n  \n a\n --- a\n c\n+\n --- a\n---- a\n x y\n x y\n\n@@ -21,4 +23,5 @@\n --- a\n +\n +\n++\n  \n\x1f\xc3\xa9\n+\n--- a\n@@\nx y\n\xc3\xa9\n\n \na\n--- a\nc\n--- a\n--- a\nx y\nx y\n\n{\n+\n \n}\n--- a\n+\n+\n \n\x1f\x1e|81\nS77\n\xc3\xa9\n+\n--- a\n@@\n@@\nx y\n\xc3\xa9\n{\n\n \na\n--- a\nc\n\n--- a\nx y\nx y\n\n{\n+\n \n}\n--- a\n+\n+\n+\n \n
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -2,7 +2,7 @@\n\n {\n x y\n-+\n+ \n x y\n -\n\n\x1fx y\n{\nx y\n+\nx y\n-\n\n\n-\n--- a\n\xc3\xa9\n}\n}\nb\n-\na\n@@\na\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n\x1fx y\nb\n{\n{\n\xc3\xa9\n+\nb\n+\n}\nx y\n{\n\xc3\xa9\n--- a\n \n+\n \n-\n@@\n\x1f\x1e|51\nS47\nx y\nb\n{\n{\n\xc3\xa9\n+\nb\n+\n}\nx y\n{\n\xc3\xa9\n--- a\n \n+\n \n-\n@@\n
+|apply\x1f--- original\n+++ modified\n@@ -1,12 +1,6 @@\n {\n @@\n-a\n-+\n- \n-\xc3\xa9\n-\\\n--\n-}\n+@@\n c\n \xc3\xa9\n \xc3\xa9\n@@ -14,6 +8,8 @@\n {\n  \n b\n+-\n+-\n {\n \xc3\xa9\n }\n@@ -26,4 +22,4 @@\n }\n a\n \xc3\xa9\n-\xc3\xa9\n\\ No newline at end of file\n+\xc3\xa9\n\x1f{\n@@\na\n+\n \n\xc3\xa9\n\\\n-\n}\nc\n\xc3\xa9\n\xc3\xa9\nx y\n{\n \nb\n{\n\xc3\xa9\n}\n}\n}\n-\n+\n+\nx y\n}\na\n\xc3\xa9\n\xc3\xa9\x1f\x1e|65\nS61\n{\n@@\n@@\nc\n\xc3\xa9\n\xc3\xa9\nx y\n{\n \nb\n-\n-\n{\n\xc3\xa9\n}\n}\n}\n-\n+\n+\nx y\n}\na\n\xc3\xa9\n\xc3\xa9\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -7,9 +7,6 @@\n\n c\n \xc3\xa9\n-c\n-\xc3\xa9\n-b\n +\n -\n {\n@@ -22,8 +19,8 @@\n  \n \xc3\xa9\n\\-\n-a\n+x y\n \\\n b\n }\n---- a\n+--- a\n\\ No newline at end of file\n\x1f}\nx y\na\nc\n-\n-\n\nc\n\xc3\xa9\nc\n\xc3\xa9\nb\n+\n-\n{\nx y\n+\n{\n-\n-\n{\n \n\xc3\xa9\n-\na\n\\\nb\n}\n--- a\n\x1f\x1e|1\nN
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -15,6 +15,8 @@\n \\\n @@\n a\n+-\n+ \n \\\n x y\n\x1fc\n \n+\nb\nc\n \nx y\n\\\n--- a\n \n\n\nb\n \n\\\n@@\na\n\\\nx y\n \n}\n{\n\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -1,4 +1,4 @@\n a\n @@\n {\n--\n+-\n\\ No newline at end of file\n\x1fa\n@@\n{\n-\n\x1f\x1e|11\nS8\na\n@@\n{\n-
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,10 +1,13 @@\n +\n \\\n-c\n+\n+\xc3\xa9\n x y\n a\n \\\n \xc3\xa9\n+@@\n+\n \\\n --- a\n --- a\n\x1f\\\n+\n\\\nc\n\\\n\xc3\xa9\n\x1f\x1e|3\nE1;
+|apply\x1f--- a b\n+++ b/x\n@@ -1,11 +1,16 @@\n+x y\n @@\n+\n -\n \xc3\xa9\n \\\n -\n+x y\n+-\n+\n\n --- a\n a\n a\n @@\n-a\n\\ No newline at end of file\n+a\n\x1f@@\n-\n\xc3\xa9\n\\\n-\n\n--- a\na\na\n@@\na\x1f\x1e|44\nS40\nx y\n@@\n\n-\n\xc3\xa9\n\\\n-\nx y\n-\n\n\n--- a\na\na\n@@\na\n
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n\x1f--- a\n\xc3\xa9\n \n\xc3\xa9\nx y\n--- a\n\x1f\x1e|28\nS24\n--- a\n\xc3\xa9\n \n\xc3\xa9\nx y\n--- a\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -16,14 +16,6 @@\n +\n\n \\\n-x y\n-}\n-@@\n-{\n {\n-\xc3\xa9\n-\xc3\xa9\n---- a\n-x y\n x y\n {\n\x1fb\n--- a\n--- a\n\xc3\xa9\n--- a\n\xc3\xa9\n{\n+\n{\n\\\n\xc3\xa9\n-\n-\nb\nx y\n+\n--- a\n+\n\n\\\nx y\n}\n@@\n{\n{\n\xc3\xa9\n\xc3\xa9\n--- a\nx y\nx y\n{\n\x1f\x1e|72\nS68\nb\n--- a\n--- a\n\xc3\xa9\n--- a\n\xc3\xa9\n{\n+\n{\n\\\n\xc3\xa9\n-\n-\nb\nx y\n+\n--- a\n+\n\n\\\n{\nx y\n{\n
+|apply\x1f--- original\n+++ modified\n@@ -10,4 +16,4 @@\n c\n +\n {\n-+\n\\ No newline at end of file\n++\n\x1f}\na\n}\n@@\n@@\n-\n\nx y\n@@\n\n\\\n@@\n-\n\\\n--- a\nc\n+\n{\n+\x1f\x1e|50\nS46\n}\na\n}\n@@\n@@\n-\n\nx y\n@@\n\n\\\n@@\n-\n\\\n--- a\nc\n+\n{\n+\n
+|apply\x1f--- original\n+++ modified\n@@ -7,3 +7,11 @@\n  \n +\n a\n+}\n+{\n+\xc3\xa9\n+}\n -\n--\n  \n \xc3\xa9\n }\n@@ -15,11 +18,7 @@\n {\n {\n a\n-\n-\\\n b\n -\n b\n --- a\n-{\n---- a\n\\ No newline at end of file\n\x1fa\n \n}\nx y\n\\\na\n \n+\na\n-\n-\n \n\xc3\xa9\n}\n{\n{\na\n\n\\\nb\n-\nb\n--- a\n{\n--- a\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -3,4 +3,4 @@\n \xc3\xa9\n a\n \xc3\xa9\n-\n+\xc3\xa9\n\x1f+\n\xc3\xa9\n\xc3\xa9\na\n\xc3\xa9\n{\n{\n\n \n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,9 +1,15 @@\n \\\n \\\n++\n+x y\n -\n-a\n+x y\n \\\n+\xc3\xa9\n \\\n --- a\n++\n+a\n  \n+--- a\n @@\n\x1f\\\n\\\n-\na\n\\\n\\\n--- a\n \n\x1f\x1e|3\nE1;
+|apply\x1f--- a b\n+++ b/x\n@@ -1 +1 @@\n@@ -7,7 +7,7 @@\n  \n +\n -\n-}\n+b\n\n a\n b\n\x1f\n{\n\xc3\xa9\n\\\n--- a\n\\\n \n+\n-\n}\n\na\nb\n\xc3\xa9\nx y\nx y\n\x1f\x1e|1\nN
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -3,11 +3,13 @@\n \\\n \\\n {\n+\n a\n b\n a\n a\n a\n+a\n x y\n -\n -\n@@ -14,8 +16,6 @@\n }\n a\n \xc3\xa9\n-a\n-x y\n\n @@\n\n\x1fa\n+\n\\\n\\\n{\na\nb\na\na\na\nx y\n-\n-\n}\na\n\xc3\xa9\na\nx y\n\n@@\n\n\x1f\x1e|47\nS43\na\n+\n\\\n\\\n{\n\na\nb\na\na\na\na\nx y\n-\n-\n}\na\n\xc3\xa9\n\n@@\n\n
+|apply\x1f--- original\n+++ modified\n@@ -5,6 +5,8 @@\n\n\n c\n+-\n+a\n  \n }\n b\n\x1f \n\\\n-\n{\n--- a\nb\n}\nc\n\n\nc\n \n}\nb\na\n}\n-\n\\\nc\nb\x1f\x1e|49\nS45\n \n\\\n-\n{\n--- a\nb\n}\nc\n\n\nc\n-\na\n \n}\nb\na\n}\n-\n\\\nc\nb
+|apply\x1f--- original\n+++ modified\n@@ -2,9 +2,6 @@\n }\n\n --- a\n-c\n-b\n-a\n\n a\n \\\n\x1f\n}\n\n--- a\nc\nb\na\n\na\n\\\n\\\n\na\nb\nb\n}\x1f\x1e|29\nS25\n\n}\n\n--- a\n\na\n\\\n\\\n\na\nb\nb\n}
+|apply\x1f--- a b\n+++ b/x\n@@ -1,7 +1,6 @@\n \\\n-a\n \\\n  \n }\n\n--\n++\n\x1f\\\na\n\\\n \n}\n\n-\n\x1f\x1e|15\nS11\n\\\n\\\n \n}\n\n+\n
+|apply\x1f--- original\n+++ modified\n@@ -24,6 +24,4 @@\n x y\n a\n -\n-c\n- \n-c\n+c\n\\ No newline at end of file\n\x1fc\n\xc3\xa9\n--- a\nb\n\nb\n}\n}\n+\n \nx y\n \n-\n}\n{\n-\n+\n@@\n-\n-\n-\n+\n@@\nx y\na\n-\nc\n \nc\n\x1f\x1e|67\nS63\nc\n\xc3\xa9\n--- a\nb\n\nb\n}\n}\n+\n \nx y\n \n-\n}\n{\n-\n+\n@@\n-\n-\n-\n+\n@@\nx y\na\n-\nc
+|apply\x1f--- original\n+++ modified\n@@ -8,7 +8,7 @@\n \xc3\xa9\n  \n\n--\n+b\n --- a\n -\n c\n\x1f--- a\n--- a\nc\nc\nc\nb\n{\n\xc3\xa9\n \n\n-\n--- a\n-\nc\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -5,11 +5,16 @@\n\n --- a\n -\n-\\\n+\xc3\xa9\n+-\n -\n x y\n+\n {\n+c\n+\xc3\xa9\n+\\\n -\n {\n {\n-}\n+}\n\\ No newline at end of file\n\x1fx y\na\na\n\\\n\n--- a\n-\n\\\n-\nx y\n{\n-\n{\n{\n}\n\x1f\x1e|51\nS47\nx y\na\na\n\\\n\n--- a\n-\n\xc3\xa9\n-\n-\nx y\n\n{\nc\n\xc3\xa9\n\\\n-\n{\n{\n}
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,4 +1,6 @@\n+{\n+{\n\n -\n x y\n- \n\\ No newline at end of file\n+ \n\x1f\n-\nx y\n \x1f\x1e|17\nS13\n{\n{\n\n-\nx y\n \n
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -14,3 +14,4 @@\n c\n c\n }\n+}\n\x1f@@\nc\nx y\n{\n-\n\n+\n}\nb\n \n\n\n}\nc\nc\n}\n\x1f\x1e|38\nS34\n@@\nc\nx y\n{\n-\n\n+\n}\nb\n \n\n\n}\nc\nc\n}\n}\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n\x1f\n--- a\n\\\n{\n\nb\n@@\n--- a\n--- a\n\n\xc3\xa9\nx y\n-\nc\n\xc3\xa9\n\\\n{\n{\n--- a\n\\\n\x1f\x1e|62\nS58\n\n--- a\n\\\n{\n\nb\n@@\n--- a\n--- a\n\n\xc3\xa9\nx y\n-\nc\n\xc3\xa9\n\\\n{\n{\n--- a\n\\\n
+|apply\x1f--- original\n+++ modified\n@@ -25,4 +25,4 @@\n @@\n -\n +\n-{\n\\ No newline at end of file\n+{\n\x1f@@\nx y\na\na\nx y\n-\nc\n@@\nb\nx y\n\xc3\xa9\n-\n--- a\n\\\n\xc3\xa9\n--- a\n \n\xc3\xa9\n-\n}\n\xc3\xa9\nb\n@@\n-\n+\n{\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -6,15 +6,18 @@\n\n -\n  \n+\xc3\xa9\n+ \n {\n {\n  \n {\n  \n-@@\n+\n +\n a\n  \n+-\n c\n --- a\n  \n\\ No newline at end of file\n\x1f{\n-\na\nc\n-\n\n-\n \n{\n{\n \n{\n \n@@\n+\na\n \nc\n--- a\n \x1f\x1e|52\nS48\n{\n-\na\nc\n-\n\n-\n \n\xc3\xa9\n \n{\n{\n \n{\n \n\n+\na\n \n-\nc\n--- a\n 
+|apply\x1f--- a b\n+++ b/x\n@@ -1,3 +1,3 @@\n-+\n--\n+{\n+\n x y\n\x1f+\n-\nx y\n\x1f\x1e|10\nS7\n{\n\nx y\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n\x1f}\nc\n\xc3\xa9\n\\\n@@\n+\na\n+\nx y\n\\\nx y\n{\n\\\n@@\nc\n\xc3\xa9\n\x1f\x1e|44\nS40\n}\nc\n\xc3\xa9\n\\\n@@\n+\na\n+\nx y\n\\\nx y\n{\n\\\n@@\nc\n\xc3\xa9\n
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,7 +1,8 @@\n {\n -\n @@\n+{\n+a\n \\\n --- a\n --- a\n\x1f{\n-\n@@\n\n\\\n--- a\n--- a\nx y\n \n{\nb\n\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -8,8 +8,10 @@\n c\n x y\n\n+\n+x y\n +\n @@\n b\n -\n- \n\\ No newline at end of file\n+ \n\x1fa\n\xc3\xa9\n\n\xc3\xa9\na\n@@\n--- a\nc\nx y\n\n+\n@@\nb\n-\n \nb\n\x1f\x1e|3\nE1;
+|apply\x1f--- a/x\n+++ b/x\n@@ -1,7 +1,4 @@\n-@@\n-x y\n-x y\n- \n+-\n c\n x y\n \xc3\xa9\n@@ -9,6 +6,4 @@\n  \n \xc3\xa9\n {\n-}\n-\n- \n+@@\n\\ No newline at end of file\n\x1f@@\nx y\nx y\n \nc\nc\nx y\n\xc3\xa9\nx y\n \n\xc3\xa9\n{\n}\n\n \x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,5 +1,4 @@\n b\n-b\n x y\n +\n c\n@@ -6,6 +5,7 @@\n @@\n +\n c\n+x y\n @@\n @@\n x y\n@@ -16,8 +16,11 @@\n\n \xc3\xa9\n @@\n+-\n+@@\n @@\n +\n  \n+\\\n -\n }\n\x1fb\nb\nx y\n+\nc\n@@\n+\nc\n@@\n@@\nx y\n{\n\xc3\xa9\na\n\xc3\xa9\n\n\xc3\xa9\n@@\n@@\n+\n \n-\n}\n\x1f\x1e|70\nS66\nb\nx y\n+\nc\n@@\n+\nc\nx y\n@@\n@@\nx y\n{\n\xc3\xa9\na\n\xc3\xa9\n\n\xc3\xa9\n@@\n-\n@@\n@@\n+\n \n\\\n-\n}\n
+|apply\x1f--- a b\n+++ b/x\n@@ -26,4 +26,1 @@\n\n @@\n --- a\n-c\n\\ No newline at end of file\n+c\n\x1f+\n@@\n-\nx y\nb\nc\n+\nx y\n{\n+\n\xc3\xa9\n\\\n{\n@@\nx y\nc\n-\nc\n-\nc\n\xc3\xa9\n\n\n}\n}\n\n@@\n--- a\nc\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n+c\n@@ -1,9 +1,10 @@\n c\n -\n x y\n--\n- \n-+\n+c\n+b\n+--- a\n+x y\n a\n +\n @@\n@@ -11,4 +12,5 @@\n @@\n  \n \\\n+@@\n \\\n\x1fc\n-\nx y\n-\n \n+\na\n+\n@@\n\\\n@@\n \n\\\n\\\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -1,10 +1,12 @@\n+-\n \\\n \xc3\xa9\n -\n+{\n x y\n-\xc3\xa9\n }\n+}\n @@\n -\n-@@\n+a\n \\\n\x1f\\\n+\n-\n-\n+\n}\n@@\n-\n@@\n\\\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -5,6 +5,8 @@\n\n }\n {\n+++ "x\\n"\n++\n+\n  \n\n -\n\x1f\xc3\xa9\n--- a\n{\n+\n\n}\n{\n \n\n-\n+\n\\\n+\n--- a\n}\nc\na\n+\n--- a\n\x1f\x1e|1\nN
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1,9 +1,7 @@\n b\n+c\n +\n-a\n }\n -\n-b\n-}\n-+\n-c\n\\ No newline at end of file\n+\n+}\n\\ No newline at end of file\n\x1fb\n+\na\n}\n-\nb\n}\n+\nc\x1f\x1e|16\nS12\nb\nc\n+\n}\n-\n\n}
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,18 +1,22 @@\n x y\n c\n+\xc3\xa9\n+c\n +\n c\n+ \n {\n -\n \xc3\xa9\n }\n++\n \\\n-\\\n --- a\n -\n+\n+\\\n \xc3\xa9\n c\n a\n--\n }\n c\n\x1fx y\nc\n+\nc\nc\n{\n-\n\xc3\xa9\n}\n\\\n\\\n--- a\n-\n\xc3\xa9\nc\na\n-\n}\n \nc\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -6,17 +6,15 @@\n a\n  \n {\n+--- a\n+-\n x y\n\n b\n-}\n-b\n {\n }\n }\n {\n-b\n-{\n-+\n+\n -\n-b\n+b\n\\ No newline at end of file\n\x1f}\na\n\\\n\\\n \na\n \n{\nx y\n\nb\n}\nb\n{\n}\n}\n{\nb\n{\n+\n-\nb\n\x1f\x1e|47\nS43\n}\na\n\\\n\\\n \na\n \n{\n--- a\n-\nx y\n\nb\n{\n}\n}\n{\n\n-\nb
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,7 +,9 @@\n\n a\n+a\n\n --- a\n-+\n-@@\n }\n+\\\n+ \n+}\n\x1f\na\n\n--- a\n+\n@@\n}\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -20,4 +20,4 @@\n }\n a\n -\n-c\n\\ No newline at end of file\n+c\n\x1fa\nx y\n@@\nc\n\\\nx y\n-\n\xc3\xa9\na\n-\nb\n{\n{\n\n--- a\n--- a\nb\n+\nc\n}\na\n-\nc\x1f\x1e|63\nS59\na\nx y\n@@\nc\n\\\nx y\n-\n\xc3\xa9\na\n-\nb\n{\n{\n\n--- a\n--- a\nb\n+\nc\n}\na\n-\nc\n
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -0,0 +1 @@\n+c\n\x1f\x1f\x1e|5\nS2\nc\n
+|apply\x1f--- original\n+++ modified\n@@ -3,5 +3,7 @@\n @@\n {\n \\\n+b\n+\n -\n @@\n\\ No newline at end of file\n\x1f\\\nx y\n+\n\n@@\n{\n\\\n-\n@@\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -7,14 +7,10 @@\n b\n  \n @@\n+ \n+@@\n \xc3\xa9\n-a\n-\xc3\xa9\n +\n x y\n  \n-+\n---- a\n a\n---- a\n-\xc3\xa9\n\\ No newline at end of file\n\x1f\xc3\xa9\nb\na\nx y\n+\n\nb\n \n@@\n\xc3\xa9\na\n\xc3\xa9\n+\nx y\n \n+\n--- a\na\n--- a\n\xc3\xa9\x1f\x1e|43\nS39\n\xc3\xa9\nb\na\nx y\n+\n\nb\n \n@@\n \n@@\n\xc3\xa9\n+\nx y\n \na\n
+|apply\x1f--- a/x\n+++ b/x\n@@ -1,5 +1,4 @@\n--\n+@@\n+ \n x y\n --- a\n +\n-}\n\x1f-\nx y\n--- a\n+\n}\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -1,4 +1 @@\n b\n-x y\n-c\n-@@\n\x1f\n-\nb\nx y\nc\n@@\n\x1f\x1e|8\nS5\n\n-\nb\n
+|apply\x1f--- original\n+++ modified\n@@ -3,7 +3,6 @@\n a\n --- a\n  \n-\\\n x y\n \\\n a\n@@ -15,10 +14,11 @@\n -\n \xc3\xa9\n a\n \xc3\xa9\n---- a\n \\\n+b\n \\\n \xc3\xa9\n+a\n @@\n b\n \xc3\xa9\n\x1f@@\n \na\n--- a\n \n\\\nx y\n\\\na\n\xc3\xa9\n+\nb\nb\n--- a\n-\n\xc3\xa9\n\xc3\xa9\n--- a\n\\\n\\\n\xc3\xa9\n@@\nb\n\xc3\xa9\n@@\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -1,2 +1,3 @@\n x y\n--\n+a\n+a\n\\ No newline at end of file\n\x1f\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -2,9 +2,6 @@\n a\n --- a\n {\n-}\n-+\n-{\n +\n -\n -\n@@ -17,6 +14,8 @@\n }\n a\n -\n+--- a\n+\\\n b\n {\n @@\n\x1f--- a\na\n--- a\n{\n}\n+\n{\n+\n-\n\n\n}\na\n-\nb\n{\n@@\n-\n{\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -5,12 +5,13 @@\n  \n }\n }\n-\\\n  \n\n }\n c\n \\\n+b\n+\n --- a\n +\n --- a\n@@ -18,8 +19,10 @@\n }\n }\n +\n+\\\n+\xc3\xa9\n @@\n x y\n {\n a\n-c\n+c\n\\ No newline at end of file\n\x1f\xc3\xa9\na\n\n@@\n \n \n}\n}\n\\\n \n\n}\nc\n\\\n--- a\n\n--- a\na\n}\n}\n+\n@@\nx y\n{\na\nc\n\x1f\x1e|3\nE1;
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -1,11 +1,10 @@\n \\\n --- a\n-\xc3\xa9\n --- a\n-\xc3\xa9\n+b\n +\n +\n x y\n +\n {\n-}\n\\ No newline at end of file\n+}\n\x1f\\\n--- a\n\xc3\xa9\n--- a\n\xc3\xa9\n+\n+\nx y\n+\nb\n+\n{\n}\n\x1f\x1e|3\nE1;
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n@@ -1,8 +1,3 @@\n-x y\n-{\n-}\n-b\n--\n }\n c\n x y\n\x1fx y\nc\nx y\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,3 +1 @@\n- \n-c\n-}\n\\ No newline at end of file\n+}\n\x1f \na\n}\n\x1f\x1e|3\nE1;
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1,3 @@\n-@@\n\\ No newline at end of file\n+\xc3\xa9\n+x y\n+@@\n\x1f@@\x1f\x1e|14\nS10\n\xc3\xa9\nx y\n@@\n
+|apply\x1f--- original\n+++ modified\n\x1f--- a\n-\nx y\n\n-\n\x1f\x1e|19\nS15\n--- a\n-\nx y\n\n-\n
+|apply\x1f--- original\n+++ modified\n@@ -1,9 +1,15 @@\n {\n x y\n++\n+}\n+c\n -\n+{\n \\\n  \n \xc3\xa9\n+\\\n+\n a\n --- a\n @@\n\x1f{\n}\n \n\xc3\xa9\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,16 +1,14 @@\n  \n }\n\n-\\\n---- a\n  \n-x y\n-}\n+\\\n --- a\n-@@\n -\n b\n b\n+ \n+ \n b\n {\n\n@@ -19,4 +17,4 @@\n @@\n \\\n {\n-x y\n+x y\n\\ No newline at end of file\n\x1f \n}\n\n\\\n--- a\n \nx y\n}\n--- a\n@@\n-\nb\nb\nb\n{\n\nb\nx y\n@@\n\\\n{\nx y\n\x1f\x1e|50\nS46\n \n}\n\n \n\\\n--- a\n-\nb\nb\n \n \nb\n{\n\nb\nx y\n@@\n\\\n{\nx y
+|apply\x1f--- original\n+++ modified\n@@ -1,12 +1,12 @@\n-a\n---- a\n }\n {\n @@\n a\n+x y\n\n-b\n+a\n -\n+{\n @@\n --- a\n  \n@@ -15,6 +15,8 @@\n --- a\n {\n b\n+a\n+x y\n\n a\n\n\x1fa\n--- a\n}\n{\n@@\na\n\nb\n-\n@@\n--- a\n \nb\n\n--- a\n{\nb\n\na\n\n--- a\nc\n\xc3\xa9\n\xc3\xa9\n--- a\n--- a\na\n\x1f\x1e|86\nS82\n}\n{\n@@\na\nx y\n\na\n-\n{\n@@\n--- a\n \nb\n\n--- a\n{\nb\na\nx y\n\na\n\n--- a\nc\n\xc3\xa9\n\xc3\xa9\n--- a\n--- a\na\n
+|apply\x1fdiff --git a/x b/x\n--- "a\\tx"\x092027\n+++ b/x\n@@ -5,4 +5,3 @@\n x y\n x y\n x y\n-@@\n\x1fx y\n+\n{\n+\nx y\n@@\n\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,6 +1,8 @@\n x y\n a\n x y\n+\\\n+{\n a\n {\n--\n\\ No newline at end of file\n+}\n\\ No newline at end of file\n\x1f@@\na\nb\na\n{\n-\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,8 +3,9 @@\n a\n-c\n-x y\n +\n-x y\n+{\n+ \n+a\n+@@\n +\n x y\n  \n\x1fa\nc\nx y\n+\nx y\n+\nx y\n \n\xc3\xa9\na\n\n\n \n\\\n+\n \nx y\na\n\xc3\xa9\n \n\nx y\n\x1f\x1e|56\nS52\na\n+\n{\n \na\n@@\n+\nx y\n \n\xc3\xa9\na\n\n\n \n\\\n+\n \nx y\na\n\xc3\xa9\n \n\nx y\n
+|apply\x1fdiff --git a/x b/x\n--- a b\n+++ b/x\n\x1f{\n\n\xc3\xa9\n--- a\n}\n\x1f\x1e|18\nS14\n{\n\n\xc3\xa9\n--- a\n}\n
+|apply\x1f--- a/x\n+++ b/x\n@@ -1,1 +1,16 @@\n +\n-{\n+@@\n\n b\n c\n -\n x y\n+c\n @@\n @@\n x y\n+\xc3\xa9\n+@@\n --- a\n -\n +\n@@ -18,4 +21,4 @@\n {\n @@\n  \n-+\n+--- a\n\x1f+\n{\n\nb\nc\n-\nx y\n@@\n@@\nx y\n--- a\n-\n+\n{\n{\n\xc3\xa9\n\n{\n@@\n \n+\n\x1f\x1e|1\nN
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,15 +1,12 @@\n---- a\n+ \n }\n\n+\n+\xc3\xa9\n @@\n -\n x y\n\\ No newline at end of file\n b\n--\n---- a\n-a\n- \n-{\n \xc3\xa9\n x y\n }\n@@ -17,4 +14,4 @@\n {\n -\n c\n-\xc3\xa9\n\\ No newline at end of file\n+\xc3\xa9\n\x1f--- a\n}\n\n@@\n-\nx y\nb\n-\n--- a\na\n \n{\n\xc3\xa9\nx y\n}\n\xc3\xa9\n{\n-\nc\n\xc3\xa9\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -1,2 +1,5 @@\n+a\n+ \n+\xc3\xa9\n+\\\n c\n-@@\n\x1fc\n@@\n\x1f\x1e|15\nS11\na\n \n\xc3\xa9\n\\\nc\n
+|apply\x1f--- original\n+++ modified\n@@ -0,0 +1,2 @@\n+\n+-\n\\ No newline at end of file\n\x1f\x1f\x1e|5\nS2\n\n-
+|apply\x1f--- "a\\tx"\x092027\n+++ b/x\n@@ -1 +1,2 @@\n-c\n+\xc3\xa9\n+{\n\x1f \nx y\n--- a\n\x1f\x1e|3\nE1;
+|apply\x1f--- original\n+++ modified\n@@ -1,12 +1,1 @@\n +\n +\n-x y\n+c\n +\n  \n @@\n -\n \xc3\xa9\n-a\n-b\n-@@\n-{\n\x1f+\n+\nx y\n+\n \n@@\n-\n\xc3\xa9\na\nb\n@@\n{\n\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -1,15 +1,23 @@\n @@\n+\\\n+--- a\n  \n+}\n@@ -1 +1 @@\n+a\n -\n \\\n @@\n-{\n+b\n +\n+a\n+c\n x y\n +\n  \n\n -\n+@@\n+a\n x y\n x y\n }\n@@ -20,4 +28,4 @@\n  \n a\n {\n---- a\n\\ No newline at end of file\n+--- a\n\x1f@@\n \n-\n\\\n@@\n{\n+\nx y\n+\n \n\n-\nx y\nx y\n}\n\\\n\\\nx y\n\n \na\n{\n--- a\x1f\x1e|1\nN
+|apply\x1f--- original\n+++ modified\n@@ -2,7 +2,7 @@\n b\n -\n -\n-{\n+-\n +\n --- a\n +\n@@ -9,11 +9,10 @@\n  \n b\n\n-{\n+b\n \\\n-@@\n x y\n -\n +\n +\n-\\\n+\\\n\\ No newline at end of file\n\x1f@@\nb\n-\n-\n{\n+\n--- a\n+\n \nb\n\n{\n\\\n@@\nx y\n-\n+\n+\n\\\n\x1f\x1e|45\nS41\n@@\nb\n-\n-\n-\n+\n--- a\n+\n \nb\n\nb\n\\\nx y\n-\n+\n+\n\\
+|apply\x1fdiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,5 +1,6 @@\n \\\n {\n+c\n --- a\n b\n x y\n@@ -20,5 +21,3 @@\n {\n \\\n c\n---- a\n-+\n\x1f\\\n{\n--- a\nb\nx y\n\n@@\n\\\n\n-\n\xc3\xa9\nx y\n--- a\n\\\nc\n}\n\n \nc\n{\n\\\nc\n--- a\n+\n\x1f\x1e|61\nS57\n\\\n{\nc\n--- a\nb\nx y\n\n@@\n\\\n\n-\n\xc3\xa9\nx y\n--- a\n\\\nc\n}\n\n \nc\n{\n\\\nc\n

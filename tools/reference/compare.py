@@ -94,6 +94,11 @@ def escaped(b):
     return "".join("\\\\" if c == 92 else "\\n" if c == 10 else chr(c) if 32 <= c < 127 and c not in (35, 124) else "\\x%02x" % c for c in b)
 
 
+def line(q, a):
+    """One stored case: the question, and the answer as both programs write it."""
+    print("|%s|%s" % (escaped(form(q)), escaped(b"%d\n" % len(a) + a)))
+
+
 def main():
     with open(sys.argv[1], encoding="utf-8") as f:
         spec = json.load(f)
@@ -113,7 +118,7 @@ def main():
         print("# Written by tools/reference/compare.py from tests/reference/functions.json: a question | what the origin answers")
         for q, a in zip(qs, want):
             if a != b"P":
-                print("|%s|%s" % (escaped(form(q)), escaped(b"%d\n" % len(a) + a)))
+                line(q, a)
         return
     got, at = [], 0
     while len(got) < len(qs):  # a question that the port stops at is counted, and the rest asked again
@@ -143,4 +148,5 @@ def valid(x):
         return False
 
 
-main()
+if __name__ == "__main__":
+    main()

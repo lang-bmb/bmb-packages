@@ -1,0 +1,1261 @@
+#[summary("Reads a patch (the unified form), applies it to a text, and makes one of two texts")]
+mod diffy {
+    #[summary("What a patch makes of a text. gaps[k] is how many bytes of the text stay as they are before line k of the patch")]
+    struct Applied { text: Vec<u8>, gaps: Vec<usize> }
+
+    #[summary("A hunk: the lines of the patch from its head up to end, and the numbers of the head, `@@ -left,lefts +right,rights @@`. mid is where the blank between the two ranges stands, close the blank before the last `@@`, c and d the commas, or the ends of the ranges where there are none")]
+    struct Hunk { head: usize, end: usize, left: usize, lefts: usize, right: usize, rights: usize, c: usize, mid: usize, d: usize, close: usize }
+
+    #[summary("A patch made from two texts: its text, what is read from it, and the gaps that applying it leaves")]
+    struct Made { text: Vec<u8>, patch: Patch, gaps: Vec<usize> }
+
+    #[summary("What a line of a patch is: before the patch, the two names, the head of a hunk, a line that stays, one that is taken out, one that is put in, and the note that the line above has no newline")]
+    enum Mark { Fore, Old, New, Head, Keep, Cut, Add, Bare }
+
+    struct Patch { rows: Vec<Row>, hunks: Vec<Hunk> }
+
+    #[summary("`x,n` or `x`: where the comma is, or the end, and the numbers")]
+    struct Range { comma: usize, x: usize, n: usize }
+
+    #[summary("The line p[from..to] of a patch, its newline with it, and the text of the file that it holds, p[a..b]")]
+    struct Row { mark: Mark, from: usize, to: usize, a: usize, b: usize }
+
+    #[summary("The hunk, counted from 1, that fits nowhere at or behind byte `from` of the text, where the hunk before it ends")]
+    struct Stuck { hunk: usize, from: usize }
+
+    #[summary("Line k is done when its gap g and its text are put behind what the lines before it made")]
+    #[uses(all, done, first, kept, new_at, old_at, same)]
+    proof fn adds(a: &[u8], p: &[u8], rows: &[Row], gaps: &[usize], hs: &[usize], w: &[u8], v: &[u8], k: usize)
+        requires k < rows.len(), first(gaps, hs, k), hs.len() > k, kept(w, v), spans(p, rows), all(a, p, rows, gaps, w, k), done(a, p, rows, hs, v, k),
+        ensures all(a, p, rows, hs, v, k + 1),
+    {
+        grows(a, p, rows, gaps, hs, w, v, k);
+    }
+
+    #[uses(applied, first, kept, rests, std::bytes::eq_result, std::bytes::same, std::bytes::same_upto)]
+    proof fn alike(a: &[u8], p: &[u8], m: &Patch, w: &[u8], v: &[u8], gaps: &[usize])
+        requires spans(p, m.rows.as_slice()), applied(a, p, m, w, gaps), std::bytes::same(w, v),
+        ensures applied(a, p, m, v, gaps),
+    {
+        assert(kept(w, v));
+        same_grows(a, old_at(m.rows.as_slice(), gaps, gaps.len()), w, v, new_at(m.rows.as_slice(), gaps, gaps.len()), a.len() - old_at(m.rows.as_slice(), gaps, gaps.len()));
+        grows(a, p, m.rows.as_slice(), gaps, gaps, w, v, gaps.len());
+        assert(v.len() == w.len());
+        assert(rests(a, v, old_at(m.rows.as_slice(), gaps, gaps.len()), new_at(m.rows.as_slice(), gaps, gaps.len())));
+    }
+
+    #[summary("The first n lines of the patch are done")]
+    spec fn all(a: &[u8], p: &[u8], rows: &[Row], gaps: &[usize], w: &[u8], n: usize) -> bool
+        decreases n,
+    {
+        n == 0 || all(a, p, rows, gaps, w, n - 1) && done(a, p, rows, gaps, w, n - 1)
+    }
+
+    #[summary("w is a with the patch applied: every line of the patch is done, in its order, and what is behind the last is as it was")]
+    spec fn applied(a: &[u8], p: &[u8], m: &Patch, w: &[u8], gaps: &[usize]) -> bool {
+        gaps.len() == m.rows.len() && all(a, p, m.rows.as_slice(), gaps, w, m.rows.len()) && 0 <= old_at(m.rows.as_slice(), gaps, m.rows.len()) && old_at(m.rows.as_slice(), gaps, m.rows.len()) <= a.len() && 0 <= new_at(m.rows.as_slice(), gaps, m.rows.len()) && new_at(m.rows.as_slice(), gaps, m.rows.len()) <= w.len() && rests(a, w, old_at(m.rows.as_slice(), gaps, m.rows.len()), new_at(m.rows.as_slice(), gaps, m.rows.len()))
+    }
+
+    #[summary("The text a with the patch m applied, which was read from p. A hunk is applied where its head says that it belongs in the new text, or at the nearest place behind the hunk before it where it fits")]
+    #[effects(alloc)]
+    #[uses(bite, edge, first_head, hunk_end, hunked, is_front, is_head, kept, reached, reads, ready, rests, same, stuck, takes)]
+    fn apply(a: &[u8], p: &[u8], m: &Patch) -> (r: Result<Applied, Stuck>)
+        requires reads(p, m),
+        ensures match r { Ok(d) => applied(a, p, m, d.text.as_slice(), d.gaps.as_slice()), Err(s) => stuck(a, p, m, &s), },
+    {
+        let mut w: Vec<u8> = Vec::new();
+        let mut gaps: Vec<usize> = Vec::new();
+        let total: usize = lines_of(a);
+        let mut i: usize = 0;
+        proof {
+            begins(a, p, m.rows.as_slice(), gaps.as_slice(), w.as_slice());
+        }
+        if m.hunks.len() > 0 {
+            assert(hunked(p, m.rows.as_slice(), m.hunks.as_slice(), 0));
+        }
+        front(a, p, m, &mut gaps, &mut w);
+        let mut line: usize = 0;
+        let mut less: usize = 0;
+        let mut more: usize = 0;
+        for h in 0..m.hunks.len()
+            invariant reads(p, m), spans(p, m.rows.as_slice()), gaps.len() == hunk_end(m, h), reached(a, p, m.rows.as_slice(), gaps.as_slice(), w.as_slice(), i),
+        {
+            assert(hunked(p, m.rows.as_slice(), m.hunks.as_slice(), h));
+            let end: usize = m.hunks[h].end;
+            let want: usize = m.hunks[h].right.saturating_sub(1);
+            let all_lines: usize = total.saturating_add(more).saturating_sub(less);
+            let low: usize = if want < all_lines {
+                want
+            } else {
+                all_lines
+            };
+            let aim: usize = low.saturating_add(less).saturating_sub(more);
+            let k0: usize = gaps.len();
+            let x: usize = match place(a, p, m.rows.as_slice(), i, k0 + 1, end, line, aim) {
+                None => { return Err(Stuck { hunk: h + 1, from: i }); },
+                Some(x0) => x0,
+            };
+            line = line.saturating_add(lines_of(&a[i..x]));
+            i = step(a, p, m.rows.as_slice(), &mut gaps, &mut w, i, x - i);
+            for k in k0 + 1..end
+                invariant reads(p, m), spans(p, m.rows.as_slice()), h < m.hunks.len(), k0 == m.hunks[h].head, end == m.hunks[h].end, end <= m.rows.len(), gaps.len() == k, fit(a, p, m.rows.as_slice(), i, k, end), reached(a, p, m.rows.as_slice(), gaps.as_slice(), w.as_slice(), i),
+            {
+                proof {
+                    nears(a, p, m.rows.as_slice(), i, k, end);
+                }
+                i = step(a, p, m.rows.as_slice(), &mut gaps, &mut w, i, 0);
+            }
+            line = line.saturating_add(m.hunks[h].lefts);
+            less = less.saturating_add(m.hunks[h].lefts);
+            more = more.saturating_add(m.hunks[h].rights);
+        }
+        let o: usize = w.len();
+        finish(a, p, m, gaps.as_slice(), &mut w, i);
+        Ok(Applied { text: w, gaps: gaps })
+    }
+
+    #[effects(pure)]
+    #[uses(is_bare)]
+    fn bare_at(rows: &[Row], k: usize) -> (r: bool)
+        requires k < rows.len(),
+        ensures r == is_bare(rows, k),
+    {
+        match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => false,
+            Mark::Keep => false,
+            Mark::Cut => false,
+            Mark::Add => false,
+            Mark::Bare => true,
+        }
+    }
+
+    #[uses(all, edge, new_at, old_at, reached)]
+    proof fn begins(a: &[u8], p: &[u8], rows: &[Row], gaps: &[usize], w: &[u8])
+        requires gaps.len() == 0, w.len() == 0,
+        ensures reached(a, p, rows, gaps, w, 0),
+    {}
+
+    #[summary("How many bytes of the old text the line takes")]
+    spec fn bite(rows: &[Row], k: usize) -> usize {
+        if takes(rows, k) {
+            rows[k].b - rows[k].a
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_body)]
+    fn body_at(rows: &[Row], k: usize) -> (r: bool)
+        requires k < rows.len(),
+        ensures r == is_body(rows, k),
+    {
+        match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => false,
+            Mark::Keep => true,
+            Mark::Cut => true,
+            Mark::Add => true,
+            Mark::Bare => false,
+        }
+    }
+
+    #[summary("The lines from k up to n that stand in the old text (or, for new, in the new one)")]
+    spec fn count(rows: &[Row], k: usize, n: usize, new: bool) -> usize
+        decreases n,
+    {
+        if n <= k {
+            0
+        } else {
+            count(rows, k, n - 1, new) + (match rows[n - 1].mark { Mark::Fore => 0, Mark::Old => 0, Mark::New => 0, Mark::Head => 0, Mark::Keep => 1, Mark::Cut => if new { 0 } else { 1 }, Mark::Add => if new { 1 } else { 0 }, Mark::Bare => 0, })
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(count, is_body)]
+    fn counted(rows: &[Row], k: usize, n: usize, new: bool) -> (r: usize)
+        requires k <= n, n <= rows.len(),
+        ensures r == count(rows, k, n, new), r <= n - k,
+    {
+        let mut c: usize = 0;
+        for j in k..n
+            invariant k <= j, n <= rows.len(), c == count(rows, k, j, new), c <= j - k,
+        {
+            let one: bool = match rows[j].mark {
+                Mark::Fore => false,
+                Mark::Old => false,
+                Mark::New => false,
+                Mark::Head => false,
+                Mark::Keep => true,
+                Mark::Cut => !new,
+                Mark::Add => new,
+                Mark::Bare => false,
+            };
+            if one {
+                c = c + 1;
+            }
+        }
+        c
+    }
+
+    spec fn digit(b: u8) -> bool {
+        48 <= b && b <= 57
+    }
+
+    #[summary("Line k of the patch is done: the gap before it, which only the head of a hunk has, is the same in both texts; a line that stays is in both, one that is taken out in the old, one that is put in in the new")]
+    spec fn done(a: &[u8], p: &[u8], rows: &[Row], gaps: &[usize], w: &[u8], k: usize) -> bool {
+        0 <= old_at(rows, gaps, k) && old_at(rows, gaps, k) <= a.len() && 0 <= new_at(rows, gaps, k) && new_at(rows, gaps, k) <= w.len() && same(a, old_at(rows, gaps, k), w, new_at(rows, gaps, k), gaps[k]) && (if is_head(rows, k) { edge(a, old_at(rows, gaps, k) + gaps[k]) } else { gaps[k] == 0 }) && (takes(rows, k) ==> lies(a, p, rows, k, old_at(rows, gaps, k))) && (puts(rows, k) ==> same(p, rows[k].a, w, new_at(rows, gaps, k), rows[k].b - rows[k].a))
+    }
+
+    #[summary("A line of a can begin at i")]
+    spec fn edge(a: &[u8], i: usize) -> bool {
+        i == 0 || i == a.len() || a[i - 1] == 10
+    }
+
+    #[uses(applied, kept, reached, rests)]
+    proof fn ends(a: &[u8], p: &[u8], m: &Patch, gaps: &[usize], w: &[u8], v: &[u8], i: usize)
+        requires spans(p, m.rows.as_slice()), gaps.len() == m.rows.len(), reached(a, p, m.rows.as_slice(), gaps, w, i), kept(w, v), rests(a, v, i, w.len()),
+        ensures applied(a, p, m, v, gaps),
+    {
+        grows(a, p, m.rows.as_slice(), gaps, gaps, w, v, gaps.len());
+    }
+
+    #[summary("Puts what is behind the last line of the patch")]
+    #[effects(alloc)]
+    #[uses(kept, rests, same)]
+    fn finish(a: &[u8], p: &[u8], m: &Patch, gaps: &[usize], w: &mut Vec<u8>, i: usize) -> ()
+        requires spans(p, m.rows.as_slice()), gaps.len() == m.rows.len(), i <= a.len(), reached(a, p, m.rows.as_slice(), gaps, w.as_slice(), i),
+        ensures applied(a, p, m, w.as_slice(), gaps),
+    {
+        w.extend_from_slice(&a[i..a.len()]);
+        proof {
+            ends(a, p, m, gaps, old(w).as_slice(), w.as_slice(), i);
+        }
+    }
+
+    spec fn first(g: &[usize], h: &[usize], n: usize) -> bool {
+        n <= g.len() && n <= h.len() && (forall|k: usize| k < n ==> #[trigger] g[k] == h[k])
+    }
+
+    spec fn first_head(m: &Patch) -> usize {
+        if m.hunks.len() == 0 {
+            m.rows.len()
+        } else {
+            m.hunks[0].head
+        }
+    }
+
+    #[summary("The lines k..n of the patch that stand in the old text stand in a from i on, each as whole lines")]
+    spec fn fit(a: &[u8], p: &[u8], rows: &[Row], i: usize, k: usize, n: usize) -> bool
+        decreases n - k,
+    {
+        k >= n || (if takes(rows, k) { lies(a, p, rows, k, i) && fit(a, p, rows, i + (rows[k].b - rows[k].a), k + 1, n) } else { fit(a, p, rows, i, k + 1, n) })
+    }
+
+    #[effects(pure)]
+    #[uses(edge, fit, lies, spans, takes)]
+    fn fits(a: &[u8], p: &[u8], rows: &[Row], i: usize, k: usize, n: usize) -> (r: bool)
+        requires i <= a.len(), k <= n, n <= rows.len(), spans(p, rows),
+        ensures r == fit(a, p, rows, i, k, n),
+    {
+        let mut x: usize = i;
+        for j in k..n
+            invariant k <= j, n <= rows.len(), spans(p, rows), x <= a.len(), fit(a, p, rows, i, k, n) == fit(a, p, rows, x, j, n),
+        {
+            let stands: bool = match rows[j].mark {
+                Mark::Fore => false,
+                Mark::Old => false,
+                Mark::New => false,
+                Mark::Head => false,
+                Mark::Keep => true,
+                Mark::Cut => true,
+                Mark::Add => false,
+                Mark::Bare => false,
+            };
+            if stands {
+                let l: usize = rows[j].b - rows[j].a;
+                if l == 0 || l > a.len() - x || !is_same(p, rows[j].a, a, x, l) {
+                    return false;
+                }
+                if x + l < a.len() && a[x + l - 1] != b'\n' {
+                    return false;
+                }
+                x = x + l;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(is_front)]
+    fn fore_at(rows: &[Row], k: usize) -> (r: bool)
+        requires k < rows.len(),
+        ensures r == is_front(rows, k),
+    {
+        match rows[k].mark {
+            Mark::Fore => true,
+            Mark::Old => true,
+            Mark::New => true,
+            Mark::Head => false,
+            Mark::Keep => false,
+            Mark::Cut => false,
+            Mark::Add => false,
+            Mark::Bare => false,
+        }
+    }
+
+    #[summary("The line begins with these four bytes")]
+    spec fn four(p: &[u8], rows: &[Row], k: usize, x: u8, y: u8) -> bool {
+        rows[k].from + 4 <= rows[k].to && p[rows[k].from] == x && p[rows[k].from + 1] == x && p[rows[k].from + 2] == y && p[rows[k].from + 3] == 32
+    }
+
+    #[summary("Passes over the lines before the first hunk")]
+    #[effects(alloc)]
+    #[uses(bite, edge, first_head, is_front, is_head, reads, ready, takes)]
+    fn front(a: &[u8], p: &[u8], m: &Patch, gaps: &mut Vec<usize>, w: &mut Vec<u8>) -> ()
+        requires reads(p, m), spans(p, m.rows.as_slice()), first_head(m) <= m.rows.len(), gaps.len() == 0, reached(a, p, m.rows.as_slice(), gaps.as_slice(), w.as_slice(), 0),
+        ensures gaps.len() == first_head(m), reached(a, p, m.rows.as_slice(), gaps.as_slice(), w.as_slice(), 0),
+    {
+        let n: usize = if m.hunks.len() == 0 {
+            m.rows.len()
+        } else {
+            m.hunks[0].head
+        };
+        for k in 0..n
+            invariant reads(p, m), spans(p, m.rows.as_slice()), n == first_head(m), n <= m.rows.len(), gaps.len() == k, reached(a, p, m.rows.as_slice(), gaps.as_slice(), w.as_slice(), 0),
+        {
+            assert(is_front(m.rows.as_slice(), k));
+            let i: usize = step(a, p, m.rows.as_slice(), gaps, w, 0, 0);
+            assert(i == 0);
+        }
+    }
+
+    #[summary("What is done stays done when the new text grows")]
+    #[uses(all, done, first, kept, new_at, old_at, spans)]
+    proof fn grows(a: &[u8], p: &[u8], rows: &[Row], gaps: &[usize], hs: &[usize], w: &[u8], v: &[u8], n: usize)
+        requires n <= rows.len(), n <= gaps.len(), n <= hs.len(), kept(w, v), first(gaps, hs, n), spans(p, rows), all(a, p, rows, gaps, w, n),
+        ensures all(a, p, rows, hs, v, n), old_at(rows, gaps, n) == old_at(rows, hs, n), new_at(rows, gaps, n) == new_at(rows, hs, n),
+        decreases n,
+    {
+        if n > 0 {
+            grows(a, p, rows, gaps, hs, w, v, n - 1);
+            assert(done(a, p, rows, gaps, w, n - 1));
+            same_grows(a, old_at(rows, gaps, n - 1), w, v, new_at(rows, gaps, n - 1), gaps[n - 1]);
+            if puts(rows, n - 1) {
+                same_grows(p, rows[n - 1].a, w, v, new_at(rows, gaps, n - 1), rows[n - 1].b - rows[n - 1].a);
+            }
+            assert(done(a, p, rows, hs, v, n - 1));
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_head)]
+    fn head_at(rows: &[Row], k: usize) -> (r: bool)
+        requires k < rows.len(),
+        ensures r == is_head(rows, k),
+    {
+        match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => true,
+            Mark::Keep => false,
+            Mark::Cut => false,
+            Mark::Add => false,
+            Mark::Bare => false,
+        }
+    }
+
+    #[summary("p[i..j] is `@@ -`, a range up to mid, ` +`, a range up to close, ` @@` and what may follow")]
+    spec fn headed(p: &[u8], i: usize, j: usize, c: usize, mid: usize, d: usize, close: usize) -> bool {
+        i + 4 <= c && c <= mid && mid + 2 <= d && d <= close && close + 3 <= j && j <= p.len() && p[i + 3] == 45 && p[mid] == 32 && p[mid + 1] == 43 && p[close] == 32 && p[close + 1] == 64 && p[close + 2] == 64
+    }
+
+    spec fn heads(p: &[u8], rows: &[Row], k: usize) -> bool {
+        rows[k].from + 3 <= rows[k].to && p[rows[k].from] == 64 && p[rows[k].from + 1] == 64 && p[rows[k].from + 2] == 32
+    }
+
+    #[summary("How many lines of the patch stand before hunk h")]
+    spec fn hunk_end(m: &Patch, h: usize) -> usize {
+        if h < m.hunks.len() {
+            m.hunks[h].head
+        } else {
+            m.rows.len()
+        }
+    }
+
+    #[summary("The head of the hunk is read right, the hunk ends where the next begins, and it has as many lines as its head says")]
+    spec fn hunked(p: &[u8], rows: &[Row], hunks: &[Hunk], h: usize) -> bool {
+        hunks[h].head < hunks[h].end && hunks[h].end <= rows.len() && is_head(rows, hunks[h].head) && hunks[h].end == (if h + 1 < hunks.len() { hunks[h + 1].head } else { rows.len() }) && (forall|k: usize| hunks[h].head < k && k < hunks[h].end ==> #[trigger] is_body(rows, k) || is_bare(rows, k)) && count(rows, hunks[h].head + 1, hunks[h].end, false) == hunks[h].lefts && count(rows, hunks[h].head + 1, hunks[h].end, true) == hunks[h].rights && numbered(p, rows, hunks, h)
+    }
+
+    #[summary("The hunks of a patch; Err with the number of the line whose head cannot be read, does not say how many lines there are, or does not go behind the hunk before it")]
+    #[effects(alloc)]
+    fn hunks_of(p: &[u8], rows: &[Row]) -> Result<Vec<Hunk>, usize> {
+        let mut hunks: Vec<Hunk> = Vec::new();
+        let mut k: usize = 0;
+        while k < rows.len()
+            decreases rows.len() - k,
+        {
+            if !head_at(rows, k) {
+                k = k + 1;
+            } else {
+                let mut n: usize = k + 1;
+                while n < rows.len() && !head_at(rows, n)
+                    invariant k < n, n <= rows.len(),
+                    decreases rows.len() - n,
+                {
+                    n = n + 1;
+                }
+                if rows[k].from > rows[k].to || rows[k].to > p.len() {
+                    return Err(k + 1);
+                }
+                match read_head(p, rows[k].from, rows[k].to) {
+                    None => { return Err(k + 1); },
+                    Some(h) => { if counted(rows, k + 1, n, false) != h.lefts || counted(rows, k + 1, n, true) != h.rights { return Err(k + 1); } if hunks.len() > 0 { let l: usize = hunks.len() - 1; if hunks[l].left.saturating_add(hunks[l].lefts) > h.left || hunks[l].right.saturating_add(hunks[l].rights) > h.right { return Err(k + 1); } } hunks.push(Hunk { head: k, end: n, left: h.left, lefts: h.lefts, right: h.right, rights: h.rights, c: h.c, mid: h.mid, d: h.d, close: h.close }); },
+                }
+                k = n;
+            }
+        }
+        Ok(hunks)
+    }
+
+    spec fn is_bare(rows: &[Row], k: usize) -> bool {
+        match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => false,
+            Mark::Keep => false,
+            Mark::Cut => false,
+            Mark::Add => false,
+            Mark::Bare => true,
+        }
+    }
+
+    #[summary("A line that holds a text of the file")]
+    spec fn is_body(rows: &[Row], k: usize) -> bool {
+        match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => false,
+            Mark::Keep => true,
+            Mark::Cut => true,
+            Mark::Add => true,
+            Mark::Bare => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(four)]
+    fn is_four(p: &[u8], rows: &[Row], k: usize, x: u8, y: u8) -> (r: bool)
+        requires k < rows.len(), rows[k].from < rows[k].to, rows[k].to <= p.len(),
+        ensures r == four(p, rows, k, x, y),
+    {
+        let i: usize = rows[k].from;
+        rows[k].to - i >= 4 && p[i] == x && p[i + 1] == x && p[i + 2] == y && p[i + 3] == b' '
+    }
+
+    spec fn is_front(rows: &[Row], k: usize) -> bool {
+        match rows[k].mark {
+            Mark::Fore => true,
+            Mark::Old => true,
+            Mark::New => true,
+            Mark::Head => false,
+            Mark::Keep => false,
+            Mark::Cut => false,
+            Mark::Add => false,
+            Mark::Bare => false,
+        }
+    }
+
+    spec fn is_head(rows: &[Row], k: usize) -> bool {
+        match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => true,
+            Mark::Keep => false,
+            Mark::Cut => false,
+            Mark::Add => false,
+            Mark::Bare => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(hunked, numbered)]
+    fn is_hunked(p: &[u8], rows: &[Row], hunks: &[Hunk], h: usize) -> (r: bool)
+        requires h < hunks.len(),
+        ensures r ==> hunked(p, rows, hunks, h),
+    {
+        let k: usize = hunks[h].head;
+        let n: usize = hunks[h].end;
+        let end: usize = if h + 1 < hunks.len() {
+            hunks[h + 1].head
+        } else {
+            rows.len()
+        };
+        if k >= n || n > rows.len() || n != end || !head_at(rows, k) || rows[k].from > rows[k].to || rows[k].to > p.len() {
+            return false;
+        }
+        for j in k + 1..n
+            invariant k < j, n <= rows.len(), forall|x: usize| k < x && x < j ==> #[trigger] is_body(rows, x) || is_bare(rows, x),
+        {
+            if !body_at(rows, j) && !bare_at(rows, j) {
+                return false;
+            }
+        }
+        if counted(rows, k + 1, n, false) != hunks[h].lefts || counted(rows, k + 1, n, true) != hunks[h].rights {
+            return false;
+        }
+        match read_head(p, rows[k].from, rows[k].to) {
+            None => false,
+            Some(g) => g.c == hunks[h].c && g.mid == hunks[h].mid && g.d == hunks[h].d && g.close == hunks[h].close && g.left == hunks[h].left && g.lefts == hunks[h].lefts && g.right == hunks[h].right && g.rights == hunks[h].rights,
+        }
+    }
+
+    spec fn is_line(p: &[u8], i: usize, j: usize) -> bool {
+        i < j && j <= p.len() && (j == p.len() || p[j - 1] == 10) && (forall|k: usize| i <= k && k + 1 < j ==> #[trigger] p[k] != 10)
+    }
+
+    #[effects(pure)]
+    #[uses(is_line, reads, right, spans)]
+    fn is_read(p: &[u8], m: &Patch) -> (r: bool)
+        ensures r ==> reads(p, m),
+    {
+        let n: usize = m.rows.len();
+        let all_of: usize = if n == 0 {
+            0
+        } else {
+            m.rows[n - 1].to
+        };
+        if p.len() != all_of {
+            return false;
+        }
+        for k in 0..n
+            invariant n == m.rows.len(), forall|x: usize| x < k ==> #[trigger] right(p, m.rows.as_slice(), x), forall|x: usize| x < k ==> 0 <= m.rows[x].a && m.rows[x].a <= m.rows[x].b && #[trigger] m.rows[x].b <= p.len(),
+        {
+            let low: usize = m.rows[k].a;
+            let high: usize = m.rows[k].b;
+            if low > high || high > p.len() || !is_right(p, m.rows.as_slice(), k) {
+                return false;
+            }
+        }
+        for h in 0..m.hunks.len()
+            invariant forall|x: usize| x < h ==> #[trigger] hunked(p, m.rows.as_slice(), m.hunks.as_slice(), x),
+        {
+            if !is_hunked(p, m.rows.as_slice(), m.hunks.as_slice(), h) {
+                return false;
+            }
+        }
+        let f: usize = if m.hunks.len() == 0 {
+            n
+        } else {
+            m.hunks[0].head
+        };
+        if f > n {
+            return false;
+        }
+        for k in 0..f
+            invariant f <= n, n == m.rows.len(), forall|x: usize| x < k ==> #[trigger] is_front(m.rows.as_slice(), x),
+        {
+            if !fore_at(m.rows.as_slice(), k) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(is_bare, is_body, is_front, right)]
+    fn is_right(p: &[u8], rows: &[Row], k: usize) -> (r: bool)
+        requires k < rows.len(),
+        ensures r ==> right(p, rows, k),
+    {
+        let begin: usize = if k == 0 {
+            0
+        } else {
+            rows[k - 1].to
+        };
+        if rows[k].from != begin || !line_at(p, rows[k].from, rows[k].to) || rows[k].a > rows[k].b || rows[k].b > rows[k].to {
+            return false;
+        }
+        if !mark_at(p, rows, k) {
+            return false;
+        }
+        match rows[k].mark {
+            Mark::Fore => k == 0 || fore_at(rows, k - 1),
+            Mark::Old => k == 0 || fore_at(rows, k - 1),
+            Mark::New => k == 0 || fore_at(rows, k - 1),
+            Mark::Head => true,
+            Mark::Keep => text_at(rows, k),
+            Mark::Cut => text_at(rows, k),
+            Mark::Add => text_at(rows, k),
+            Mark::Bare => k > 0 && body_at(rows, k - 1),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(same)]
+    fn is_same(s: &[u8], i: usize, t: &[u8], j: usize, n: usize) -> (r: bool)
+        requires i <= s.len(), j <= t.len(), n <= s.len(), n <= t.len(),
+        ensures r == same(s, i, t, j, n),
+    {
+        if n > s.len() - i || n > t.len() - j {
+            return false;
+        }
+        for k in 0..n
+            invariant i + n <= s.len(), j + n <= t.len(), forall|x: usize| x < k ==> #[trigger] s[i + x] == t[j + x],
+        {
+            if s[i + k] != t[j + k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    spec fn kept(w: &[u8], v: &[u8]) -> bool {
+        w.len() <= v.len() && (forall|k: usize| k < w.len() ==> #[trigger] v[k] == w[k])
+    }
+
+    #[summary("The text of line k of the patch is a whole line of a at i")]
+    spec fn lies(a: &[u8], p: &[u8], rows: &[Row], k: usize, i: usize) -> bool {
+        rows[k].a < rows[k].b && same(p, rows[k].a, a, i, rows[k].b - rows[k].a) && edge(a, i + (rows[k].b - rows[k].a))
+    }
+
+    #[effects(pure)]
+    #[uses(is_line)]
+    fn line_at(p: &[u8], i: usize, j: usize) -> (r: bool)
+        ensures r == is_line(p, i, j),
+    {
+        if i >= j || j > p.len() || j < p.len() && p[j - 1] != b'\n' {
+            return false;
+        }
+        for k in i..j - 1
+            invariant i < j, j <= p.len(), forall|x: usize| i <= x && x < k ==> #[trigger] p[x] != 10,
+        {
+            if p[k] == b'\n' {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(is_line)]
+    fn line_end(p: &[u8], i: usize) -> (r: usize)
+        requires i < p.len(),
+        ensures is_line(p, i, r),
+    {
+        let mut j: usize = i;
+        while j < p.len()
+            invariant i <= j, j <= p.len(), forall|k: usize| i <= k && k < j ==> #[trigger] p[k] != 10,
+            decreases p.len() - j,
+        {
+            if p[j] == b'\n' {
+                return j + 1;
+            }
+            j = j + 1;
+        }
+        j
+    }
+
+    #[effects(pure)]
+    fn lines_of(a: &[u8]) -> usize {
+        let mut n: usize = 0;
+        let mut i: usize = 0;
+        while i < a.len()
+            invariant n <= i, i <= a.len(),
+            decreases a.len() - i,
+        {
+            i = line_end(a, i);
+            n = n + 1;
+        }
+        n
+    }
+
+    #[summary("The patch in the unified form that makes b of a, with `radius` lines around each change. It is read and applied before it is given; None when that does not give b")]
+    #[effects(alloc)]
+    fn make(a: &str, b: &str, radius: usize) -> (r: Option<Made>)
+        ensures match r { None => true, Some(d) => reads(d.text.as_slice(), &d.patch) && applied(a.as_bytes(), d.text.as_slice(), &d.patch, b.as_bytes(), d.gaps.as_slice()), },
+    {
+        let s: String = similar::unified_diff(a, b, radius);
+        let mut t: Vec<u8> = Vec::with_capacity(s.len());
+        t.extend_from_slice(s.as_bytes());
+        match read(t.as_slice()) {
+            Ok(m) => match apply(a.as_bytes(), t.as_slice(), &m) { Ok(w) => { if !std::bytes::eq(w.text.as_slice(), b.as_bytes()) { return None; } proof { alike(a.as_bytes(), t.as_slice(), &m, w.text.as_slice(), b.as_bytes(), w.gaps.as_slice()); } Some(Made { text: t, patch: m, gaps: w.gaps }) }, Err(h) => None, },
+            Err(line) => None,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(four, heads, marked)]
+    fn mark_at(p: &[u8], rows: &[Row], k: usize) -> (r: bool)
+        requires k < rows.len(), rows[k].from < rows[k].to, rows[k].to <= p.len(),
+        ensures r == marked(p, rows, k),
+    {
+        let i: usize = rows[k].from;
+        let c: u8 = p[i];
+        let head: bool = rows[k].to - i >= 3 && c == b'@' && p[i + 1] == b'@' && p[i + 2] == b' ';
+        let next: bool = rows[k].a == i + 1;
+        match rows[k].mark {
+            Mark::Fore => !is_four(p, rows, k, b'-', b'-') && !is_four(p, rows, k, b'+', b'+') && !head,
+            Mark::Old => is_four(p, rows, k, b'-', b'-'),
+            Mark::New => is_four(p, rows, k, b'+', b'+'),
+            Mark::Head => head,
+            Mark::Keep => c == b' ' && next || c == b'\n' && rows[k].a == i,
+            Mark::Cut => c == b'-' && next,
+            Mark::Add => c == b'+' && next,
+            Mark::Bare => c == b'\\',
+        }
+    }
+
+    #[summary("What the first bytes of the line say it is")]
+    spec fn marked(p: &[u8], rows: &[Row], k: usize) -> bool {
+        match rows[k].mark {
+            Mark::Fore => !four(p, rows, k, 45, 45) && !four(p, rows, k, 43, 43) && !heads(p, rows, k),
+            Mark::Old => four(p, rows, k, 45, 45),
+            Mark::New => four(p, rows, k, 43, 43),
+            Mark::Head => heads(p, rows, k),
+            Mark::Keep => p[rows[k].from] == 32 && rows[k].a == rows[k].from + 1 || p[rows[k].from] == 10 && rows[k].a == rows[k].from,
+            Mark::Cut => p[rows[k].from] == 45 && rows[k].a == rows[k].from + 1,
+            Mark::Add => p[rows[k].from] == 43 && rows[k].a == rows[k].from + 1,
+            Mark::Bare => p[rows[k].from] == 92,
+        }
+    }
+
+    #[summary("The name of the file that line k of the patch has behind `--- ` or `+++ `, up to a tab or the end. A name in quotes is taken out of them; None when it has a byte that only stands in quotes, or is not ended")]
+    #[effects(alloc)]
+    fn name(p: &[u8], rows: &[Row], k: usize) -> Option<Vec<u8>> {
+        if k >= rows.len() || rows[k].to > p.len() || rows[k].from > rows[k].to || rows[k].to - rows[k].from < 5 {
+            return None;
+        }
+        let i: usize = rows[k].from + 4;
+        let j: usize = rows[k].to;
+        let tab: usize = seek(p, i, j, b'\t');
+        let end: usize = if tab < j {
+            tab
+        } else {
+            j - 1
+        };
+        if tab == j && p[end] != b'\n' {
+            return None;
+        }
+        let quoted: bool = end - i >= 2 && p[i] == b'"' && p[end - 1] == b'"';
+        let mut out: Vec<u8> = Vec::new();
+        let mut x: usize = if quoted {
+            i + 1
+        } else {
+            i
+        };
+        let stop: usize = if quoted {
+            end - 1
+        } else {
+            end
+        };
+        while x < stop
+            invariant stop <= p.len(),
+            decreases stop - x,
+        {
+            let mut c: u8 = p[x];
+            if quoted && c == b'\\' {
+                x = x + 1;
+                if x >= stop {
+                    return None;
+                }
+                c = p[x];
+                if c == b'n' {
+                    c = b'\n';
+                } else if c == b't' {
+                    c = b'\t';
+                } else if c == b'0' {
+                    c = 0;
+                } else if c == b'r' {
+                    c = b'\r';
+                } else if c != b'"' && c != b'\\' {
+                    return None;
+                }
+            } else if c == b'\n' || c == b'\t' || c == 0 || c == b'\r' || c == b'"' || c == b'\\' {
+                return None;
+            }
+            out.push(c);
+            x = x + 1;
+        }
+        Some(out)
+    }
+
+    #[summary("The next line k of a hunk that fits is ready, and what is behind it fits behind it")]
+    #[uses(bite, edge, fit, is_bare, is_body, is_head, ready, takes)]
+    proof fn nears(a: &[u8], p: &[u8], rows: &[Row], i: usize, k: usize, n: usize)
+        requires k < n, n <= rows.len(), i <= a.len(), edge(a, i), is_body(rows, k) || is_bare(rows, k), fit(a, p, rows, i, k, n),
+        ensures ready(a, p, rows, k, i, 0), fit(a, p, rows, i + bite(rows, k), k + 1, n),
+    {}
+
+    #[summary("How long the new text is after the first n lines of the patch")]
+    spec fn new_at(rows: &[Row], gaps: &[usize], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else {
+            new_at(rows, gaps, n - 1) + gaps[n - 1] + (if puts(rows, n - 1) { rows[n - 1].b - rows[n - 1].a } else { 0 })
+        }
+    }
+
+    #[summary("The lines k..n of the patch fit at no line of a from i on")]
+    spec fn nowhere(a: &[u8], p: &[u8], rows: &[Row], i: usize, k: usize, n: usize) -> bool {
+        forall|x: usize| i <= x && x <= a.len() && #[trigger] edge(a, x) ==> !fit(a, p, rows, x, k, n)
+    }
+
+    #[summary("p[i..j] is the number x in decimal")]
+    spec fn number(p: &[u8], i: usize, j: usize, x: usize) -> bool {
+        i < j && j <= p.len() && (forall|k: usize| i <= k && k < j ==> digit(#[trigger] p[k])) && value(p, i, j) == x
+    }
+
+    #[summary("The numbers of hunk h stand in its head")]
+    spec fn numbered(p: &[u8], rows: &[Row], hunks: &[Hunk], h: usize) -> bool {
+        headed(p, rows[hunks[h].head].from, rows[hunks[h].head].to, hunks[h].c, hunks[h].mid, hunks[h].d, hunks[h].close) && ranged(p, rows[hunks[h].head].from + 4, hunks[h].c, hunks[h].mid, hunks[h].left, hunks[h].lefts) && ranged(p, hunks[h].mid + 2, hunks[h].d, hunks[h].close, hunks[h].right, hunks[h].rights)
+    }
+
+    #[summary("How much of the old text the first n lines of the patch take, with the gaps before them")]
+    spec fn old_at(rows: &[Row], gaps: &[usize], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else {
+            old_at(rows, gaps, n - 1) + gaps[n - 1] + (if takes(rows, n - 1) { rows[n - 1].b - rows[n - 1].a } else { 0 })
+        }
+    }
+
+    #[summary("p[i..j] begins with s")]
+    #[effects(pure)]
+    fn opens(p: &[u8], i: usize, j: usize, s: &[u8]) -> bool
+        requires i <= j, j <= p.len(),
+    {
+        if s.len() > j - i {
+            return false;
+        }
+        for k in 0..s.len()
+            invariant i + s.len() <= j, j <= p.len(),
+        {
+            if p[i + k] != s[k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The place at or behind byte i where the hunk fits that is nearest to line want, counted from line `at`, which begins at i. Of two as near, the one before")]
+    #[effects(pure)]
+    #[uses(edge, is_line, spans)]
+    fn place(a: &[u8], p: &[u8], rows: &[Row], i: usize, k: usize, n: usize, at: usize, want: usize) -> (r: Option<usize>)
+        requires i <= a.len(), edge(a, i), k <= n, n <= rows.len(), spans(p, rows),
+        ensures match r { None => nowhere(a, p, rows, i, k, n), Some(x) => i <= x && x <= a.len() && edge(a, x) && fit(a, p, rows, x, k, n), },
+    {
+        let mut x: usize = i;
+        let mut line: usize = at;
+        while line < want && x < a.len()
+            invariant i <= x, x <= a.len(), edge(a, x),
+            decreases a.len() - x,
+        {
+            x = line_end(a, x);
+            line = line + 1;
+        }
+        if fits(a, p, rows, x, k, n) {
+            return Some(x);
+        }
+        let mut best: Option<usize> = None;
+        let mut near: usize = 0;
+        x = i;
+        line = at;
+        loop
+            invariant i <= x, x <= a.len(), edge(a, x), match best { None => forall|y: usize| i <= y && y < x && #[trigger] edge(a, y) ==> !fit(a, p, rows, y, k, n), Some(y) => i <= y && y <= a.len() && edge(a, y) && fit(a, p, rows, y, k, n), },
+            decreases a.len() - x,
+        {
+            let off: usize = if line < want {
+                want - line
+            } else {
+                line - want
+            };
+            let better: bool = match best {
+                None => true,
+                Some(y) => off < near,
+            };
+            if better && fits(a, p, rows, x, k, n) {
+                best = Some(x);
+                near = off;
+            }
+            if x >= a.len() || line > want && !better {
+                return best;
+            }
+            x = line_end(a, x);
+            line = line.saturating_add(1);
+        }
+    }
+
+    #[summary("A line that stands in the new text")]
+    spec fn puts(rows: &[Row], k: usize) -> bool {
+        match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => false,
+            Mark::Keep => true,
+            Mark::Cut => false,
+            Mark::Add => true,
+            Mark::Bare => false,
+        }
+    }
+
+    #[summary("p[i..j] is `x,n`, with the comma at c, or `x`, which stands for `x,1`")]
+    spec fn ranged(p: &[u8], i: usize, c: usize, j: usize, x: usize, n: usize) -> bool {
+        if c == j {
+            number(p, i, j, x) && n == 1
+        } else {
+            c < j && j <= p.len() && p[c] == 44 && number(p, i, c, x) && number(p, c + 1, j, n)
+        }
+    }
+
+    #[summary("The lines of the patch up to gaps.len() are done: they took a up to i and made w")]
+    spec fn reached(a: &[u8], p: &[u8], rows: &[Row], gaps: &[usize], w: &[u8], i: usize) -> bool {
+        gaps.len() <= rows.len() && i <= a.len() && edge(a, i) && i == old_at(rows, gaps, gaps.len()) && w.len() == new_at(rows, gaps, gaps.len()) && all(a, p, rows, gaps, w, gaps.len())
+    }
+
+    #[summary("The patch that the text p is. Err with the number of the line that is wrong, counted from 1. What stands before the names and the first hunk is passed over")]
+    #[effects(alloc)]
+    fn read(p: &[u8]) -> (r: Result<Patch, usize>)
+        ensures match r { Ok(m) => reads(p, &m), Err(line) => true, },
+    {
+        let rows: Vec<Row> = match rows_of(p) {
+            Ok(v) => v,
+            Err(line) => { return Err(line); },
+        };
+        let hunks: Vec<Hunk> = match hunks_of(p, rows.as_slice()) {
+            Ok(t) => t,
+            Err(line) => { return Err(line); },
+        };
+        for k in 0..rows.len() {
+            let named: bool = match rows[k].mark {
+                Mark::Fore => false,
+                Mark::Old => true,
+                Mark::New => true,
+                Mark::Head => false,
+                Mark::Keep => false,
+                Mark::Cut => false,
+                Mark::Add => false,
+                Mark::Bare => false,
+            };
+            if named {
+                match name(p, rows.as_slice(), k) {
+                    None => { return Err(k + 1); },
+                    Some(called) => {},
+                }
+            }
+        }
+        let m: Patch = Patch { rows: rows, hunks: hunks };
+        if !is_read(p, &m) {
+            return Err(0);
+        }
+        Ok(m)
+    }
+
+    #[summary("The head of a hunk that the line p[i..j] is")]
+    #[effects(pure)]
+    #[uses(headed, ranged)]
+    fn read_head(p: &[u8], i: usize, j: usize) -> (r: Option<Hunk>)
+        requires i <= j, j <= p.len(),
+        ensures match r { None => true, Some(h) => headed(p, i, j, h.c, h.mid, h.d, h.close) && ranged(p, i + 4, h.c, h.mid, h.left, h.lefts) && ranged(p, h.mid + 2, h.d, h.close, h.right, h.rights), },
+    {
+        if j - i < 12 || p[i + 3] != b'-' {
+            return None;
+        }
+        let mid: usize = seek(p, i + 4, j, b' ');
+        if j - mid < 5 || p[mid + 1] != b'+' {
+            return None;
+        }
+        let close: usize = seek(p, mid + 2, j, b' ');
+        if j - close < 3 || p[close + 1] != b'@' || p[close + 2] != b'@' {
+            return None;
+        }
+        match read_range(p, i + 4, mid) {
+            None => None,
+            Some(x) => match read_range(p, mid + 2, close) { None => None, Some(y) => Some(Hunk { head: 0, end: 0, left: x.x, lefts: x.n, right: y.x, rights: y.n, c: x.comma, mid: mid, d: y.comma, close: close }), },
+        }
+    }
+
+    #[summary("The number that p[i..j] is; None when it is none, or above 10^15")]
+    #[effects(pure)]
+    #[uses(digit, number, value)]
+    fn read_number(p: &[u8], i: usize, j: usize) -> (r: Option<usize>)
+        requires i <= j, j <= p.len(),
+        ensures match r { None => true, Some(x) => number(p, i, j, x), },
+    {
+        let mut x: usize = 0;
+        for k in i..j
+            invariant j <= p.len(), i <= k, x <= 1000000000000000, forall|y: usize| i <= y && y < k ==> digit(#[trigger] p[y]), x == value(p, i, k),
+        {
+            if p[k] < b'0' || p[k] > b'9' {
+                return None;
+            }
+            x = x * 10 + (p[k] - b'0') as usize;
+            if x > 1000000000000000 {
+                return None;
+            }
+        }
+        if i == j {
+            return None;
+        }
+        Some(x)
+    }
+
+    #[effects(pure)]
+    #[uses(ranged)]
+    fn read_range(p: &[u8], i: usize, j: usize) -> (r: Option<Range>)
+        requires i <= j, j <= p.len(),
+        ensures match r { None => true, Some(g) => i <= g.comma && g.comma <= j && ranged(p, i, g.comma, j, g.x, g.n), },
+    {
+        let c: usize = seek(p, i, j, b',');
+        match read_number(p, i, c) {
+            None => None,
+            Some(x) => { if c == j { return Some(Range { comma: c, x: x, n: 1 }); } match read_number(p, c + 1, j) { None => None, Some(n) => Some(Range { comma: c, x: x, n: n }), } },
+        }
+    }
+
+    #[summary("m is the patch that the text p is: every line of p is in it, in its order, and is what it says")]
+    spec fn reads(p: &[u8], m: &Patch) -> bool {
+        spans(p, m.rows.as_slice()) && p.len() == (if m.rows.len() == 0 { 0 } else { m.rows[m.rows.len() - 1].to }) && (forall|k: usize| k < m.rows.len() ==> #[trigger] right(p, m.rows.as_slice(), k)) && (forall|h: usize| h < m.hunks.len() ==> #[trigger] hunked(p, m.rows.as_slice(), m.hunks.as_slice(), h)) && (forall|k: usize| k < (if m.hunks.len() == 0 { m.rows.len() } else { m.hunks[0].head }) ==> #[trigger] is_front(m.rows.as_slice(), k))
+    }
+
+    #[summary("What line k needs at byte i of the old text, behind a gap of g bytes")]
+    spec fn ready(a: &[u8], p: &[u8], rows: &[Row], k: usize, i: usize, g: usize) -> bool {
+        k < rows.len() && i + g <= a.len() && edge(a, i + g) && (!is_head(rows, k) ==> g == 0) && (takes(rows, k) ==> lies(a, p, rows, k, i))
+    }
+
+    #[summary("What is left of a from i on is what is left of w from o on")]
+    spec fn rests(a: &[u8], w: &[u8], i: usize, o: usize) -> bool {
+        0 <= i && i <= a.len() && 0 <= o && w.len() == o + (a.len() - i) && same(a, i, w, o, a.len() - i)
+    }
+
+    #[summary("Line k of the patch is read right: it follows the line before it, is what its first bytes say, and its text is the rest, without the newline where the next line says that there is none")]
+    spec fn right(p: &[u8], rows: &[Row], k: usize) -> bool {
+        rows[k].from == (if k == 0 { 0 } else { rows[k - 1].to }) && is_line(p, rows[k].from, rows[k].to) && marked(p, rows, k) && rows[k].a <= rows[k].b && rows[k].b <= rows[k].to && (is_bare(rows, k) ==> k > 0 && is_body(rows, k - 1)) && (is_body(rows, k) ==> rows[k].b == (if k + 1 < rows.len() && is_bare(rows, k + 1) { rows[k].to - 1 } else { rows[k].to })) && (is_front(rows, k) ==> k == 0 || is_front(rows, k - 1))
+    }
+
+    #[summary("The lines of a patch; Err with the number of the line that cannot stand where it does. What it gives is not promised here but looked at again in `read`")]
+    #[effects(alloc)]
+    fn rows_of(p: &[u8]) -> Result<Vec<Row>, usize> {
+        let mut rows: Vec<Row> = Vec::new();
+        let mut i: usize = 0;
+        let mut names: usize = 0;
+        let mut body: bool = false;
+        let mut bare: [bool; 3] = [false; 3];
+        while i < p.len()
+            invariant i <= p.len(),
+            decreases p.len() - i,
+        {
+            let j: usize = line_end(p, i);
+            let at: usize = rows.len() + 1;
+            let mut mark: Mark = Mark::Fore;
+            let mut a: usize = i;
+            let mut b: usize = i;
+            if opens(p, i, j, b"@@ ") {
+                mark = Mark::Head;
+                body = true;
+                bare = [false; 3];
+            } else if !body {
+                let left: bool = opens(p, i, j, b"--- ");
+                if left || opens(p, i, j, b"+++ ") {
+                    let bit: usize = if left {
+                        1
+                    } else {
+                        2
+                    };
+                    if names == bit || names == 3 {
+                        return Err(at);
+                    }
+                    names = names.saturating_add(bit);
+                    mark = if left {
+                        Mark::Old
+                    } else {
+                        Mark::New
+                    };
+                } else if names > 0 {
+                    return Err(at);
+                }
+            } else if p[i] == b'\\' {
+                if !opens(p, i, j, b"\\ No newline at end of file") || rows.len() == 0 {
+                    return Err(at);
+                }
+                let l: usize = rows.len() - 1;
+                let which: usize = match rows[l].mark {
+                    Mark::Fore => 3,
+                    Mark::Old => 3,
+                    Mark::New => 3,
+                    Mark::Head => 3,
+                    Mark::Keep => 0,
+                    Mark::Cut => 1,
+                    Mark::Add => 2,
+                    Mark::Bare => 3,
+                };
+                if which == 3 || i == 0 || p[i - 1] != b'\n' {
+                    return Err(at);
+                }
+                bare[which] = true;
+                rows[l].b = i - 1;
+                mark = Mark::Bare;
+            } else {
+                if bare[0] {
+                    return Err(at);
+                }
+                a = i + 1;
+                b = j;
+                if p[i] == b' ' {
+                    mark = Mark::Keep;
+                } else if p[i] == b'\n' {
+                    a = i;
+                    mark = Mark::Keep;
+                } else if p[i] == b'-' && !bare[1] {
+                    mark = Mark::Cut;
+                } else if p[i] == b'+' && !bare[2] {
+                    mark = Mark::Add;
+                } else {
+                    return Err(at);
+                }
+            }
+            rows.push(Row { mark: mark, from: i, to: j, a: a, b: b });
+            i = j;
+        }
+        Ok(rows)
+    }
+
+    #[summary("s[i..i+n] and t[j..j+n] are the same bytes")]
+    spec fn same(s: &[u8], i: usize, t: &[u8], j: usize, n: usize) -> bool {
+        i + n <= s.len() && j + n <= t.len() && (forall|k: usize| k < n ==> #[trigger] s[i + k] == t[j + k])
+    }
+
+    #[uses(kept, same)]
+    proof fn same_grows(s: &[u8], i: usize, w: &[u8], v: &[u8], j: usize, n: usize)
+        requires kept(w, v), same(s, i, w, j, n),
+        ensures same(s, i, v, j, n),
+    {}
+
+    #[summary("The first byte b of p[i..j], or j")]
+    #[effects(pure)]
+    fn seek(p: &[u8], i: usize, j: usize, b: u8) -> (r: usize)
+        requires i <= j, j <= p.len(),
+        ensures i <= r, r <= j, r < j ==> p[r] == b,
+    {
+        for k in i..j
+            invariant i <= k, j <= p.len(),
+        {
+            if p[k] == b {
+                return k;
+            }
+        }
+        j
+    }
+
+    #[summary("Every text of the patch lies in p")]
+    spec fn spans(p: &[u8], rows: &[Row]) -> bool {
+        forall|k: usize| k < rows.len() ==> 0 <= rows[k].a && rows[k].a <= rows[k].b && #[trigger] rows[k].b <= p.len()
+    }
+
+    #[summary("Does the next line of the patch, and gives the place that it leads to")]
+    #[effects(alloc)]
+    #[uses(bite, done, edge, first, is_head, kept, lies, new_at, old_at, puts, reached, ready, same, spans, takes)]
+    fn step(a: &[u8], p: &[u8], rows: &[Row], gaps: &mut Vec<usize>, w: &mut Vec<u8>, i: usize, g: usize) -> (r: usize)
+        requires spans(p, rows), reached(a, p, rows, gaps.as_slice(), w.as_slice(), i), ready(a, p, rows, gaps.len(), i, g),
+        ensures reached(a, p, rows, gaps.as_slice(), w.as_slice(), r), gaps.len() == old(gaps).len() + 1, r == i + g + bite(rows, old(gaps).len()),
+    {
+        let k: usize = gaps.len();
+        let x: usize = rows[k].a;
+        let y: usize = rows[k].b;
+        let gives: bool = match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => false,
+            Mark::Keep => true,
+            Mark::Cut => false,
+            Mark::Add => true,
+            Mark::Bare => false,
+        };
+        let eats: bool = match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => false,
+            Mark::Keep => true,
+            Mark::Cut => true,
+            Mark::Add => false,
+            Mark::Bare => false,
+        };
+        if g > 0 {
+            w.extend_from_slice(&a[i..i + g]);
+        }
+        if gives {
+            w.extend_from_slice(&p[x..y]);
+        }
+        gaps.push(g);
+        proof {
+            grows(a, p, rows, old(gaps).as_slice(), gaps.as_slice(), old(w).as_slice(), w.as_slice(), k);
+            assert(old_at(rows, gaps.as_slice(), k) == i);
+            assert(new_at(rows, gaps.as_slice(), k) == old(w).len());
+            assert(same(a, i, w.as_slice(), old(w).len(), g));
+            if puts(rows, k) {
+                assert(same(p, x, w.as_slice(), old(w).len(), y - x));
+            }
+            assert(done(a, p, rows, gaps.as_slice(), w.as_slice(), k));
+            adds(a, p, rows, old(gaps).as_slice(), gaps.as_slice(), old(w).as_slice(), w.as_slice(), k);
+        }
+        if eats {
+            return i + g + (y - x);
+        }
+        i + g
+    }
+
+    #[summary("Hunk s.hunk fits nowhere in a from s.from on")]
+    spec fn stuck(a: &[u8], p: &[u8], m: &Patch, s: &Stuck) -> bool {
+        0 < s.hunk && s.hunk <= m.hunks.len() && nowhere(a, p, m.rows.as_slice(), s.from, m.hunks[s.hunk - 1].head + 1, m.hunks[s.hunk - 1].end)
+    }
+
+    spec fn takes(rows: &[Row], k: usize) -> bool {
+        match rows[k].mark {
+            Mark::Fore => false,
+            Mark::Old => false,
+            Mark::New => false,
+            Mark::Head => false,
+            Mark::Keep => true,
+            Mark::Cut => true,
+            Mark::Add => false,
+            Mark::Bare => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_bare)]
+    fn text_at(rows: &[Row], k: usize) -> (r: bool)
+        requires k < rows.len(), rows[k].from < rows[k].to,
+        ensures r == (rows[k].b == (if k + 1 < rows.len() && is_bare(rows, k + 1) { rows[k].to - 1 } else { rows[k].to })),
+    {
+        let note: bool = k + 1 < rows.len() && bare_at(rows, k + 1);
+        rows[k].b == (if note { rows[k].to - 1 } else { rows[k].to })
+    }
+
+    spec fn value(p: &[u8], i: usize, j: usize) -> i64
+        decreases j,
+    {
+        if j <= i {
+            0
+        } else {
+            value(p, i, j - 1) * 10 + (p[j - 1] - 48)
+        }
+    }
+}

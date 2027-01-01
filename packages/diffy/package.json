@@ -1,0 +1,23 @@
+{
+  "name": "diffy",
+  "version": "0.1.0",
+  "summary": "Patches in the unified form: reading one, applying it to a text and making one of two texts, proved to do every line of the patch where it fits and to change nothing else",
+  "licence": "MIT",
+  "units": ["diffy"],
+  "deps": {
+    "std": ["bytes"],
+    "packages": {
+      "similar": { "path": "../similar", "version": "0.1.0" }
+    }
+  },
+  "origin": {
+    "crate": "diffy",
+    "version": "0.4.2",
+    "repository": "https://github.com/bmwill/diffy",
+    "commit": "4813ce76ff097eea79e6071754184d4909c42ac0",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

@@ -1,0 +1,209 @@
+#[summary("Asks the port what `tests/reference` asks the origin: a function and its arguments, each ended by a byte 31, up to a byte 30. The answer is its length and its bytes")]
+mod driver {
+    #[effects(alloc, io)]
+    fn answer(q: &[u8]) -> () {
+        let mut b: Vec<u8> = Vec::new();
+        ask(q, &mut b);
+        let mut n: String = String::new();
+        std::num::push_u64(&mut n, b.len() as u64);
+        n.push_str("\n");
+        print_str(n.as_str());
+        print_bytes(b.as_slice());
+    }
+
+    #[effects(alloc)]
+    fn ask(q: &[u8], o: &mut Vec<u8>) -> () {
+        let f: String = text(q, 0);
+        let p: Vec<u8> = part(q, 1);
+        let a2: String = text(q, 2);
+        if f == "make" {
+            let a1: String = text(q, 1);
+            match diffy::make(a1.as_str(), a2.as_str(), 3) {
+                None => { o.push(b'N'); },
+                Some(d) => { o.push(b'S'); put(o, d.text.as_slice()); },
+            }
+            return;
+        }
+        match diffy::read(p.as_slice()) {
+            Ok(m) => { if f == "read" { o.push(b'S'); tell(o, p.as_slice(), &m); return; } match diffy::apply(a2.as_bytes(), p.as_slice(), &m) { Ok(w) => { o.push(b'S'); put(o, w.text.as_slice()); }, Err(s) => { o.push(b'E'); natural(o, s.hunk as u64); }, } },
+            Err(line) => { o.push(b'N'); },
+        }
+    }
+
+    #[effects(alloc)]
+    fn given(q: &[u8], k: usize) -> i64 {
+        let p: Vec<u8> = part(q, k);
+        match std::num::parse_i64_bytes(p.as_slice()) {
+            None => 0,
+            Some(x) => x,
+        }
+    }
+
+    #[effects(alloc)]
+    fn given_char(q: &[u8], k: usize) -> char {
+        let x: u64 = given_natural(q, k);
+        if x > 1114111 {
+            return 'a';
+        }
+        match char::from_u32(x as u32) {
+            None => 'a',
+            Some(c) => c,
+        }
+    }
+
+    #[effects(alloc)]
+    fn given_in(q: &[u8], k: usize, lo: i64, hi: i64) -> (r: i64)
+        requires lo <= 0, 0 <= hi,
+        ensures lo <= r, r <= hi,
+    {
+        let x: i64 = given(q, k);
+        if lo <= x && x <= hi {
+            return x;
+        }
+        0
+    }
+
+    #[effects(alloc)]
+    fn given_natural(q: &[u8], k: usize) -> u64 {
+        let p: Vec<u8> = part(q, k);
+        match std::num::parse_u64_bytes(p.as_slice()) {
+            None => 0,
+            Some(x) => x,
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 {
+                answer(&s[a..i]);
+                a = i + 1;
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn natural(o: &mut Vec<u8>, x: u64) -> () {
+        let mut n: String = String::new();
+        std::num::push_u64(&mut n, x);
+        n.push_str(";");
+        o.extend_from_slice(n.as_bytes());
+    }
+
+    #[effects(alloc)]
+    fn number(o: &mut Vec<u8>, x: i64) -> () {
+        let mut n: String = String::new();
+        std::num::push_i64(&mut n, x);
+        n.push_str(";");
+        o.extend_from_slice(n.as_bytes());
+    }
+
+    #[summary("The k-th part of a question, up to 2^20 bytes of it, so that what a port requires of a length holds")]
+    #[effects(alloc)]
+    fn part(q: &[u8], k: usize) -> (r: Vec<u8>)
+        ensures r.len() <= 1048576,
+    {
+        let mut p: Vec<u8> = Vec::new();
+        let mut n: usize = 0;
+        for i in 0..q.len()
+            invariant n <= i, p.len() <= 1048576,
+        {
+            if q[i] == 31 {
+                n = n + 1;
+            } else if n == k && p.len() < 1048576 {
+                p.push(q[i]);
+            }
+        }
+        p
+    }
+
+    #[effects(alloc)]
+    fn put(o: &mut Vec<u8>, s: &[u8]) -> () {
+        let mut n: String = String::new();
+        std::num::push_u64(&mut n, s.len() as u64);
+        n.push_str("\n");
+        o.extend_from_slice(n.as_bytes());
+        o.extend_from_slice(s);
+    }
+
+    #[summary("The names, and each hunk with its numbers and its lines")]
+    #[effects(alloc)]
+    fn tell(o: &mut Vec<u8>, p: &[u8], m: &diffy::Patch) -> () {
+        let n: usize = m.rows.len();
+        tell_name(o, p, m, b'o');
+        tell_name(o, p, m, b'n');
+        for h in 0..m.hunks.len() {
+            o.push(b'@');
+            natural(o, m.hunks[h].left as u64);
+            natural(o, m.hunks[h].lefts as u64);
+            natural(o, m.hunks[h].right as u64);
+            natural(o, m.hunks[h].rights as u64);
+            let head: usize = m.hunks[h].head;
+            let end: usize = m.hunks[h].end;
+            if head < end && end <= n {
+                for k in head + 1..end
+                    invariant end <= n, n == m.rows.len(),
+                {
+                    let c: u8 = match m.rows[k].mark {
+                        diffy::Mark::Fore => 0,
+                        diffy::Mark::Old => 0,
+                        diffy::Mark::New => 0,
+                        diffy::Mark::Head => 0,
+                        diffy::Mark::Keep => b' ',
+                        diffy::Mark::Cut => b'-',
+                        diffy::Mark::Add => b'+',
+                        diffy::Mark::Bare => 0,
+                    };
+                    let a: usize = m.rows[k].a;
+                    let b: usize = m.rows[k].b;
+                    if c > 0 && a <= b && b <= p.len() {
+                        o.push(c);
+                        put(o, &p[a..b]);
+                    }
+                }
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn tell_name(o: &mut Vec<u8>, p: &[u8], m: &diffy::Patch, which: u8) -> () {
+        for k in 0..m.rows.len() {
+            let c: u8 = match m.rows[k].mark {
+                diffy::Mark::Fore => 0,
+                diffy::Mark::Old => b'o',
+                diffy::Mark::New => b'n',
+                diffy::Mark::Head => 0,
+                diffy::Mark::Keep => 0,
+                diffy::Mark::Cut => 0,
+                diffy::Mark::Add => 0,
+                diffy::Mark::Bare => 0,
+            };
+            if c == which {
+                match diffy::name(p, m.rows.as_slice(), k) {
+                    None => {},
+                    Some(t) => { o.push(c); put(o, t.as_slice()); },
+                }
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn text(q: &[u8], k: usize) -> (r: String)
+        ensures r.len() <= 1048576,
+    {
+        let p: Vec<u8> = part(q, k);
+        let t: String = std::utf8::from_utf8_lossy(p.as_slice());
+        if t.len() > 1048576 {
+            return String::new();
+        }
+        t
+    }
+}
