@@ -1,0 +1,867 @@
+# The tests of the origin, written by tests/reference/cases.py: a pattern, \x01, a text | the places of the matches
+# crazy/ranges
+find|(?-u)\\b(?:[0-9]\x7c[1-9][0-9]\x7c1[0-9][0-9]\x7c2[0-4][0-9]\x7c25[0-5])\\b\x01num: 255|5-8\n
+# crazy/ranges-not
+find|(?-u)\\b(?:[0-9]\x7c[1-9][0-9]\x7c1[0-9][0-9]\x7c2[0-4][0-9]\x7c25[0-5])\\b\x01num: 256|
+# crazy/float1
+find|[-+]?[0-9]*\\.?[0-9]+\x010.1|0-3\n
+# crazy/float3
+find|[-+]?[0-9]*\\.?[0-9]+\x01a1.2|1-4\n
+# crazy/float4
+find|[-+]?[0-9]*\\.?[0-9]+\x011.a|0-1\n
+# crazy/float5
+find|^[-+]?[0-9]*\\.?[0-9]+$\x011.a|
+# crazy/email
+find|(?i-u)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,4}\\b\x01mine is jam.slam@gmail.com |8-26\n
+# crazy/email-not
+find|(?i-u)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,4}\\b\x01mine is jam.slam@gmail |
+# crazy/email-big
+find|[a-z0-9!#$%&'*+/=?^_`{\x7c}~-]+(?:\\.[a-z0-9!#$%&'*+/=?^_`{\x7c}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\x01mine is jam.slam@gmail.com |8-26\n
+# crazy/date1
+find|^(?:19\x7c20)\\d\\d[- /.](?:0[1-9]\x7c1[012])[- /.](?:0[1-9]\x7c[12][0-9]\x7c3[01])$\x011900-01-01|0-10\n
+# crazy/date2
+find|^(?:19\x7c20)\\d\\d[- /.](?:0[1-9]\x7c1[012])[- /.](?:0[1-9]\x7c[12][0-9]\x7c3[01])$\x011900-00-01|
+# crazy/date3
+find|^(?:19\x7c20)\\d\\d[- /.](?:0[1-9]\x7c1[012])[- /.](?:0[1-9]\x7c[12][0-9]\x7c3[01])$\x011900-13-01|
+# crazy/start-end-empty
+find|^$\x01|0-0\n
+# crazy/start-end-empty-rev
+find|$^\x01|0-0\n
+# crazy/start-end-empty-many-1
+find|^$^$^$\x01|0-0\n
+# crazy/start-end-empty-many-2
+find|^^^$$$\x01|0-0\n
+# crazy/start-end-empty-rep
+find|(?:^$)*\x01a\x0ab\x0ac|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# crazy/start-end-empty-rep-rev
+find|(?:$^)*\x01a\x0ab\x0ac|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# crazy/neg-class-letter
+find|[^ac]\x01acx|2-3\n
+# crazy/neg-class-letter-comma
+find|[^a,]\x01a,x|2-3\n
+# crazy/neg-class-letter-space
+find|[^a[:space:]]\x01a x|2-3\n
+# crazy/neg-class-comma
+find|[^,]\x01,,x|2-3\n
+# crazy/neg-class-space
+find|[^[:space:]]\x01 a|1-2\n
+# crazy/neg-class-space-comma
+find|[^,[:space:]]\x01, a|2-3\n
+# crazy/neg-class-comma-space
+find|[^[:space:],]\x01 ,a|2-3\n
+# crazy/neg-class-ascii
+find|[^[:alpha:]Z]\x01A1|1-2\n
+# crazy/lazy-many-many
+find|(?:(?:.*)*?)=\x01a=b|0-2\n
+# crazy/lazy-many-optional
+find|(?:(?:.?)*?)=\x01a=b|0-2\n
+# crazy/lazy-one-many-many
+find|(?:(?:.*)+?)=\x01a=b|0-2\n
+# crazy/lazy-one-many-optional
+find|(?:(?:.?)+?)=\x01a=b|0-2\n
+# crazy/lazy-range-min-many
+find|(?:(?:.*){1,}?)=\x01a=b|0-2\n
+# crazy/lazy-range-many
+find|(?:(?:.*){1,2}?)=\x01a=b|0-2\n
+# crazy/greedy-many-many
+find|(?:(?:.*)*)=\x01a=b|0-2\n
+# crazy/greedy-many-optional
+find|(?:(?:.?)*)=\x01a=b|0-2\n
+# crazy/greedy-one-many-many
+find|(?:(?:.*)+)=\x01a=b|0-2\n
+# crazy/greedy-one-many-optional
+find|(?:(?:.?)+)=\x01a=b|0-2\n
+# crazy/greedy-range-min-many
+find|(?:(?:.*){1,})=\x01a=b|0-2\n
+# crazy/greedy-range-many
+find|(?:(?:.*){1,2})=\x01a=b|0-2\n
+# crazy/empty1
+find|\x01|0-0\n
+# crazy/empty2
+find|\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty3
+find|(?:)\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty4
+find|(?:)*\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty5
+find|(?:)+\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty6
+find|(?:)?\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty7
+find|(?:)(?:)\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty8
+find|(?:)+\x7cz\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty9
+find|z\x7c(?:)+\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty10
+find|(?:)+\x7cb\x01abc|0-0\n1-1\n2-2\n3-3\n
+# crazy/empty11
+find|b\x7c(?:)+\x01abc|0-0\n1-2\n3-3\n
+# crlf/basic
+find|(?mR)^[a-z]+$\x01abc\x0d\x0adef\x0d\x0axyz|0-3\n5-8\n10-13\n
+# crlf/start-end-non-empty
+find|(?mR)^$\x01abc\x0d\x0adef\x0d\x0axyz|
+# crlf/start-end-empty
+find|(?mR)^$\x01|0-0\n
+# crlf/start-end-before-after
+find|(?mR)^$\x01\x0d\x0a|0-0\n2-2\n
+# crlf/start-no-split
+find|(?mR)^\x01abc\x0d\x0adef\x0d\x0axyz|0-0\n5-5\n10-10\n
+# crlf/start-no-split-adjacent
+find|(?mR)^\x01\x0d\x0a\x0d\x0a\x0d\x0a|0-0\n2-2\n4-4\n6-6\n
+# crlf/start-no-split-adjacent-cr
+find|(?mR)^\x01\x0d\x0d\x0d|0-0\n1-1\n2-2\n3-3\n
+# crlf/start-no-split-adjacent-lf
+find|(?mR)^\x01\x0a\x0a\x0a|0-0\n1-1\n2-2\n3-3\n
+# crlf/end-no-split
+find|(?mR)$\x01abc\x0d\x0adef\x0d\x0axyz|3-3\n8-8\n13-13\n
+# crlf/end-no-split-adjacent
+find|(?mR)$\x01\x0d\x0a\x0d\x0a\x0d\x0a|0-0\n2-2\n4-4\n6-6\n
+# crlf/end-no-split-adjacent-cr
+find|(?mR)$\x01\x0d\x0d\x0d|0-0\n1-1\n2-2\n3-3\n
+# crlf/end-no-split-adjacent-lf
+find|(?mR)$\x01\x0a\x0a\x0a|0-0\n1-1\n2-2\n3-3\n
+# crlf/dot-no-crlf
+find|(?R).\x01\x0d\x0a\x0d\x0a\x0d\x0a|
+# crlf/onepass-wrong-crlf-with-capture
+find|(?Rm:().$)\x01ZZ\x0d|1-2\n
+# empty/100
+find|\x7cb\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/110
+find|b\x7c\x01abc|0-0\n1-2\n3-3\n
+# empty/120
+find|\x7cz\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/130
+find|z\x7c\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/200
+find|\x7c\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/210
+find|\x7c\x7c\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/220
+find|\x7c\x7cb\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/230
+find|b\x7c\x7c\x01abc|0-0\n1-2\n3-3\n
+# empty/240
+find|\x7c\x7cz\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/300
+find|(?:)\x7cb\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/310
+find|b\x7c(?:)\x01abc|0-0\n1-2\n3-3\n
+# empty/320
+find|(?:\x7c)\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/330
+find|(?:\x7c)\x7cz\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/400
+find|a(?:)\x7cb\x01abc|0-1\n1-2\n
+# empty/500
+find|\x01|0-0\n
+# empty/510
+find|\x01a|0-0\n1-1\n
+# empty/520
+find|\x01abc|0-0\n1-1\n2-2\n3-3\n
+# empty/600
+find|(?:\x7ca)*\x01aaa|0-0\n1-1\n2-2\n3-3\n
+# empty/610
+find|(?:\x7ca)+\x01aaa|0-0\n1-1\n2-2\n3-3\n
+# expensive/regression-many-repeat-no-stack-overflow
+find|^.{1,2500}\x01a|0-1\n
+# flags/1
+find|(?i)abc\x01ABC|0-3\n
+# flags/2
+find|(?i)a(?-i)bc\x01Abc|0-3\n
+# flags/3
+find|(?i)a(?-i)bc\x01ABC|
+# flags/4
+find|(?is)a.\x01A\x0a|0-2\n
+# flags/5
+find|(?is)a.(?-is)a.\x01A\x0aab|0-4\n
+# flags/6
+find|(?is)a.(?-is)a.\x01A\x0aa\x0a|
+# flags/9
+find|(?U)a+?\x01aa|0-2\n
+# flags/10
+find|(?U)(?-U)a+\x01aa|0-2\n
+# flags/11
+find|(?m)(?:^\\d+$\\n?)+\x01123\x0a456\x0a789|0-11\n
+# iter/1
+find|a\x01aaa|0-1\n1-2\n2-3\n
+# iter/2
+find|a\x01aba|0-1\n2-3\n
+# iter/empty1
+find|\x01|0-0\n
+# iter/empty2
+find|\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty3
+find|(?:)\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty4
+find|(?:)*\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty5
+find|(?:)+\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty6
+find|(?:)?\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty7
+find|(?:)(?:)\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty8
+find|(?:)+\x7cz\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty9
+find|z\x7c(?:)+\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty10
+find|(?:)+\x7cb\x01abc|0-0\n1-1\n2-2\n3-3\n
+# iter/empty11
+find|b\x7c(?:)+\x01abc|0-0\n1-2\n3-3\n
+# iter/start1
+find|^a\x01a|0-1\n
+# iter/start2
+find|^a\x01aa|0-1\n
+# iter/nonempty-followedby-empty
+find|abc\x7c.*?\x01abczzz|0-3\n4-4\n5-5\n6-6\n
+# iter/nonempty-followedby-oneempty
+find|abc\x7c.*?\x01abcz|0-3\n4-4\n
+# iter/nonempty-followedby-onemixed
+find|abc\x7c.*?\x01abczabc|0-3\n4-7\n
+# iter/nonempty-followedby-twomixed
+find|abc\x7c.*?\x01abczzabc|0-3\n4-4\n5-8\n
+# misc/ascii-literal
+find|a\x01a|0-1\n
+# misc/ascii-literal-not
+find|a\x01z|
+# misc/anchor-start-end-line
+find|(?m)^bar$\x01foo\x0abar\x0abaz|4-7\n
+# misc/prefix-literal-match
+find|^abc\x01abc|0-3\n
+# misc/prefix-literal-no-match
+find|^abc\x01zabc|
+# misc/one-literal-edge
+find|abc\x01xxxxxab|
+# misc/terminates
+find|a$\x01a|0-1\n
+# misc/suffix-100
+find|.*abcd\x01abcd|0-4\n
+# misc/suffix-200
+find|.*(?:abcd)+\x01abcd|0-4\n
+# misc/suffix-300
+find|.*(?:abcd)+\x01abcdabcd|0-8\n
+# misc/suffix-400
+find|.*(?:abcd)+\x01abcdxabcd|0-9\n
+# misc/suffix-500
+find|.*x(?:abcd)+\x01abcdxabcd|0-9\n
+# misc/suffix-600
+find|[^abcd]*x(?:abcd)+\x01abcdxabcd|4-9\n
+# multiline/basic1
+find|(?m)^[a-z]+$\x01abc\x0adef\x0axyz|0-3\n4-7\n8-11\n
+# multiline/basic1-crlf
+find|(?Rm)^[a-z]+$\x01abc\x0adef\x0axyz|0-3\n4-7\n8-11\n
+# multiline/basic1-crlf-cr
+find|(?Rm)^[a-z]+$\x01abc\x0ddef\x0dxyz|0-3\n4-7\n8-11\n
+# multiline/basic2
+find|(?m)^$\x01abc\x0adef\x0axyz|
+# multiline/basic2-crlf
+find|(?Rm)^$\x01abc\x0adef\x0axyz|
+# multiline/basic2-crlf-cr
+find|(?Rm)^$\x01abc\x0ddef\x0dxyz|
+# multiline/basic3
+find|(?m)^\x01abc\x0adef\x0axyz|0-0\n4-4\n8-8\n
+# multiline/basic3-crlf
+find|(?Rm)^\x01abc\x0adef\x0axyz|0-0\n4-4\n8-8\n
+# multiline/basic3-crlf-cr
+find|(?Rm)^\x01abc\x0ddef\x0dxyz|0-0\n4-4\n8-8\n
+# multiline/basic4
+find|(?m)$\x01abc\x0adef\x0axyz|3-3\n7-7\n11-11\n
+# multiline/basic4-crlf
+find|(?Rm)$\x01abc\x0adef\x0axyz|3-3\n7-7\n11-11\n
+# multiline/basic4-crlf-cr
+find|(?Rm)$\x01abc\x0ddef\x0dxyz|3-3\n7-7\n11-11\n
+# multiline/basic5
+find|(?m)^[a-z]\x01abc\x0adef\x0axyz|0-1\n4-5\n8-9\n
+# multiline/basic5-crlf
+find|(?Rm)^[a-z]\x01abc\x0adef\x0axyz|0-1\n4-5\n8-9\n
+# multiline/basic5-crlf-cr
+find|(?Rm)^[a-z]\x01abc\x0ddef\x0dxyz|0-1\n4-5\n8-9\n
+# multiline/basic6
+find|(?m)[a-z]^\x01abc\x0adef\x0axyz|
+# multiline/basic6-crlf
+find|(?Rm)[a-z]^\x01abc\x0adef\x0axyz|
+# multiline/basic6-crlf-cr
+find|(?Rm)[a-z]^\x01abc\x0ddef\x0dxyz|
+# multiline/basic7
+find|(?m)[a-z]$\x01abc\x0adef\x0axyz|2-3\n6-7\n10-11\n
+# multiline/basic7-crlf
+find|(?Rm)[a-z]$\x01abc\x0adef\x0axyz|2-3\n6-7\n10-11\n
+# multiline/basic7-crlf-cr
+find|(?Rm)[a-z]$\x01abc\x0ddef\x0dxyz|2-3\n6-7\n10-11\n
+# multiline/basic8
+find|(?m)$[a-z]\x01abc\x0adef\x0axyz|
+# multiline/basic8-crlf
+find|(?Rm)$[a-z]\x01abc\x0adef\x0axyz|
+# multiline/basic8-crlf-cr
+find|(?Rm)$[a-z]\x01abc\x0ddef\x0dxyz|
+# multiline/basic9
+find|(?m)^$\x01|0-0\n
+# multiline/basic9-crlf
+find|(?Rm)^$\x01|0-0\n
+# multiline/repeat1
+find|(?m)(?:^$)*\x01a\x0ab\x0ac|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# multiline/repeat1-crlf
+find|(?Rm)(?:^$)*\x01a\x0ab\x0ac|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# multiline/repeat1-crlf-cr
+find|(?Rm)(?:^$)*\x01a\x0db\x0dc|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# multiline/repeat1-no-multi
+find|(?:^$)*\x01a\x0ab\x0ac|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# multiline/repeat1-no-multi-crlf
+find|(?R)(?:^$)*\x01a\x0ab\x0ac|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# multiline/repeat1-no-multi-crlf-cr
+find|(?R)(?:^$)*\x01a\x0db\x0dc|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# multiline/repeat2
+find|(?m)(?:^\x7ca)+\x01a\x0aaaa\x0a|0-0\n2-2\n3-5\n6-6\n
+# multiline/repeat2-crlf
+find|(?Rm)(?:^\x7ca)+\x01a\x0aaaa\x0a|0-0\n2-2\n3-5\n6-6\n
+# multiline/repeat2-crlf-cr
+find|(?Rm)(?:^\x7ca)+\x01a\x0daaa\x0d|0-0\n2-2\n3-5\n6-6\n
+# multiline/repeat2-no-multi
+find|(?:^\x7ca)+\x01a\x0aaaa\x0a|0-0\n2-5\n
+# multiline/repeat2-no-multi-crlf
+find|(?R)(?:^\x7ca)+\x01a\x0aaaa\x0a|0-0\n2-5\n
+# multiline/repeat2-no-multi-crlf-cr
+find|(?R)(?:^\x7ca)+\x01a\x0daaa\x0d|0-0\n2-5\n
+# multiline/repeat3
+find|(?m)(?:^\x7ca)*\x01a\x0aaaa\x0a|0-0\n1-1\n2-2\n3-5\n6-6\n
+# multiline/repeat3-crlf
+find|(?Rm)(?:^\x7ca)*\x01a\x0aaaa\x0a|0-0\n1-1\n2-2\n3-5\n6-6\n
+# multiline/repeat3-crlf-cr
+find|(?Rm)(?:^\x7ca)*\x01a\x0daaa\x0d|0-0\n1-1\n2-2\n3-5\n6-6\n
+# multiline/repeat3-no-multi
+find|(?:^\x7ca)*\x01a\x0aaaa\x0a|0-0\n1-1\n2-5\n6-6\n
+# multiline/repeat3-no-multi-crlf
+find|(?R)(?:^\x7ca)*\x01a\x0aaaa\x0a|0-0\n1-1\n2-5\n6-6\n
+# multiline/repeat3-no-multi-crlf-cr
+find|(?R)(?:^\x7ca)*\x01a\x0daaa\x0d|0-0\n1-1\n2-5\n6-6\n
+# multiline/repeat4
+find|(?m)(?:^\x7ca+)\x01a\x0aaaa\x0a|0-0\n2-2\n3-5\n6-6\n
+# multiline/repeat4-crlf
+find|(?Rm)(?:^\x7ca+)\x01a\x0aaaa\x0a|0-0\n2-2\n3-5\n6-6\n
+# multiline/repeat4-crlf-cr
+find|(?Rm)(?:^\x7ca+)\x01a\x0daaa\x0d|0-0\n2-2\n3-5\n6-6\n
+# multiline/repeat4-no-multi
+find|(?:^\x7ca+)\x01a\x0aaaa\x0a|0-0\n2-5\n
+# multiline/repeat4-no-multi-crlf
+find|(?R)(?:^\x7ca+)\x01a\x0aaaa\x0a|0-0\n2-5\n
+# multiline/repeat4-no-multi-crlf-cr
+find|(?R)(?:^\x7ca+)\x01a\x0daaa\x0d|0-0\n2-5\n
+# multiline/repeat5
+find|(?m)(?:^\x7ca*)\x01a\x0aaaa\x0a|0-0\n1-1\n2-2\n3-5\n6-6\n
+# multiline/repeat5-crlf
+find|(?Rm)(?:^\x7ca*)\x01a\x0aaaa\x0a|0-0\n1-1\n2-2\n3-5\n6-6\n
+# multiline/repeat5-crlf-cr
+find|(?Rm)(?:^\x7ca*)\x01a\x0daaa\x0d|0-0\n1-1\n2-2\n3-5\n6-6\n
+# multiline/repeat5-no-multi
+find|(?:^\x7ca*)\x01a\x0aaaa\x0a|0-0\n1-1\n2-5\n6-6\n
+# multiline/repeat5-no-multi-crlf
+find|(?R)(?:^\x7ca*)\x01a\x0aaaa\x0a|0-0\n1-1\n2-5\n6-6\n
+# multiline/repeat5-no-multi-crlf-cr
+find|(?R)(?:^\x7ca*)\x01a\x0daaa\x0d|0-0\n1-1\n2-5\n6-6\n
+# multiline/repeat6
+find|(?m)(?:^[a-z])+\x01abc\x0adef\x0axyz|0-1\n4-5\n8-9\n
+# multiline/repeat6-crlf
+find|(?Rm)(?:^[a-z])+\x01abc\x0adef\x0axyz|0-1\n4-5\n8-9\n
+# multiline/repeat6-crlf-cr
+find|(?Rm)(?:^[a-z])+\x01abc\x0ddef\x0dxyz|0-1\n4-5\n8-9\n
+# multiline/repeat6-no-multi
+find|(?:^[a-z])+\x01abc\x0adef\x0axyz|0-1\n
+# multiline/repeat6-no-multi-crlf
+find|(?R)(?:^[a-z])+\x01abc\x0adef\x0axyz|0-1\n
+# multiline/repeat6-no-multi-crlf-cr
+find|(?R)(?:^[a-z])+\x01abc\x0ddef\x0dxyz|0-1\n
+# multiline/repeat7
+find|(?m)(?:^[a-z]{3}\\n?)+\x01abc\x0adef\x0axyz|0-11\n
+# multiline/repeat7-crlf
+find|(?Rm)(?:^[a-z]{3}\\n?)+\x01abc\x0adef\x0axyz|0-11\n
+# multiline/repeat7-crlf-cr
+find|(?Rm)(?:^[a-z]{3}\\r?)+\x01abc\x0ddef\x0dxyz|0-11\n
+# multiline/repeat7-no-multi
+find|(?:^[a-z]{3}\\n?)+\x01abc\x0adef\x0axyz|0-4\n
+# multiline/repeat7-no-multi-crlf
+find|(?R)(?:^[a-z]{3}\\n?)+\x01abc\x0adef\x0axyz|0-4\n
+# multiline/repeat7-no-multi-crlf-cr
+find|(?R)(?:^[a-z]{3}\\r?)+\x01abc\x0ddef\x0dxyz|0-4\n
+# multiline/repeat8
+find|(?m)(?:^[a-z]{3}\\n?)*\x01abc\x0adef\x0axyz|0-11\n
+# multiline/repeat8-crlf
+find|(?Rm)(?:^[a-z]{3}\\n?)*\x01abc\x0adef\x0axyz|0-11\n
+# multiline/repeat8-crlf-cr
+find|(?Rm)(?:^[a-z]{3}\\r?)*\x01abc\x0ddef\x0dxyz|0-11\n
+# multiline/repeat8-no-multi
+find|(?:^[a-z]{3}\\n?)*\x01abc\x0adef\x0axyz|0-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+# multiline/repeat8-no-multi-crlf
+find|(?R)(?:^[a-z]{3}\\n?)*\x01abc\x0adef\x0axyz|0-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+# multiline/repeat8-no-multi-crlf-cr
+find|(?R)(?:^[a-z]{3}\\r?)*\x01abc\x0ddef\x0dxyz|0-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+# multiline/repeat9
+find|(?m)(?:\\n?[a-z]{3}$)+\x01abc\x0adef\x0axyz|0-11\n
+# multiline/repeat9-crlf
+find|(?Rm)(?:\\n?[a-z]{3}$)+\x01abc\x0adef\x0axyz|0-11\n
+# multiline/repeat9-crlf-cr
+find|(?Rm)(?:\\r?[a-z]{3}$)+\x01abc\x0ddef\x0dxyz|0-11\n
+# multiline/repeat9-no-multi
+find|(?:\\n?[a-z]{3}$)+\x01abc\x0adef\x0axyz|7-11\n
+# multiline/repeat9-no-multi-crlf
+find|(?R)(?:\\n?[a-z]{3}$)+\x01abc\x0adef\x0axyz|7-11\n
+# multiline/repeat9-no-multi-crlf-cr
+find|(?R)(?:\\r?[a-z]{3}$)+\x01abc\x0ddef\x0dxyz|7-11\n
+# multiline/repeat10
+find|(?m)(?:\\n?[a-z]{3}$)*\x01abc\x0adef\x0axyz|0-11\n
+# multiline/repeat10-crlf
+find|(?Rm)(?:\\n?[a-z]{3}$)*\x01abc\x0adef\x0axyz|0-11\n
+# multiline/repeat10-crlf-cr
+find|(?Rm)(?:\\r?[a-z]{3}$)*\x01abc\x0ddef\x0dxyz|0-11\n
+# multiline/repeat10-no-multi
+find|(?:\\n?[a-z]{3}$)*\x01abc\x0adef\x0axyz|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-11\n
+# multiline/repeat10-no-multi-crlf
+find|(?R)(?:\\n?[a-z]{3}$)*\x01abc\x0adef\x0axyz|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-11\n
+# multiline/repeat10-no-multi-crlf-cr
+find|(?R)(?:\\r?[a-z]{3}$)*\x01abc\x0ddef\x0dxyz|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-11\n
+# multiline/repeat11
+find|(?m)^*\x01\x0aaa\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat11-crlf
+find|(?Rm)^*\x01\x0aaa\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat11-crlf-cr
+find|(?Rm)^*\x01\x0daa\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat11-no-multi
+find|^*\x01\x0aaa\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat11-no-multi-crlf
+find|(?R)^*\x01\x0aaa\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat11-no-multi-crlf-cr
+find|(?R)^*\x01\x0daa\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat12
+find|(?m)^+\x01\x0aaa\x0a|0-0\n1-1\n4-4\n
+# multiline/repeat12-crlf
+find|(?Rm)^+\x01\x0aaa\x0a|0-0\n1-1\n4-4\n
+# multiline/repeat12-crlf-cr
+find|(?Rm)^+\x01\x0daa\x0d|0-0\n1-1\n4-4\n
+# multiline/repeat12-no-multi
+find|^+\x01\x0aaa\x0a|0-0\n
+# multiline/repeat12-no-multi-crlf
+find|(?R)^+\x01\x0aaa\x0a|0-0\n
+# multiline/repeat12-no-multi-crlf-cr
+find|(?R)^+\x01\x0daa\x0d|0-0\n
+# multiline/repeat13
+find|(?m)$*\x01\x0aaa\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat13-crlf
+find|(?Rm)$*\x01\x0aaa\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat13-crlf-cr
+find|(?Rm)$*\x01\x0daa\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat13-no-multi
+find|$*\x01\x0aaa\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat13-no-multi-crlf
+find|(?R)$*\x01\x0aaa\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat13-no-multi-crlf-cr
+find|(?R)$*\x01\x0daa\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n
+# multiline/repeat14
+find|(?m)$+\x01\x0aaa\x0a|0-0\n3-3\n4-4\n
+# multiline/repeat14-crlf
+find|(?Rm)$+\x01\x0aaa\x0a|0-0\n3-3\n4-4\n
+# multiline/repeat14-crlf-cr
+find|(?Rm)$+\x01\x0daa\x0d|0-0\n3-3\n4-4\n
+# multiline/repeat14-no-multi
+find|$+\x01\x0aaa\x0a|4-4\n
+# multiline/repeat14-no-multi-crlf
+find|(?R)$+\x01\x0aaa\x0a|4-4\n
+# multiline/repeat14-no-multi-crlf-cr
+find|(?R)$+\x01\x0daa\x0d|4-4\n
+# multiline/repeat15
+find|(?m)(?:$\\n)+\x01\x0a\x0aaaa\x0a\x0a|0-2\n5-7\n
+# multiline/repeat15-crlf
+find|(?Rm)(?:$\\n)+\x01\x0a\x0aaaa\x0a\x0a|0-2\n5-7\n
+# multiline/repeat15-crlf-cr
+find|(?Rm)(?:$\\r)+\x01\x0d\x0daaa\x0d\x0d|0-2\n5-7\n
+# multiline/repeat15-no-multi
+find|(?:$\\n)+\x01\x0a\x0aaaa\x0a\x0a|
+# multiline/repeat15-no-multi-crlf
+find|(?R)(?:$\\n)+\x01\x0a\x0aaaa\x0a\x0a|
+# multiline/repeat15-no-multi-crlf-cr
+find|(?R)(?:$\\r)+\x01\x0d\x0daaa\x0d\x0d|
+# multiline/repeat16
+find|(?m)(?:$\\n)*\x01\x0a\x0aaaa\x0a\x0a|0-2\n3-3\n4-4\n5-7\n
+# multiline/repeat16-crlf
+find|(?Rm)(?:$\\n)*\x01\x0a\x0aaaa\x0a\x0a|0-2\n3-3\n4-4\n5-7\n
+# multiline/repeat16-crlf-cr
+find|(?Rm)(?:$\\r)*\x01\x0d\x0daaa\x0d\x0d|0-2\n3-3\n4-4\n5-7\n
+# multiline/repeat16-no-multi
+find|(?:$\\n)*\x01\x0a\x0aaaa\x0a\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n
+# multiline/repeat16-no-multi-crlf
+find|(?R)(?:$\\n)*\x01\x0a\x0aaaa\x0a\x0a|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n
+# multiline/repeat16-no-multi-crlf-cr
+find|(?R)(?:$\\r)*\x01\x0d\x0daaa\x0d\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n
+# multiline/repeat17
+find|(?m)(?:$\\n^)+\x01\x0a\x0aaaa\x0a\x0a|0-2\n5-7\n
+# multiline/repeat17-crlf
+find|(?Rm)(?:$\\n^)+\x01\x0a\x0aaaa\x0a\x0a|0-2\n5-7\n
+# multiline/repeat17-crlf-cr
+find|(?Rm)(?:$\\r^)+\x01\x0d\x0daaa\x0d\x0d|0-2\n5-7\n
+# multiline/repeat17-no-multi
+find|(?:$\\n^)+\x01\x0a\x0aaaa\x0a\x0a|
+# multiline/repeat17-no-multi-crlf
+find|(?R)(?:$\\n^)+\x01\x0a\x0aaaa\x0a\x0a|
+# multiline/repeat17-no-multi-crlf-cr
+find|(?R)(?:$\\r^)+\x01\x0d\x0daaa\x0d\x0d|
+# multiline/repeat18
+find|(?m)(?:^\x7c$)+\x01\x0a\x0aaaa\x0a\x0a|0-0\n1-1\n2-2\n5-5\n6-6\n7-7\n
+# multiline/repeat18-crlf
+find|(?Rm)(?:^\x7c$)+\x01\x0a\x0aaaa\x0a\x0a|0-0\n1-1\n2-2\n5-5\n6-6\n7-7\n
+# multiline/repeat18-crlf-cr
+find|(?Rm)(?:^\x7c$)+\x01\x0d\x0daaa\x0d\x0d|0-0\n1-1\n2-2\n5-5\n6-6\n7-7\n
+# multiline/repeat18-no-multi
+find|(?:^\x7c$)+\x01\x0a\x0aaaa\x0a\x0a|0-0\n7-7\n
+# multiline/repeat18-no-multi-crlf
+find|(?R)(?:^\x7c$)+\x01\x0a\x0aaaa\x0a\x0a|0-0\n7-7\n
+# multiline/repeat18-no-multi-crlf-cr
+find|(?R)(?:^\x7c$)+\x01\x0d\x0daaa\x0d\x0d|0-0\n7-7\n
+# multiline/match-line-100
+find|(?m)^.+$\x01aa\x0aaaaaaaaaaaaaaaaaaaa\x0a|0-2\n3-22\n
+# multiline/match-line-100-crlf
+find|(?Rm)^.+$\x01aa\x0aaaaaaaaaaaaaaaaaaaa\x0a|0-2\n3-22\n
+# multiline/match-line-100-crlf-cr
+find|(?Rm)^.+$\x01aa\x0daaaaaaaaaaaaaaaaaaa\x0d|0-2\n3-22\n
+# no-unicode/case1
+find|(?i)a\x01A|0-1\n
+# no-unicode/case2
+find|(?i)[a-z]+\x01AaAaA|0-5\n
+# no-unicode/negate1
+find|[^a]\x01\xce\xb4|0-2\n
+# no-unicode/iter1-utf8
+find|\x01\xe2\x98\x83|0-0\n3-3\n
+# regression/unsorted-binary-search-100
+find|(?i-u)[a_]+\x01A_|0-2\n
+# regression/unsorted-binary-search-200
+find|(?i-u)[A_]+\x01a_|0-2\n
+# regression/negated-char-class-100
+find|(?i)[^x]\x01x|
+# regression/negated-char-class-200
+find|(?i)[^x]\x01X|
+# regression/ascii-word-underscore
+find|[[:word:]]\x01_|0-1\n
+# regression/captures-repeat
+find|([a-f]){2}(?P<foo>[x-z])\x01abx|0-3\n
+# regression/alt-in-alt-100
+find|ab?\x7c$\x01az|0-1\n2-2\n
+# regression/alt-in-alt-200
+find|^(?:.*?)(?:\\n\x7c\\r\\n?\x7c$)\x01ab\x0dcd|0-3\n
+# regression/leftmost-first-prefix
+find|z*azb\x01azb|0-3\n
+# regression/many-alternates
+find|1\x7c2\x7c3\x7c4\x7c5\x7c6\x7c7\x7c8\x7c9\x7c10\x7cint\x01int|0-3\n
+# regression/word-boundary-alone-100
+find|\\b\x01Should this (work?)|0-0\n6-6\n7-7\n11-11\n13-13\n17-17\n
+# regression/word-boundary-alone-200
+find|\\b\x01a b c|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# regression/partial-anchor
+find|^a\x7cb\x01ba|0-1\n
+# regression/zero-or-end
+find|(?i-u:\\x00)\x7c$\x01\xf3\xa6\xa0\xaf|4-4\n
+# regression/y-or-endl
+find|(?i-u:y)\x7c(?m:$)\x01\xf2\xb4\x8c\xb1|4-4\n
+# regression/word-boundary-start-x
+find|(?u:\\b)^(?-u:X)\x01X|0-1\n
+# regression/word-boundary-ascii-start-x
+find|(?-u:\\b)^(?-u:X)\x01X|0-1\n
+# regression/partial-anchor-alternate-begin
+find|^a\x7cz\x01yyyyya|
+# regression/partial-anchor-alternate-end
+find|a$\x7cz\x01ayyyyy|
+# regression/lits-unambiguous-100
+find|(?:ABC\x7cCDA\x7cBC)X\x01CDAX|0-4\n
+# regression/lits-unambiguous-200
+find|((IMG\x7cCAM\x7cMG\x7cMB2)_\x7c(DSCN\x7cCIMG))(?P<n>[0-9]+)$\x01CIMG2341|0-8\n
+# regression/strange-anchor-non-complete-prefix
+find|a^{2}\x01|
+# regression/strange-anchor-non-complete-suffix
+find|${2}a\x01|
+# regression/captures-after-dfa-premature-end-100
+find|a(b*(X\x7c$))?\x01abcbX|0-1\n
+# regression/captures-after-dfa-premature-end-200
+find|a(bc*(X\x7c$))?\x01abcbX|0-1\n
+# regression/captures-after-dfa-premature-end-300
+find|(aa$)?\x01aaz|0-0\n1-1\n2-2\n3-3\n
+# regression/captures-after-dfa-premature-end-400
+find|(a)\\d*\\.?\\d+\\b\x01a0.0c|0-2\n
+# regression/literal-panic
+find|typename type\\-parameter\\-[0-9]+\\-[0-9]+::.+\x01test|
+# regression/empty-flag-expr
+find|(?:(?:(?x)))\x01|0-0\n
+# regression/flags-are-unset
+find|(?:(?i)foo)\x7cBar\x01foo Foo bar Bar|0-3\n4-7\n12-15\n
+# regression/empty-group-with-unicode
+find|(?:)\xd0\x8801\x01z\xd0\x8801|1-5\n
+# regression/word-boundary-weird
+find|\\b..\\b\x01I have 12, he has 2!|0-2\n7-9\n9-11\n11-13\n17-19\n
+# regression/reverse-suffix-100
+find|[0-4][0-4][0-4]000\x01153.230000|4-10\n
+# regression/reverse-suffix-200
+find|[0-9][0-9][0-9]000\x01153.230000\x0a|4-10\n
+# regression/reverse-suffix-start-of-match-failure-010
+find|.abb\x7cb\x01zabb|0-4\n
+# regression/reverse-suffix-start-of-match-failure-011
+find|.bb\x7cb\x01zabb|1-4\n
+# regression/reverse-suffix-start-of-match-failure-012
+find|.abb\x7cb\x01zzzabbz|2-6\n
+# regression/reverse-suffix-start-of-match-failure-020
+find|\\s+\\w+bb\x7cb\x01 zabb|0-5\n
+# regression/reverse-suffix-start-of-match-failure-030
+find|(?:[a-wyz]{3}\x7c[a-wyz]).b\x01xaaabb|1-6\n
+# regression/reverse-suffix-start-of-match-failure-040
+find|(?:[ac-z]{2}b[ac-z])?[ac-z]b\x01!aabaab|1-7\n
+# regression/reverse-suffix-start-of-match-failure-050
+find|(?:[a-z]cb\x7cc)[a-z]*b\x01!acbzb|1-6\n
+# regression/reverse-suffix-required-class-separator-010
+find|\\w+\\s+Holmes\x01abcHolmes xyz Holmes|10-20\n
+# regression/reverse-suffix-required-class-separator-020
+find|(?:.abc)?a+b+c\x01xabcabc|0-7\n
+# regression/adjacent-line-boundary-100
+find|(?m)^(?:[^ ]+?)$\x01line1\x0aline2|0-5\n6-11\n
+# regression/adjacent-line-boundary-200
+find|(?m)^(?:[^ ]+?)$\x01A\x0aB|0-1\n2-3\n
+# regression/anchored-prefix-100
+find|^a[[:^space:]]\x01a |
+# regression/anchored-prefix-200
+find|^a[[:^space:]]\x01foo boo a|
+# regression/anchored-prefix-300
+find|^-[a-z]\x01r-f|
+# regression/aho-corasick-100
+find|samwise\x7csam\x7ca\x7cb\x7cc\x7cd\x7ce\x7cf\x7cg\x7ch\x7ci\x7cj\x7ck\x7cl\x7cm\x7cn\x7co\x7cp\x7cq\x7cr\x7cs\x7ct\x7cu\x7cv\x7cw\x7cx\x7cy\x7cz\x7cA\x7cB\x7cC\x7cD\x7cE\x7cF\x7cG\x7cH\x7cI\x7cJ\x7cK\x7cL\x7cM\x7cN\x7cO\x7cP\x7cQ\x7cR\x7cS\x7cT\x7cU\x7cV\x7cW\x7cX\x7cY\x7cZ\x01samwise|0-7\n
+# regression/interior-anchor-capture
+find|(a$)b$\x01ab|
+# regression/fowler-basic154-unanchored
+find|a([bc]*)c*\x01abc|0-3\n
+# regression/word-boundary-interact-poorly-with-literal-optimizations
+find|(?i:(?:\\b\x7c_)win(?:32\x7c64\x7cdows)?(?:\\b\x7c_))\x01ubi-Darwin-x86_64.tar.gz|
+# regression/impossible-branch
+find|.*[^\\s\\S]A\x7cB\x01B|0-1\n
+# regression/captures-wrong-order
+find|(a){0}(a)\x01a|0-1\n
+# regression/missed-match
+find|e..+e.ee>\x01Zeee.eZZZZZZZZeee>eeeeeee>|1-26\n
+# regression/reverse-inner-plus-shorter-than-expected
+find|(?:(\\d+)[:.])?(\\d{1,2})[:.](\\d{2})\x01102:12:39|0-9\n
+# regression/reverse-inner-short
+find|(?:([0-9][0-9][0-9]):)?([0-9][0-9]):([0-9][0-9])\x01102:12:39|0-9\n
+# regression/reverse-inner-start-of-match-failure-010
+find|(?:..acbb\x7cb)a(?:c\x7cd)\x01xzbacbbac|1-9\n
+# regression/reverse-inner-start-of-match-failure-011
+find|(?:\\s+.\\w+acbb\x7cb)a(?:c\x7cd)\x01 xzbacbbac|0-10\n
+# regression/reverse-inner-later-literal-010
+find|(?:..acbb\x7cb)a(?:c\x7cd)\x01xzbacbbac|1-9\n
+# regression/reverse-inner-start-of-match-failure-020
+find|(?:[ac-z]{3}\x7c[ac-z])(?:aba\x7cbaa)\x01!aaabaa|1-7\n
+# regression/reverse-inner-required-class-separator-010
+find|\\w+\\s+Holmes\\s+\\w+\x01abcHolmes xyz Holmes tail|10-25\n
+# regression/reverse-inner-required-class-separator-020
+find|(?:.abc)?a+b+c.*\x01xabcabc|0-7\n
+# regression/reverse-inner-leading-class-separator-010
+find|\\s[A-Za-z]{0,12}ing\\s\x01 xingabcing |0-12\n
+# regression/hir-optimization-out-of-order-class
+find|^[[:alnum:]./-]+$\x01a-b|0-3\n
+# regression/improper-reverse-suffix-optimization
+find|(\\\\N\\{[^}]+})\x7c([{}])\x01hiya \\N{snowman} bye|5-16\n
+# regression/lift-common-prefix-greedy-repetition
+find|ab*b\x7cab*c\x01abbc|0-3\n
+# regression/lift-common-prefix-lazy-repetition
+find|a*?b\x7ca*?a\x01ab|0-2\n
+# unicode/literal1
+find|\xe2\x98\x83\x01\xe2\x98\x83|0-3\n
+# unicode/literal2
+find|\xe2\x98\x83+\x01\xe2\x98\x83|0-3\n
+# unicode/class1
+find|[\xe2\x98\x83\xe2\x85\xa0]+\x01\xe2\x98\x83|0-3\n
+# utf8/empty-utf8yes
+find|\x01\xe2\x98\x83|0-0\n3-3\n
+# word-boundary/wb1
+find|\\b\x01|
+# word-boundary/wb2
+find|\\b\x01a|0-0\n1-1\n
+# word-boundary/wb3
+find|\\b\x01ab|0-0\n2-2\n
+# word-boundary/wb4
+find|^\\b\x01ab|0-0\n
+# word-boundary/wb5
+find|\\b$\x01ab|2-2\n
+# word-boundary/wb6
+find|^\\b$\x01ab|
+# word-boundary/wb7
+find|\\bbar\\b\x01nobar bar foo bar|6-9\n14-17\n
+# word-boundary/wb8
+find|a\\b\x01faoa x|3-4\n
+# word-boundary/wb9
+find|\\bbar\x01bar x|0-3\n
+# word-boundary/wb10
+find|\\bbar\x01foo\x0abar x|4-7\n
+# word-boundary/wb11
+find|bar\\b\x01foobar|3-6\n
+# word-boundary/wb12
+find|bar\\b\x01foobar\x0axxx|3-6\n
+# word-boundary/wb13
+find|(?:foo\x7cbar\x7c[A-Z])\\b\x01foo|0-3\n
+# word-boundary/wb14
+find|(?:foo\x7cbar\x7c[A-Z])\\b\x01foo\x0a|0-3\n
+# word-boundary/wb15
+find|\\b(?:foo\x7cbar\x7c[A-Z])\x01foo|0-3\n
+# word-boundary/wb16
+find|\\b(?:foo\x7cbar\x7c[A-Z])\\b\x01X|0-1\n
+# word-boundary/wb17
+find|\\b(?:foo\x7cbar\x7c[A-Z])\\b\x01XY|
+# word-boundary/wb18
+find|\\b(?:foo\x7cbar\x7c[A-Z])\\b\x01bar|0-3\n
+# word-boundary/wb19
+find|\\b(?:foo\x7cbar\x7c[A-Z])\\b\x01foo|0-3\n
+# word-boundary/wb20
+find|\\b(?:foo\x7cbar\x7c[A-Z])\\b\x01foo\x0a|0-3\n
+# word-boundary/wb21
+find|\\b(?:foo\x7cbar\x7c[A-Z])\\b\x01ffoo bbar N x|10-11\n
+# word-boundary/wb22
+find|\\b(?:fo\x7cfoo)\\b\x01fo|0-2\n
+# word-boundary/wb23
+find|\\b(?:fo\x7cfoo)\\b\x01foo|0-3\n
+# word-boundary/wb24
+find|\\b\\b\x01|
+# word-boundary/wb25
+find|\\b\\b\x01a|0-0\n1-1\n
+# word-boundary/wb26
+find|\\b$\x01|
+# word-boundary/wb27
+find|\\b$\x01x|1-1\n
+# word-boundary/wb28
+find|\\b$\x01y x|3-3\n
+# word-boundary/wb29
+find|(?-u:\\b).$\x01x|0-1\n
+# word-boundary/wb30
+find|^\\b(?:fo\x7cfoo)\\b\x01fo|0-2\n
+# word-boundary/wb31
+find|^\\b(?:fo\x7cfoo)\\b\x01foo|0-3\n
+# word-boundary/wb32
+find|^\\b$\x01|
+# word-boundary/wb33
+find|^\\b$\x01x|
+# word-boundary/wb34
+find|^(?-u:\\b).$\x01x|0-1\n
+# word-boundary/wb35
+find|^(?-u:\\b).(?-u:\\b)$\x01x|0-1\n
+# word-boundary/wb36
+find|^^^^^\\b$$$$$\x01|
+# word-boundary/wb37
+find|^^^^^(?-u:\\b).$$$$$\x01x|0-1\n
+# word-boundary/wb38
+find|^^^^^\\b$$$$$\x01x|
+# word-boundary/wb39
+find|^^^^^(?-u:\\b\\b\\b).(?-u:\\b\\b\\b)$$$$$\x01x|0-1\n
+# word-boundary/wb40
+find|(?-u:\\b).+(?-u:\\b)\x01$$abc$$|2-5\n
+# word-boundary/wb41
+find|\\b\x01a b c|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+# word-boundary/wb42
+find|\\bfoo\\b\x01zzz foo zzz|4-7\n
+# word-boundary/wb43
+find|\\b^\x01ab|0-0\n
+# word-boundary/wb44
+find|$\\b\x01ab|2-2\n
+# word-boundary/unicode6
+find|\\b[0-9]+\\b\x01foo 123 bar 456 quux 789|4-7\n12-15\n21-24\n
+# word-boundary/unicode7
+find|\\b[0-9]+\\b\x01foo 123 bar a456 quux 789|4-7\n22-25\n
+# word-boundary/unicode8
+find|\\b[0-9]+\\b\x01foo 123 bar 456a quux 789|4-7\n22-25\n
+# word-boundary-special/word-start-ascii-010
+find|\\b{start}\x01a|0-0\n
+# word-boundary-special/word-start-ascii-020
+find|\\b{start}\x01a |0-0\n
+# word-boundary-special/word-start-ascii-030
+find|\\b{start}\x01 a |1-1\n
+# word-boundary-special/word-start-ascii-040
+find|\\b{start}\x01|
+# word-boundary-special/word-start-ascii-050
+find|\\b{start}\x01ab|0-0\n
+# word-boundary-special/word-end-ascii-010
+find|\\b{end}\x01a|1-1\n
+# word-boundary-special/word-end-ascii-020
+find|\\b{end}\x01a |1-1\n
+# word-boundary-special/word-end-ascii-030
+find|\\b{end}\x01 a |2-2\n
+# word-boundary-special/word-end-ascii-040
+find|\\b{end}\x01|
+# word-boundary-special/word-end-ascii-050
+find|\\b{end}\x01ab|2-2\n
+# word-boundary-special/word-start-unicode-010
+find|\\b{start}\x01a|0-0\n
+# word-boundary-special/word-start-unicode-020
+find|\\b{start}\x01a |0-0\n
+# word-boundary-special/word-start-unicode-030
+find|\\b{start}\x01 a |1-1\n
+# word-boundary-special/word-start-unicode-040
+find|\\b{start}\x01|
+# word-boundary-special/word-start-unicode-050
+find|\\b{start}\x01ab|0-0\n
+# word-boundary-special/word-end-unicode-010
+find|\\b{end}\x01a|1-1\n
+# word-boundary-special/word-end-unicode-020
+find|\\b{end}\x01a |1-1\n
+# word-boundary-special/word-end-unicode-030
+find|\\b{end}\x01 a |2-2\n
+# word-boundary-special/word-end-unicode-040
+find|\\b{end}\x01|
+# word-boundary-special/word-end-unicode-050
+find|\\b{end}\x01ab|2-2\n
+# word-boundary-special/word-start-half-ascii-010
+find|\\b{start-half}\x01a|0-0\n
+# word-boundary-special/word-start-half-ascii-020
+find|\\b{start-half}\x01a |0-0\n2-2\n
+# word-boundary-special/word-start-half-ascii-030
+find|\\b{start-half}\x01 a |0-0\n1-1\n3-3\n
+# word-boundary-special/word-start-half-ascii-040
+find|\\b{start-half}\x01|0-0\n
+# word-boundary-special/word-start-half-ascii-050
+find|\\b{start-half}\x01ab|0-0\n
+# word-boundary-special/word-end-half-ascii-010
+find|\\b{end-half}\x01a|1-1\n
+# word-boundary-special/word-end-half-ascii-020
+find|\\b{end-half}\x01a |1-1\n2-2\n
+# word-boundary-special/word-end-half-ascii-030
+find|\\b{end-half}\x01 a |0-0\n2-2\n3-3\n
+# word-boundary-special/word-end-half-ascii-040
+find|\\b{end-half}\x01|0-0\n
+# word-boundary-special/word-end-half-ascii-050
+find|\\b{end-half}\x01ab|2-2\n
+# word-boundary-special/word-start-half-unicode-010
+find|\\b{start-half}\x01a|0-0\n
+# word-boundary-special/word-start-half-unicode-020
+find|\\b{start-half}\x01a |0-0\n2-2\n
+# word-boundary-special/word-start-half-unicode-030
+find|\\b{start-half}\x01 a |0-0\n1-1\n3-3\n
+# word-boundary-special/word-start-half-unicode-040
+find|\\b{start-half}\x01|0-0\n
+# word-boundary-special/word-start-half-unicode-050
+find|\\b{start-half}\x01ab|0-0\n
+# word-boundary-special/word-end-half-unicode-010
+find|\\b{end-half}\x01a|1-1\n
+# word-boundary-special/word-end-half-unicode-020
+find|\\b{end-half}\x01a |1-1\n2-2\n
+# word-boundary-special/word-end-half-unicode-030
+find|\\b{end-half}\x01 a |0-0\n2-2\n3-3\n
+# word-boundary-special/word-end-half-unicode-040
+find|\\b{end-half}\x01|0-0\n
+# word-boundary-special/word-end-half-unicode-050
+find|\\b{end-half}\x01ab|2-2\n
+# regex-lite/perl-class-decimal
+find|\\d\x01\xe1\xa0\x95|
+# regex-lite/perl-class-space
+find|\\s\x01\xe2\x80\x80|
+# regex-lite/perl-class-word
+find|\\w\x01\xce\xb4|
+# regex-lite/word-boundary
+find|\\b\x01\xce\xb4|
+# regex-lite/word-boundary-negated
+find|\\B\x01\xce\xb4|0-0\n2-2\n
+# regex-lite/empty-no-split-codepoint
+find|\x01\xf0\x9f\x92\xa9|0-0\n4-4\n
+# regex-lite/dot-always-matches-codepoint
+find|.\x01\xf0\x9f\x92\xa9|0-4\n
+# regex-lite/negated-class-always-matches-codepoint
+find|[^a]\x01\xf0\x9f\x92\xa9|0-4\n
+# regex-lite/case-insensitive-is-ascii-only
+find|(?i)s\x01\xc5\xbf|

@@ -1,0 +1,1507 @@
+#[summary("Reading the text of a pattern")]
+mod regex_lite_parse {
+    #[summary("What one item of a pattern is: a character, a class, or a look")]
+    enum Atom { One(u32), Many(Vec<regex_lite_vm::Range>), At(u8) }
+
+    #[summary("What is in force at a place of the pattern: letters of either case match, ^ and $ match at lines, . matches a line end, greed is swapped, \\r ends a line, blanks are skipped")]
+    struct Flags { fold: bool, lines: bool, dot_all: bool, swap: bool, crlf: bool, loose: bool }
+
+    #[summary("A pattern read so far: the nesting as the text has it, the height of its tree, how many instructions it takes, and whether it matches the empty text")]
+    struct Item { re: regex_lite_re::Re, high: usize, tall: usize, size: usize, null: bool }
+
+    #[summary("The name of a group, and the one before it in its chain, counted from 1; 0 ends the chain")]
+    struct Name { from: usize, to: usize, before: usize }
+
+    #[summary("A pattern and the ranges it names")]
+    struct Read { re: regex_lite_re::Re, ranges: Vec<regex_lite_vm::Range> }
+
+    #[summary("The reader: where it is in the text, the flags, the ranges so far, and the names of groups so far, in chains by their hash; heads is empty before the first name")]
+    struct Reader { pos: usize, flags: Flags, ranges: Vec<regex_lite_vm::Range>, names: Vec<Name>, heads: Vec<usize> }
+
+    #[summary("A count that may be open above")]
+    struct Times { min: u32, max: Option<u32> }
+
+    #[summary("Why a text is not a pattern; message gives the words")]
+    enum Why { TooMuchNesting, TooManyCaptures, DuplicateCaptureName, UnclosedGroup, UnclosedGroupQuestion, UnopenedGroup, LookUnsupported, EmptyFlags, MissingGroupName, InvalidGroupName, UnclosedGroupName, EmptyGroupName, FlagUnrecognized, FlagRepeatedNegation, FlagDuplicate, FlagUnexpectedEof, FlagDanglingNegation, DecimalNoDigits, DecimalInvalid, HexBraceInvalidDigit, HexBraceUnexpectedEof, HexBraceEmpty, HexBraceInvalid, HexFixedUnexpectedEof, HexFixedInvalidDigit, HexFixedInvalid, HexUnexpectedEof, EscapeUnexpectedEof, BackrefUnsupported, UnicodeClassUnsupported, EscapeUnrecognized, PosixClassUnrecognized, UncountedRepSubMissing, CountedRepSubMissing, CountedRepUnclosed, CountedRepMinUnclosed, CountedRepCommaUnclosed, CountedRepMinMaxUnclosed, CountedRepInvalid, CountedRepInvalidRange, ClassUnclosedAfterItem, ClassInvalidRangeItem, ClassInvalidItem, ClassUnclosedAfterDash, ClassUnclosedAfterNegation, ClassUnclosedAfterClosing, ClassInvalidRange, ClassUnclosed, ClassNestUnsupported, ClassIntersectionUnsupported, ClassDifferenceUnsupported, ClassSymdifferenceUnsupported, SpecialWordBoundaryUnclosed, SpecialWordBoundaryUnrecognized, SpecialWordOrRepUnexpectedEof, TooBig }
+
+    #[effects(alloc)]
+    fn add(v: &mut Vec<regex_lite_vm::Range>, a: u32, b: u32) -> ()
+        ensures v.len() == old(v).len() + 1,
+    {
+        v.push(regex_lite_vm::Range { lo: a, hi: b });
+    }
+
+    #[effects(alloc)]
+    fn again(x: &Item) -> Item {
+        Item { re: copy(&x.re), high: x.high, tall: x.tall, size: x.size, null: x.null }
+    }
+
+    #[summary("The characters in none of the ranges")]
+    #[effects(alloc)]
+    fn all_but(v: &[regex_lite_vm::Range]) -> Vec<regex_lite_vm::Range> {
+        let mut out: Vec<regex_lite_vm::Range> = Vec::new();
+        let mut keys: Vec<u32> = Vec::new();
+        for k in 0..v.len() {
+            keys.push(v[k].lo);
+        }
+        let order: Vec<usize> = std::slice::sort_indices::<u32>(keys.as_slice());
+        let mut from: u32 = 0;
+        for k in 0..order.len()
+            invariant from <= 1114112,
+        {
+            let j: usize = order[k];
+            if j < v.len() {
+                if from < v[j].lo {
+                    add(&mut out, from, v[j].lo - 1);
+                }
+                if v[j].hi >= from {
+                    from = if v[j].hi < 1114111 {
+                        v[j].hi + 1
+                    } else {
+                        1114112
+                    };
+                }
+            }
+        }
+        if from < 1114112 {
+            add(&mut out, from, 1114111);
+        }
+        out
+    }
+
+    #[summary("The alternatives up to the end or to a ) that is not theirs")]
+    #[effects(alloc)]
+    fn alternatives(r: &mut Reader, t: &[u8], depth: usize) -> (y: Result<Item, Why>)
+        requires inside(r, t), depth <= 52,
+        ensures inside(r, t), r.pos >= old(r).pos,
+        decreases 105 - 2 * depth,
+    {
+        if depth > 50 {
+            return Err(Why::TooMuchNesting);
+        }
+        let mut alts: Vec<Item> = Vec::new();
+        let mut cats: Vec<Item> = Vec::new();
+        loop
+            invariant inside(r, t), r.pos >= old(r).pos, depth <= 50,
+            decreases t.len() - r.pos,
+        {
+            blanks(r, t);
+            if done(r, t) {
+                break;
+            }
+            let c: u32 = at(r, t);
+            if c == 40 {
+                let f: Flags = r.flags;
+                match group(r, t, depth)? {
+                    None => {},
+                    Some(x) => { cats.push(x); r.flags = f; },
+                }
+                if at(r, t) != 41 {
+                    return Err(Why::UnclosedGroup);
+                }
+                bump(r, t);
+            } else if c == 41 {
+                if depth == 0 {
+                    return Err(Why::UnopenedGroup);
+                }
+                break;
+            } else if c == 124 {
+                alts.push(joined(cats, false));
+                cats = Vec::new();
+                bump(r, t);
+            } else if c == 91 {
+                let a: Atom = class(r, t)?;
+                cats.push(item(r, a));
+            } else if c == 63 || c == 42 || c == 43 {
+                match cats.pop() {
+                    None => { return Err(Why::UncountedRepSubMissing); },
+                    Some(x) => { cats.push(uncounted(r, t, x)?); },
+                }
+            } else if c == 123 {
+                match cats.pop() {
+                    None => { return Err(Why::CountedRepSubMissing); },
+                    Some(x) => { cats.push(counted(r, t, x)?); },
+                }
+            } else {
+                let a: Atom = primitive(r, t)?;
+                cats.push(item(r, a));
+            }
+        }
+        alts.push(joined(cats, false));
+        Ok(joined(alts, true))
+    }
+
+    #[summary("The character where the reader is; 1114112 at the end, which is no character")]
+    #[effects(pure)]
+    #[uses(inside)]
+    fn at(r: &Reader, t: &[u8]) -> (c: u32)
+        requires inside(r, t),
+        ensures r.pos >= t.len() ==> c == 1114112,
+    {
+        if r.pos < t.len() {
+            regex_lite_char::read(t, r.pos)
+        } else {
+            1114112
+        }
+    }
+
+    #[summary("Skips blanks and comments when they are to be skipped")]
+    #[effects(pure)]
+    #[uses(inside)]
+    fn blanks(r: &mut Reader, t: &[u8]) -> ()
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos,
+    {
+        if !r.flags.loose {
+            return;
+        }
+        r.pos = past_blanks(t, r.pos);
+    }
+
+    #[summary("Goes on by one character; false when that is the end")]
+    #[effects(pure)]
+    #[uses(inside)]
+    fn bump(r: &mut Reader, t: &[u8]) -> (y: bool)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos, old(r).pos < t.len() ==> r.pos > old(r).pos, y == (r.pos < t.len()),
+    {
+        if r.pos < t.len() {
+            r.pos = regex_lite_char::after(t, r.pos);
+        }
+        r.pos < t.len()
+    }
+
+    #[effects(pure)]
+    fn bump_blanks(r: &mut Reader, t: &[u8]) -> (y: bool)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos, old(r).pos < t.len() ==> r.pos > old(r).pos, y == (r.pos < t.len()),
+    {
+        if !bump(r, t) {
+            return false;
+        }
+        blanks(r, t);
+        !done(r, t)
+    }
+
+    #[summary("Goes past the ASCII text w when it is next")]
+    #[effects(pure)]
+    #[uses(inside)]
+    fn bump_if(r: &mut Reader, t: &[u8], w: &[u8]) -> (y: bool)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos,
+    {
+        if !next_is(r, t, w) {
+            return false;
+        }
+        r.pos = r.pos + w.len();
+        true
+    }
+
+    #[effects(alloc)]
+    fn class(r: &mut Reader, t: &[u8]) -> (a: Result<Atom, Why>)
+        requires inside(r, t), r.pos < t.len(),
+        ensures inside(r, t), r.pos > old(r).pos,
+    {
+        let mut all: Vec<regex_lite_vm::Range> = Vec::new();
+        if !bump_blanks(r, t) {
+            return Err(Why::ClassUnclosed);
+        }
+        let not: bool = at(r, t) == 94;
+        if not {
+            if !bump_blanks(r, t) {
+                return Err(Why::ClassUnclosedAfterNegation);
+            }
+        }
+        while r.pos < t.len() && at(r, t) == 45
+            invariant inside(r, t), r.pos > old(r).pos,
+            decreases t.len() - r.pos,
+        {
+            add(&mut all, 45, 45);
+            if !bump_blanks(r, t) {
+                return Err(Why::ClassUnclosedAfterDash);
+            }
+        }
+        if all.len() == 0 && at(r, t) == 93 {
+            add(&mut all, 93, 93);
+            if !bump_blanks(r, t) {
+                return Err(Why::ClassUnclosedAfterClosing);
+            }
+        }
+        loop
+            invariant inside(r, t), r.pos > old(r).pos,
+            decreases t.len() - r.pos,
+        {
+            blanks(r, t);
+            if done(r, t) {
+                return Err(Why::ClassUnclosed);
+            }
+            let c: u32 = at(r, t);
+            if c == 93 {
+                bump(r, t);
+                if r.flags.fold {
+                    fold(&mut all);
+                }
+                return Ok(Atom::Many(if not { all_but(all.as_slice()) } else { tidy(all.as_slice()) }));
+            }
+            if c == 91 {
+                match posix_class(r, t) {
+                    None => { return Err(Why::ClassNestUnsupported); },
+                    Some(v) => { join(&mut all, v.as_slice()); },
+                }
+            } else {
+                if c == 38 && peek(r, t) == 38 {
+                    return Err(Why::ClassIntersectionUnsupported);
+                }
+                if c == 45 && peek(r, t) == 45 {
+                    return Err(Why::ClassDifferenceUnsupported);
+                }
+                if c == 126 && peek(r, t) == 126 {
+                    return Err(Why::ClassSymdifferenceUnsupported);
+                }
+                class_range(r, t, &mut all)?;
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn class_item(r: &mut Reader, t: &[u8]) -> (a: Result<Atom, Why>)
+        requires inside(r, t), r.pos < t.len(),
+        ensures inside(r, t), r.pos > old(r).pos,
+    {
+        let c: u32 = at(r, t);
+        bump(r, t);
+        if c == 92 {
+            escape(r, t)
+        } else {
+            Ok(Atom::One(c))
+        }
+    }
+
+    #[summary("One character, one class, or a range from one character to another")]
+    #[effects(alloc)]
+    fn class_range(r: &mut Reader, t: &[u8], all: &mut Vec<regex_lite_vm::Range>) -> (y: Result<bool, Why>)
+        requires inside(r, t), r.pos < t.len(),
+        ensures inside(r, t), r.pos > old(r).pos,
+    {
+        let a: Atom = class_item(r, t)?;
+        blanks(r, t);
+        if done(r, t) {
+            return Err(Why::ClassUnclosedAfterItem);
+        }
+        let next: u32 = peek_blanks(r, t);
+        if at(r, t) != 45 || next == 93 || next == 45 {
+            match a {
+                Atom::One(c) => { add(all, c, c); },
+                Atom::Many(v) => { join(all, v.as_slice()); },
+                Atom::At(k) => { return Err(Why::ClassInvalidItem); },
+            }
+            return Ok(true);
+        }
+        if !bump_blanks(r, t) {
+            return Err(Why::ClassUnclosedAfterDash);
+        }
+        let b: Atom = class_item(r, t)?;
+        let lo: u32 = single(&a)?;
+        let hi: u32 = single(&b)?;
+        if lo > hi {
+            return Err(Why::ClassInvalidRange);
+        }
+        add(all, lo, hi);
+        Ok(true)
+    }
+
+    #[effects(alloc)]
+    fn copy(e: &regex_lite_re::Re) -> regex_lite_re::Re
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => regex_lite_re::Re::Empty,
+            regex_lite_re::Re::Set(u, v) => regex_lite_re::Re::Set(*u, *v),
+            regex_lite_re::Re::Look(k) => regex_lite_re::Re::Look(*k),
+            regex_lite_re::Re::Cat(a, b) => regex_lite_re::Re::Cat(Box::new(copy(&**a)), Box::new(copy(&**b))),
+            regex_lite_re::Re::Alt(a, b) => regex_lite_re::Re::Alt(Box::new(copy(&**a)), Box::new(copy(&**b))),
+            regex_lite_re::Re::Plus(w, a) => regex_lite_re::Re::Plus(*w, Box::new(copy(&**a))),
+            regex_lite_re::Re::Star(w, a) => regex_lite_re::Re::Star(*w, Box::new(copy(&**a))),
+        }
+    }
+
+    #[summary("{n}, {n,} or {n,m} behind x")]
+    #[effects(alloc)]
+    #[uses(ordered)]
+    fn counted(r: &mut Reader, t: &[u8], x: Item) -> (y: Result<Item, Why>)
+        requires inside(r, t), r.pos < t.len(),
+        ensures inside(r, t), r.pos > old(r).pos,
+    {
+        if !bump_blanks(r, t) {
+            return Err(Why::CountedRepUnclosed);
+        }
+        let min: u32 = decimal(r, t)?;
+        let mut max: Option<u32> = Some(min);
+        if done(r, t) {
+            return Err(Why::CountedRepMinUnclosed);
+        }
+        if at(r, t) == 44 {
+            if !bump_blanks(r, t) {
+                return Err(Why::CountedRepCommaUnclosed);
+            }
+            if at(r, t) != 125 {
+                let m: u32 = decimal(r, t)?;
+                max = Some(m);
+            } else {
+                max = None;
+            }
+            if done(r, t) {
+                return Err(Why::CountedRepMinMaxUnclosed);
+            }
+        }
+        if at(r, t) != 125 {
+            return Err(Why::CountedRepInvalid);
+        }
+        let mut greedy: bool = true;
+        if bump_blanks(r, t) && at(r, t) == 63 {
+            greedy = false;
+            bump(r, t);
+        }
+        match max {
+            None => {},
+            Some(m) => { if min > m { return Err(Why::CountedRepInvalidRange); } },
+        }
+        repeat(x, Times { min: min, max: max }, greedy != r.flags.swap)
+    }
+
+    #[effects(pure)]
+    fn decimal(r: &mut Reader, t: &[u8]) -> (n: Result<u32, Why>)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos,
+    {
+        while r.pos < t.len() && is_space(at(r, t))
+            invariant inside(r, t), r.pos >= old(r).pos,
+            decreases t.len() - r.pos,
+        {
+            bump(r, t);
+        }
+        let mut v: u64 = 0;
+        let mut some: bool = false;
+        while r.pos < t.len() && 48 <= t[r.pos] && t[r.pos] <= 57
+            invariant inside(r, t), r.pos >= old(r).pos, v <= 4294967296,
+            decreases t.len() - r.pos,
+        {
+            let w: u64 = v * 10 + (t[r.pos] - 48) as u64;
+            v = if w > 4294967295 {
+                4294967296
+            } else {
+                w
+            };
+            some = true;
+            bump_blanks(r, t);
+        }
+        while r.pos < t.len() && is_space(at(r, t))
+            invariant inside(r, t), r.pos >= old(r).pos,
+            decreases t.len() - r.pos,
+        {
+            bump_blanks(r, t);
+        }
+        if !some {
+            return Err(Why::DecimalNoDigits);
+        }
+        if v > 4294967295 {
+            return Err(Why::DecimalInvalid);
+        }
+        Ok(v as u32)
+    }
+
+    #[summary("The value of a hexadecimal digit, 16 when c is none")]
+    #[effects(pure)]
+    fn digit(c: u32) -> (v: u32)
+        ensures v <= 16,
+    {
+        if 48 <= c && c <= 57 {
+            c - 48
+        } else if 65 <= c && c <= 70 {
+            c - 55
+        } else if 97 <= c && c <= 102 {
+            c - 87
+        } else {
+            16
+        }
+    }
+
+    #[effects(pure)]
+    fn done(r: &Reader, t: &[u8]) -> (y: bool)
+        requires inside(r, t),
+        ensures y == (r.pos >= t.len()),
+    {
+        r.pos >= t.len()
+    }
+
+    #[effects(alloc)]
+    fn dot(r: &Reader) -> Atom {
+        let mut v: Vec<regex_lite_vm::Range> = Vec::new();
+        if r.flags.dot_all {
+            add(&mut v, 0, 1114111);
+        } else if r.flags.crlf {
+            add(&mut v, 0, 9);
+            add(&mut v, 11, 12);
+            add(&mut v, 14, 1114111);
+        } else {
+            add(&mut v, 0, 9);
+            add(&mut v, 11, 1114111);
+        }
+        Atom::Many(v)
+    }
+
+    #[summary("^ when back is 0 and $ when it is 1")]
+    #[effects(pure)]
+    fn edge(r: &Reader, back: u8) -> Atom
+        requires back <= 1,
+    {
+        if !r.flags.lines {
+            return Atom::At(back);
+        }
+        Atom::At(if r.flags.crlf { 4 + back } else { 2 + back })
+    }
+
+    #[effects(pure)]
+    fn empty() -> Item {
+        Item { re: regex_lite_re::Re::Empty, high: 0, tall: 1, size: 0, null: true }
+    }
+
+    #[summary("What is behind a backslash")]
+    #[effects(alloc)]
+    fn escape(r: &mut Reader, t: &[u8]) -> (a: Result<Atom, Why>)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos,
+    {
+        if done(r, t) {
+            return Err(Why::EscapeUnexpectedEof);
+        }
+        let c: u32 = at(r, t);
+        if 48 <= c && c <= 57 {
+            return Err(Why::BackrefUnsupported);
+        }
+        if c == 112 || c == 80 {
+            return Err(Why::UnicodeClassUnsupported);
+        }
+        if c == 120 || c == 117 || c == 85 {
+            return hex(r, t);
+        }
+        bump(r, t);
+        if c == 100 || c == 115 || c == 119 || c == 68 || c == 83 || c == 87 {
+            return Ok(Atom::Many(perl(c)));
+        }
+        if plain(c) {
+            return Ok(letter(r, c));
+        }
+        if c == 97 {
+            return Ok(Atom::One(7));
+        }
+        if c == 102 {
+            return Ok(Atom::One(12));
+        }
+        if c == 116 {
+            return Ok(Atom::One(9));
+        }
+        if c == 110 {
+            return Ok(Atom::One(10));
+        }
+        if c == 114 {
+            return Ok(Atom::One(13));
+        }
+        if c == 118 {
+            return Ok(Atom::One(11));
+        }
+        if c == 65 {
+            return Ok(Atom::At(0));
+        }
+        if c == 122 {
+            return Ok(Atom::At(1));
+        }
+        if c == 98 {
+            if at(r, t) == 123 {
+                return word_edge(r, t);
+            }
+            return Ok(Atom::At(6));
+        }
+        if c == 66 {
+            return Ok(Atom::At(7));
+        }
+        if c == 60 {
+            return Ok(Atom::At(8));
+        }
+        if c == 62 {
+            return Ok(Atom::At(9));
+        }
+        Err(Why::EscapeUnrecognized)
+    }
+
+    #[summary("The flags behind (?, up to the : or the )")]
+    #[effects(pure)]
+    #[uses(inside, more)]
+    fn flags(r: &mut Reader, t: &[u8]) -> (y: Result<bool, Why>)
+        requires inside(r, t), r.pos < t.len(),
+        ensures inside(r, t), r.pos >= old(r).pos, more(&y, r.pos, t.len()),
+    {
+        let mut f: Flags = r.flags;
+        let mut not: bool = false;
+        let mut dash: bool = false;
+        let mut seen: [bool; 128] = [false; 128];
+        while at(r, t) != 58 && at(r, t) != 41
+            invariant inside(r, t), r.pos < t.len(), r.pos >= old(r).pos,
+            decreases t.len() - r.pos,
+        {
+            let c: u32 = at(r, t);
+            if c == 45 {
+                dash = true;
+                if not {
+                    return Err(Why::FlagRepeatedNegation);
+                }
+                not = true;
+            } else {
+                dash = false;
+                if c == 105 {
+                    f.fold = !not;
+                } else if c == 109 {
+                    f.lines = !not;
+                } else if c == 115 {
+                    f.dot_all = !not;
+                } else if c == 85 {
+                    f.swap = !not;
+                } else if c == 82 {
+                    f.crlf = !not;
+                } else if c == 120 {
+                    f.loose = !not;
+                } else if c != 117 {
+                    return Err(Why::FlagUnrecognized);
+                }
+                if seen[c as usize] {
+                    return Err(Why::FlagDuplicate);
+                }
+                seen[c as usize] = true;
+            }
+            if !bump(r, t) {
+                return Err(Why::FlagUnexpectedEof);
+            }
+        }
+        if dash {
+            return Err(Why::FlagDanglingNegation);
+        }
+        r.flags = f;
+        Ok(true)
+    }
+
+    #[summary("Adds the letters of the other case")]
+    #[effects(alloc)]
+    fn fold(v: &mut Vec<regex_lite_vm::Range>) -> () {
+        let n: usize = v.len();
+        for k in 0..n
+            invariant n <= v.len(),
+        {
+            let a: u32 = v[k].lo;
+            let b: u32 = v[k].hi;
+            let c: u32 = if a < 97 {
+                97
+            } else {
+                a
+            };
+            let d: u32 = if b > 122 {
+                122
+            } else {
+                b
+            };
+            if c <= d {
+                add(v, c - 32, d - 32);
+            }
+            let e: u32 = if a < 65 {
+                65
+            } else {
+                a
+            };
+            let f: u32 = if b > 90 {
+                90
+            } else {
+                b
+            };
+            if e <= f {
+                add(v, e + 32, f + 32);
+            }
+        }
+    }
+
+    #[summary("A group where the reader is, up to its ): none when it only sets flags")]
+    #[effects(alloc)]
+    fn group(r: &mut Reader, t: &[u8], depth: usize) -> (y: Result<Option<Item>, Why>)
+        requires inside(r, t), r.pos < t.len(), depth <= 51,
+        ensures inside(r, t), r.pos > old(r).pos,
+        decreases 104 - 2 * depth,
+    {
+        bump_blanks(r, t);
+        if next_is(r, t, b"?=") || next_is(r, t, b"?!") || next_is(r, t, b"?<=") || next_is(r, t, b"?<!") {
+            return Err(Why::LookUnsupported);
+        }
+        if next_is(r, t, b"?P<") || next_is(r, t, b"?<") {
+            if !bump_if(r, t, b"?P<") {
+                bump_if(r, t, b"?<");
+            }
+            group_name(r, t)?;
+        } else if bump_if(r, t, b"?") {
+            if done(r, t) {
+                return Err(Why::UnclosedGroupQuestion);
+            }
+            let from: usize = r.pos;
+            flags(r, t)?;
+            if at(r, t) == 41 {
+                if r.pos == from {
+                    return Err(Why::EmptyFlags);
+                }
+                return Ok(None);
+            }
+            bump(r, t);
+            let x: Item = alternatives(r, t, depth + 1)?;
+            return Ok(Some(x));
+        }
+        let mut z: Item = alternatives(r, t, depth + 1)?;
+        z.high = z.high.saturating_add(1);
+        Ok(Some(z))
+    }
+
+    #[summary("The name of a group and the > behind it")]
+    #[effects(alloc)]
+    #[uses(inside)]
+    fn group_name(r: &mut Reader, t: &[u8]) -> (y: Result<bool, Why>)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos,
+    {
+        if done(r, t) {
+            return Err(Why::MissingGroupName);
+        }
+        let from: usize = r.pos;
+        while r.pos < t.len() && at(r, t) != 62
+            invariant inside(r, t), r.pos >= from, from == old(r).pos,
+            decreases t.len() - r.pos,
+        {
+            if !in_name(at(r, t), r.pos == from) {
+                return Err(Why::InvalidGroupName);
+            }
+            bump(r, t);
+        }
+        let to: usize = r.pos;
+        if done(r, t) {
+            return Err(Why::UnclosedGroupName);
+        }
+        bump(r, t);
+        if from == to {
+            return Err(Why::EmptyGroupName);
+        }
+        if r.heads.len() == 0 {
+            while r.heads.len() < 4096
+                invariant inside(r, t), r.pos >= old(r).pos, from <= to, to <= t.len(),
+                decreases 4096 - r.heads.len(),
+            {
+                r.heads.push(0);
+            }
+        }
+        let mut h: u32 = 0;
+        for k in from..to
+            invariant inside(r, t), r.pos >= old(r).pos, from <= to, to <= t.len(),
+        {
+            h = h.wrapping_mul(31).wrapping_add(t[k] as u32);
+        }
+        let slot: usize = (h % 4096) as usize;
+        if slot < r.heads.len() {
+            let mut k: usize = r.heads[slot];
+            while 0 < k && k <= r.names.len()
+                invariant inside(r, t), r.pos >= old(r).pos, from <= to, to <= t.len(),
+                decreases k,
+            {
+                let a: usize = r.names[k - 1].from;
+                let b: usize = r.names[k - 1].to;
+                if a <= b && b <= t.len() && same_text(t, a, b, from, to) {
+                    return Err(Why::DuplicateCaptureName);
+                }
+                let next: usize = r.names[k - 1].before;
+                k = if next < k {
+                    next
+                } else {
+                    0
+                };
+            }
+            let before: usize = r.heads[slot];
+            r.names.push(Name { from: from, to: to, before: before });
+            r.heads[slot] = r.names.len();
+        }
+        Ok(true)
+    }
+
+    #[summary("\\xHH, \\uHHHH, \\UHHHHHHHH, and each with braces")]
+    #[effects(alloc)]
+    fn hex(r: &mut Reader, t: &[u8]) -> (a: Result<Atom, Why>)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos,
+    {
+        let c: u32 = at(r, t);
+        let n: usize = if c == 120 {
+            2
+        } else if c == 117 {
+            4
+        } else {
+            8
+        };
+        if !bump_blanks(r, t) {
+            return Err(Why::HexUnexpectedEof);
+        }
+        if at(r, t) == 123 {
+            return hex_brace(r, t);
+        }
+        let mut v: u32 = 0;
+        for k in 0..n
+            invariant inside(r, t), r.pos >= old(r).pos,
+        {
+            if k > 0 {
+                if !bump_blanks(r, t) {
+                    return Err(Why::HexFixedUnexpectedEof);
+                }
+            }
+            let d: u32 = digit(at(r, t));
+            if d == 16 {
+                return Err(Why::HexFixedInvalidDigit);
+            }
+            v = wider(v, d);
+        }
+        bump_blanks(r, t);
+        if !is_char(v) {
+            return Err(Why::HexFixedInvalid);
+        }
+        Ok(letter(r, v))
+    }
+
+    #[effects(alloc)]
+    fn hex_brace(r: &mut Reader, t: &[u8]) -> (a: Result<Atom, Why>)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos,
+    {
+        let mut v: u32 = 0;
+        let mut some: bool = false;
+        bump_blanks(r, t);
+        while r.pos < t.len() && at(r, t) != 125
+            invariant inside(r, t), r.pos >= old(r).pos,
+            decreases t.len() - r.pos,
+        {
+            let d: u32 = digit(at(r, t));
+            if d == 16 {
+                return Err(Why::HexBraceInvalidDigit);
+            }
+            v = wider(v, d);
+            some = true;
+            bump_blanks(r, t);
+        }
+        if done(r, t) {
+            return Err(Why::HexBraceUnexpectedEof);
+        }
+        bump_blanks(r, t);
+        if !some {
+            return Err(Why::HexBraceEmpty);
+        }
+        if !is_char(v) {
+            return Err(Why::HexBraceInvalid);
+        }
+        Ok(letter(r, v))
+    }
+
+    #[effects(pure)]
+    fn in_edge_name(c: u32) -> bool {
+        65 <= c && c <= 90 || 97 <= c && c <= 122 || c == 45
+    }
+
+    #[effects(pure)]
+    fn in_name(c: u32, first: bool) -> bool {
+        c == 95 || 65 <= c && c <= 90 || 97 <= c && c <= 122 || !first && (c == 46 || c == 91 || c == 93 || 48 <= c && c <= 57)
+    }
+
+    #[effects(pure)]
+    #[uses(regex_lite_build::fits)]
+    fn in_table(e: &regex_lite_re::Re, g: usize) -> (y: bool)
+        ensures y == regex_lite_build::fits(e, g),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(u, v) => *u <= *v && *v <= g,
+            regex_lite_re::Re::Look(k) => true,
+            regex_lite_re::Re::Cat(a, b) => in_table(&**a, g) && in_table(&**b, g),
+            regex_lite_re::Re::Alt(a, b) => in_table(&**a, g) && in_table(&**b, g),
+            regex_lite_re::Re::Plus(w, a) => in_table(&**a, g),
+            regex_lite_re::Re::Star(w, a) => in_table(&**a, g),
+        }
+    }
+
+    spec fn inside(r: &Reader, t: &[u8]) -> bool {
+        r.pos <= t.len() && t.len() < 4294967296
+    }
+
+    #[effects(pure)]
+    fn is_char(v: u32) -> bool {
+        v < 55296 || 57344 <= v && v <= 1114111
+    }
+
+    #[effects(pure)]
+    fn is_space(c: u32) -> bool {
+        9 <= c && c <= 13 || c == 32 || c == 133 || c == 160 || c == 5760 || 8192 <= c && c <= 8202 || c == 8232 || c == 8233 || c == 8239 || c == 8287 || c == 12288
+    }
+
+    #[summary("An item of one atom")]
+    #[effects(alloc)]
+    fn item(r: &mut Reader, a: Atom) -> (x: Item)
+        ensures r.pos == old(r).pos,
+    {
+        let from: usize = r.ranges.len();
+        match a {
+            Atom::One(c) => { add(&mut r.ranges, c, c); },
+            Atom::Many(v) => { join(&mut r.ranges, v.as_slice()); },
+            Atom::At(k) => { return Item { re: regex_lite_re::Re::Look(k), high: 0, tall: 1, size: 1, null: true }; },
+        }
+        Item { re: regex_lite_re::Re::Set(from, r.ranges.len()), high: 0, tall: 1, size: 1, null: false }
+    }
+
+    #[effects(alloc)]
+    fn join(all: &mut Vec<regex_lite_vm::Range>, v: &[regex_lite_vm::Range]) -> () {
+        for k in 0..v.len() {
+            add(all, v[k].lo, v[k].hi);
+        }
+    }
+
+    #[summary("One item of all: one after the other, or either. Neighbours are joined two by two, so that the tree is no higher than it must be")]
+    #[effects(alloc)]
+    fn joined(all: Vec<Item>, alt: bool) -> Item {
+        let mut v: Vec<Item> = all;
+        if v.len() == 0 {
+            return empty();
+        }
+        let more: bool = v.len() > 1;
+        let mut back: bool = false;
+        while v.len() > 1
+            invariant v.len() > 0,
+            decreases v.len(),
+        {
+            let mut w: Vec<Item> = Vec::new();
+            let n: usize = v.len();
+            while v.len() > 1
+                invariant v.len() + 2 * w.len() == n,
+                decreases v.len(),
+            {
+                let a: Item = take(&mut v);
+                let b: Item = take(&mut v);
+                w.push(if back { pair(a, b, alt) } else { pair(b, a, alt) });
+            }
+            if v.len() == 1 {
+                w.push(take(&mut v));
+            }
+            v = w;
+            back = !back;
+        }
+        let mut x: Item = take(&mut v);
+        if more {
+            x.high = x.high.saturating_add(1);
+        }
+        x
+    }
+
+    #[effects(pure)]
+    fn larger(a: usize, b: usize) -> (c: usize)
+        ensures a <= c && b <= c, c == a || c == b,
+    {
+        if a < b {
+            b
+        } else {
+            a
+        }
+    }
+
+    #[effects(alloc)]
+    fn letter(r: &Reader, c: u32) -> Atom {
+        if r.flags.fold && (65 <= c && c <= 90 || 97 <= c && c <= 122) {
+            let mut v: Vec<regex_lite_vm::Range> = Vec::new();
+            add(&mut v, c, c);
+            fold(&mut v);
+            return Atom::Many(v);
+        }
+        Atom::One(c)
+    }
+
+    #[summary("The ranges that the pattern names are there, and it is small enough")]
+    spec fn made(y: &Result<Read, Why>) -> bool {
+        match y {
+            Ok(r) => regex_lite_build::fits(&r.re, r.ranges.len()) && regex_lite_build::size(&r.re) <= 262144,
+            Err(w) => true,
+        }
+    }
+
+    #[summary("x or nothing; x is preferred when greedy")]
+    #[effects(alloc)]
+    fn maybe(x: Item, greedy: bool) -> Item {
+        if greedy {
+            pair(x, empty(), true)
+        } else {
+            pair(empty(), x, true)
+        }
+    }
+
+    #[summary("The words of the crate regex-lite")]
+    #[effects(alloc)]
+    fn message(w: &Why) -> String {
+        match w {
+            Why::TooMuchNesting => String::from("pattern has too much nesting"),
+            Why::TooManyCaptures => String::from("too many capture groups"),
+            Why::DuplicateCaptureName => String::from("duplicate capture group name"),
+            Why::UnclosedGroup => String::from("found open group without closing ')'"),
+            Why::UnclosedGroupQuestion => String::from("expected closing ')', but got end of pattern"),
+            Why::UnopenedGroup => String::from("found closing ')' without matching '('"),
+            Why::LookUnsupported => String::from("look-around is not supported"),
+            Why::EmptyFlags => String::from("empty flag directive '(?)' is not allowed"),
+            Why::MissingGroupName => String::from("expected capture group name, but got end of pattern"),
+            Why::InvalidGroupName => String::from("invalid group name"),
+            Why::UnclosedGroupName => String::from("expected end of capture group name, but got end of pattern"),
+            Why::EmptyGroupName => String::from("empty capture group names are not allowed"),
+            Why::FlagUnrecognized => String::from("unrecognized inline flag"),
+            Why::FlagRepeatedNegation => String::from("inline flag negation cannot be repeated"),
+            Why::FlagDuplicate => String::from("duplicate inline flag is not allowed"),
+            Why::FlagUnexpectedEof => String::from("expected ':' or ')' to end inline flags, but got end of pattern"),
+            Why::FlagDanglingNegation => String::from("inline flags cannot end with negation directive"),
+            Why::DecimalNoDigits => String::from("expected decimal number, but found no digits"),
+            Why::DecimalInvalid => String::from("got invalid decimal number"),
+            Why::HexBraceInvalidDigit => String::from("expected hexadecimal number in braces, but got non-hex digit"),
+            Why::HexBraceUnexpectedEof => String::from("expected hexadecimal number, but saw end of pattern before closing brace"),
+            Why::HexBraceEmpty => String::from("expected hexadecimal number in braces, but got no digits"),
+            Why::HexBraceInvalid => String::from("got invalid hexadecimal number in braces"),
+            Why::HexFixedUnexpectedEof => String::from("expected fixed length hexadecimal number, but saw end of pattern first"),
+            Why::HexFixedInvalidDigit => String::from("expected fixed length hexadecimal number, but got non-hex digit"),
+            Why::HexFixedInvalid => String::from("got invalid fixed length hexadecimal number"),
+            Why::HexUnexpectedEof => String::from("expected hexadecimal number, but saw end of pattern first"),
+            Why::EscapeUnexpectedEof => String::from("saw start of escape sequence, but saw end of pattern before it finished"),
+            Why::BackrefUnsupported => String::from("backreferences are not supported"),
+            Why::UnicodeClassUnsupported => String::from("Unicode character classes are not supported"),
+            Why::EscapeUnrecognized => String::from("unrecognized escape sequence"),
+            Why::PosixClassUnrecognized => String::from("unrecognized POSIX character class"),
+            Why::UncountedRepSubMissing => String::from("uncounted repetition operator must be applied to a sub-expression"),
+            Why::CountedRepSubMissing => String::from("counted repetition operator must be applied to a sub-expression"),
+            Why::CountedRepUnclosed => String::from("found unclosed counted repetition operator"),
+            Why::CountedRepMinUnclosed => String::from("found incomplete and unclosed counted repetition operator"),
+            Why::CountedRepCommaUnclosed => String::from("found counted repetition operator with a comma that is unclosed"),
+            Why::CountedRepMinMaxUnclosed => String::from("found counted repetition with min and max that is unclosed"),
+            Why::CountedRepInvalid => String::from("expected closing brace for counted repetition, but got something else"),
+            Why::CountedRepInvalidRange => String::from("found counted repetition with a min bigger than its max"),
+            Why::ClassUnclosedAfterItem => String::from("non-empty character class has no closing bracket"),
+            Why::ClassInvalidRangeItem => String::from("character class ranges must start and end with a single character"),
+            Why::ClassInvalidItem => String::from("invalid escape sequence in character class"),
+            Why::ClassUnclosedAfterDash => String::from("non-empty character class has no closing bracket after dash"),
+            Why::ClassUnclosedAfterNegation => String::from("negated character class has no closing bracket"),
+            Why::ClassUnclosedAfterClosing => String::from("character class begins with literal ']' but has no closing bracket"),
+            Why::ClassInvalidRange => String::from("invalid range in character class"),
+            Why::ClassUnclosed => String::from("found unclosed character class"),
+            Why::ClassNestUnsupported => String::from("nested character classes are not supported"),
+            Why::ClassIntersectionUnsupported => String::from("character class intersection is not supported"),
+            Why::ClassDifferenceUnsupported => String::from("character class difference is not supported"),
+            Why::ClassSymdifferenceUnsupported => String::from("character class symmetric difference is not supported"),
+            Why::SpecialWordBoundaryUnclosed => String::from("special word boundary assertion is unclosed or has an invalid character"),
+            Why::SpecialWordBoundaryUnrecognized => String::from("special word boundary assertion is unrecognized"),
+            Why::SpecialWordOrRepUnexpectedEof => String::from("found start of special word boundary or repetition without an end"),
+            Why::TooBig => String::from("compiled regex exceeds the size limit"),
+        }
+    }
+
+    #[summary("A character with a meaning of its own in a pattern")]
+    #[effects(pure)]
+    fn meta(c: u8) -> bool {
+        c == b'\\' || c == b'.' || c == b'+' || c == b'*' || c == b'?' || c == b'(' || c == b')' || c == b'|' || c == b'[' || c == b']' || c == b'{' || c == b'}' || c == b'^' || c == b'$' || c == b'#' || c == b'&' || c == b'-' || c == b'~'
+    }
+
+    spec fn more(y: &Result<bool, Why>, a: usize, b: usize) -> bool {
+        match y {
+            Ok(w) => a < b,
+            Err(e) => true,
+        }
+    }
+
+    #[effects(pure)]
+    fn name_is(t: &[u8], a: usize, b: usize, w: &[u8]) -> bool
+        requires a <= b, b <= t.len(),
+    {
+        if b - a != w.len() {
+            return false;
+        }
+        for k in 0..w.len()
+            invariant a + w.len() == b, b <= t.len(),
+        {
+            if t[a + k] != w[k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The ASCII text w is next")]
+    #[effects(pure)]
+    #[uses(inside)]
+    fn next_is(r: &Reader, t: &[u8], w: &[u8]) -> (y: bool)
+        requires inside(r, t),
+        ensures y ==> r.pos + w.len() <= t.len(),
+    {
+        if t.len() - r.pos < w.len() {
+            return false;
+        }
+        for k in 0..w.len()
+            invariant r.pos + w.len() <= t.len(),
+        {
+            if t[r.pos + k] != w[k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    spec fn ordered(n: &Times) -> bool {
+        match n.max {
+            None => true,
+            Some(m) => n.min <= m,
+        }
+    }
+
+    #[effects(alloc)]
+    fn pair(a: Item, b: Item, alt: bool) -> Item {
+        let high: usize = larger(a.high, b.high);
+        let tall: usize = larger(a.tall, b.tall).saturating_add(1);
+        if alt {
+            return Item { re: regex_lite_re::Re::Alt(Box::new(a.re), Box::new(b.re)), high: high, tall: tall, size: a.size.saturating_add(b.size).saturating_add(1), null: a.null || b.null };
+        }
+        Item { re: regex_lite_re::Re::Cat(Box::new(a.re), Box::new(b.re)), high: high, tall: tall, size: a.size.saturating_add(b.size), null: a.null && b.null }
+    }
+
+    #[summary("Reads the pattern t")]
+    #[effects(alloc)]
+    #[uses(inside, made, weighs)]
+    fn parse(t: &[u8]) -> (y: Result<Read, Why>)
+        requires t.len() < 4294967296,
+        ensures made(&y),
+    {
+        let mut r: Reader = Reader { pos: 0, flags: Flags { fold: false, lines: false, dot_all: false, swap: false, crlf: false, loose: false }, ranges: Vec::new(), names: Vec::new(), heads: Vec::new() };
+        let x: Item = alternatives(&mut r, t, 0)?;
+        if x.high > 50 {
+            return Err(Why::TooMuchNesting);
+        }
+        let g: Vec<regex_lite_vm::Range> = r.ranges;
+        match weigh(&x.re, 262144) {
+            None => Err(Why::TooBig),
+            Some(n) => { if !in_table(&x.re, g.len()) { return Err(Why::TooBig); } Ok(Read { re: x.re, ranges: g }) },
+        }
+    }
+
+    #[effects(pure)]
+    fn past_blanks(t: &[u8], a: usize) -> (z: usize)
+        requires a <= t.len(), t.len() < 4294967296,
+        ensures a <= z, z <= t.len(),
+    {
+        let mut k: usize = a;
+        let mut note: bool = false;
+        while k < t.len()
+            invariant a <= k, k <= t.len(), t.len() < 4294967296,
+            decreases t.len() - k,
+        {
+            let c: u32 = regex_lite_char::read(t, k);
+            if note {
+                note = c != 10;
+            } else if c == 35 {
+                note = true;
+            } else if !is_space(c) {
+                return k;
+            }
+            k = regex_lite_char::after(t, k);
+        }
+        k
+    }
+
+    #[summary("The character after the one where the reader is; 1114112 when there is none")]
+    #[effects(pure)]
+    #[uses(inside)]
+    fn peek(r: &Reader, t: &[u8]) -> u32
+        requires inside(r, t),
+    {
+        if r.pos >= t.len() {
+            return 1114112;
+        }
+        let k: usize = regex_lite_char::after(t, r.pos);
+        if k < t.len() {
+            regex_lite_char::read(t, k)
+        } else {
+            1114112
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(inside)]
+    fn peek_blanks(r: &Reader, t: &[u8]) -> u32
+        requires inside(r, t),
+    {
+        if r.pos >= t.len() {
+            return 1114112;
+        }
+        let mut k: usize = regex_lite_char::after(t, r.pos);
+        if r.flags.loose {
+            k = past_blanks(t, k);
+        }
+        if k < t.len() {
+            regex_lite_char::read(t, k)
+        } else {
+            1114112
+        }
+    }
+
+    #[summary("\\d, \\s, \\w and, in capitals, all but those")]
+    #[effects(alloc)]
+    fn perl(c: u32) -> Vec<regex_lite_vm::Range> {
+        let mut v: Vec<regex_lite_vm::Range> = Vec::new();
+        if c == 100 || c == 68 {
+            add(&mut v, 48, 57);
+        } else if c == 115 || c == 83 {
+            add(&mut v, 9, 13);
+            add(&mut v, 32, 32);
+        } else {
+            add(&mut v, 48, 57);
+            add(&mut v, 65, 90);
+            add(&mut v, 95, 95);
+            add(&mut v, 97, 122);
+        }
+        if c < 97 {
+            return all_but(v.as_slice());
+        }
+        v
+    }
+
+    #[summary("c means itself behind a backslash")]
+    #[effects(pure)]
+    fn plain(c: u32) -> bool {
+        c < 128 && !(48 <= c && c <= 57 || 65 <= c && c <= 90 || 97 <= c && c <= 122 || c == 60 || c == 62)
+    }
+
+    #[summary("One or more of x")]
+    #[effects(alloc)]
+    fn plus(x: Item, greedy: bool) -> Item {
+        Item { re: regex_lite_re::Re::Plus(greedy, Box::new(x.re)), high: x.high, tall: x.tall.saturating_add(1), size: x.size.saturating_add(1), null: x.null }
+    }
+
+    #[summary("The class that POSIX names t[a..b]")]
+    #[effects(alloc)]
+    fn posix(t: &[u8], a: usize, b: usize) -> Option<Vec<regex_lite_vm::Range>>
+        requires a <= b, b <= t.len(),
+    {
+        let mut v: Vec<regex_lite_vm::Range> = Vec::new();
+        if name_is(t, a, b, b"alnum") {
+            add(&mut v, 48, 57);
+            add(&mut v, 65, 90);
+            add(&mut v, 97, 122);
+        } else if name_is(t, a, b, b"alpha") {
+            add(&mut v, 65, 90);
+            add(&mut v, 97, 122);
+        } else if name_is(t, a, b, b"ascii") {
+            add(&mut v, 0, 127);
+        } else if name_is(t, a, b, b"blank") {
+            add(&mut v, 9, 9);
+            add(&mut v, 32, 32);
+        } else if name_is(t, a, b, b"cntrl") {
+            add(&mut v, 0, 31);
+            add(&mut v, 127, 127);
+        } else if name_is(t, a, b, b"digit") {
+            add(&mut v, 48, 57);
+        } else if name_is(t, a, b, b"graph") {
+            add(&mut v, 33, 126);
+        } else if name_is(t, a, b, b"lower") {
+            add(&mut v, 97, 122);
+        } else if name_is(t, a, b, b"print") {
+            add(&mut v, 32, 126);
+        } else if name_is(t, a, b, b"punct") {
+            add(&mut v, 33, 47);
+            add(&mut v, 58, 64);
+            add(&mut v, 91, 96);
+            add(&mut v, 123, 126);
+        } else if name_is(t, a, b, b"space") {
+            add(&mut v, 9, 13);
+            add(&mut v, 32, 32);
+        } else if name_is(t, a, b, b"upper") {
+            add(&mut v, 65, 90);
+        } else if name_is(t, a, b, b"word") {
+            add(&mut v, 48, 57);
+            add(&mut v, 65, 90);
+            add(&mut v, 95, 95);
+            add(&mut v, 97, 122);
+        } else if name_is(t, a, b, b"xdigit") {
+            add(&mut v, 48, 57);
+            add(&mut v, 65, 70);
+            add(&mut v, 97, 102);
+        } else {
+            return None;
+        }
+        Some(v)
+    }
+
+    #[summary("[:name:] or [:^name:] where the reader is; none, and the reader stays, when it is not that")]
+    #[effects(alloc)]
+    #[uses(inside, went)]
+    fn posix_class(r: &mut Reader, t: &[u8]) -> (z: Option<Vec<regex_lite_vm::Range>>)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos, went(&z, r.pos, old(r).pos),
+    {
+        let n: usize = t.len();
+        let mut k: usize = r.pos + 1;
+        if k >= n || t[k] != 58 {
+            return None;
+        }
+        k = k + 1;
+        let not: bool = k < n && t[k] == 94;
+        if not {
+            k = k + 1;
+        }
+        let from: usize = k;
+        while k < n && t[k] != 58
+            invariant n == t.len(), n < 4294967296, r.pos < from, from <= k, k <= n, inside(r, t), r.pos == old(r).pos,
+            decreases n - k,
+        {
+            k = k + 1;
+        }
+        if k + 1 >= n || t[k + 1] != 93 {
+            return None;
+        }
+        match posix(t, from, k) {
+            None => None,
+            Some(v) => { r.pos = k + 2; if not { Some(all_but(v.as_slice())) } else { Some(v) } },
+        }
+    }
+
+    #[effects(alloc)]
+    fn primitive(r: &mut Reader, t: &[u8]) -> (a: Result<Atom, Why>)
+        requires inside(r, t), r.pos < t.len(),
+        ensures inside(r, t), r.pos > old(r).pos,
+    {
+        let c: u32 = at(r, t);
+        bump(r, t);
+        if c == 92 {
+            return escape(r, t);
+        }
+        if c == 46 {
+            return Ok(dot(r));
+        }
+        if c == 94 {
+            return Ok(edge(r, 0));
+        }
+        if c == 36 {
+            return Ok(edge(r, 1));
+        }
+        Ok(letter(r, c))
+    }
+
+    #[summary("x as many times as n says")]
+    #[effects(alloc)]
+    #[uses(ordered)]
+    fn repeat(x: Item, n: Times, greedy: bool) -> Result<Item, Why>
+        requires ordered(&n),
+    {
+        let high: usize = x.high.saturating_add(1);
+        let min: usize = n.min as usize;
+        let open: bool = match n.max {
+            None => true,
+            Some(m) => false,
+        };
+        let free: usize = match n.max {
+            None => 1,
+            Some(m) => (m - n.min) as usize,
+        };
+        if !open && min + free == 0 {
+            return Ok(empty());
+        }
+        if !open && min == 1 && free == 0 {
+            return Ok(x);
+        }
+        if (min + free) as u64 > 262144 || ((min + free) as u64).saturating_mul((x.size as u64).saturating_add(1)) > 262144 || free > 5000 || x.tall > 12288 {
+            return Err(Why::TooBig);
+        }
+        if !open && min == 0 && free == 1 {
+            let mut one: Item = maybe(x, greedy);
+            one.high = high;
+            return Ok(one);
+        }
+        let mut v: Vec<Item> = Vec::new();
+        if open {
+            for k in 1..larger(min, 1) {
+                v.push(again(&x));
+            }
+            v.push(if min > 0 { plus(x, greedy) } else if x.null { maybe(plus(x, greedy), greedy) } else { star(x, greedy) });
+        } else {
+            for k in 0..min {
+                v.push(again(&x));
+            }
+            if free > 0 {
+                let mut y: Item = maybe(again(&x), greedy);
+                for k in 1..free {
+                    y = maybe(pair(again(&x), y, false), greedy);
+                }
+                v.push(y);
+            }
+        }
+        let mut z: Item = joined(v, false);
+        z.high = high;
+        if z.tall > 12288 {
+            return Err(Why::TooBig);
+        }
+        Ok(z)
+    }
+
+    #[effects(pure)]
+    fn same_text(t: &[u8], a: usize, b: usize, c: usize, d: usize) -> bool
+        requires a <= b, b <= t.len(), c <= d, d <= t.len(),
+    {
+        if b - a != d - c {
+            return false;
+        }
+        for k in 0..b - a
+            invariant a <= b, b <= t.len(), c + (b - a) == d, d <= t.len(),
+        {
+            if t[a + k] != t[c + k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    fn single(a: &Atom) -> Result<u32, Why> {
+        match a {
+            Atom::One(c) => Ok(*c),
+            Atom::Many(v) => Err(Why::ClassInvalidRangeItem),
+            Atom::At(k) => Err(Why::ClassInvalidRangeItem),
+        }
+    }
+
+    #[summary("Any number of x, which takes at least one character")]
+    #[effects(alloc)]
+    fn star(x: Item, greedy: bool) -> Item {
+        Item { re: regex_lite_re::Re::Star(greedy, Box::new(x.re)), high: x.high, tall: x.tall.saturating_add(1), size: x.size.saturating_add(1), null: true }
+    }
+
+    #[effects(alloc)]
+    fn take(v: &mut Vec<Item>) -> (z: Item)
+        requires v.len() > 0,
+        ensures v.len() == old(v).len() - 1,
+    {
+        match v.pop() {
+            None => empty(),
+            Some(x) => x,
+        }
+    }
+
+    #[summary("Puts the ranges in order and joins those that touch")]
+    #[effects(alloc)]
+    fn tidy(v: &[regex_lite_vm::Range]) -> Vec<regex_lite_vm::Range> {
+        let gaps: Vec<regex_lite_vm::Range> = all_but(v);
+        all_but(gaps.as_slice())
+    }
+
+    #[summary("?, * or + behind x")]
+    #[effects(alloc)]
+    #[uses(ordered)]
+    fn uncounted(r: &mut Reader, t: &[u8], x: Item) -> (y: Result<Item, Why>)
+        requires inside(r, t), r.pos < t.len(),
+        ensures inside(r, t), r.pos > old(r).pos,
+    {
+        let c: u32 = at(r, t);
+        let n: Times = Times { min: if c == 43 { 1 } else { 0 }, max: if c == 63 { Some(1) } else { None } };
+        let mut greedy: bool = true;
+        if bump(r, t) && at(r, t) == 63 {
+            greedy = false;
+            bump(r, t);
+        }
+        repeat(x, n, greedy != r.flags.swap)
+    }
+
+    #[summary("How many instructions the pattern takes, when that is at most cap")]
+    #[effects(pure)]
+    #[uses(regex_lite_build::size, weighs)]
+    fn weigh(e: &regex_lite_re::Re, cap: usize) -> (z: Option<usize>)
+        ensures weighs(&z, e, cap),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => Some(0),
+            regex_lite_re::Re::Set(u, v) => if cap > 0 { Some(1) } else { None },
+            regex_lite_re::Re::Look(k) => if cap > 0 { Some(1) } else { None },
+            regex_lite_re::Re::Cat(a, b) => { let n: usize = weigh(&**b, cap)?; let m: usize = weigh(&**a, cap - n)?; Some(n + m) },
+            regex_lite_re::Re::Alt(a, b) => { let n: usize = weigh(&**b, cap)?; let m: usize = weigh(&**a, cap - n)?; if n + m < cap { Some(n + m + 1) } else { None } },
+            regex_lite_re::Re::Plus(w, a) => { let n: usize = weigh(&**a, cap)?; if n < cap { Some(n + 1) } else { None } },
+            regex_lite_re::Re::Star(w, a) => { let n: usize = weigh(&**a, cap)?; if n < cap { Some(n + 1) } else { None } },
+        }
+    }
+
+    spec fn weighs(n: &Option<usize>, e: &regex_lite_re::Re, cap: usize) -> bool {
+        match n {
+            None => true,
+            Some(m) => *m == regex_lite_build::size(e) && *m <= cap,
+        }
+    }
+
+    spec fn went(z: &Option<Vec<regex_lite_vm::Range>>, a: usize, b: usize) -> bool {
+        match z {
+            None => true,
+            Some(v) => a > b,
+        }
+    }
+
+    #[summary("One more hexadecimal digit; what is too large stays too large")]
+    #[effects(pure)]
+    fn wider(v: u32, d: u32) -> u32
+        requires d < 16,
+    {
+        if v > 1114111 {
+            1114112
+        } else {
+            v * 16 + d
+        }
+    }
+
+    #[summary("\\b{start} and its like. \\b{2} is the edge of a word, two times: then the reader stays at the brace")]
+    #[effects(alloc)]
+    #[uses(inside)]
+    fn word_edge(r: &mut Reader, t: &[u8]) -> (a: Result<Atom, Why>)
+        requires inside(r, t),
+        ensures inside(r, t), r.pos >= old(r).pos,
+    {
+        let brace: usize = r.pos;
+        if !bump_blanks(r, t) {
+            return Err(Why::SpecialWordOrRepUnexpectedEof);
+        }
+        if !in_edge_name(at(r, t)) {
+            r.pos = brace;
+            return Ok(Atom::At(6));
+        }
+        let mut name: Vec<u8> = Vec::new();
+        while r.pos < t.len() && in_edge_name(at(r, t))
+            invariant inside(r, t), r.pos >= old(r).pos,
+            decreases t.len() - r.pos,
+        {
+            name.push(t[r.pos]);
+            bump_blanks(r, t);
+        }
+        if at(r, t) != 125 {
+            return Err(Why::SpecialWordBoundaryUnclosed);
+        }
+        bump(r, t);
+        if name_is(name.as_slice(), 0, name.len(), b"start") {
+            return Ok(Atom::At(8));
+        }
+        if name_is(name.as_slice(), 0, name.len(), b"end") {
+            return Ok(Atom::At(9));
+        }
+        if name_is(name.as_slice(), 0, name.len(), b"start-half") {
+            return Ok(Atom::At(10));
+        }
+        if name_is(name.as_slice(), 0, name.len(), b"end-half") {
+            return Ok(Atom::At(11));
+        }
+        Err(Why::SpecialWordBoundaryUnrecognized)
+    }
+}

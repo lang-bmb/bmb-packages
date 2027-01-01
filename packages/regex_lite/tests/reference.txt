@@ -1,0 +1,2232 @@
+# Written by tests/reference: a pattern, \x01, a text | the places of the matches that regex-lite 0.1.9 gives
+find|(((\x01a|error: found open group without closing ')'
+find|(\x01a|error: found open group without closing ')'
+find|(?\x01a|error: expected closing ')', but got end of pattern
+find|(a\x01a|error: found open group without closing ')'
+find|)\x01a|error: found closing ')' without matching '('
+find|a)\x01a|error: found closing ')' without matching '('
+find|(?=a)\x01a|error: look-around is not supported
+find|(?<!a)\x01a|error: look-around is not supported
+find|(?)\x01a|error: empty flag directive '(?)' is not allowed
+find|(?P<\x01a|error: expected capture group name, but got end of pattern
+find|(?P<a\x01a|error: expected end of capture group name, but got end of pattern
+find|(?P<1>a)\x01a|error: invalid group name
+find|(?P<>a)\x01a|error: empty capture group names are not allowed
+find|(?P<a>a)(?P<a>b)\x01a|error: duplicate capture group name
+find|(?z)\x01a|error: unrecognized inline flag
+find|(?i-i-s)\x01a|error: duplicate inline flag is not allowed
+find|(?ii)\x01a|error: duplicate inline flag is not allowed
+find|(?i\x01a|error: expected ':' or ')' to end inline flags, but got end of pattern
+find|(?i-)\x01a|error: inline flags cannot end with negation directive
+find|a{}\x01a|error: expected decimal number, but found no digits
+find|a{4294967296}\x01a|error: got invalid decimal number
+find|\\x{g}\x01a|error: expected hexadecimal number in braces, but got non-hex digit
+find|\\x{41\x01a|error: expected hexadecimal number, but saw end of pattern before closing brace
+find|\\x{}\x01a|error: expected hexadecimal number in braces, but got no digits
+find|\\x{D800}\x01a|error: got invalid hexadecimal number in braces
+find|\\x4\x01a|error: expected fixed length hexadecimal number, but saw end of pattern first
+find|\\xzz\x01a|error: expected fixed length hexadecimal number, but got non-hex digit
+find|\\uD800\x01a|error: got invalid fixed length hexadecimal number
+find|\\x\x01a|error: expected hexadecimal number, but saw end of pattern first
+find|\\\x01a|error: saw start of escape sequence, but saw end of pattern before it finished
+find|\\1\x01a|error: backreferences are not supported
+find|\\pL\x01a|error: Unicode character classes are not supported
+find|\\q\x01a|error: unrecognized escape sequence
+find|*\x01a|error: uncounted repetition operator must be applied to a sub-expression
+find|a\x7c+\x01a|error: uncounted repetition operator must be applied to a sub-expression
+find|{2}\x01a|error: counted repetition operator must be applied to a sub-expression
+find|a{\x01a|error: found unclosed counted repetition operator
+find|a{2\x01a|error: found incomplete and unclosed counted repetition operator
+find|a{2,\x01a|error: found counted repetition operator with a comma that is unclosed
+find|a{2,3\x01a|error: found counted repetition with min and max that is unclosed
+find|a{2,3x\x01a|error: expected closing brace for counted repetition, but got something else
+find|a{3,2}\x01a|error: found counted repetition with a min bigger than its max
+find|[a\x01a|error: non-empty character class has no closing bracket
+find|[a-\\d]\x01a|error: character class ranges must start and end with a single character
+find|[\\b]\x01a|error: invalid escape sequence in character class
+find|[a-\x01a|error: non-empty character class has no closing bracket after dash
+find|[^\x01a|error: negated character class has no closing bracket
+find|[]\x01a|error: character class begins with literal ']' but has no closing bracket
+find|[z-a]\x01a|error: invalid range in character class
+find|[\x01a|error: found unclosed character class
+find|[[a]]\x01a|error: nested character classes are not supported
+find|[a&&b]\x01a|error: character class intersection is not supported
+find|[a--b]\x01a|error: character class difference is not supported
+find|[a~~b]\x01a|error: character class symmetric difference is not supported
+find|\\b{star\x01a|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{middle}\x01a|error: special word boundary assertion is unrecognized
+find|\\b{\x01a|error: found start of special word boundary or repetition without an end
+find|[[:foo:]]\x01a|error: nested character classes are not supported
+find|a{2}{\x01a|error: found unclosed counted repetition operator
+find|(?x) a # b\n{\x01a|error: found unclosed counted repetition operator
+find|(((((((((((((((((((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))))))))))))))))))\x01a|error: pattern has too much nesting
+find|(((((((((((((((((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))))))))))))))))\x01a|0-1\n
+find|((((((((((((((((((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))))))))))))))))))\x01a|0-1\n
+find|a\x09\x01aA a\x09a aa\x09\x09\n1|3-5\n8-10\n
+find|a\n\x01aA a\na aa\n\n\n1|3-5\n8-10\n
+find|a\x0b\x01aA a\x0ba aa\x0b\x0b\n1|3-5\n8-10\n
+find|a\x0c\x01aA a\x0ca aa\x0c\x0c\n1|3-5\n8-10\n
+find|a\x0d\x01aA a\x0da aa\x0d\x0d\n1|3-5\n8-10\n
+find|a\x1c\x01aA a\x1ca aa\x1c\x1c\n1|3-5\n8-10\n
+find|a\x1d\x01aA a\x1da aa\x1d\x1d\n1|3-5\n8-10\n
+find|a\x1e\x01aA a\x1ea aa\x1e\x1e\n1|3-5\n8-10\n
+find|a\x1f\x01aA a\x1fa aa\x1f\x1f\n1|3-5\n8-10\n
+find|a \x01aA a a aa  \n1|3-5\n5-7\n8-10\n
+find|a!\x01aA a!a aa!!\n1|3-5\n8-10\n
+find|a"\x01aA a"a aa""\n1|3-5\n8-10\n
+find|a#\x01aA a#a aa##\n1|3-5\n8-10\n
+find|a$\x01aA a$a aa$$\n1|
+find|a%\x01aA a%a aa%%\n1|3-5\n8-10\n
+find|a&\x01aA a&a aa&&\n1|3-5\n8-10\n
+find|a'\x01aA a'a aa''\n1|3-5\n8-10\n
+find|a(\x01aA a(a aa((\n1|error: found open group without closing ')'
+find|a)\x01aA a)a aa))\n1|error: found closing ')' without matching '('
+find|a*\x01aA a*a aa**\n1|0-1\n2-2\n3-4\n5-6\n7-9\n10-10\n11-11\n12-12\n13-13\n
+find|a+\x01aA a+a aa++\n1|0-1\n3-4\n5-6\n7-9\n
+find|a,\x01aA a,a aa,,\n1|3-5\n8-10\n
+find|a-\x01aA a-a aa--\n1|3-5\n8-10\n
+find|a.\x01aA a.a aa..\n1|0-2\n3-5\n5-7\n7-9\n
+find|a/\x01aA a/a aa//\n1|3-5\n8-10\n
+find|a0\x01aA a0a aa00\n1|3-5\n8-10\n
+find|a1\x01aA a1a aa11\n1|3-5\n8-10\n
+find|a2\x01aA a2a aa22\n1|3-5\n8-10\n
+find|a3\x01aA a3a aa33\n1|3-5\n8-10\n
+find|a4\x01aA a4a aa44\n1|3-5\n8-10\n
+find|a5\x01aA a5a aa55\n1|3-5\n8-10\n
+find|a6\x01aA a6a aa66\n1|3-5\n8-10\n
+find|a7\x01aA a7a aa77\n1|3-5\n8-10\n
+find|a8\x01aA a8a aa88\n1|3-5\n8-10\n
+find|a9\x01aA a9a aa99\n1|3-5\n8-10\n
+find|a:\x01aA a:a aa::\n1|3-5\n8-10\n
+find|a;\x01aA a;a aa;;\n1|3-5\n8-10\n
+find|a<\x01aA a<a aa<<\n1|3-5\n8-10\n
+find|a=\x01aA a=a aa==\n1|3-5\n8-10\n
+find|a>\x01aA a>a aa>>\n1|3-5\n8-10\n
+find|a?\x01aA a?a aa??\n1|0-1\n2-2\n3-4\n5-6\n7-8\n8-9\n10-10\n11-11\n12-12\n13-13\n
+find|a@\x01aA a@a aa@@\n1|3-5\n8-10\n
+find|aA\x01aA aAa aaAA\n1|0-2\n3-5\n8-10\n
+find|aB\x01aA aBa aaBB\n1|3-5\n8-10\n
+find|aC\x01aA aCa aaCC\n1|3-5\n8-10\n
+find|aD\x01aA aDa aaDD\n1|3-5\n8-10\n
+find|aE\x01aA aEa aaEE\n1|3-5\n8-10\n
+find|aF\x01aA aFa aaFF\n1|3-5\n8-10\n
+find|aG\x01aA aGa aaGG\n1|3-5\n8-10\n
+find|aH\x01aA aHa aaHH\n1|3-5\n8-10\n
+find|aI\x01aA aIa aaII\n1|3-5\n8-10\n
+find|aJ\x01aA aJa aaJJ\n1|3-5\n8-10\n
+find|aK\x01aA aKa aaKK\n1|3-5\n8-10\n
+find|aL\x01aA aLa aaLL\n1|3-5\n8-10\n
+find|aM\x01aA aMa aaMM\n1|3-5\n8-10\n
+find|aN\x01aA aNa aaNN\n1|3-5\n8-10\n
+find|aO\x01aA aOa aaOO\n1|3-5\n8-10\n
+find|aP\x01aA aPa aaPP\n1|3-5\n8-10\n
+find|aQ\x01aA aQa aaQQ\n1|3-5\n8-10\n
+find|aR\x01aA aRa aaRR\n1|3-5\n8-10\n
+find|aS\x01aA aSa aaSS\n1|3-5\n8-10\n
+find|aT\x01aA aTa aaTT\n1|3-5\n8-10\n
+find|aU\x01aA aUa aaUU\n1|3-5\n8-10\n
+find|aV\x01aA aVa aaVV\n1|3-5\n8-10\n
+find|aW\x01aA aWa aaWW\n1|3-5\n8-10\n
+find|aX\x01aA aXa aaXX\n1|3-5\n8-10\n
+find|aY\x01aA aYa aaYY\n1|3-5\n8-10\n
+find|aZ\x01aA aZa aaZZ\n1|3-5\n8-10\n
+find|a[\x01aA a[a aa[[\n1|error: found unclosed character class
+find|a\\\x01aA a\\a aa\\\\\n1|error: saw start of escape sequence, but saw end of pattern before it finished
+find|a]\x01aA a]a aa]]\n1|3-5\n8-10\n
+find|a^\x01aA a^a aa^^\n1|
+find|a_\x01aA a_a aa__\n1|3-5\n8-10\n
+find|a`\x01aA a`a aa``\n1|3-5\n8-10\n
+find|aa\x01aA aaa aaaa\n1|3-5\n7-9\n9-11\n
+find|ab\x01aA aba aabb\n1|3-5\n8-10\n
+find|ac\x01aA aca aacc\n1|3-5\n8-10\n
+find|ad\x01aA ada aadd\n1|3-5\n8-10\n
+find|ae\x01aA aea aaee\n1|3-5\n8-10\n
+find|af\x01aA afa aaff\n1|3-5\n8-10\n
+find|ag\x01aA aga aagg\n1|3-5\n8-10\n
+find|ah\x01aA aha aahh\n1|3-5\n8-10\n
+find|ai\x01aA aia aaii\n1|3-5\n8-10\n
+find|aj\x01aA aja aajj\n1|3-5\n8-10\n
+find|ak\x01aA aka aakk\n1|3-5\n8-10\n
+find|al\x01aA ala aall\n1|3-5\n8-10\n
+find|am\x01aA ama aamm\n1|3-5\n8-10\n
+find|an\x01aA ana aann\n1|3-5\n8-10\n
+find|ao\x01aA aoa aaoo\n1|3-5\n8-10\n
+find|ap\x01aA apa aapp\n1|3-5\n8-10\n
+find|aq\x01aA aqa aaqq\n1|3-5\n8-10\n
+find|ar\x01aA ara aarr\n1|3-5\n8-10\n
+find|as\x01aA asa aass\n1|3-5\n8-10\n
+find|at\x01aA ata aatt\n1|3-5\n8-10\n
+find|au\x01aA aua aauu\n1|3-5\n8-10\n
+find|av\x01aA ava aavv\n1|3-5\n8-10\n
+find|aw\x01aA awa aaww\n1|3-5\n8-10\n
+find|ax\x01aA axa aaxx\n1|3-5\n8-10\n
+find|ay\x01aA aya aayy\n1|3-5\n8-10\n
+find|az\x01aA aza aazz\n1|3-5\n8-10\n
+find|a{\x01aA a{a aa{{\n1|error: found unclosed counted repetition operator
+find|a\x7c\x01aA a\x7ca aa\x7c\x7c\n1|0-1\n2-2\n3-4\n5-6\n7-8\n8-9\n10-10\n11-11\n12-12\n13-13\n
+find|a}\x01aA a}a aa}}\n1|3-5\n8-10\n
+find|a~\x01aA a~a aa~~\n1|3-5\n8-10\n
+find|a\x7f\x01aA a\x7fa aa\x7f\x7f\n1|3-5\n8-10\n
+find|a\\\x09\x01aA a\x09a aa\x09\x09\n1|3-5\n8-10\n
+find|a\\\n\x01aA a\na aa\n\n\n1|3-5\n8-10\n
+find|a\\\x0b\x01aA a\x0ba aa\x0b\x0b\n1|3-5\n8-10\n
+find|a\\\x0c\x01aA a\x0ca aa\x0c\x0c\n1|3-5\n8-10\n
+find|a\\\x0d\x01aA a\x0da aa\x0d\x0d\n1|3-5\n8-10\n
+find|a\\\x1c\x01aA a\x1ca aa\x1c\x1c\n1|3-5\n8-10\n
+find|a\\\x1d\x01aA a\x1da aa\x1d\x1d\n1|3-5\n8-10\n
+find|a\\\x1e\x01aA a\x1ea aa\x1e\x1e\n1|3-5\n8-10\n
+find|a\\\x1f\x01aA a\x1fa aa\x1f\x1f\n1|3-5\n8-10\n
+find|a\\ \x01aA a a aa  \n1|3-5\n5-7\n8-10\n
+find|a\\!\x01aA a!a aa!!\n1|3-5\n8-10\n
+find|a\\"\x01aA a"a aa""\n1|3-5\n8-10\n
+find|a\\#\x01aA a#a aa##\n1|3-5\n8-10\n
+find|a\\$\x01aA a$a aa$$\n1|3-5\n8-10\n
+find|a\\%\x01aA a%a aa%%\n1|3-5\n8-10\n
+find|a\\&\x01aA a&a aa&&\n1|3-5\n8-10\n
+find|a\\'\x01aA a'a aa''\n1|3-5\n8-10\n
+find|a\\(\x01aA a(a aa((\n1|3-5\n8-10\n
+find|a\\)\x01aA a)a aa))\n1|3-5\n8-10\n
+find|a\\*\x01aA a*a aa**\n1|3-5\n8-10\n
+find|a\\+\x01aA a+a aa++\n1|3-5\n8-10\n
+find|a\\,\x01aA a,a aa,,\n1|3-5\n8-10\n
+find|a\\-\x01aA a-a aa--\n1|3-5\n8-10\n
+find|a\\.\x01aA a.a aa..\n1|3-5\n8-10\n
+find|a\\/\x01aA a/a aa//\n1|3-5\n8-10\n
+find|a\\0\x01aA a0a aa00\n1|error: backreferences are not supported
+find|a\\1\x01aA a1a aa11\n1|error: backreferences are not supported
+find|a\\2\x01aA a2a aa22\n1|error: backreferences are not supported
+find|a\\3\x01aA a3a aa33\n1|error: backreferences are not supported
+find|a\\4\x01aA a4a aa44\n1|error: backreferences are not supported
+find|a\\5\x01aA a5a aa55\n1|error: backreferences are not supported
+find|a\\6\x01aA a6a aa66\n1|error: backreferences are not supported
+find|a\\7\x01aA a7a aa77\n1|error: backreferences are not supported
+find|a\\8\x01aA a8a aa88\n1|error: backreferences are not supported
+find|a\\9\x01aA a9a aa99\n1|error: backreferences are not supported
+find|a\\:\x01aA a:a aa::\n1|3-5\n8-10\n
+find|a\\;\x01aA a;a aa;;\n1|3-5\n8-10\n
+find|a\\<\x01aA a<a aa<<\n1|
+find|a\\=\x01aA a=a aa==\n1|3-5\n8-10\n
+find|a\\>\x01aA a>a aa>>\n1|3-4\n5-6\n8-9\n
+find|a\\?\x01aA a?a aa??\n1|3-5\n8-10\n
+find|a\\@\x01aA a@a aa@@\n1|3-5\n8-10\n
+find|a\\A\x01aA aAa aaAA\n1|
+find|a\\B\x01aA aBa aaBB\n1|0-1\n3-4\n7-8\n8-9\n
+find|a\\C\x01aA aCa aaCC\n1|error: unrecognized escape sequence
+find|a\\D\x01aA aDa aaDD\n1|0-2\n3-5\n5-7\n7-9\n
+find|a\\E\x01aA aEa aaEE\n1|error: unrecognized escape sequence
+find|a\\F\x01aA aFa aaFF\n1|error: unrecognized escape sequence
+find|a\\G\x01aA aGa aaGG\n1|error: unrecognized escape sequence
+find|a\\H\x01aA aHa aaHH\n1|error: unrecognized escape sequence
+find|a\\I\x01aA aIa aaII\n1|error: unrecognized escape sequence
+find|a\\J\x01aA aJa aaJJ\n1|error: unrecognized escape sequence
+find|a\\K\x01aA aKa aaKK\n1|error: unrecognized escape sequence
+find|a\\L\x01aA aLa aaLL\n1|error: unrecognized escape sequence
+find|a\\M\x01aA aMa aaMM\n1|error: unrecognized escape sequence
+find|a\\N\x01aA aNa aaNN\n1|error: unrecognized escape sequence
+find|a\\O\x01aA aOa aaOO\n1|error: unrecognized escape sequence
+find|a\\P\x01aA aPa aaPP\n1|error: Unicode character classes are not supported
+find|a\\Q\x01aA aQa aaQQ\n1|error: unrecognized escape sequence
+find|a\\R\x01aA aRa aaRR\n1|error: unrecognized escape sequence
+find|a\\S\x01aA aSa aaSS\n1|0-2\n3-5\n7-9\n
+find|a\\T\x01aA aTa aaTT\n1|error: unrecognized escape sequence
+find|a\\U\x01aA aUa aaUU\n1|error: expected hexadecimal number, but saw end of pattern first
+find|a\\V\x01aA aVa aaVV\n1|error: unrecognized escape sequence
+find|a\\W\x01aA aWa aaWW\n1|5-7\n
+find|a\\X\x01aA aXa aaXX\n1|error: unrecognized escape sequence
+find|a\\Y\x01aA aYa aaYY\n1|error: unrecognized escape sequence
+find|a\\Z\x01aA aZa aaZZ\n1|error: unrecognized escape sequence
+find|a\\[\x01aA a[a aa[[\n1|3-5\n8-10\n
+find|a\\\\\x01aA a\\a aa\\\\\n1|3-5\n8-10\n
+find|a\\]\x01aA a]a aa]]\n1|3-5\n8-10\n
+find|a\\^\x01aA a^a aa^^\n1|3-5\n8-10\n
+find|a\\_\x01aA a_a aa__\n1|3-5\n8-10\n
+find|a\\`\x01aA a`a aa``\n1|3-5\n8-10\n
+find|a\\a\x01aA aaa aaaa\n1|
+find|a\\b\x01aA aba aabb\n1|5-6\n
+find|a\\c\x01aA aca aacc\n1|error: unrecognized escape sequence
+find|a\\d\x01aA ada aadd\n1|
+find|a\\e\x01aA aea aaee\n1|error: unrecognized escape sequence
+find|a\\f\x01aA afa aaff\n1|
+find|a\\g\x01aA aga aagg\n1|error: unrecognized escape sequence
+find|a\\h\x01aA aha aahh\n1|error: unrecognized escape sequence
+find|a\\i\x01aA aia aaii\n1|error: unrecognized escape sequence
+find|a\\j\x01aA aja aajj\n1|error: unrecognized escape sequence
+find|a\\k\x01aA aka aakk\n1|error: unrecognized escape sequence
+find|a\\l\x01aA ala aall\n1|error: unrecognized escape sequence
+find|a\\m\x01aA ama aamm\n1|error: unrecognized escape sequence
+find|a\\n\x01aA ana aann\n1|
+find|a\\o\x01aA aoa aaoo\n1|error: unrecognized escape sequence
+find|a\\p\x01aA apa aapp\n1|error: Unicode character classes are not supported
+find|a\\q\x01aA aqa aaqq\n1|error: unrecognized escape sequence
+find|a\\r\x01aA ara aarr\n1|
+find|a\\s\x01aA asa aass\n1|5-7\n
+find|a\\t\x01aA ata aatt\n1|
+find|a\\u\x01aA aua aauu\n1|error: expected hexadecimal number, but saw end of pattern first
+find|a\\v\x01aA ava aavv\n1|
+find|a\\w\x01aA awa aaww\n1|0-2\n3-5\n7-9\n
+find|a\\x\x01aA axa aaxx\n1|error: expected hexadecimal number, but saw end of pattern first
+find|a\\y\x01aA aya aayy\n1|error: unrecognized escape sequence
+find|a\\z\x01aA aza aazz\n1|
+find|a\\{\x01aA a{a aa{{\n1|3-5\n8-10\n
+find|a\\\x7c\x01aA a\x7ca aa\x7c\x7c\n1|3-5\n8-10\n
+find|a\\}\x01aA a}a aa}}\n1|3-5\n8-10\n
+find|a\\~\x01aA a~a aa~~\n1|3-5\n8-10\n
+find|a\\\x7f\x01aA a\x7fa aa\x7f\x7f\n1|3-5\n8-10\n
+find|[a\\\x09]\x01aA a\x09a aa\x09\x09\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\n]\x01aA a\na aa\n\n\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n11-12\n
+find|[a\\\x0b]\x01aA a\x0ba aa\x0b\x0b\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\x0c]\x01aA a\x0ca aa\x0c\x0c\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\x0d]\x01aA a\x0da aa\x0d\x0d\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\x1c]\x01aA a\x1ca aa\x1c\x1c\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\x1d]\x01aA a\x1da aa\x1d\x1d\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\x1e]\x01aA a\x1ea aa\x1e\x1e\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\x1f]\x01aA a\x1fa aa\x1f\x1f\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\ ]\x01aA a a aa  \n1|0-1\n2-3\n3-4\n4-5\n5-6\n6-7\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\!]\x01aA a!a aa!!\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\"]\x01aA a"a aa""\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\#]\x01aA a#a aa##\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\$]\x01aA a$a aa$$\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\%]\x01aA a%a aa%%\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\&]\x01aA a&a aa&&\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\']\x01aA a'a aa''\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\(]\x01aA a(a aa((\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\)]\x01aA a)a aa))\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\*]\x01aA a*a aa**\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\+]\x01aA a+a aa++\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\,]\x01aA a,a aa,,\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\-]\x01aA a-a aa--\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\.]\x01aA a.a aa..\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\/]\x01aA a/a aa//\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\0]\x01aA a0a aa00\n1|error: backreferences are not supported
+find|[a\\1]\x01aA a1a aa11\n1|error: backreferences are not supported
+find|[a\\2]\x01aA a2a aa22\n1|error: backreferences are not supported
+find|[a\\3]\x01aA a3a aa33\n1|error: backreferences are not supported
+find|[a\\4]\x01aA a4a aa44\n1|error: backreferences are not supported
+find|[a\\5]\x01aA a5a aa55\n1|error: backreferences are not supported
+find|[a\\6]\x01aA a6a aa66\n1|error: backreferences are not supported
+find|[a\\7]\x01aA a7a aa77\n1|error: backreferences are not supported
+find|[a\\8]\x01aA a8a aa88\n1|error: backreferences are not supported
+find|[a\\9]\x01aA a9a aa99\n1|error: backreferences are not supported
+find|[a\\:]\x01aA a:a aa::\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\;]\x01aA a;a aa;;\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\<]\x01aA a<a aa<<\n1|error: invalid escape sequence in character class
+find|[a\\=]\x01aA a=a aa==\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\>]\x01aA a>a aa>>\n1|error: invalid escape sequence in character class
+find|[a\\?]\x01aA a?a aa??\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\@]\x01aA a@a aa@@\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\A]\x01aA aAa aaAA\n1|error: invalid escape sequence in character class
+find|[a\\B]\x01aA aBa aaBB\n1|error: invalid escape sequence in character class
+find|[a\\C]\x01aA aCa aaCC\n1|error: unrecognized escape sequence
+find|[a\\D]\x01aA aDa aaDD\n1|0-1\n1-2\n2-3\n3-4\n4-5\n5-6\n6-7\n7-8\n8-9\n9-10\n10-11\n11-12\n
+find|[a\\E]\x01aA aEa aaEE\n1|error: unrecognized escape sequence
+find|[a\\F]\x01aA aFa aaFF\n1|error: unrecognized escape sequence
+find|[a\\G]\x01aA aGa aaGG\n1|error: unrecognized escape sequence
+find|[a\\H]\x01aA aHa aaHH\n1|error: unrecognized escape sequence
+find|[a\\I]\x01aA aIa aaII\n1|error: unrecognized escape sequence
+find|[a\\J]\x01aA aJa aaJJ\n1|error: unrecognized escape sequence
+find|[a\\K]\x01aA aKa aaKK\n1|error: unrecognized escape sequence
+find|[a\\L]\x01aA aLa aaLL\n1|error: unrecognized escape sequence
+find|[a\\M]\x01aA aMa aaMM\n1|error: unrecognized escape sequence
+find|[a\\N]\x01aA aNa aaNN\n1|error: unrecognized escape sequence
+find|[a\\O]\x01aA aOa aaOO\n1|error: unrecognized escape sequence
+find|[a\\P]\x01aA aPa aaPP\n1|error: Unicode character classes are not supported
+find|[a\\Q]\x01aA aQa aaQQ\n1|error: unrecognized escape sequence
+find|[a\\R]\x01aA aRa aaRR\n1|error: unrecognized escape sequence
+find|[a\\S]\x01aA aSa aaSS\n1|0-1\n1-2\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n12-13\n
+find|[a\\T]\x01aA aTa aaTT\n1|error: unrecognized escape sequence
+find|[a\\U]\x01aA aUa aaUU\n1|error: expected fixed length hexadecimal number, but got non-hex digit
+find|[a\\V]\x01aA aVa aaVV\n1|error: unrecognized escape sequence
+find|[a\\W]\x01aA aWa aaWW\n1|0-1\n2-3\n3-4\n5-6\n6-7\n7-8\n8-9\n11-12\n
+find|[a\\X]\x01aA aXa aaXX\n1|error: unrecognized escape sequence
+find|[a\\Y]\x01aA aYa aaYY\n1|error: unrecognized escape sequence
+find|[a\\Z]\x01aA aZa aaZZ\n1|error: unrecognized escape sequence
+find|[a\\[]\x01aA a[a aa[[\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\\]\x01aA a\\a aa\\\\\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\]]\x01aA a]a aa]]\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\^]\x01aA a^a aa^^\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\_]\x01aA a_a aa__\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\`]\x01aA a`a aa``\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\a]\x01aA aaa aaaa\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\b]\x01aA aba aabb\n1|error: invalid escape sequence in character class
+find|[a\\c]\x01aA aca aacc\n1|error: unrecognized escape sequence
+find|[a\\d]\x01aA ada aadd\n1|0-1\n3-4\n5-6\n7-8\n8-9\n12-13\n
+find|[a\\e]\x01aA aea aaee\n1|error: unrecognized escape sequence
+find|[a\\f]\x01aA afa aaff\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|[a\\g]\x01aA aga aagg\n1|error: unrecognized escape sequence
+find|[a\\h]\x01aA aha aahh\n1|error: unrecognized escape sequence
+find|[a\\i]\x01aA aia aaii\n1|error: unrecognized escape sequence
+find|[a\\j]\x01aA aja aajj\n1|error: unrecognized escape sequence
+find|[a\\k]\x01aA aka aakk\n1|error: unrecognized escape sequence
+find|[a\\l]\x01aA ala aall\n1|error: unrecognized escape sequence
+find|[a\\m]\x01aA ama aamm\n1|error: unrecognized escape sequence
+find|[a\\n]\x01aA ana aann\n1|0-1\n3-4\n5-6\n7-8\n8-9\n11-12\n
+find|[a\\o]\x01aA aoa aaoo\n1|error: unrecognized escape sequence
+find|[a\\p]\x01aA apa aapp\n1|error: Unicode character classes are not supported
+find|[a\\q]\x01aA aqa aaqq\n1|error: unrecognized escape sequence
+find|[a\\r]\x01aA ara aarr\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|[a\\s]\x01aA asa aass\n1|0-1\n2-3\n3-4\n5-6\n6-7\n7-8\n8-9\n11-12\n
+find|[a\\t]\x01aA ata aatt\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|[a\\u]\x01aA aua aauu\n1|error: expected fixed length hexadecimal number, but got non-hex digit
+find|[a\\v]\x01aA ava aavv\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|[a\\w]\x01aA awa aaww\n1|0-1\n1-2\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n12-13\n
+find|[a\\x]\x01aA axa aaxx\n1|error: expected fixed length hexadecimal number, but got non-hex digit
+find|[a\\y]\x01aA aya aayy\n1|error: unrecognized escape sequence
+find|[a\\z]\x01aA aza aazz\n1|error: invalid escape sequence in character class
+find|[a\\{]\x01aA a{a aa{{\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\x7c]\x01aA a\x7ca aa\x7c\x7c\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\}]\x01aA a}a aa}}\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\~]\x01aA a~a aa~~\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\\\x7f]\x01aA a\x7fa aa\x7f\x7f\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x09]\x01aA a\x09a aa\x09\x09\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\n]\x01aA a\na aa\n\n\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n11-12\n
+find|[a\x0b]\x01aA a\x0ba aa\x0b\x0b\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x0c]\x01aA a\x0ca aa\x0c\x0c\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x0d]\x01aA a\x0da aa\x0d\x0d\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x1c]\x01aA a\x1ca aa\x1c\x1c\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x1d]\x01aA a\x1da aa\x1d\x1d\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x1e]\x01aA a\x1ea aa\x1e\x1e\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x1f]\x01aA a\x1fa aa\x1f\x1f\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a ]\x01aA a a aa  \n1|0-1\n2-3\n3-4\n4-5\n5-6\n6-7\n7-8\n8-9\n9-10\n10-11\n
+find|[a!]\x01aA a!a aa!!\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a"]\x01aA a"a aa""\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a#]\x01aA a#a aa##\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a$]\x01aA a$a aa$$\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a%]\x01aA a%a aa%%\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a&]\x01aA a&a aa&&\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a']\x01aA a'a aa''\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a(]\x01aA a(a aa((\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a)]\x01aA a)a aa))\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a*]\x01aA a*a aa**\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a+]\x01aA a+a aa++\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a,]\x01aA a,a aa,,\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a-]\x01aA a-a aa--\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a.]\x01aA a.a aa..\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a/]\x01aA a/a aa//\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a0]\x01aA a0a aa00\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a1]\x01aA a1a aa11\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n12-13\n
+find|[a2]\x01aA a2a aa22\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a3]\x01aA a3a aa33\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a4]\x01aA a4a aa44\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a5]\x01aA a5a aa55\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a6]\x01aA a6a aa66\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a7]\x01aA a7a aa77\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a8]\x01aA a8a aa88\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a9]\x01aA a9a aa99\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a:]\x01aA a:a aa::\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a;]\x01aA a;a aa;;\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a<]\x01aA a<a aa<<\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a=]\x01aA a=a aa==\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a>]\x01aA a>a aa>>\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a?]\x01aA a?a aa??\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a@]\x01aA a@a aa@@\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aA]\x01aA aAa aaAA\n1|0-1\n1-2\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aB]\x01aA aBa aaBB\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aC]\x01aA aCa aaCC\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aD]\x01aA aDa aaDD\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aE]\x01aA aEa aaEE\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aF]\x01aA aFa aaFF\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aG]\x01aA aGa aaGG\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aH]\x01aA aHa aaHH\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aI]\x01aA aIa aaII\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aJ]\x01aA aJa aaJJ\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aK]\x01aA aKa aaKK\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aL]\x01aA aLa aaLL\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aM]\x01aA aMa aaMM\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aN]\x01aA aNa aaNN\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aO]\x01aA aOa aaOO\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aP]\x01aA aPa aaPP\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aQ]\x01aA aQa aaQQ\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aR]\x01aA aRa aaRR\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aS]\x01aA aSa aaSS\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aT]\x01aA aTa aaTT\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aU]\x01aA aUa aaUU\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aV]\x01aA aVa aaVV\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aW]\x01aA aWa aaWW\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aX]\x01aA aXa aaXX\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aY]\x01aA aYa aaYY\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aZ]\x01aA aZa aaZZ\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a[]\x01aA a[a aa[[\n1|error: nested character classes are not supported
+find|[a\\]\x01aA a\\a aa\\\\\n1|error: non-empty character class has no closing bracket
+find|[a]]\x01aA a]a aa]]\n1|3-5\n8-10\n
+find|[a^]\x01aA a^a aa^^\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a_]\x01aA a_a aa__\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a`]\x01aA a`a aa``\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aa]\x01aA aaa aaaa\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ab]\x01aA aba aabb\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ac]\x01aA aca aacc\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ad]\x01aA ada aadd\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ae]\x01aA aea aaee\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[af]\x01aA afa aaff\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ag]\x01aA aga aagg\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ah]\x01aA aha aahh\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ai]\x01aA aia aaii\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aj]\x01aA aja aajj\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ak]\x01aA aka aakk\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[al]\x01aA ala aall\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[am]\x01aA ama aamm\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[an]\x01aA ana aann\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ao]\x01aA aoa aaoo\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ap]\x01aA apa aapp\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aq]\x01aA aqa aaqq\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ar]\x01aA ara aarr\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[as]\x01aA asa aass\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[at]\x01aA ata aatt\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[au]\x01aA aua aauu\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[av]\x01aA ava aavv\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[aw]\x01aA awa aaww\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ax]\x01aA axa aaxx\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[ay]\x01aA aya aayy\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[az]\x01aA aza aazz\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a{]\x01aA a{a aa{{\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x7c]\x01aA a\x7ca aa\x7c\x7c\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a}]\x01aA a}a aa}}\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a~]\x01aA a~a aa~~\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|[a\x7f]\x01aA a\x7fa aa\x7f\x7f\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|(?\x09)a.\x01aA a\x09a aa\x09\x09\n1|error: unrecognized inline flag
+find|(?\n)a.\x01aA a\na aa\n\n\n1|error: unrecognized inline flag
+find|(?\x0b)a.\x01aA a\x0ba aa\x0b\x0b\n1|error: unrecognized inline flag
+find|(?\x0c)a.\x01aA a\x0ca aa\x0c\x0c\n1|error: unrecognized inline flag
+find|(?\x0d)a.\x01aA a\x0da aa\x0d\x0d\n1|error: unrecognized inline flag
+find|(?\x1c)a.\x01aA a\x1ca aa\x1c\x1c\n1|error: unrecognized inline flag
+find|(?\x1d)a.\x01aA a\x1da aa\x1d\x1d\n1|error: unrecognized inline flag
+find|(?\x1e)a.\x01aA a\x1ea aa\x1e\x1e\n1|error: unrecognized inline flag
+find|(?\x1f)a.\x01aA a\x1fa aa\x1f\x1f\n1|error: unrecognized inline flag
+find|(? )a.\x01aA a a aa  \n1|error: unrecognized inline flag
+find|(?!)a.\x01aA a!a aa!!\n1|error: look-around is not supported
+find|(?")a.\x01aA a"a aa""\n1|error: unrecognized inline flag
+find|(?#)a.\x01aA a#a aa##\n1|error: unrecognized inline flag
+find|(?$)a.\x01aA a$a aa$$\n1|error: unrecognized inline flag
+find|(?%)a.\x01aA a%a aa%%\n1|error: unrecognized inline flag
+find|(?&)a.\x01aA a&a aa&&\n1|error: unrecognized inline flag
+find|(?')a.\x01aA a'a aa''\n1|error: unrecognized inline flag
+find|(?()a.\x01aA a(a aa((\n1|error: unrecognized inline flag
+find|(?))a.\x01aA a)a aa))\n1|error: empty flag directive '(?)' is not allowed
+find|(?*)a.\x01aA a*a aa**\n1|error: unrecognized inline flag
+find|(?+)a.\x01aA a+a aa++\n1|error: unrecognized inline flag
+find|(?,)a.\x01aA a,a aa,,\n1|error: unrecognized inline flag
+find|(?-)a.\x01aA a-a aa--\n1|error: inline flags cannot end with negation directive
+find|(?.)a.\x01aA a.a aa..\n1|error: unrecognized inline flag
+find|(?/)a.\x01aA a/a aa//\n1|error: unrecognized inline flag
+find|(?0)a.\x01aA a0a aa00\n1|error: unrecognized inline flag
+find|(?1)a.\x01aA a1a aa11\n1|error: unrecognized inline flag
+find|(?2)a.\x01aA a2a aa22\n1|error: unrecognized inline flag
+find|(?3)a.\x01aA a3a aa33\n1|error: unrecognized inline flag
+find|(?4)a.\x01aA a4a aa44\n1|error: unrecognized inline flag
+find|(?5)a.\x01aA a5a aa55\n1|error: unrecognized inline flag
+find|(?6)a.\x01aA a6a aa66\n1|error: unrecognized inline flag
+find|(?7)a.\x01aA a7a aa77\n1|error: unrecognized inline flag
+find|(?8)a.\x01aA a8a aa88\n1|error: unrecognized inline flag
+find|(?9)a.\x01aA a9a aa99\n1|error: unrecognized inline flag
+find|(?:)a.\x01aA a:a aa::\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?;)a.\x01aA a;a aa;;\n1|error: unrecognized inline flag
+find|(?<)a.\x01aA a<a aa<<\n1|error: invalid group name
+find|(?=)a.\x01aA a=a aa==\n1|error: look-around is not supported
+find|(?>)a.\x01aA a>a aa>>\n1|error: unrecognized inline flag
+find|(??)a.\x01aA a?a aa??\n1|error: unrecognized inline flag
+find|(?@)a.\x01aA a@a aa@@\n1|error: unrecognized inline flag
+find|(?A)a.\x01aA aAa aaAA\n1|error: unrecognized inline flag
+find|(?B)a.\x01aA aBa aaBB\n1|error: unrecognized inline flag
+find|(?C)a.\x01aA aCa aaCC\n1|error: unrecognized inline flag
+find|(?D)a.\x01aA aDa aaDD\n1|error: unrecognized inline flag
+find|(?E)a.\x01aA aEa aaEE\n1|error: unrecognized inline flag
+find|(?F)a.\x01aA aFa aaFF\n1|error: unrecognized inline flag
+find|(?G)a.\x01aA aGa aaGG\n1|error: unrecognized inline flag
+find|(?H)a.\x01aA aHa aaHH\n1|error: unrecognized inline flag
+find|(?I)a.\x01aA aIa aaII\n1|error: unrecognized inline flag
+find|(?J)a.\x01aA aJa aaJJ\n1|error: unrecognized inline flag
+find|(?K)a.\x01aA aKa aaKK\n1|error: unrecognized inline flag
+find|(?L)a.\x01aA aLa aaLL\n1|error: unrecognized inline flag
+find|(?M)a.\x01aA aMa aaMM\n1|error: unrecognized inline flag
+find|(?N)a.\x01aA aNa aaNN\n1|error: unrecognized inline flag
+find|(?O)a.\x01aA aOa aaOO\n1|error: unrecognized inline flag
+find|(?P)a.\x01aA aPa aaPP\n1|error: unrecognized inline flag
+find|(?Q)a.\x01aA aQa aaQQ\n1|error: unrecognized inline flag
+find|(?R)a.\x01aA aRa aaRR\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?S)a.\x01aA aSa aaSS\n1|error: unrecognized inline flag
+find|(?T)a.\x01aA aTa aaTT\n1|error: unrecognized inline flag
+find|(?U)a.\x01aA aUa aaUU\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?V)a.\x01aA aVa aaVV\n1|error: unrecognized inline flag
+find|(?W)a.\x01aA aWa aaWW\n1|error: unrecognized inline flag
+find|(?X)a.\x01aA aXa aaXX\n1|error: unrecognized inline flag
+find|(?Y)a.\x01aA aYa aaYY\n1|error: unrecognized inline flag
+find|(?Z)a.\x01aA aZa aaZZ\n1|error: unrecognized inline flag
+find|(?[)a.\x01aA a[a aa[[\n1|error: unrecognized inline flag
+find|(?\\)a.\x01aA a\\a aa\\\\\n1|error: unrecognized inline flag
+find|(?])a.\x01aA a]a aa]]\n1|error: unrecognized inline flag
+find|(?^)a.\x01aA a^a aa^^\n1|error: unrecognized inline flag
+find|(?_)a.\x01aA a_a aa__\n1|error: unrecognized inline flag
+find|(?`)a.\x01aA a`a aa``\n1|error: unrecognized inline flag
+find|(?a)a.\x01aA aaa aaaa\n1|error: unrecognized inline flag
+find|(?b)a.\x01aA aba aabb\n1|error: unrecognized inline flag
+find|(?c)a.\x01aA aca aacc\n1|error: unrecognized inline flag
+find|(?d)a.\x01aA ada aadd\n1|error: unrecognized inline flag
+find|(?e)a.\x01aA aea aaee\n1|error: unrecognized inline flag
+find|(?f)a.\x01aA afa aaff\n1|error: unrecognized inline flag
+find|(?g)a.\x01aA aga aagg\n1|error: unrecognized inline flag
+find|(?h)a.\x01aA aha aahh\n1|error: unrecognized inline flag
+find|(?i)a.\x01aA aia aaii\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?j)a.\x01aA aja aajj\n1|error: unrecognized inline flag
+find|(?k)a.\x01aA aka aakk\n1|error: unrecognized inline flag
+find|(?l)a.\x01aA ala aall\n1|error: unrecognized inline flag
+find|(?m)a.\x01aA ama aamm\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?n)a.\x01aA ana aann\n1|error: unrecognized inline flag
+find|(?o)a.\x01aA aoa aaoo\n1|error: unrecognized inline flag
+find|(?p)a.\x01aA apa aapp\n1|error: unrecognized inline flag
+find|(?q)a.\x01aA aqa aaqq\n1|error: unrecognized inline flag
+find|(?r)a.\x01aA ara aarr\n1|error: unrecognized inline flag
+find|(?s)a.\x01aA asa aass\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?t)a.\x01aA ata aatt\n1|error: unrecognized inline flag
+find|(?u)a.\x01aA aua aauu\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?v)a.\x01aA ava aavv\n1|error: unrecognized inline flag
+find|(?w)a.\x01aA awa aaww\n1|error: unrecognized inline flag
+find|(?x)a.\x01aA axa aaxx\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?y)a.\x01aA aya aayy\n1|error: unrecognized inline flag
+find|(?z)a.\x01aA aza aazz\n1|error: unrecognized inline flag
+find|(?{)a.\x01aA a{a aa{{\n1|error: unrecognized inline flag
+find|(?\x7c)a.\x01aA a\x7ca aa\x7c\x7c\n1|error: unrecognized inline flag
+find|(?})a.\x01aA a}a aa}}\n1|error: unrecognized inline flag
+find|(?~)a.\x01aA a~a aa~~\n1|error: unrecognized inline flag
+find|(?\x7f)a.\x01aA a\x7fa aa\x7f\x7f\n1|error: unrecognized inline flag
+find|(?\x09:a.)\x01aA a\x09a aa\x09\x09\n1|error: unrecognized inline flag
+find|(?\n:a.)\x01aA a\na aa\n\n\n1|error: unrecognized inline flag
+find|(?\x0b:a.)\x01aA a\x0ba aa\x0b\x0b\n1|error: unrecognized inline flag
+find|(?\x0c:a.)\x01aA a\x0ca aa\x0c\x0c\n1|error: unrecognized inline flag
+find|(?\x0d:a.)\x01aA a\x0da aa\x0d\x0d\n1|error: unrecognized inline flag
+find|(?\x1c:a.)\x01aA a\x1ca aa\x1c\x1c\n1|error: unrecognized inline flag
+find|(?\x1d:a.)\x01aA a\x1da aa\x1d\x1d\n1|error: unrecognized inline flag
+find|(?\x1e:a.)\x01aA a\x1ea aa\x1e\x1e\n1|error: unrecognized inline flag
+find|(?\x1f:a.)\x01aA a\x1fa aa\x1f\x1f\n1|error: unrecognized inline flag
+find|(? :a.)\x01aA a a aa  \n1|error: unrecognized inline flag
+find|(?!:a.)\x01aA a!a aa!!\n1|error: look-around is not supported
+find|(?":a.)\x01aA a"a aa""\n1|error: unrecognized inline flag
+find|(?#:a.)\x01aA a#a aa##\n1|error: unrecognized inline flag
+find|(?$:a.)\x01aA a$a aa$$\n1|error: unrecognized inline flag
+find|(?%:a.)\x01aA a%a aa%%\n1|error: unrecognized inline flag
+find|(?&:a.)\x01aA a&a aa&&\n1|error: unrecognized inline flag
+find|(?':a.)\x01aA a'a aa''\n1|error: unrecognized inline flag
+find|(?(:a.)\x01aA a(a aa((\n1|error: unrecognized inline flag
+find|(?):a.)\x01aA a)a aa))\n1|error: empty flag directive '(?)' is not allowed
+find|(?*:a.)\x01aA a*a aa**\n1|error: unrecognized inline flag
+find|(?+:a.)\x01aA a+a aa++\n1|error: unrecognized inline flag
+find|(?,:a.)\x01aA a,a aa,,\n1|error: unrecognized inline flag
+find|(?-:a.)\x01aA a-a aa--\n1|error: inline flags cannot end with negation directive
+find|(?.:a.)\x01aA a.a aa..\n1|error: unrecognized inline flag
+find|(?/:a.)\x01aA a/a aa//\n1|error: unrecognized inline flag
+find|(?0:a.)\x01aA a0a aa00\n1|error: unrecognized inline flag
+find|(?1:a.)\x01aA a1a aa11\n1|error: unrecognized inline flag
+find|(?2:a.)\x01aA a2a aa22\n1|error: unrecognized inline flag
+find|(?3:a.)\x01aA a3a aa33\n1|error: unrecognized inline flag
+find|(?4:a.)\x01aA a4a aa44\n1|error: unrecognized inline flag
+find|(?5:a.)\x01aA a5a aa55\n1|error: unrecognized inline flag
+find|(?6:a.)\x01aA a6a aa66\n1|error: unrecognized inline flag
+find|(?7:a.)\x01aA a7a aa77\n1|error: unrecognized inline flag
+find|(?8:a.)\x01aA a8a aa88\n1|error: unrecognized inline flag
+find|(?9:a.)\x01aA a9a aa99\n1|error: unrecognized inline flag
+find|(?::a.)\x01aA a:a aa::\n1|4-7\n
+find|(?;:a.)\x01aA a;a aa;;\n1|error: unrecognized inline flag
+find|(?<:a.)\x01aA a<a aa<<\n1|error: invalid group name
+find|(?=:a.)\x01aA a=a aa==\n1|error: look-around is not supported
+find|(?>:a.)\x01aA a>a aa>>\n1|error: unrecognized inline flag
+find|(??:a.)\x01aA a?a aa??\n1|error: unrecognized inline flag
+find|(?@:a.)\x01aA a@a aa@@\n1|error: unrecognized inline flag
+find|(?A:a.)\x01aA aAa aaAA\n1|error: unrecognized inline flag
+find|(?B:a.)\x01aA aBa aaBB\n1|error: unrecognized inline flag
+find|(?C:a.)\x01aA aCa aaCC\n1|error: unrecognized inline flag
+find|(?D:a.)\x01aA aDa aaDD\n1|error: unrecognized inline flag
+find|(?E:a.)\x01aA aEa aaEE\n1|error: unrecognized inline flag
+find|(?F:a.)\x01aA aFa aaFF\n1|error: unrecognized inline flag
+find|(?G:a.)\x01aA aGa aaGG\n1|error: unrecognized inline flag
+find|(?H:a.)\x01aA aHa aaHH\n1|error: unrecognized inline flag
+find|(?I:a.)\x01aA aIa aaII\n1|error: unrecognized inline flag
+find|(?J:a.)\x01aA aJa aaJJ\n1|error: unrecognized inline flag
+find|(?K:a.)\x01aA aKa aaKK\n1|error: unrecognized inline flag
+find|(?L:a.)\x01aA aLa aaLL\n1|error: unrecognized inline flag
+find|(?M:a.)\x01aA aMa aaMM\n1|error: unrecognized inline flag
+find|(?N:a.)\x01aA aNa aaNN\n1|error: unrecognized inline flag
+find|(?O:a.)\x01aA aOa aaOO\n1|error: unrecognized inline flag
+find|(?P:a.)\x01aA aPa aaPP\n1|error: unrecognized inline flag
+find|(?Q:a.)\x01aA aQa aaQQ\n1|error: unrecognized inline flag
+find|(?R:a.)\x01aA aRa aaRR\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?S:a.)\x01aA aSa aaSS\n1|error: unrecognized inline flag
+find|(?T:a.)\x01aA aTa aaTT\n1|error: unrecognized inline flag
+find|(?U:a.)\x01aA aUa aaUU\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?V:a.)\x01aA aVa aaVV\n1|error: unrecognized inline flag
+find|(?W:a.)\x01aA aWa aaWW\n1|error: unrecognized inline flag
+find|(?X:a.)\x01aA aXa aaXX\n1|error: unrecognized inline flag
+find|(?Y:a.)\x01aA aYa aaYY\n1|error: unrecognized inline flag
+find|(?Z:a.)\x01aA aZa aaZZ\n1|error: unrecognized inline flag
+find|(?[:a.)\x01aA a[a aa[[\n1|error: unrecognized inline flag
+find|(?\\:a.)\x01aA a\\a aa\\\\\n1|error: unrecognized inline flag
+find|(?]:a.)\x01aA a]a aa]]\n1|error: unrecognized inline flag
+find|(?^:a.)\x01aA a^a aa^^\n1|error: unrecognized inline flag
+find|(?_:a.)\x01aA a_a aa__\n1|error: unrecognized inline flag
+find|(?`:a.)\x01aA a`a aa``\n1|error: unrecognized inline flag
+find|(?a:a.)\x01aA aaa aaaa\n1|error: unrecognized inline flag
+find|(?b:a.)\x01aA aba aabb\n1|error: unrecognized inline flag
+find|(?c:a.)\x01aA aca aacc\n1|error: unrecognized inline flag
+find|(?d:a.)\x01aA ada aadd\n1|error: unrecognized inline flag
+find|(?e:a.)\x01aA aea aaee\n1|error: unrecognized inline flag
+find|(?f:a.)\x01aA afa aaff\n1|error: unrecognized inline flag
+find|(?g:a.)\x01aA aga aagg\n1|error: unrecognized inline flag
+find|(?h:a.)\x01aA aha aahh\n1|error: unrecognized inline flag
+find|(?i:a.)\x01aA aia aaii\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?j:a.)\x01aA aja aajj\n1|error: unrecognized inline flag
+find|(?k:a.)\x01aA aka aakk\n1|error: unrecognized inline flag
+find|(?l:a.)\x01aA ala aall\n1|error: unrecognized inline flag
+find|(?m:a.)\x01aA ama aamm\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?n:a.)\x01aA ana aann\n1|error: unrecognized inline flag
+find|(?o:a.)\x01aA aoa aaoo\n1|error: unrecognized inline flag
+find|(?p:a.)\x01aA apa aapp\n1|error: unrecognized inline flag
+find|(?q:a.)\x01aA aqa aaqq\n1|error: unrecognized inline flag
+find|(?r:a.)\x01aA ara aarr\n1|error: unrecognized inline flag
+find|(?s:a.)\x01aA asa aass\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?t:a.)\x01aA ata aatt\n1|error: unrecognized inline flag
+find|(?u:a.)\x01aA aua aauu\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?v:a.)\x01aA ava aavv\n1|error: unrecognized inline flag
+find|(?w:a.)\x01aA awa aaww\n1|error: unrecognized inline flag
+find|(?x:a.)\x01aA axa aaxx\n1|0-2\n3-5\n5-7\n7-9\n
+find|(?y:a.)\x01aA aya aayy\n1|error: unrecognized inline flag
+find|(?z:a.)\x01aA aza aazz\n1|error: unrecognized inline flag
+find|(?{:a.)\x01aA a{a aa{{\n1|error: unrecognized inline flag
+find|(?\x7c:a.)\x01aA a\x7ca aa\x7c\x7c\n1|error: unrecognized inline flag
+find|(?}:a.)\x01aA a}a aa}}\n1|error: unrecognized inline flag
+find|(?~:a.)\x01aA a~a aa~~\n1|error: unrecognized inline flag
+find|(?\x7f:a.)\x01aA a\x7fa aa\x7f\x7f\n1|error: unrecognized inline flag
+find|(?P<\x09>a)\x01aA a\x09a aa\x09\x09\n1|error: invalid group name
+find|(?P<\n>a)\x01aA a\na aa\n\n\n1|error: invalid group name
+find|(?P<\x0b>a)\x01aA a\x0ba aa\x0b\x0b\n1|error: invalid group name
+find|(?P<\x0c>a)\x01aA a\x0ca aa\x0c\x0c\n1|error: invalid group name
+find|(?P<\x0d>a)\x01aA a\x0da aa\x0d\x0d\n1|error: invalid group name
+find|(?P<\x1c>a)\x01aA a\x1ca aa\x1c\x1c\n1|error: invalid group name
+find|(?P<\x1d>a)\x01aA a\x1da aa\x1d\x1d\n1|error: invalid group name
+find|(?P<\x1e>a)\x01aA a\x1ea aa\x1e\x1e\n1|error: invalid group name
+find|(?P<\x1f>a)\x01aA a\x1fa aa\x1f\x1f\n1|error: invalid group name
+find|(?P< >a)\x01aA a a aa  \n1|error: invalid group name
+find|(?P<!>a)\x01aA a!a aa!!\n1|error: invalid group name
+find|(?P<">a)\x01aA a"a aa""\n1|error: invalid group name
+find|(?P<#>a)\x01aA a#a aa##\n1|error: invalid group name
+find|(?P<$>a)\x01aA a$a aa$$\n1|error: invalid group name
+find|(?P<%>a)\x01aA a%a aa%%\n1|error: invalid group name
+find|(?P<&>a)\x01aA a&a aa&&\n1|error: invalid group name
+find|(?P<'>a)\x01aA a'a aa''\n1|error: invalid group name
+find|(?P<(>a)\x01aA a(a aa((\n1|error: invalid group name
+find|(?P<)>a)\x01aA a)a aa))\n1|error: invalid group name
+find|(?P<*>a)\x01aA a*a aa**\n1|error: invalid group name
+find|(?P<+>a)\x01aA a+a aa++\n1|error: invalid group name
+find|(?P<,>a)\x01aA a,a aa,,\n1|error: invalid group name
+find|(?P<->a)\x01aA a-a aa--\n1|error: invalid group name
+find|(?P<.>a)\x01aA a.a aa..\n1|error: invalid group name
+find|(?P</>a)\x01aA a/a aa//\n1|error: invalid group name
+find|(?P<0>a)\x01aA a0a aa00\n1|error: invalid group name
+find|(?P<1>a)\x01aA a1a aa11\n1|error: invalid group name
+find|(?P<2>a)\x01aA a2a aa22\n1|error: invalid group name
+find|(?P<3>a)\x01aA a3a aa33\n1|error: invalid group name
+find|(?P<4>a)\x01aA a4a aa44\n1|error: invalid group name
+find|(?P<5>a)\x01aA a5a aa55\n1|error: invalid group name
+find|(?P<6>a)\x01aA a6a aa66\n1|error: invalid group name
+find|(?P<7>a)\x01aA a7a aa77\n1|error: invalid group name
+find|(?P<8>a)\x01aA a8a aa88\n1|error: invalid group name
+find|(?P<9>a)\x01aA a9a aa99\n1|error: invalid group name
+find|(?P<:>a)\x01aA a:a aa::\n1|error: invalid group name
+find|(?P<;>a)\x01aA a;a aa;;\n1|error: invalid group name
+find|(?P<<>a)\x01aA a<a aa<<\n1|error: invalid group name
+find|(?P<=>a)\x01aA a=a aa==\n1|error: invalid group name
+find|(?P<>>a)\x01aA a>a aa>>\n1|error: empty capture group names are not allowed
+find|(?P<?>a)\x01aA a?a aa??\n1|error: invalid group name
+find|(?P<@>a)\x01aA a@a aa@@\n1|error: invalid group name
+find|(?P<A>a)\x01aA aAa aaAA\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<B>a)\x01aA aBa aaBB\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<C>a)\x01aA aCa aaCC\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<D>a)\x01aA aDa aaDD\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<E>a)\x01aA aEa aaEE\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<F>a)\x01aA aFa aaFF\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<G>a)\x01aA aGa aaGG\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<H>a)\x01aA aHa aaHH\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<I>a)\x01aA aIa aaII\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<J>a)\x01aA aJa aaJJ\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<K>a)\x01aA aKa aaKK\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<L>a)\x01aA aLa aaLL\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<M>a)\x01aA aMa aaMM\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<N>a)\x01aA aNa aaNN\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<O>a)\x01aA aOa aaOO\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<P>a)\x01aA aPa aaPP\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<Q>a)\x01aA aQa aaQQ\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<R>a)\x01aA aRa aaRR\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<S>a)\x01aA aSa aaSS\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<T>a)\x01aA aTa aaTT\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<U>a)\x01aA aUa aaUU\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<V>a)\x01aA aVa aaVV\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<W>a)\x01aA aWa aaWW\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<X>a)\x01aA aXa aaXX\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<Y>a)\x01aA aYa aaYY\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<Z>a)\x01aA aZa aaZZ\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<[>a)\x01aA a[a aa[[\n1|error: invalid group name
+find|(?P<\\>a)\x01aA a\\a aa\\\\\n1|error: invalid group name
+find|(?P<]>a)\x01aA a]a aa]]\n1|error: invalid group name
+find|(?P<^>a)\x01aA a^a aa^^\n1|error: invalid group name
+find|(?P<_>a)\x01aA a_a aa__\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<`>a)\x01aA a`a aa``\n1|error: invalid group name
+find|(?P<a>a)\x01aA aaa aaaa\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|(?P<b>a)\x01aA aba aabb\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<c>a)\x01aA aca aacc\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<d>a)\x01aA ada aadd\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<e>a)\x01aA aea aaee\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<f>a)\x01aA afa aaff\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<g>a)\x01aA aga aagg\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<h>a)\x01aA aha aahh\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<i>a)\x01aA aia aaii\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<j>a)\x01aA aja aajj\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<k>a)\x01aA aka aakk\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<l>a)\x01aA ala aall\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<m>a)\x01aA ama aamm\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<n>a)\x01aA ana aann\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<o>a)\x01aA aoa aaoo\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<p>a)\x01aA apa aapp\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<q>a)\x01aA aqa aaqq\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<r>a)\x01aA ara aarr\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<s>a)\x01aA asa aass\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<t>a)\x01aA ata aatt\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<u>a)\x01aA aua aauu\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<v>a)\x01aA ava aavv\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<w>a)\x01aA awa aaww\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<x>a)\x01aA axa aaxx\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<y>a)\x01aA aya aayy\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<z>a)\x01aA aza aazz\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?P<{>a)\x01aA a{a aa{{\n1|error: invalid group name
+find|(?P<\x7c>a)\x01aA a\x7ca aa\x7c\x7c\n1|error: invalid group name
+find|(?P<}>a)\x01aA a}a aa}}\n1|error: invalid group name
+find|(?P<~>a)\x01aA a~a aa~~\n1|error: invalid group name
+find|(?P<\x7f>a)\x01aA a\x7fa aa\x7f\x7f\n1|error: invalid group name
+find|(?<b\x09>a)\x01aA a\x09a aa\x09\x09\n1|error: invalid group name
+find|(?<b\n>a)\x01aA a\na aa\n\n\n1|error: invalid group name
+find|(?<b\x0b>a)\x01aA a\x0ba aa\x0b\x0b\n1|error: invalid group name
+find|(?<b\x0c>a)\x01aA a\x0ca aa\x0c\x0c\n1|error: invalid group name
+find|(?<b\x0d>a)\x01aA a\x0da aa\x0d\x0d\n1|error: invalid group name
+find|(?<b\x1c>a)\x01aA a\x1ca aa\x1c\x1c\n1|error: invalid group name
+find|(?<b\x1d>a)\x01aA a\x1da aa\x1d\x1d\n1|error: invalid group name
+find|(?<b\x1e>a)\x01aA a\x1ea aa\x1e\x1e\n1|error: invalid group name
+find|(?<b\x1f>a)\x01aA a\x1fa aa\x1f\x1f\n1|error: invalid group name
+find|(?<b >a)\x01aA a a aa  \n1|error: invalid group name
+find|(?<b!>a)\x01aA a!a aa!!\n1|error: invalid group name
+find|(?<b">a)\x01aA a"a aa""\n1|error: invalid group name
+find|(?<b#>a)\x01aA a#a aa##\n1|error: invalid group name
+find|(?<b$>a)\x01aA a$a aa$$\n1|error: invalid group name
+find|(?<b%>a)\x01aA a%a aa%%\n1|error: invalid group name
+find|(?<b&>a)\x01aA a&a aa&&\n1|error: invalid group name
+find|(?<b'>a)\x01aA a'a aa''\n1|error: invalid group name
+find|(?<b(>a)\x01aA a(a aa((\n1|error: invalid group name
+find|(?<b)>a)\x01aA a)a aa))\n1|error: invalid group name
+find|(?<b*>a)\x01aA a*a aa**\n1|error: invalid group name
+find|(?<b+>a)\x01aA a+a aa++\n1|error: invalid group name
+find|(?<b,>a)\x01aA a,a aa,,\n1|error: invalid group name
+find|(?<b->a)\x01aA a-a aa--\n1|error: invalid group name
+find|(?<b.>a)\x01aA a.a aa..\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b/>a)\x01aA a/a aa//\n1|error: invalid group name
+find|(?<b0>a)\x01aA a0a aa00\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b1>a)\x01aA a1a aa11\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b2>a)\x01aA a2a aa22\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b3>a)\x01aA a3a aa33\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b4>a)\x01aA a4a aa44\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b5>a)\x01aA a5a aa55\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b6>a)\x01aA a6a aa66\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b7>a)\x01aA a7a aa77\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b8>a)\x01aA a8a aa88\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b9>a)\x01aA a9a aa99\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b:>a)\x01aA a:a aa::\n1|error: invalid group name
+find|(?<b;>a)\x01aA a;a aa;;\n1|error: invalid group name
+find|(?<b<>a)\x01aA a<a aa<<\n1|error: invalid group name
+find|(?<b=>a)\x01aA a=a aa==\n1|error: invalid group name
+find|(?<b>>a)\x01aA a>a aa>>\n1|4-6\n
+find|(?<b?>a)\x01aA a?a aa??\n1|error: invalid group name
+find|(?<b@>a)\x01aA a@a aa@@\n1|error: invalid group name
+find|(?<bA>a)\x01aA aAa aaAA\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bB>a)\x01aA aBa aaBB\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bC>a)\x01aA aCa aaCC\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bD>a)\x01aA aDa aaDD\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bE>a)\x01aA aEa aaEE\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bF>a)\x01aA aFa aaFF\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bG>a)\x01aA aGa aaGG\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bH>a)\x01aA aHa aaHH\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bI>a)\x01aA aIa aaII\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bJ>a)\x01aA aJa aaJJ\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bK>a)\x01aA aKa aaKK\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bL>a)\x01aA aLa aaLL\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bM>a)\x01aA aMa aaMM\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bN>a)\x01aA aNa aaNN\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bO>a)\x01aA aOa aaOO\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bP>a)\x01aA aPa aaPP\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bQ>a)\x01aA aQa aaQQ\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bR>a)\x01aA aRa aaRR\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bS>a)\x01aA aSa aaSS\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bT>a)\x01aA aTa aaTT\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bU>a)\x01aA aUa aaUU\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bV>a)\x01aA aVa aaVV\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bW>a)\x01aA aWa aaWW\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bX>a)\x01aA aXa aaXX\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bY>a)\x01aA aYa aaYY\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bZ>a)\x01aA aZa aaZZ\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b[>a)\x01aA a[a aa[[\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b\\>a)\x01aA a\\a aa\\\\\n1|error: invalid group name
+find|(?<b]>a)\x01aA a]a aa]]\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b^>a)\x01aA a^a aa^^\n1|error: invalid group name
+find|(?<b_>a)\x01aA a_a aa__\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b`>a)\x01aA a`a aa``\n1|error: invalid group name
+find|(?<ba>a)\x01aA aaa aaaa\n1|0-1\n3-4\n4-5\n5-6\n7-8\n8-9\n9-10\n10-11\n
+find|(?<bb>a)\x01aA aba aabb\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bc>a)\x01aA aca aacc\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bd>a)\x01aA ada aadd\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<be>a)\x01aA aea aaee\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bf>a)\x01aA afa aaff\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bg>a)\x01aA aga aagg\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bh>a)\x01aA aha aahh\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bi>a)\x01aA aia aaii\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bj>a)\x01aA aja aajj\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bk>a)\x01aA aka aakk\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bl>a)\x01aA ala aall\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bm>a)\x01aA ama aamm\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bn>a)\x01aA ana aann\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bo>a)\x01aA aoa aaoo\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bp>a)\x01aA apa aapp\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bq>a)\x01aA aqa aaqq\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<br>a)\x01aA ara aarr\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bs>a)\x01aA asa aass\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bt>a)\x01aA ata aatt\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bu>a)\x01aA aua aauu\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bv>a)\x01aA ava aavv\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bw>a)\x01aA awa aaww\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bx>a)\x01aA axa aaxx\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<by>a)\x01aA aya aayy\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<bz>a)\x01aA aza aazz\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?<b{>a)\x01aA a{a aa{{\n1|error: invalid group name
+find|(?<b\x7c>a)\x01aA a\x7ca aa\x7c\x7c\n1|error: invalid group name
+find|(?<b}>a)\x01aA a}a aa}}\n1|error: invalid group name
+find|(?<b~>a)\x01aA a~a aa~~\n1|error: invalid group name
+find|(?<b\x7f>a)\x01aA a\x7fa aa\x7f\x7f\n1|error: invalid group name
+find|a{\x09}\x01aA a\x09a aa\x09\x09\n1|error: expected decimal number, but found no digits
+find|a{\n}\x01aA a\na aa\n\n\n1|error: expected decimal number, but found no digits
+find|a{\x0b}\x01aA a\x0ba aa\x0b\x0b\n1|error: expected decimal number, but found no digits
+find|a{\x0c}\x01aA a\x0ca aa\x0c\x0c\n1|error: expected decimal number, but found no digits
+find|a{\x0d}\x01aA a\x0da aa\x0d\x0d\n1|error: expected decimal number, but found no digits
+find|a{\x1c}\x01aA a\x1ca aa\x1c\x1c\n1|error: expected decimal number, but found no digits
+find|a{\x1d}\x01aA a\x1da aa\x1d\x1d\n1|error: expected decimal number, but found no digits
+find|a{\x1e}\x01aA a\x1ea aa\x1e\x1e\n1|error: expected decimal number, but found no digits
+find|a{\x1f}\x01aA a\x1fa aa\x1f\x1f\n1|error: expected decimal number, but found no digits
+find|a{ }\x01aA a a aa  \n1|error: expected decimal number, but found no digits
+find|a{!}\x01aA a!a aa!!\n1|error: expected decimal number, but found no digits
+find|a{"}\x01aA a"a aa""\n1|error: expected decimal number, but found no digits
+find|a{#}\x01aA a#a aa##\n1|error: expected decimal number, but found no digits
+find|a{$}\x01aA a$a aa$$\n1|error: expected decimal number, but found no digits
+find|a{%}\x01aA a%a aa%%\n1|error: expected decimal number, but found no digits
+find|a{&}\x01aA a&a aa&&\n1|error: expected decimal number, but found no digits
+find|a{'}\x01aA a'a aa''\n1|error: expected decimal number, but found no digits
+find|a{(}\x01aA a(a aa((\n1|error: expected decimal number, but found no digits
+find|a{)}\x01aA a)a aa))\n1|error: expected decimal number, but found no digits
+find|a{*}\x01aA a*a aa**\n1|error: expected decimal number, but found no digits
+find|a{+}\x01aA a+a aa++\n1|error: expected decimal number, but found no digits
+find|a{,}\x01aA a,a aa,,\n1|error: expected decimal number, but found no digits
+find|a{-}\x01aA a-a aa--\n1|error: expected decimal number, but found no digits
+find|a{.}\x01aA a.a aa..\n1|error: expected decimal number, but found no digits
+find|a{/}\x01aA a/a aa//\n1|error: expected decimal number, but found no digits
+find|a{0}\x01aA a0a aa00\n1|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n13-13\n
+find|a{1}\x01aA a1a aa11\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|a{2}\x01aA a2a aa22\n1|7-9\n
+find|a{3}\x01aA a3a aa33\n1|
+find|a{4}\x01aA a4a aa44\n1|
+find|a{5}\x01aA a5a aa55\n1|
+find|a{6}\x01aA a6a aa66\n1|
+find|a{7}\x01aA a7a aa77\n1|
+find|a{8}\x01aA a8a aa88\n1|
+find|a{9}\x01aA a9a aa99\n1|
+find|a{:}\x01aA a:a aa::\n1|error: expected decimal number, but found no digits
+find|a{;}\x01aA a;a aa;;\n1|error: expected decimal number, but found no digits
+find|a{<}\x01aA a<a aa<<\n1|error: expected decimal number, but found no digits
+find|a{=}\x01aA a=a aa==\n1|error: expected decimal number, but found no digits
+find|a{>}\x01aA a>a aa>>\n1|error: expected decimal number, but found no digits
+find|a{?}\x01aA a?a aa??\n1|error: expected decimal number, but found no digits
+find|a{@}\x01aA a@a aa@@\n1|error: expected decimal number, but found no digits
+find|a{A}\x01aA aAa aaAA\n1|error: expected decimal number, but found no digits
+find|a{B}\x01aA aBa aaBB\n1|error: expected decimal number, but found no digits
+find|a{C}\x01aA aCa aaCC\n1|error: expected decimal number, but found no digits
+find|a{D}\x01aA aDa aaDD\n1|error: expected decimal number, but found no digits
+find|a{E}\x01aA aEa aaEE\n1|error: expected decimal number, but found no digits
+find|a{F}\x01aA aFa aaFF\n1|error: expected decimal number, but found no digits
+find|a{G}\x01aA aGa aaGG\n1|error: expected decimal number, but found no digits
+find|a{H}\x01aA aHa aaHH\n1|error: expected decimal number, but found no digits
+find|a{I}\x01aA aIa aaII\n1|error: expected decimal number, but found no digits
+find|a{J}\x01aA aJa aaJJ\n1|error: expected decimal number, but found no digits
+find|a{K}\x01aA aKa aaKK\n1|error: expected decimal number, but found no digits
+find|a{L}\x01aA aLa aaLL\n1|error: expected decimal number, but found no digits
+find|a{M}\x01aA aMa aaMM\n1|error: expected decimal number, but found no digits
+find|a{N}\x01aA aNa aaNN\n1|error: expected decimal number, but found no digits
+find|a{O}\x01aA aOa aaOO\n1|error: expected decimal number, but found no digits
+find|a{P}\x01aA aPa aaPP\n1|error: expected decimal number, but found no digits
+find|a{Q}\x01aA aQa aaQQ\n1|error: expected decimal number, but found no digits
+find|a{R}\x01aA aRa aaRR\n1|error: expected decimal number, but found no digits
+find|a{S}\x01aA aSa aaSS\n1|error: expected decimal number, but found no digits
+find|a{T}\x01aA aTa aaTT\n1|error: expected decimal number, but found no digits
+find|a{U}\x01aA aUa aaUU\n1|error: expected decimal number, but found no digits
+find|a{V}\x01aA aVa aaVV\n1|error: expected decimal number, but found no digits
+find|a{W}\x01aA aWa aaWW\n1|error: expected decimal number, but found no digits
+find|a{X}\x01aA aXa aaXX\n1|error: expected decimal number, but found no digits
+find|a{Y}\x01aA aYa aaYY\n1|error: expected decimal number, but found no digits
+find|a{Z}\x01aA aZa aaZZ\n1|error: expected decimal number, but found no digits
+find|a{[}\x01aA a[a aa[[\n1|error: expected decimal number, but found no digits
+find|a{\\}\x01aA a\\a aa\\\\\n1|error: expected decimal number, but found no digits
+find|a{]}\x01aA a]a aa]]\n1|error: expected decimal number, but found no digits
+find|a{^}\x01aA a^a aa^^\n1|error: expected decimal number, but found no digits
+find|a{_}\x01aA a_a aa__\n1|error: expected decimal number, but found no digits
+find|a{`}\x01aA a`a aa``\n1|error: expected decimal number, but found no digits
+find|a{a}\x01aA aaa aaaa\n1|error: expected decimal number, but found no digits
+find|a{b}\x01aA aba aabb\n1|error: expected decimal number, but found no digits
+find|a{c}\x01aA aca aacc\n1|error: expected decimal number, but found no digits
+find|a{d}\x01aA ada aadd\n1|error: expected decimal number, but found no digits
+find|a{e}\x01aA aea aaee\n1|error: expected decimal number, but found no digits
+find|a{f}\x01aA afa aaff\n1|error: expected decimal number, but found no digits
+find|a{g}\x01aA aga aagg\n1|error: expected decimal number, but found no digits
+find|a{h}\x01aA aha aahh\n1|error: expected decimal number, but found no digits
+find|a{i}\x01aA aia aaii\n1|error: expected decimal number, but found no digits
+find|a{j}\x01aA aja aajj\n1|error: expected decimal number, but found no digits
+find|a{k}\x01aA aka aakk\n1|error: expected decimal number, but found no digits
+find|a{l}\x01aA ala aall\n1|error: expected decimal number, but found no digits
+find|a{m}\x01aA ama aamm\n1|error: expected decimal number, but found no digits
+find|a{n}\x01aA ana aann\n1|error: expected decimal number, but found no digits
+find|a{o}\x01aA aoa aaoo\n1|error: expected decimal number, but found no digits
+find|a{p}\x01aA apa aapp\n1|error: expected decimal number, but found no digits
+find|a{q}\x01aA aqa aaqq\n1|error: expected decimal number, but found no digits
+find|a{r}\x01aA ara aarr\n1|error: expected decimal number, but found no digits
+find|a{s}\x01aA asa aass\n1|error: expected decimal number, but found no digits
+find|a{t}\x01aA ata aatt\n1|error: expected decimal number, but found no digits
+find|a{u}\x01aA aua aauu\n1|error: expected decimal number, but found no digits
+find|a{v}\x01aA ava aavv\n1|error: expected decimal number, but found no digits
+find|a{w}\x01aA awa aaww\n1|error: expected decimal number, but found no digits
+find|a{x}\x01aA axa aaxx\n1|error: expected decimal number, but found no digits
+find|a{y}\x01aA aya aayy\n1|error: expected decimal number, but found no digits
+find|a{z}\x01aA aza aazz\n1|error: expected decimal number, but found no digits
+find|a{{}\x01aA a{a aa{{\n1|error: expected decimal number, but found no digits
+find|a{\x7c}\x01aA a\x7ca aa\x7c\x7c\n1|error: expected decimal number, but found no digits
+find|a{}}\x01aA a}a aa}}\n1|error: expected decimal number, but found no digits
+find|a{~}\x01aA a~a aa~~\n1|error: expected decimal number, but found no digits
+find|a{\x7f}\x01aA a\x7fa aa\x7f\x7f\n1|error: expected decimal number, but found no digits
+find|a{1\x09}\x01aA a\x09a aa\x09\x09\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|a{1\n}\x01aA a\na aa\n\n\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|a{1\x0b}\x01aA a\x0ba aa\x0b\x0b\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|a{1\x0c}\x01aA a\x0ca aa\x0c\x0c\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|a{1\x0d}\x01aA a\x0da aa\x0d\x0d\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|a{1\x1c}\x01aA a\x1ca aa\x1c\x1c\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1\x1d}\x01aA a\x1da aa\x1d\x1d\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1\x1e}\x01aA a\x1ea aa\x1e\x1e\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1\x1f}\x01aA a\x1fa aa\x1f\x1f\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1 }\x01aA a a aa  \n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|a{1!}\x01aA a!a aa!!\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1"}\x01aA a"a aa""\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1#}\x01aA a#a aa##\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1$}\x01aA a$a aa$$\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1%}\x01aA a%a aa%%\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1&}\x01aA a&a aa&&\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1'}\x01aA a'a aa''\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1(}\x01aA a(a aa((\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1)}\x01aA a)a aa))\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1*}\x01aA a*a aa**\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1+}\x01aA a+a aa++\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1,}\x01aA a,a aa,,\n1|0-1\n3-4\n5-6\n7-9\n
+find|a{1-}\x01aA a-a aa--\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1.}\x01aA a.a aa..\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1/}\x01aA a/a aa//\n1|error: expected closing brace for counted repetition, but got something else
+find|a{10}\x01aA a0a aa00\n1|
+find|a{11}\x01aA a1a aa11\n1|
+find|a{12}\x01aA a2a aa22\n1|
+find|a{13}\x01aA a3a aa33\n1|
+find|a{14}\x01aA a4a aa44\n1|
+find|a{15}\x01aA a5a aa55\n1|
+find|a{16}\x01aA a6a aa66\n1|
+find|a{17}\x01aA a7a aa77\n1|
+find|a{18}\x01aA a8a aa88\n1|
+find|a{19}\x01aA a9a aa99\n1|
+find|a{1:}\x01aA a:a aa::\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1;}\x01aA a;a aa;;\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1<}\x01aA a<a aa<<\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1=}\x01aA a=a aa==\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1>}\x01aA a>a aa>>\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1?}\x01aA a?a aa??\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1@}\x01aA a@a aa@@\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1A}\x01aA aAa aaAA\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1B}\x01aA aBa aaBB\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1C}\x01aA aCa aaCC\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1D}\x01aA aDa aaDD\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1E}\x01aA aEa aaEE\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1F}\x01aA aFa aaFF\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1G}\x01aA aGa aaGG\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1H}\x01aA aHa aaHH\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1I}\x01aA aIa aaII\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1J}\x01aA aJa aaJJ\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1K}\x01aA aKa aaKK\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1L}\x01aA aLa aaLL\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1M}\x01aA aMa aaMM\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1N}\x01aA aNa aaNN\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1O}\x01aA aOa aaOO\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1P}\x01aA aPa aaPP\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1Q}\x01aA aQa aaQQ\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1R}\x01aA aRa aaRR\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1S}\x01aA aSa aaSS\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1T}\x01aA aTa aaTT\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1U}\x01aA aUa aaUU\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1V}\x01aA aVa aaVV\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1W}\x01aA aWa aaWW\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1X}\x01aA aXa aaXX\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1Y}\x01aA aYa aaYY\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1Z}\x01aA aZa aaZZ\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1[}\x01aA a[a aa[[\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1\\}\x01aA a\\a aa\\\\\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1]}\x01aA a]a aa]]\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1^}\x01aA a^a aa^^\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1_}\x01aA a_a aa__\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1`}\x01aA a`a aa``\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1a}\x01aA aaa aaaa\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1b}\x01aA aba aabb\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1c}\x01aA aca aacc\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1d}\x01aA ada aadd\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1e}\x01aA aea aaee\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1f}\x01aA afa aaff\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1g}\x01aA aga aagg\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1h}\x01aA aha aahh\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1i}\x01aA aia aaii\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1j}\x01aA aja aajj\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1k}\x01aA aka aakk\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1l}\x01aA ala aall\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1m}\x01aA ama aamm\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1n}\x01aA ana aann\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1o}\x01aA aoa aaoo\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1p}\x01aA apa aapp\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1q}\x01aA aqa aaqq\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1r}\x01aA ara aarr\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1s}\x01aA asa aass\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1t}\x01aA ata aatt\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1u}\x01aA aua aauu\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1v}\x01aA ava aavv\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1w}\x01aA awa aaww\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1x}\x01aA axa aaxx\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1y}\x01aA aya aayy\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1z}\x01aA aza aazz\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1{}\x01aA a{a aa{{\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1\x7c}\x01aA a\x7ca aa\x7c\x7c\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1}}\x01aA a}a aa}}\n1|3-5\n8-10\n
+find|a{1~}\x01aA a~a aa~~\n1|error: expected closing brace for counted repetition, but got something else
+find|a{1\x7f}\x01aA a\x7fa aa\x7f\x7f\n1|error: expected closing brace for counted repetition, but got something else
+find|(?x)a \x09 a\x01aA a\x09a aa\x09\x09\n1|7-9\n
+find|(?x)a \n a\x01aA a\na aa\n\n\n1|7-9\n
+find|(?x)a \x0b a\x01aA a\x0ba aa\x0b\x0b\n1|7-9\n
+find|(?x)a \x0c a\x01aA a\x0ca aa\x0c\x0c\n1|7-9\n
+find|(?x)a \x0d a\x01aA a\x0da aa\x0d\x0d\n1|7-9\n
+find|(?x)a \x1c a\x01aA a\x1ca aa\x1c\x1c\n1|3-6\n
+find|(?x)a \x1d a\x01aA a\x1da aa\x1d\x1d\n1|3-6\n
+find|(?x)a \x1e a\x01aA a\x1ea aa\x1e\x1e\n1|3-6\n
+find|(?x)a \x1f a\x01aA a\x1fa aa\x1f\x1f\n1|3-6\n
+find|(?x)a   a\x01aA a a aa  \n1|7-9\n
+find|(?x)a ! a\x01aA a!a aa!!\n1|3-6\n
+find|(?x)a " a\x01aA a"a aa""\n1|3-6\n
+find|(?x)a # a\x01aA a#a aa##\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?x)a $ a\x01aA a$a aa$$\n1|
+find|(?x)a % a\x01aA a%a aa%%\n1|3-6\n
+find|(?x)a & a\x01aA a&a aa&&\n1|3-6\n
+find|(?x)a ' a\x01aA a'a aa''\n1|3-6\n
+find|(?x)a ( a\x01aA a(a aa((\n1|error: found open group without closing ')'
+find|(?x)a ) a\x01aA a)a aa))\n1|error: found closing ')' without matching '('
+find|(?x)a * a\x01aA a*a aa**\n1|0-1\n3-4\n5-6\n7-9\n
+find|(?x)a + a\x01aA a+a aa++\n1|7-9\n
+find|(?x)a , a\x01aA a,a aa,,\n1|3-6\n
+find|(?x)a - a\x01aA a-a aa--\n1|3-6\n
+find|(?x)a . a\x01aA a.a aa..\n1|3-6\n
+find|(?x)a / a\x01aA a/a aa//\n1|3-6\n
+find|(?x)a 0 a\x01aA a0a aa00\n1|3-6\n
+find|(?x)a 1 a\x01aA a1a aa11\n1|3-6\n
+find|(?x)a 2 a\x01aA a2a aa22\n1|3-6\n
+find|(?x)a 3 a\x01aA a3a aa33\n1|3-6\n
+find|(?x)a 4 a\x01aA a4a aa44\n1|3-6\n
+find|(?x)a 5 a\x01aA a5a aa55\n1|3-6\n
+find|(?x)a 6 a\x01aA a6a aa66\n1|3-6\n
+find|(?x)a 7 a\x01aA a7a aa77\n1|3-6\n
+find|(?x)a 8 a\x01aA a8a aa88\n1|3-6\n
+find|(?x)a 9 a\x01aA a9a aa99\n1|3-6\n
+find|(?x)a : a\x01aA a:a aa::\n1|3-6\n
+find|(?x)a ; a\x01aA a;a aa;;\n1|3-6\n
+find|(?x)a < a\x01aA a<a aa<<\n1|3-6\n
+find|(?x)a = a\x01aA a=a aa==\n1|3-6\n
+find|(?x)a > a\x01aA a>a aa>>\n1|3-6\n
+find|(?x)a ? a\x01aA a?a aa??\n1|0-1\n3-4\n5-6\n7-9\n
+find|(?x)a @ a\x01aA a@a aa@@\n1|3-6\n
+find|(?x)a A a\x01aA aAa aaAA\n1|3-6\n
+find|(?x)a B a\x01aA aBa aaBB\n1|3-6\n
+find|(?x)a C a\x01aA aCa aaCC\n1|3-6\n
+find|(?x)a D a\x01aA aDa aaDD\n1|3-6\n
+find|(?x)a E a\x01aA aEa aaEE\n1|3-6\n
+find|(?x)a F a\x01aA aFa aaFF\n1|3-6\n
+find|(?x)a G a\x01aA aGa aaGG\n1|3-6\n
+find|(?x)a H a\x01aA aHa aaHH\n1|3-6\n
+find|(?x)a I a\x01aA aIa aaII\n1|3-6\n
+find|(?x)a J a\x01aA aJa aaJJ\n1|3-6\n
+find|(?x)a K a\x01aA aKa aaKK\n1|3-6\n
+find|(?x)a L a\x01aA aLa aaLL\n1|3-6\n
+find|(?x)a M a\x01aA aMa aaMM\n1|3-6\n
+find|(?x)a N a\x01aA aNa aaNN\n1|3-6\n
+find|(?x)a O a\x01aA aOa aaOO\n1|3-6\n
+find|(?x)a P a\x01aA aPa aaPP\n1|3-6\n
+find|(?x)a Q a\x01aA aQa aaQQ\n1|3-6\n
+find|(?x)a R a\x01aA aRa aaRR\n1|3-6\n
+find|(?x)a S a\x01aA aSa aaSS\n1|3-6\n
+find|(?x)a T a\x01aA aTa aaTT\n1|3-6\n
+find|(?x)a U a\x01aA aUa aaUU\n1|3-6\n
+find|(?x)a V a\x01aA aVa aaVV\n1|3-6\n
+find|(?x)a W a\x01aA aWa aaWW\n1|3-6\n
+find|(?x)a X a\x01aA aXa aaXX\n1|3-6\n
+find|(?x)a Y a\x01aA aYa aaYY\n1|3-6\n
+find|(?x)a Z a\x01aA aZa aaZZ\n1|3-6\n
+find|(?x)a [ a\x01aA a[a aa[[\n1|error: non-empty character class has no closing bracket
+find|(?x)a \\ a\x01aA a\\a aa\\\\\n1|5-8\n
+find|(?x)a ] a\x01aA a]a aa]]\n1|3-6\n
+find|(?x)a ^ a\x01aA a^a aa^^\n1|
+find|(?x)a _ a\x01aA a_a aa__\n1|3-6\n
+find|(?x)a ` a\x01aA a`a aa``\n1|3-6\n
+find|(?x)a a a\x01aA aaa aaaa\n1|3-6\n7-10\n
+find|(?x)a b a\x01aA aba aabb\n1|3-6\n
+find|(?x)a c a\x01aA aca aacc\n1|3-6\n
+find|(?x)a d a\x01aA ada aadd\n1|3-6\n
+find|(?x)a e a\x01aA aea aaee\n1|3-6\n
+find|(?x)a f a\x01aA afa aaff\n1|3-6\n
+find|(?x)a g a\x01aA aga aagg\n1|3-6\n
+find|(?x)a h a\x01aA aha aahh\n1|3-6\n
+find|(?x)a i a\x01aA aia aaii\n1|3-6\n
+find|(?x)a j a\x01aA aja aajj\n1|3-6\n
+find|(?x)a k a\x01aA aka aakk\n1|3-6\n
+find|(?x)a l a\x01aA ala aall\n1|3-6\n
+find|(?x)a m a\x01aA ama aamm\n1|3-6\n
+find|(?x)a n a\x01aA ana aann\n1|3-6\n
+find|(?x)a o a\x01aA aoa aaoo\n1|3-6\n
+find|(?x)a p a\x01aA apa aapp\n1|3-6\n
+find|(?x)a q a\x01aA aqa aaqq\n1|3-6\n
+find|(?x)a r a\x01aA ara aarr\n1|3-6\n
+find|(?x)a s a\x01aA asa aass\n1|3-6\n
+find|(?x)a t a\x01aA ata aatt\n1|3-6\n
+find|(?x)a u a\x01aA aua aauu\n1|3-6\n
+find|(?x)a v a\x01aA ava aavv\n1|3-6\n
+find|(?x)a w a\x01aA awa aaww\n1|3-6\n
+find|(?x)a x a\x01aA axa aaxx\n1|3-6\n
+find|(?x)a y a\x01aA aya aayy\n1|3-6\n
+find|(?x)a z a\x01aA aza aazz\n1|3-6\n
+find|(?x)a { a\x01aA a{a aa{{\n1|error: expected decimal number, but found no digits
+find|(?x)a \x7c a\x01aA a\x7ca aa\x7c\x7c\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?x)a } a\x01aA a}a aa}}\n1|3-6\n
+find|(?x)a ~ a\x01aA a~a aa~~\n1|3-6\n
+find|(?x)a \x7f a\x01aA a\x7fa aa\x7f\x7f\n1|3-6\n
+find|(?P\x09a)\x01aA a\x09a aa\x09\x09\n1|error: unrecognized inline flag
+find|(?P\na)\x01aA a\na aa\n\n\n1|error: unrecognized inline flag
+find|(?P\x0ba)\x01aA a\x0ba aa\x0b\x0b\n1|error: unrecognized inline flag
+find|(?P\x0ca)\x01aA a\x0ca aa\x0c\x0c\n1|error: unrecognized inline flag
+find|(?P\x0da)\x01aA a\x0da aa\x0d\x0d\n1|error: unrecognized inline flag
+find|(?P\x1ca)\x01aA a\x1ca aa\x1c\x1c\n1|error: unrecognized inline flag
+find|(?P\x1da)\x01aA a\x1da aa\x1d\x1d\n1|error: unrecognized inline flag
+find|(?P\x1ea)\x01aA a\x1ea aa\x1e\x1e\n1|error: unrecognized inline flag
+find|(?P\x1fa)\x01aA a\x1fa aa\x1f\x1f\n1|error: unrecognized inline flag
+find|(?P a)\x01aA a a aa  \n1|error: unrecognized inline flag
+find|(?P!a)\x01aA a!a aa!!\n1|error: unrecognized inline flag
+find|(?P"a)\x01aA a"a aa""\n1|error: unrecognized inline flag
+find|(?P#a)\x01aA a#a aa##\n1|error: unrecognized inline flag
+find|(?P$a)\x01aA a$a aa$$\n1|error: unrecognized inline flag
+find|(?P%a)\x01aA a%a aa%%\n1|error: unrecognized inline flag
+find|(?P&a)\x01aA a&a aa&&\n1|error: unrecognized inline flag
+find|(?P'a)\x01aA a'a aa''\n1|error: unrecognized inline flag
+find|(?P(a)\x01aA a(a aa((\n1|error: unrecognized inline flag
+find|(?P)a)\x01aA a)a aa))\n1|error: unrecognized inline flag
+find|(?P*a)\x01aA a*a aa**\n1|error: unrecognized inline flag
+find|(?P+a)\x01aA a+a aa++\n1|error: unrecognized inline flag
+find|(?P,a)\x01aA a,a aa,,\n1|error: unrecognized inline flag
+find|(?P-a)\x01aA a-a aa--\n1|error: unrecognized inline flag
+find|(?P.a)\x01aA a.a aa..\n1|error: unrecognized inline flag
+find|(?P/a)\x01aA a/a aa//\n1|error: unrecognized inline flag
+find|(?P0a)\x01aA a0a aa00\n1|error: unrecognized inline flag
+find|(?P1a)\x01aA a1a aa11\n1|error: unrecognized inline flag
+find|(?P2a)\x01aA a2a aa22\n1|error: unrecognized inline flag
+find|(?P3a)\x01aA a3a aa33\n1|error: unrecognized inline flag
+find|(?P4a)\x01aA a4a aa44\n1|error: unrecognized inline flag
+find|(?P5a)\x01aA a5a aa55\n1|error: unrecognized inline flag
+find|(?P6a)\x01aA a6a aa66\n1|error: unrecognized inline flag
+find|(?P7a)\x01aA a7a aa77\n1|error: unrecognized inline flag
+find|(?P8a)\x01aA a8a aa88\n1|error: unrecognized inline flag
+find|(?P9a)\x01aA a9a aa99\n1|error: unrecognized inline flag
+find|(?P:a)\x01aA a:a aa::\n1|error: unrecognized inline flag
+find|(?P;a)\x01aA a;a aa;;\n1|error: unrecognized inline flag
+find|(?P<a)\x01aA a<a aa<<\n1|error: invalid group name
+find|(?P=a)\x01aA a=a aa==\n1|error: unrecognized inline flag
+find|(?P>a)\x01aA a>a aa>>\n1|error: unrecognized inline flag
+find|(?P?a)\x01aA a?a aa??\n1|error: unrecognized inline flag
+find|(?P@a)\x01aA a@a aa@@\n1|error: unrecognized inline flag
+find|(?PAa)\x01aA aAa aaAA\n1|error: unrecognized inline flag
+find|(?PBa)\x01aA aBa aaBB\n1|error: unrecognized inline flag
+find|(?PCa)\x01aA aCa aaCC\n1|error: unrecognized inline flag
+find|(?PDa)\x01aA aDa aaDD\n1|error: unrecognized inline flag
+find|(?PEa)\x01aA aEa aaEE\n1|error: unrecognized inline flag
+find|(?PFa)\x01aA aFa aaFF\n1|error: unrecognized inline flag
+find|(?PGa)\x01aA aGa aaGG\n1|error: unrecognized inline flag
+find|(?PHa)\x01aA aHa aaHH\n1|error: unrecognized inline flag
+find|(?PIa)\x01aA aIa aaII\n1|error: unrecognized inline flag
+find|(?PJa)\x01aA aJa aaJJ\n1|error: unrecognized inline flag
+find|(?PKa)\x01aA aKa aaKK\n1|error: unrecognized inline flag
+find|(?PLa)\x01aA aLa aaLL\n1|error: unrecognized inline flag
+find|(?PMa)\x01aA aMa aaMM\n1|error: unrecognized inline flag
+find|(?PNa)\x01aA aNa aaNN\n1|error: unrecognized inline flag
+find|(?POa)\x01aA aOa aaOO\n1|error: unrecognized inline flag
+find|(?PPa)\x01aA aPa aaPP\n1|error: unrecognized inline flag
+find|(?PQa)\x01aA aQa aaQQ\n1|error: unrecognized inline flag
+find|(?PRa)\x01aA aRa aaRR\n1|error: unrecognized inline flag
+find|(?PSa)\x01aA aSa aaSS\n1|error: unrecognized inline flag
+find|(?PTa)\x01aA aTa aaTT\n1|error: unrecognized inline flag
+find|(?PUa)\x01aA aUa aaUU\n1|error: unrecognized inline flag
+find|(?PVa)\x01aA aVa aaVV\n1|error: unrecognized inline flag
+find|(?PWa)\x01aA aWa aaWW\n1|error: unrecognized inline flag
+find|(?PXa)\x01aA aXa aaXX\n1|error: unrecognized inline flag
+find|(?PYa)\x01aA aYa aaYY\n1|error: unrecognized inline flag
+find|(?PZa)\x01aA aZa aaZZ\n1|error: unrecognized inline flag
+find|(?P[a)\x01aA a[a aa[[\n1|error: unrecognized inline flag
+find|(?P\\a)\x01aA a\\a aa\\\\\n1|error: unrecognized inline flag
+find|(?P]a)\x01aA a]a aa]]\n1|error: unrecognized inline flag
+find|(?P^a)\x01aA a^a aa^^\n1|error: unrecognized inline flag
+find|(?P_a)\x01aA a_a aa__\n1|error: unrecognized inline flag
+find|(?P`a)\x01aA a`a aa``\n1|error: unrecognized inline flag
+find|(?Paa)\x01aA aaa aaaa\n1|error: unrecognized inline flag
+find|(?Pba)\x01aA aba aabb\n1|error: unrecognized inline flag
+find|(?Pca)\x01aA aca aacc\n1|error: unrecognized inline flag
+find|(?Pda)\x01aA ada aadd\n1|error: unrecognized inline flag
+find|(?Pea)\x01aA aea aaee\n1|error: unrecognized inline flag
+find|(?Pfa)\x01aA afa aaff\n1|error: unrecognized inline flag
+find|(?Pga)\x01aA aga aagg\n1|error: unrecognized inline flag
+find|(?Pha)\x01aA aha aahh\n1|error: unrecognized inline flag
+find|(?Pia)\x01aA aia aaii\n1|error: unrecognized inline flag
+find|(?Pja)\x01aA aja aajj\n1|error: unrecognized inline flag
+find|(?Pka)\x01aA aka aakk\n1|error: unrecognized inline flag
+find|(?Pla)\x01aA ala aall\n1|error: unrecognized inline flag
+find|(?Pma)\x01aA ama aamm\n1|error: unrecognized inline flag
+find|(?Pna)\x01aA ana aann\n1|error: unrecognized inline flag
+find|(?Poa)\x01aA aoa aaoo\n1|error: unrecognized inline flag
+find|(?Ppa)\x01aA apa aapp\n1|error: unrecognized inline flag
+find|(?Pqa)\x01aA aqa aaqq\n1|error: unrecognized inline flag
+find|(?Pra)\x01aA ara aarr\n1|error: unrecognized inline flag
+find|(?Psa)\x01aA asa aass\n1|error: unrecognized inline flag
+find|(?Pta)\x01aA ata aatt\n1|error: unrecognized inline flag
+find|(?Pua)\x01aA aua aauu\n1|error: unrecognized inline flag
+find|(?Pva)\x01aA ava aavv\n1|error: unrecognized inline flag
+find|(?Pwa)\x01aA awa aaww\n1|error: unrecognized inline flag
+find|(?Pxa)\x01aA axa aaxx\n1|error: unrecognized inline flag
+find|(?Pya)\x01aA aya aayy\n1|error: unrecognized inline flag
+find|(?Pza)\x01aA aza aazz\n1|error: unrecognized inline flag
+find|(?P{a)\x01aA a{a aa{{\n1|error: unrecognized inline flag
+find|(?P\x7ca)\x01aA a\x7ca aa\x7c\x7c\n1|error: unrecognized inline flag
+find|(?P}a)\x01aA a}a aa}}\n1|error: unrecognized inline flag
+find|(?P~a)\x01aA a~a aa~~\n1|error: unrecognized inline flag
+find|(?P\x7fa)\x01aA a\x7fa aa\x7f\x7f\n1|error: unrecognized inline flag
+find|(?\x09<a>a)\x01aA a\x09a aa\x09\x09\n1|error: unrecognized inline flag
+find|(?\n<a>a)\x01aA a\na aa\n\n\n1|error: unrecognized inline flag
+find|(?\x0b<a>a)\x01aA a\x0ba aa\x0b\x0b\n1|error: unrecognized inline flag
+find|(?\x0c<a>a)\x01aA a\x0ca aa\x0c\x0c\n1|error: unrecognized inline flag
+find|(?\x0d<a>a)\x01aA a\x0da aa\x0d\x0d\n1|error: unrecognized inline flag
+find|(?\x1c<a>a)\x01aA a\x1ca aa\x1c\x1c\n1|error: unrecognized inline flag
+find|(?\x1d<a>a)\x01aA a\x1da aa\x1d\x1d\n1|error: unrecognized inline flag
+find|(?\x1e<a>a)\x01aA a\x1ea aa\x1e\x1e\n1|error: unrecognized inline flag
+find|(?\x1f<a>a)\x01aA a\x1fa aa\x1f\x1f\n1|error: unrecognized inline flag
+find|(? <a>a)\x01aA a a aa  \n1|error: unrecognized inline flag
+find|(?!<a>a)\x01aA a!a aa!!\n1|error: look-around is not supported
+find|(?"<a>a)\x01aA a"a aa""\n1|error: unrecognized inline flag
+find|(?#<a>a)\x01aA a#a aa##\n1|error: unrecognized inline flag
+find|(?$<a>a)\x01aA a$a aa$$\n1|error: unrecognized inline flag
+find|(?%<a>a)\x01aA a%a aa%%\n1|error: unrecognized inline flag
+find|(?&<a>a)\x01aA a&a aa&&\n1|error: unrecognized inline flag
+find|(?'<a>a)\x01aA a'a aa''\n1|error: unrecognized inline flag
+find|(?(<a>a)\x01aA a(a aa((\n1|error: unrecognized inline flag
+find|(?)<a>a)\x01aA a)a aa))\n1|error: empty flag directive '(?)' is not allowed
+find|(?*<a>a)\x01aA a*a aa**\n1|error: unrecognized inline flag
+find|(?+<a>a)\x01aA a+a aa++\n1|error: unrecognized inline flag
+find|(?,<a>a)\x01aA a,a aa,,\n1|error: unrecognized inline flag
+find|(?-<a>a)\x01aA a-a aa--\n1|error: unrecognized inline flag
+find|(?.<a>a)\x01aA a.a aa..\n1|error: unrecognized inline flag
+find|(?/<a>a)\x01aA a/a aa//\n1|error: unrecognized inline flag
+find|(?0<a>a)\x01aA a0a aa00\n1|error: unrecognized inline flag
+find|(?1<a>a)\x01aA a1a aa11\n1|error: unrecognized inline flag
+find|(?2<a>a)\x01aA a2a aa22\n1|error: unrecognized inline flag
+find|(?3<a>a)\x01aA a3a aa33\n1|error: unrecognized inline flag
+find|(?4<a>a)\x01aA a4a aa44\n1|error: unrecognized inline flag
+find|(?5<a>a)\x01aA a5a aa55\n1|error: unrecognized inline flag
+find|(?6<a>a)\x01aA a6a aa66\n1|error: unrecognized inline flag
+find|(?7<a>a)\x01aA a7a aa77\n1|error: unrecognized inline flag
+find|(?8<a>a)\x01aA a8a aa88\n1|error: unrecognized inline flag
+find|(?9<a>a)\x01aA a9a aa99\n1|error: unrecognized inline flag
+find|(?:<a>a)\x01aA a:a aa::\n1|
+find|(?;<a>a)\x01aA a;a aa;;\n1|error: unrecognized inline flag
+find|(?<<a>a)\x01aA a<a aa<<\n1|error: invalid group name
+find|(?=<a>a)\x01aA a=a aa==\n1|error: look-around is not supported
+find|(?><a>a)\x01aA a>a aa>>\n1|error: unrecognized inline flag
+find|(??<a>a)\x01aA a?a aa??\n1|error: unrecognized inline flag
+find|(?@<a>a)\x01aA a@a aa@@\n1|error: unrecognized inline flag
+find|(?A<a>a)\x01aA aAa aaAA\n1|error: unrecognized inline flag
+find|(?B<a>a)\x01aA aBa aaBB\n1|error: unrecognized inline flag
+find|(?C<a>a)\x01aA aCa aaCC\n1|error: unrecognized inline flag
+find|(?D<a>a)\x01aA aDa aaDD\n1|error: unrecognized inline flag
+find|(?E<a>a)\x01aA aEa aaEE\n1|error: unrecognized inline flag
+find|(?F<a>a)\x01aA aFa aaFF\n1|error: unrecognized inline flag
+find|(?G<a>a)\x01aA aGa aaGG\n1|error: unrecognized inline flag
+find|(?H<a>a)\x01aA aHa aaHH\n1|error: unrecognized inline flag
+find|(?I<a>a)\x01aA aIa aaII\n1|error: unrecognized inline flag
+find|(?J<a>a)\x01aA aJa aaJJ\n1|error: unrecognized inline flag
+find|(?K<a>a)\x01aA aKa aaKK\n1|error: unrecognized inline flag
+find|(?L<a>a)\x01aA aLa aaLL\n1|error: unrecognized inline flag
+find|(?M<a>a)\x01aA aMa aaMM\n1|error: unrecognized inline flag
+find|(?N<a>a)\x01aA aNa aaNN\n1|error: unrecognized inline flag
+find|(?O<a>a)\x01aA aOa aaOO\n1|error: unrecognized inline flag
+find|(?P<a>a)\x01aA aPa aaPP\n1|0-1\n3-4\n5-6\n7-8\n8-9\n
+find|(?Q<a>a)\x01aA aQa aaQQ\n1|error: unrecognized inline flag
+find|(?R<a>a)\x01aA aRa aaRR\n1|error: unrecognized inline flag
+find|(?S<a>a)\x01aA aSa aaSS\n1|error: unrecognized inline flag
+find|(?T<a>a)\x01aA aTa aaTT\n1|error: unrecognized inline flag
+find|(?U<a>a)\x01aA aUa aaUU\n1|error: unrecognized inline flag
+find|(?V<a>a)\x01aA aVa aaVV\n1|error: unrecognized inline flag
+find|(?W<a>a)\x01aA aWa aaWW\n1|error: unrecognized inline flag
+find|(?X<a>a)\x01aA aXa aaXX\n1|error: unrecognized inline flag
+find|(?Y<a>a)\x01aA aYa aaYY\n1|error: unrecognized inline flag
+find|(?Z<a>a)\x01aA aZa aaZZ\n1|error: unrecognized inline flag
+find|(?[<a>a)\x01aA a[a aa[[\n1|error: unrecognized inline flag
+find|(?\\<a>a)\x01aA a\\a aa\\\\\n1|error: unrecognized inline flag
+find|(?]<a>a)\x01aA a]a aa]]\n1|error: unrecognized inline flag
+find|(?^<a>a)\x01aA a^a aa^^\n1|error: unrecognized inline flag
+find|(?_<a>a)\x01aA a_a aa__\n1|error: unrecognized inline flag
+find|(?`<a>a)\x01aA a`a aa``\n1|error: unrecognized inline flag
+find|(?a<a>a)\x01aA aaa aaaa\n1|error: unrecognized inline flag
+find|(?b<a>a)\x01aA aba aabb\n1|error: unrecognized inline flag
+find|(?c<a>a)\x01aA aca aacc\n1|error: unrecognized inline flag
+find|(?d<a>a)\x01aA ada aadd\n1|error: unrecognized inline flag
+find|(?e<a>a)\x01aA aea aaee\n1|error: unrecognized inline flag
+find|(?f<a>a)\x01aA afa aaff\n1|error: unrecognized inline flag
+find|(?g<a>a)\x01aA aga aagg\n1|error: unrecognized inline flag
+find|(?h<a>a)\x01aA aha aahh\n1|error: unrecognized inline flag
+find|(?i<a>a)\x01aA aia aaii\n1|error: unrecognized inline flag
+find|(?j<a>a)\x01aA aja aajj\n1|error: unrecognized inline flag
+find|(?k<a>a)\x01aA aka aakk\n1|error: unrecognized inline flag
+find|(?l<a>a)\x01aA ala aall\n1|error: unrecognized inline flag
+find|(?m<a>a)\x01aA ama aamm\n1|error: unrecognized inline flag
+find|(?n<a>a)\x01aA ana aann\n1|error: unrecognized inline flag
+find|(?o<a>a)\x01aA aoa aaoo\n1|error: unrecognized inline flag
+find|(?p<a>a)\x01aA apa aapp\n1|error: unrecognized inline flag
+find|(?q<a>a)\x01aA aqa aaqq\n1|error: unrecognized inline flag
+find|(?r<a>a)\x01aA ara aarr\n1|error: unrecognized inline flag
+find|(?s<a>a)\x01aA asa aass\n1|error: unrecognized inline flag
+find|(?t<a>a)\x01aA ata aatt\n1|error: unrecognized inline flag
+find|(?u<a>a)\x01aA aua aauu\n1|error: unrecognized inline flag
+find|(?v<a>a)\x01aA ava aavv\n1|error: unrecognized inline flag
+find|(?w<a>a)\x01aA awa aaww\n1|error: unrecognized inline flag
+find|(?x<a>a)\x01aA axa aaxx\n1|error: unrecognized inline flag
+find|(?y<a>a)\x01aA aya aayy\n1|error: unrecognized inline flag
+find|(?z<a>a)\x01aA aza aazz\n1|error: unrecognized inline flag
+find|(?{<a>a)\x01aA a{a aa{{\n1|error: unrecognized inline flag
+find|(?\x7c<a>a)\x01aA a\x7ca aa\x7c\x7c\n1|error: unrecognized inline flag
+find|(?}<a>a)\x01aA a}a aa}}\n1|error: unrecognized inline flag
+find|(?~<a>a)\x01aA a~a aa~~\n1|error: unrecognized inline flag
+find|(?\x7f<a>a)\x01aA a\x7fa aa\x7f\x7f\n1|error: unrecognized inline flag
+find|\\b{start\x09\x01aA a\x09a aa\x09\x09\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\n\x01aA a\na aa\n\n\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x0b\x01aA a\x0ba aa\x0b\x0b\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x0c\x01aA a\x0ca aa\x0c\x0c\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x0d\x01aA a\x0da aa\x0d\x0d\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x1c\x01aA a\x1ca aa\x1c\x1c\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x1d\x01aA a\x1da aa\x1d\x1d\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x1e\x01aA a\x1ea aa\x1e\x1e\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x1f\x01aA a\x1fa aa\x1f\x1f\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start \x01aA a a aa  \n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start!\x01aA a!a aa!!\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start"\x01aA a"a aa""\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start#\x01aA a#a aa##\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start$\x01aA a$a aa$$\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start%\x01aA a%a aa%%\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start&\x01aA a&a aa&&\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start'\x01aA a'a aa''\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start(\x01aA a(a aa((\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start)\x01aA a)a aa))\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start*\x01aA a*a aa**\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start+\x01aA a+a aa++\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start,\x01aA a,a aa,,\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start-\x01aA a-a aa--\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start.\x01aA a.a aa..\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start/\x01aA a/a aa//\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start0\x01aA a0a aa00\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start1\x01aA a1a aa11\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start2\x01aA a2a aa22\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start3\x01aA a3a aa33\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start4\x01aA a4a aa44\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start5\x01aA a5a aa55\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start6\x01aA a6a aa66\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start7\x01aA a7a aa77\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start8\x01aA a8a aa88\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start9\x01aA a9a aa99\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start:\x01aA a:a aa::\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start;\x01aA a;a aa;;\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start<\x01aA a<a aa<<\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start=\x01aA a=a aa==\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start>\x01aA a>a aa>>\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start?\x01aA a?a aa??\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start@\x01aA a@a aa@@\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startA\x01aA aAa aaAA\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startB\x01aA aBa aaBB\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startC\x01aA aCa aaCC\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startD\x01aA aDa aaDD\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startE\x01aA aEa aaEE\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startF\x01aA aFa aaFF\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startG\x01aA aGa aaGG\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startH\x01aA aHa aaHH\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startI\x01aA aIa aaII\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startJ\x01aA aJa aaJJ\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startK\x01aA aKa aaKK\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startL\x01aA aLa aaLL\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startM\x01aA aMa aaMM\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startN\x01aA aNa aaNN\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startO\x01aA aOa aaOO\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startP\x01aA aPa aaPP\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startQ\x01aA aQa aaQQ\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startR\x01aA aRa aaRR\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startS\x01aA aSa aaSS\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startT\x01aA aTa aaTT\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startU\x01aA aUa aaUU\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startV\x01aA aVa aaVV\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startW\x01aA aWa aaWW\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startX\x01aA aXa aaXX\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startY\x01aA aYa aaYY\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startZ\x01aA aZa aaZZ\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start[\x01aA a[a aa[[\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\\\x01aA a\\a aa\\\\\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start]\x01aA a]a aa]]\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start^\x01aA a^a aa^^\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start_\x01aA a_a aa__\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start`\x01aA a`a aa``\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{starta\x01aA aaa aaaa\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startb\x01aA aba aabb\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startc\x01aA aca aacc\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startd\x01aA ada aadd\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{starte\x01aA aea aaee\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startf\x01aA afa aaff\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startg\x01aA aga aagg\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{starth\x01aA aha aahh\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{starti\x01aA aia aaii\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startj\x01aA aja aajj\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startk\x01aA aka aakk\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startl\x01aA ala aall\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startm\x01aA ama aamm\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startn\x01aA ana aann\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{starto\x01aA aoa aaoo\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startp\x01aA apa aapp\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startq\x01aA aqa aaqq\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startr\x01aA ara aarr\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{starts\x01aA asa aass\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startt\x01aA ata aatt\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startu\x01aA aua aauu\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startv\x01aA ava aavv\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startw\x01aA awa aaww\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startx\x01aA axa aaxx\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{starty\x01aA aya aayy\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{startz\x01aA aza aazz\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start{\x01aA a{a aa{{\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x7c\x01aA a\x7ca aa\x7c\x7c\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start}\x01aA a}a aa}}\n1|0-0\n3-3\n5-5\n7-7\n12-12\n
+find|\\b{start~\x01aA a~a aa~~\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|\\b{start\x7f\x01aA a\x7fa aa\x7f\x7f\n1|error: special word boundary assertion is unclosed or has an invalid character
+find|(?x)a\xc2\x84a\x01aa a\xc2\x84a|3-7\n
+find|(?x)a\xc2\x85a\x01aa a\xc2\x85a|0-2\n
+find|(?x)a\xc2\x86a\x01aa a\xc2\x86a|3-7\n
+find|(?x)a\xc2\x9fa\x01aa a\xc2\x9fa|3-7\n
+find|(?x)a\xc2\xa0a\x01aa a\xc2\xa0a|0-2\n
+find|(?x)a\xc2\xa1a\x01aa a\xc2\xa1a|3-7\n
+find|(?x)a\xe1\x99\xbfa\x01aa a\xe1\x99\xbfa|3-8\n
+find|(?x)a\xe1\x9a\x80a\x01aa a\xe1\x9a\x80a|0-2\n
+find|(?x)a\xe1\x9a\x81a\x01aa a\xe1\x9a\x81a|3-8\n
+find|(?x)a\xe1\xbf\xbfa\x01aa a\xe1\xbf\xbfa|3-8\n
+find|(?x)a\xe2\x80\x80a\x01aa a\xe2\x80\x80a|0-2\n
+find|(?x)a\xe2\x80\x8aa\x01aa a\xe2\x80\x8aa|0-2\n
+find|(?x)a\xe2\x80\x8ba\x01aa a\xe2\x80\x8ba|3-8\n
+find|(?x)a\xe2\x80\xa7a\x01aa a\xe2\x80\xa7a|3-8\n
+find|(?x)a\xe2\x80\xa8a\x01aa a\xe2\x80\xa8a|0-2\n
+find|(?x)a\xe2\x80\xa9a\x01aa a\xe2\x80\xa9a|0-2\n
+find|(?x)a\xe2\x80\xaaa\x01aa a\xe2\x80\xaaa|3-8\n
+find|(?x)a\xe2\x80\xaea\x01aa a\xe2\x80\xaea|3-8\n
+find|(?x)a\xe2\x80\xafa\x01aa a\xe2\x80\xafa|0-2\n
+find|(?x)a\xe2\x80\xb0a\x01aa a\xe2\x80\xb0a|3-8\n
+find|(?x)a\xe2\x81\x9ea\x01aa a\xe2\x81\x9ea|3-8\n
+find|(?x)a\xe2\x81\x9fa\x01aa a\xe2\x81\x9fa|0-2\n
+find|(?x)a\xe2\x81\xa0a\x01aa a\xe2\x81\xa0a|3-8\n
+find|(?x)a\xe2\xbf\xbfa\x01aa a\xe2\xbf\xbfa|3-8\n
+find|(?x)a\xe3\x80\x80a\x01aa a\xe3\x80\x80a|0-2\n
+find|(?x)a\xe3\x80\x81a\x01aa a\xe3\x80\x81a|3-8\n
+find|[[:alnum:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n65-91\n97-123\n
+find|[[:^alnum:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-48\n58-65\n91-97\n123-128\n
+find|(?i)[[:alnum:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n65-91\n97-123\n
+find|[[:alnum]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:alpha:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|65-91\n97-123\n
+find|[[:^alpha:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-65\n91-97\n123-128\n
+find|(?i)[[:alpha:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|65-91\n97-123\n
+find|[[:alpha]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:ascii:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-128\n
+find|[[:^ascii:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|
+find|(?i)[[:ascii:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-128\n
+find|[[:ascii]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:blank:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|9-10\n32-33\n
+find|[[:^blank:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-9\n10-32\n33-128\n
+find|(?i)[[:blank:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|9-10\n32-33\n
+find|[[:blank]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:cntrl:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-32\n127-128\n
+find|[[:^cntrl:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|32-127\n
+find|(?i)[[:cntrl:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-32\n127-128\n
+find|[[:cntrl]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:digit:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n
+find|[[:^digit:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-48\n58-128\n
+find|(?i)[[:digit:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n
+find|[[:digit]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:graph:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|33-127\n
+find|[[:^graph:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-33\n127-128\n
+find|(?i)[[:graph:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|33-127\n
+find|[[:graph]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:lower:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|97-123\n
+find|[[:^lower:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-97\n123-128\n
+find|(?i)[[:lower:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|65-91\n97-123\n
+find|[[:lower]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:print:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|32-127\n
+find|[[:^print:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-32\n127-128\n
+find|(?i)[[:print:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|32-127\n
+find|[[:print]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:punct:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|33-48\n58-65\n91-97\n123-127\n
+find|[[:^punct:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-33\n48-58\n65-91\n97-123\n127-128\n
+find|(?i)[[:punct:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|33-48\n58-65\n91-97\n123-127\n
+find|[[:punct]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:space:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|9-14\n32-33\n
+find|[[:^space:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-9\n14-32\n33-128\n
+find|(?i)[[:space:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|9-14\n32-33\n
+find|[[:space]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:upper:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|65-91\n
+find|[[:^upper:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-65\n91-128\n
+find|(?i)[[:upper:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|65-91\n97-123\n
+find|[[:upper]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:word:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n65-91\n95-96\n97-123\n
+find|[[:^word:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-48\n58-65\n91-95\n96-97\n123-128\n
+find|(?i)[[:word:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n65-91\n95-96\n97-123\n
+find|[[:word]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|[[:xdigit:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n65-71\n97-103\n
+find|[[:^xdigit:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-48\n58-65\n71-97\n103-128\n
+find|(?i)[[:xdigit:]]+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n65-71\n97-103\n
+find|[[:xdigit]]\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|error: nested character classes are not supported
+find|\\d+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n
+find|\\D+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-48\n58-128\n
+find|\\s+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|9-14\n32-33\n
+find|\\S+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-9\n14-32\n33-128\n
+find|\\w+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-58\n65-91\n95-96\n97-123\n
+find|\\W+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-48\n58-65\n91-95\n96-97\n123-128\n
+find|.+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-10\n11-128\n
+find|(?s).+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-128\n
+find|(?R).+\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-10\n11-13\n14-128\n
+find|\\b\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|48-48\n58-58\n65-65\n91-91\n95-95\n96-96\n97-97\n123-123\n
+find|\\B\x01\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\n\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{\x7c}~\x7f|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n13-13\n14-14\n15-15\n16-16\n17-17\n18-18\n19-19\n20-20\n21-21\n22-22\n23-23\n24-24\n25-25\n26-26\n27-27\n28-28\n29-29\n30-30\n31-31\n32-32\n33-33\n34-34\n35-35\n36-36\n37-37\n38-38\n39-39\n40-40\n41-41\n42-42\n43-43\n44-44\n45-45\n46-46\n47-47\n49-49\n50-50\n51-51\n52-52\n53-53\n54-54\n55-55\n56-56\n57-57\n59-59\n60-60\n61-61\n62-62\n63-63\n64-64\n66-66\n67-67\n68-68\n69-69\n70-70\n71-71\n72-72\n73-73\n74-74\n75-75\n76-76\n77-77\n78-78\n79-79\n80-80\n81-81\n82-82\n83-83\n84-84\n85-85\n86-86\n87-87\n88-88\n89-89\n90-90\n92-92\n93-93\n94-94\n98-98\n99-99\n100-100\n101-101\n102-102\n103-103\n104-104\n105-105\n106-106\n107-107\n108-108\n109-109\n110-110\n111-111\n112-112\n113-113\n114-114\n115-115\n116-116\n117-117\n118-118\n119-119\n120-120\n121-121\n122-122\n124-124\n125-125\n126-126\n127-127\n128-128\n
+find|(?s:\\>\x7c\\<(\x7c\\s??\x7c(?i-s:\x7c[^]a-c]?\\x61)1?)){0}\\B{2,}?\x7ca\\>{2,}?\x01\xed\x95\x9c1aaa1cb|0-0\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?s)\x7c(?R:)*(?mR:\xc3\xa9+(?s:[\\x41\\x41](?:[^]\\n1-9]{0,2}?\\b{end-half}{0}\\n\x7c\x7c))\\b{end}{2}\x7c.(?i-s:){2,}?{2,}?\x7c)\x7c\\b{start}\\b{end-half}\x01\n\n\xc3\xa9\xc3\xa9_b|0-0\n1-1\n2-2\n4-4\n6-6\n7-7\n8-8\n
+find|(?i-s:\\D\\b{end-half}\x7c\\b{start-half}{0,1}{0}[^\xea\xb0\x80-\xed\x9e\xa3]{0}{1,}b{2}+)\x01_c\xc3\xa9|1-2\n2-4\n
+find|(?m)\\b\xed\x95\x9c+?\\u{D55C}?{0,2}?\x7c(?R:\\S?(?m:\x7c\\b{end}+(?:\\W{1,2}c{0,1}\\.{1,})\\b{start-half}{1,})){2}?(?U:\x7c[A-B\xc3\xa9])\x7c.{1,2}{0}\x01cBa|0-2\n2-3\n
+find|(?U)\\b{end}??A\x01\xed\x95\x9c|
+find|(?i)(?mR:\\b(?mR:))\x011\xed\x95\x9c_-B\xc3\xa9 |0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n
+find|(?s)(?m:(?i-s:_\\<\\B){2,}?\x7c(?R:A{2,}?\x7c\\u{D55C}(?:\\W{0,2}?){1,2})(?mR:\\d?\\<{ 1 , 2 }\\A+){ 1 , 2 }\x7c)\x7c\\b{end-half}{1,2}\x01\xed\x95\x9cb\xc3\xa9B-a\xed\x95\x9c-\x0db|0-0\n3-3\n4-4\n6-6\n7-7\n8-8\n9-9\n12-12\n13-13\n14-14\n15-15\n
+find|(?mR)a{1,2}\x01\xc3\xa9\xc3\xa9\n\xed\x95\x9cac\x0dbab|8-9\n12-13\n
+find|\x7c\\A[-.a]\x01b\xed\x95\x9c\x0d\xed\x95\x9c \xed\x95\x9cB\xed\x95\x9cb|0-0\n1-1\n4-4\n5-5\n8-8\n9-9\n12-12\n13-13\n16-16\n17-17\n
+find|(?s)c\x7c\x01\x0d\x0da\xed\x95\x9c\n_-B\x0d|0-0\n1-1\n2-2\n3-3\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?U)\\B\x7c\x01c-1BB\n\xed\x95\x9ca _|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n9-9\n10-10\n11-11\n12-12\n
+find|(?i).+\x7c\x01_1\x0dBb-|0-6\n
+find|(?U:(?s:\\b{ 1 , 2 }${0,1})*?+A+?1*?\x7c)\x01\x0d|0-0\n1-1\n
+find|(?m)(?U: \x7c\x7c[b\\]]{0,1}\\D*){2}A*?\x01\x0db\xc3\xa9aa b\xc3\xa9 aa|0-0\n1-1\n2-2\n4-4\n5-5\n6-7\n8-8\n10-11\n12-12\n13-13\n
+find|(?i)A\x01c\x0dB|
+find|\xc3\xa9\\S[]\\n\\d_]\x7c\x01ba \x0d\x0d\xc3\xa9bba|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n7-7\n8-8\n9-9\n10-10\n
+find|\x01\x0dbaB\xed\x95\x9caBa|0-0\n1-1\n2-2\n3-3\n4-4\n7-7\n8-8\n9-9\n10-10\n
+find|(?x: \\B{ 1 , 2 }\\z\\b{start}{0,2}?\x7c {0}(?i-s:\\z+?\\A{0,1}{0}\\B*\x7c\\b{end-half}){0,2}?\x7c(?R:^\\W^{ 1 , 2 }){0}){ 1 , 2 }\\.b\x01a\xed\x95\x9cb1b a-1a|error: counted repetition operator must be applied to a sub-expression
+find|(?x)(?x: \\.+?\\d*){1,2}(?:[^[:^digit:]]a*)\\b{start}\x7c\\n\\x61{1,}\x01\xed\x95\x9c\nB\x0dbb1bcb|
+find|(?U)\x7c\x01\xed\x95\x9cbbBc\nc\xed\x95\x9c|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n12-12\n
+find|[[:^digit:]\xc3\xa9\\d]*(?m:\\w{0}*?(?s:\x7c\xed\x95\x9c{0,1}{1,2}(?R:[\\dA-B]A\\b)???^){2}\x7c(?s:)(?i:(?x: \\u{D55C}(?s:\\A){0,1})+?\\W{1,2}[-\\]\\d.])*\\A\x7c[-b\\W]+a){0}\x01 \x0dc\n|0-4\n
+find|(?i)\xc3\xa9{1,}\\x61\\b{start}**\x7c(?U:\\da{ 1 , 2 }){2,}?\xc3\xa9{0}\x7c\\B{1,}\x01\x0dAAa\xed\x95\x9c\xc3\xa9b|0-0\n2-2\n3-3\n7-7\n
+find|(?s)$(?i-s:\\n+?{0}\x7c(?i-s:\x7c(?x: ){1,2})??1)*?{0,2}?(?i:.\x7c\\b\\u{D55C}*?)\x01|
+find|(?i)1\\s\x011b\n\x0d |
+find|(?s)\\b{start}+?^\\>\x7c\\A\x7c(?U:(?m:){0,1}.{1,}+?)[_](?R:(?R:\x7c[-b.]{ 1 , 2 }))+\x01\xc3\xa9BaB|0-0\n
+find|(?s:\x7c$\\d\\W)??{2}\\S{0,1}\x7c\x7c\x01_1B|0-1\n1-2\n2-3\n
+find|\x01\xed\x95\x9c\n_|0-0\n3-3\n4-4\n5-5\n
+find|(?m)\\D\xed\x95\x9c??\x01cac|0-1\n1-2\n2-3\n
+find|(?U:\\A*?\\n{1,2})\x01cab|
+find|(?m)\\D{1,2}(?U:(?x: [a-c1-91-9]{ 1 , 2 }){0,2}?\\z{1,}\x7c\\z{2,}?${2}\x7c\xc3\xa9{2,}?\\b{end-half})+A??\x7c\x7c\x01ba_\x0d|0-0\n1-1\n2-4\n
+find|(?s)\\W*?\x01ab\x0db\x0db_B\x0d\n1|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|[^a-c\xea\xb0\x80-\xed\x9e\xa3\\W]\x01\x0dA\xed\x95\x9c\xc3\xa9a\na\xed\x95\x9c1\xed\x95\x9c|1-2\n13-14\n
+find|(?mR)\x01 ba1_|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+find|(?x)\x01bb  \x0d cB|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?i)\\b(?mR: \x7c\x7c\\<+?)\\B\x01caa-A|
+find|(?mR)_{2}\\w+?{1,}c{2}+\x01\x0dB\n|
+find|(?i)[a1-9\\n](?:)\x7c(?i-s:[\\n\xea\xb0\x80-\xed\x9e\xa3]+[]A-BA-B]?{1,}\x7c\x7c\xed\x95\x9c((?mR:\\S*?)c(_{2}(?:\\W+?){0,2}?)+?{1,}){0,2}?(?:){1,})\x7c\x01 B1\x0d-\nb_\nc |0-0\n1-1\n2-3\n4-4\n5-6\n7-7\n8-9\n10-10\n11-11\n
+find|(?i:\\b{end-half}{1,}\\b{end-half}??\\b{start}\x7c[^]a-c]\x7c\\W+)\x01b|
+find|(?m).{1,}\\z*\x7c(?U:){2,}?(\\<)\x7c.*?\x0111-a\xed\x95\x9cb1|0-9\n
+find|\\b{end-half}\x7c\x7c\x01a1\x0dc|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|(?R:)?\x7c\\w[]b]+?\\b{end-half}+?+?\x7c\xc3\xa9\\B{0,2}?\x01_\nbBBa\n_\nc|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|(?s)\x7c\\b{start-half}*?(?:(?U:[-\\]]+{2}(\\w{2}c??[]A-B\\]a]{2}*)+?[^-\\]\xc3\xa9]\x7c\\x61*){0,1}\x7c\\>{ 1 , 2 }\x7c(?m:[b]{1,}\\s(?m:[]A-B\\n\\W]{1,2}\\b){0,2}?)){0}(?s:[-\\n.]+?(?mR:-{0,1}\\w\\s)){2}\x7c(\x7c)\\S{0}\\A{2}\x01aa\xc3\xa9|0-0\n1-1\n2-2\n4-4\n
+find|(?s)\\w\x7c(?i:\\Da)+?{0}\\n{0,2}?\x7c\xed\x95\x9c\x01BA\nAAA|0-1\n1-2\n3-4\n4-5\n5-6\n
+find|(?s)[[:^digit:]\\x41]^\x7c(?U:(?s:(?x: (?R:\\s{0}){1,}[aa]{1,}\\S))\\s{2}){2}\\s\x7c\x01\xed\x95\x9ca  b\na-|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|\x7c[-.\xea\xb0\x80-\xed\x9e\xa3]?? {1,2}\x7c-1*?{ 1 , 2 }\x01a\x0d\x0d|0-0\n1-1\n2-2\n3-3\n
+find|(?U)\\b$+?\x01bb1ABc\xed\x95\x9cb|10-10\n
+find|(?s)\x01\xed\x95\x9c1-A1\xed\x95\x9cb1\x0d\xed\x95\x9c|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n10-10\n11-11\n12-12\n13-13\n16-16\n
+find|(?U)\x7c(?x: [[:^digit:]\\x41\\x41]{1,2}(?x: A+){0,1}b{0,1}\x7c\\D)??\\b{end}(?x: ^??\\b{start-half}{2,}?{0,1})*?{ 1 , 2 }\x7c\\b{end}\x01\xc3\xa9\xed\x95\x9c_ c\x0db\x0da\xc3\xa9|0-0\n2-2\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n14-14\n
+find|\\n\\d\x01|
+find|(?s:\\<(?U:){1,2}{0,2}?\x7c\\b?+?\\z\\b{end}??)1{1,2}\x7c\x01\n1c\xed\x95\x9c\x0d|0-0\n1-2\n3-3\n6-6\n7-7\n
+find|(?mR)\\x61(?mR:)\x01a \n_a|0-1\n4-5\n
+find|(?x)\\S[-\\Wa\xc3\xa9](?i:\xed\x95\x9c*){ 1 , 2 }\x7c\x7c\\B+?\\W\\>\x01|0-0\n
+find|(?i)\x01\x0d-cB\n\xc3\xa9|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n7-7\n
+find|(?i)(?s:a\\b{end}\\u{D55C})(?m:){0} {2}\x01Aa1 \x0db\x0d\na\xed\x95\x9c|
+find|(?i)\x7c(?x: (?mR:(?i-s:\\x61_{2,}?\\d{2,}?){2})){0,2}?(?i-s:\x7c[\\n1-9b]){1,2}(?i:${1,2})\x01Bb A aAab\xc3\xa91|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n11-11\n12-12\n
+find|(?:)\\b{start-half}{ 1 , 2 }(?i-s:_{2}{ 1 , 2 }\\.+?\x7c\\.)\x01\xed\x95\x9caa1\xed\x95\x9cb|
+find|\x01b 1a\x0dA-_a|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|1{1,}*?\\w^\x01|
+find|(?m:(?:\\b{end}))[b\\W]{1,}\\W\x01bb-aa|
+find|(?x)(?s:\xed\x95\x9cc+?b{ 1 , 2 }+?)+\x7c$+?*$(?R:)\x7cb{0,1}{1,}\\x61?\x0111_A_|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+find|(?mR:^\\<??\\w+?){2}{0,2}? A{0}??\x7c\\B+c+\\<\x01ba 1b\n\xed\x95\x9cA\xc3\xa9|2-3\n
+find|(?s)_\x01aA|
+find|(?i)A{1,}1*\\z\x7c\x01_ |0-0\n1-1\n2-2\n
+find|(?i)\\b{start}+?(?R:(?s:\\D){0,2}?{2,}?){2,}?\x01B-\xc3\xa9|0-0\n
+find|(?x)b{0,2}?{2}\x01-ab-a_\xc3\xa9|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n8-8\n
+find|b{ 1 , 2 }(?mR:(?R:(?mR:(?mR:.{2,}?)(?i:))?\x7c\\Bc(?i:))-?){ 1 , 2 }([-[:^digit:]](\\D{2,}?)?\x7c\\B*?[-\\d].?\x7c[^-b\\d.]{0,2}???)\x7c\\w\\b{start-half}{ 1 , 2 }(?x: -*?\\x61(?U:.\\b{end}(?i-s:)??)*)\x7c(?i:(?m:\x7c\x7c *)(?s:b*[a-cb\xc3\xa9]{0}^)(?i-s:(?x: )\\.{ 1 , 2 }\x7c(\x7c[-[:^digit:][:alpha:]\\x41]{0}){0,2}?[A-B_\\n]*?\\b{end-half}\x7c\\n\\z*{2}(?i:b{1,2}\\d{0}){0,1}){0,1}\x7c1\\u{D55C}+?[\xea\xb0\x80-\xed\x9e\xa3[:alpha:]\xc3\xa9])+?\x01bb|0-2\n
+find|\\>\x7cb{ 1 , 2 }(?s:){0,2}?\x7c\\b{start}\x01bb\nbaaB|0-2\n3-4\n7-7\n
+find|(?mR)1{0}(?R:[]_\\n]{1,}\\.{0}+(?:\\z\x7c(?x: -{2}\\b{end}{1,2})1+?\\>\x7c\xc3\xa9()\xc3\xa9*)\x7c\\b{start}*?\\b{start-half}{1,}\\A+\x7c)??\\>{1,2}\x01a\xed\x95\x9c\xed\x95\x9c\x0d_|1-1\n8-9\n
+find|(?x)\x7c$\x7c[\\x41\\W\\]]\\B+\x01|0-0\n
+find|^(?s:\\u{D55C})\x7c[-\xc3\xa9\xc3\xa9]\\.*\x01\xc3\xa9cc1|0-2\n
+find|(?i) [^_1-9]\x011BabB \xed\x95\x9cac|5-9\n
+find|(?mR)\xed\x95\x9c\\b{end}{0,1}_\x01ac\na\xc3\xa9\x0dA \xc3\xa9b\xed\x95\x9c|
+find|\\Aa{2}[].]\x7cA+\\b{end-half}+[\\n]+?{ 1 , 2 }\x7c\\b{start-half}?\\W{ 1 , 2 }\x01|
+find|(?U)(?mR:1{1,}\x7c)(?i:_{2}(?m:) \x7c(\x7c(?x: (?mR:){2,}?(?i:[\\W\\]a-c]{1,}{0,1}\x7c[^[:^digit:]]{2,}?)(?s:\\b{start-half}??\\s{1,2}[]\\d]{2})){ 1 , 2 }\x7c(?mR:\\W{0}\xc3\xa9[b\xc3\xa9a]\x7c\\n??(?mR:a)+?{1,2})\\S*)^{0,2}? )\x7c\\W\x01baA_b|
+find|\\S*?{0,1}(?mR:(?U:\\b{start})$(?i-s:[\\x41](?U:\xc3\xa9{ 1 , 2 }[[:alpha:]]{0}(?mR:)\x7c\\u{D55C}{ 1 , 2 }(?s:){0}[^\\].\\x41]{2}){0,1}\\s*){2}*?)??(?s:\\W(\\b{start}1)+?\\S){0,2}?\x01B|0-0\n1-1\n
+find|(?U)\x7c\x7c\x01 \xed\x95\x9c\x0d\xc3\xa9c\x0d_-a\xc3\xa9|0-0\n1-1\n4-4\n5-5\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n14-14\n
+find|\\b^{1,2}\x7c\\A\x7ca{0,2}?\\W{2}\x01Ab b-BB|0-0\n
+find|(?U)\x01\xed\x95\x9caaaa|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n
+find|(?i)\\u{D55C}{2,}?{0}\x01B\xed\x95\x9ca\xed\x95\x9c-|0-0\n1-1\n4-4\n5-5\n8-8\n9-9\n
+find|\x01c\x0d\xed\x95\x9c-a1|0-0\n1-1\n2-2\n5-5\n6-6\n7-7\n8-8\n
+find|\x01c\n|0-0\n1-1\n2-2\n
+find|(?U)\x01Aab-\x0d-\n-\xed\x95\x9cc\n|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n11-11\n12-12\n13-13\n
+find|(?s)\x01 \nc1ba_aa|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|\\n{2}${2,}?\x011c\xed\x95\x9cA_|
+find|\x7c(\\b{start}{0}\xc3\xa9*?^{0,2}?)?\x7c(?mR:_{2}\\u{D55C}{1,}^+?)1\x01\x0dA\xed\x95\x9c-aA\xc3\xa9A1|0-0\n1-1\n2-2\n5-5\n6-6\n7-7\n8-8\n10-10\n11-11\n12-12\n
+find|(?x)[a-c\\x41](?:(?s:\x7c(?i:)$*?{2,}?-{1,2}{0,1})\\S*?+?)\x01Aaab\xc3\xa9_-ab|0-1\n1-2\n2-3\n3-4\n8-9\n9-10\n
+find|(?s)[[:alpha:].\\d]\x01b\x0d Aa |0-1\n3-4\n4-5\n
+find|\x01b1_ b_|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|[-[:alpha:]]*{0,1}\\b{end}\x01a_cab\nB|2-5\n6-7\n
+find|(?i)\\A{0}\\b{start}\x01\xed\x95\x9cbA1b\xc3\xa9\xc3\xa9\n|3-3\n
+find|(?i)\\>*?\x7c\x01__b\ncAbbac|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|(?m)(?i:\\B[[:^digit:]](?x: \x7cA){0,1}{2,}?)??\\>\x7c\\b{start}{0,2}?{2}$(?i:(\\z+?\\b{end}{ 1 , 2 }\x7c_{2}){2,}?+\\.*\xed\x95\x9c{2,}??){2,}?\x01aa1 bBaaB|3-3\n8-9\n
+find|(?i)\\>+?{ 1 , 2 }A\\z\x01\x0dAbA a\xed\x95\x9c Ab|
+find|(?m)\\A\x01_B\xed\x95\x9c1B|0-0\n
+find|(?x)\\b??\x01a\xc3\xa9\nAabc|0-0\n1-1\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?x)\\z\\B\x7c(?x: \\S(?i:\\b{end})?)?\x01c|0-1\n
+find|(?mR)1{1,2}\\W{1,2}+c{ 1 , 2 }\x011_B -|
+find|(?m)\x7c(?U:)\\s{2}\x7c(?m:-+?\\<{2})-\x01\xc3\xa9_a\xc3\xa9baBc|0-0\n2-2\n3-3\n4-4\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|(?s)\\u{D55C}{2}{0,1}(?i:\\D{0,2}?+?.???\x7c\x7c){0}{2}(?:(?U:-(\\B{ 1 , 2 })*{2,}?\\B+))*?\x01\xed\x95\x9c\n|0-0\n3-3\n4-4\n
+find|(?mR)\xc3\xa9{1,}[^-\\n]*? \x7c\x01BA\xed\x95\x9c-\xc3\xa9cabc\xc3\xa9|0-0\n1-1\n2-2\n5-5\n6-6\n8-8\n9-9\n10-10\n11-11\n12-12\n14-14\n
+find|(?i)\x7c\x7c\x01AB-ac\xed\x95\x9cABB\xed\x95\x9c|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n8-8\n9-9\n10-10\n11-11\n14-14\n
+find|^(?i:\\u{D55C}*?c){0}\x7c(?x: \x7c)*\\u{D55C}+\x7c[A-B[:^digit:]1-9]*\x01ab|0-0\n1-2\n
+find|(?x)\\<\\b\x01-Aaa\n\xc3\xa9__b-|1-1\n7-7\n
+find|(?U)_(?R:c\x7c(?s:(?s:\\Wb+(?R:\\z{1,}[_]\x7c\\nc{2}{2,}?\x7c\\>){1,2}){0,1}-\x7c\xed\x95\x9c+\x7c(?m:(\\b{start}\x7c\\A{0,2}?{2,}?a{1,2}\x7c\\n)(?m:a{2}?a{2,}?)\x7c\\b{end}?\x7c\\A?(?i:a*){ 1 , 2 }))?(\\b{end-half}{2,}?)*(?i:\x7c\\d*?\\s?{0,2}?\x7c[\xc3\xa9\\n]{0,2}?(?m:\\n?{0,1}(?i-s:\\B??[^-A-B]\x7ca\xc3\xa9+_{0,1})\\W\x7c\x7c(?i-s:b\\>){2,}?$?.){0,1}))\x01\xc3\xa9|
+find|(?x)\x7c-??\x01b|0-0\n1-1\n
+find|(?s)a{ 1 , 2 }{2,}?\x01c|
+find|A\x7c\x01\xc3\xa9\xc3\xa9b1AB|0-0\n2-2\n4-4\n5-5\n6-7\n8-8\n
+find|\\B(?mR:\\B(?R:a)\x7c(?s:A+?\\x61{1,}))+[^A-B\\d\\W]\x01\x0da\n|
+find|\\z+\\z(){0}\x7c(?s:\x7c\x7c){2}?\xc3\xa9{0,1}$\x7c(?U:\x7c\x7c(?i:)(?x: \\n{2,}?\xed\x95\x9c{1,2}\\>{0})?)\x01B\xc3\xa9\xc3\xa9\xc3\xa9-a\xed\x95\x9c|0-0\n1-1\n3-3\n5-5\n7-7\n8-8\n9-9\n12-12\n
+find|(?i)\\b{end}{1,} \x01b_|
+find|_{2,}?[\\W\\]1-9]{0,1}\x7c(?s:\\x61{ 1 , 2 }.??)(?s:1)+?(?U:\\b[_a](?mR:(?m:(?mR:\\A?+?){0,1}\\n(?x: a{1,}{0,2}?)?+){0,1})??\x7c)*\x7c^\x01-\nB|0-0\n
+find|(?U)\\u{D55C}\x7c(?:1\x7c${0,2}?\x7c)+?\x7c\x01B\xed\x95\x9cBa\xed\x95\x9cb\xc3\xa9a-|0-0\n1-4\n5-5\n6-9\n10-10\n12-12\n13-13\n14-14\n
+find|(?m)\\D{ 1 , 2 }\x01_a_B|0-2\n2-4\n
+find|(?x)(?i-s:)?\\w*?\x01\n-\n\xed\x95\x9c1|0-0\n1-1\n2-2\n3-3\n6-6\n7-7\n
+find|(?x)\\b{end}*[^-A-B\xc3\xa9\xea\xb0\x80-\xed\x9e\xa3]\x01\xc3\xa9\xc3\xa9-|
+find|(?x)\\z+(?x: (?x: -[]a-c\\n_]+???))+1{0,2}?\x7c\\n\x01 |
+find|\x7c[\\nA-B]?{ 1 , 2 }\x01b--|0-0\n1-1\n2-2\n3-3\n
+find|(?m)\\w(?x: \x7c((?:\\b\x7c\\>{1,}\x7c){2,}?)*?\x7cc{ 1 , 2 })??1{0}\x01bAA|0-1\n1-2\n2-3\n
+find|\\A\x01\nB|0-0\n
+find|\x01\xed\x95\x9cAB c\xed\x95\x9c|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n10-10\n
+find|\x7c[_b\\x41]{1,2}+\\b{end}\\s{2,}?\x011Ac- \x0da-cba|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?s)\\d(?m:\\A\\D{1,})\x7cb{1,2}\x01aB|
+find|\x011b\xed\x95\x9cB\xed\x95\x9c-\xc3\xa9\x0d|0-0\n1-1\n2-2\n5-5\n6-6\n9-9\n10-10\n12-12\n13-13\n
+find|(?s)(?i:\xed\x95\x9c\x7c\x7c\xed\x95\x9c)*?(?R:\\S(?x: (?m:-*?{2,}?))\\z{2})[1-9]\x01\xc3\xa9|
+find|\\u{D55C}?\x01a\xc3\xa9a\x0d|0-0\n1-1\n3-3\n4-4\n5-5\n
+find|(?x)\\s{0,1}\x01 -\n|0-1\n2-3\n
+find|(?i)\\u{D55C}\\d?\x01b\naBbac|
+find|\x7c[-\\d\\x41\\W]*?\x011cbabB\naB|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?x)\\u{D55C}??\x7c(b{0}[\\W]*\x7c){0,2}?[]\xea\xb0\x80-\xed\x9e\xa3\\n]+{1,}\x7c\\b{end}*-\x01\x0dbA -aa-|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?i)\\n*\x7c\\b{end}${0,1}\x01B\xc3\xa9\nb\n \x0d\xc3\xa9 |0-0\n1-1\n3-4\n5-6\n7-7\n8-8\n10-10\n11-11\n
+find|(?mR)\x7c[a]+?[^-b\\x41\xea\xb0\x80-\xed\x9e\xa3]\x7c1{2} \x01A-a|0-0\n1-1\n2-2\n3-3\n
+find|\\x61+?\x7c([-\\W]-){2,}?\\b{start}??\\z{1,2}\x7c\x011b b-bb|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n
+find|(?U)a{0,2}?\x7c$(?s:){ 1 , 2 }\x011a|0-0\n1-2\n
+find|(?U)\\b{start}?\\B{0,1}b\x01bba_-_\n-|0-1\n1-2\n
+find|(?U)\\b{start}(?:)*?\x01 \xc3\xa9bA_a-baa\n|3-3\n8-8\n
+find|(?i)(?x: ){1,}b\\.\x01B|
+find|(?i)$*\\b{end}{1,2}\\A{ 1 , 2 }+?\x7c\\<\\w{1,}\x7c\x01a\x0d1 _\n |0-1\n2-3\n4-5\n6-6\n7-7\n
+find|_[^b[:^digit:]]+?\x7c\\>??(?i:){2,}?\\s?\x7ca{2}\x01Aa-aa-|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|(?U:(?mR:\\s**?\\b{start-half}??)*\\W\x7c[^-1-9]{0}\\b{start-half}{ 1 , 2 }?)\\<(?i-s:_(?s:\\b{1,2}\\w+?{0,1}){1,2}*?)\x7cb\x01c\ncAaA\nA\xed\x95\x9cba|11-12\n
+find|(?mR)b{2,}??(?mR:(?x: (?R:\\w{0,1}+?(?m:\\b{start}{2,}?a\\z\x7ca*)*?){0}\\Wc\x7c[]A-Ba1-9]\\S{0,1}1?{0,1})\\u{D55C}?)\x01|
+find|(?x)\\u{D55C}[-\xea\xb0\x80-\xed\x9e\xa3b]\x7c\x7c\\d+?\x01\xed\x95\x9cBA AAb\xed\x95\x9c|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n12-12\n
+find|(?mR)(\\>{0}\\z\\b{end-half}{2,}?)+?\x7c\\W??^{ 1 , 2 }((?mR:-{0}\\D(?:\\s{2,}?(\\>{1,}\x7ca+?)*(?mR:c*?){0}\x7c(?mR:)\\d{1,}(?:a-+{0,1}\x7c)\x7c\\b{end-half}\\W{1,2} )){1,2}{ 1 , 2 }\\<)*\x7c\\d(?x: (?i:\x7c[[:^digit:][:^digit:][:^digit:]]\\B)[-[:^digit:]])*?\x01\n1_\x0d\n\na\x0d-B\x0d|0-6\n7-8\n10-11\n
+find|\x01 bBb\n\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|\x7c^??(?:(?x: \\.()[-\\d\\x41]*?*?)(?i:){2})\x01A|0-0\n1-1\n
+find|\x01a|0-0\n1-1\n
+find|(?m)\\n{0}{ 1 , 2 }\x01\xed\x95\x9cca-abb_\x0da\n|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n13-13\n
+find|(?s)\\D\\s+?\x01a_|
+find|\\s$?\x7c(?x: [^a\\Wb](?s:))?\x01aa |0-0\n1-1\n2-3\n
+find|(?m)(\\u{D55C}??{0}[\\d]??_{0})\x01aa-1b\xed\x95\x9cB\xed\x95\x9c_|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n8-8\n9-9\n12-12\n13-13\n
+find|(?i)\\u{D55C}{0,1}1\\s*\x01ba11A1\x0db|2-3\n3-4\n5-7\n
+find|(?x)\\D1\\d?\x7c\\A??\\D\x7c[-\\W]?(?i:(?x: (?s:\\>{2,}?\\b{start}{2,}?{ 1 , 2 }(?R:a{2,}?\\b{start}{1,}{0,2}?\\w)?){1,}\\b{start-half}{0}_+?)_{0}_{1,}){0,1}{ 1 , 2 }\x011cB-b|0-0\n1-2\n2-3\n3-4\n4-5\n
+find|\\A{2,}?[[:^digit:]\xea\xb0\x80-\xed\x9e\xa3A-B][^\xea\xb0\x80-\xed\x9e\xa3.[:alpha:]]+?\x01\xc3\xa9Bc-A \n1\xed\x95\x9c\x0dc|
+find|(?i)1\\u{D55C}+\x01abbb-\xed\x95\x9c\xc3\xa91A|
+find|(?m)\\W{1,2}\\u{D55C}{2,}?(?U:\xc3\xa9\\>\xed\x95\x9c{1,}\x7c(?m:)\x7c\\b)+\x7c(?mR:)\\>{2,}?.\x7c^{ 1 , 2 }\\s[^]\xc3\xa9\\]a]\x01|
+find|(?x)\x01\nB|0-0\n1-1\n2-2\n
+find|[-[:alpha:]\\]]+*?\x01 |0-0\n1-1\n
+find|(?U)\\<+?{2,}?\x01_c \xc3\xa9A bB|0-0\n5-5\n7-7\n
+find|\\u{D55C}a{1,}\xc3\xa9*?\x01\xc3\xa9|
+find|(?U:)?\x01c\x0dc\naa \xed\x95\x9cc |0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n10-10\n11-11\n12-12\n
+find|(?m)(?s:(?s:(?s:\\<{1,2}^[^\xea\xb0\x80-\xed\x9e\xa3]){0,2}?\\.{0})*?){1,}?(?U: {0}{1,}_??){0,2}?{0}\x7c_{1,}\x01|0-0\n
+find|(?mR) +?\\u{D55C}*\x01b-_1_|
+find|c{1,}\x01\x0d1cbA--AA|2-3\n
+find|(?mR)^$*\\w{0}\x7c[A-B\\]]b\x7c(?m:\x7c\x7c\\b{start}_.)?(?s:[^\\W\\]]\x7c(?s:[^\\naa]{1,}{2,}?\\b{end}\\D){0,2}?(?R:)\\b{end}{0,1}){0,2}?+(?R:(?U:\xc3\xa9*)[^\\na-c]{1,}\\b{end-half})\x01b\xc3\xa9--\xc3\xa9|0-0\n1-7\n
+find|(?s)(?s:(?i-s:\\b{start-half}{0}\\wa\x7c(?i:\\w\x7c\\u{D55C}\\>+?[]\xea\xb0\x80-\xed\x9e\xa3[:alpha:]\\x41]??){ 1 , 2 }\x7c\\b{end}\\b{start-half})(?s: {0,2}?{0,1})\\b{start}?\x7c)(?s:(?m:){2,}?\\s?)*{0,2}?-{2}\x7c ???\xc3\xa9{ 1 , 2 }\x7c(?m:\xed\x95\x9c{0,1}(?i:\xed\x95\x9c{0,1}+?\x7c1{2}\x7c(?:)+?(?mR:)){1,}(?i:){ 1 , 2 })\x01|0-0\n
+find|(?s)\x01\x0d\xc3\xa9|0-0\n1-1\n3-3\n
+find|(?x)\x7c((?i:(?R:\\>{2}(?:.{0,1}\x7c \x7c\\u{D55C}??\\A\\S)\x7c\\>{1,2}*[-a-c]\xed\x95\x9c)*{2}\xed\x95\x9c${0,2}?{0})(?R:(?x: c*\\<*?{0,1})[^-\\x41[:^digit:]\\n]{1,} *)\\<*?)(?mR:){1,2}\x7c\\s{0}\\u{D55C}{1,2}(?:\\n[A-B\\x41\xc3\xa9])\x01b|0-0\n1-1\n
+find|(?mR)(?U:\\b{end}+?A\x7c\\b{start}{0,2}?.{1,})1{0,1}\\W{0}\x01\xc3\xa9\xed\x95\x9c|0-2\n2-5\n
+find|(?mR)${0,2}?(?U:)\x01BcABbaac|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?i)\\.{1,}\\<+?\x011ca_\xc3\xa9 -_|
+find|\x01_c\x0da-- c|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?s).(?mR:\x7c\\D{2}\\u{D55C}\x7c(?i-s:)[a]{1,})\x01\n\x0d1\x0d1-|0-1\n1-2\n2-3\n3-4\n4-5\n5-6\n
+find|\x7c(?i:(\\D??[[:^digit:]]\\z{0,2}???)(\\.{1,}\x7c(?x: [^-\xc3\xa9]*?\\S(?U:a+?\x7c\x7c-*a)+\x7c\\A*(?i:)+\x7c)a{2,}?\x7c){1,}a{1,})-+?\x011Aa_111\x0dc|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?U)\x01|0-0\n
+find|(?m)(?:\\b{end}?\x7c[]a-c]{ 1 , 2 }[]1-9\\n1-9]\\b{start-half}{2,}?{0,2}?){0,2}?( )${1,2}\x01b\xed\x95\x9cBA_a___-\n|
+find|(?i)\x01c\x0d|0-0\n1-1\n2-2\n
+find|\x0111\x0d\x0db_c\xc3\xa9a|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n9-9\n10-10\n
+find|(?m)(?U:\x7c\\.)\\u{D55C}{2,}?\x7c\\W\x01B\xed\x95\x9ca\xc3\xa91-aa\xc3\xa9\xc3\xa9a|1-4\n5-7\n8-9\n11-13\n13-15\n
+find|(?x)\\s\xc3\xa9(?i-s:1)\x01ab\x0d111a|
+find|(?mR)\\x61\x01\xc3\xa9_\n|
+find|(?U)[[:^digit:].]\\>\x01\xed\x95\x9ccB\xc3\xa9_\n-_bc|4-5\n7-8\n12-13\n
+find|(?i-s:\xc3\xa9\\<[-_\\W]{0}\x7c1)*\x01a |0-0\n1-1\n2-2\n
+find|(?x)[\\WA-Ba]\x01\xed\x95\x9c|0-3\n
+find|(?mR)[^.]{ 1 , 2 }\x01\x0d|0-1\n
+find|(?s)\\s{2}(\x7c +{2,}?(?R:\\b{start-half}\\z{1,}[-[:^digit:]\\n]))??\x01Aaa\xed\x95\x9ca\n\xed\x95\x9c|
+find|b{ 1 , 2 }a{0}(?m:(?i-s:\\b{end}{0,2}?\x7c){0}c{0,2}?)\x7c\\s??\x01aA1a-1-\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?i)\x7c\x01aba1b1|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|\\.\\W\x01aa|
+find|\\D{1,2}+\\x61{1,}(?:)\x7c\x01B\xc3\xa9\n\x0d-  b|0-0\n1-1\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?U) +\x7c\\S{0}\\b{end}+?(?U:\\B+?\\W\x7c\\A. *+)*?\x01Aaa1\x0db\xed\x95\x9ca_B1|4-4\n6-6\n13-13\n
+find|(?U)\\n{2}\x01bb-|
+find|\\b{start}{1,}+?-??\\b{start}\x01aa  cbba\xc3\xa91|0-0\n4-4\n10-10\n
+find|(?x)\x01\xc3\xa9_BaaA1B1|0-0\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|(?mR)\x7c\x7c\\Bc{0,1}\x01_-|0-0\n1-1\n2-2\n
+find|(?i)c\\b{start}\\n+?\x7c\\B+(?i:)*?\\A\x0111\xed\x95\x9cB|
+find|\\b{start-half}{ 1 , 2 }\\n*?{ 1 , 2 }\x01\xed\x95\x9c|0-0\n3-3\n
+find|(?mR)\x01\xed\x95\x9cAc\xc3\xa9Bb B|0-0\n3-3\n4-4\n5-5\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|\x7c\xc3\xa9\x7c(?i-s:[]\\na-c\\d]{2,}?\\B{2,}?{2,}?\x7c\\n_{1,2}\\S\x7c){0}^(?:)\x01BcA|0-0\n1-1\n2-2\n3-3\n
+find|\x01bac|0-0\n1-1\n2-2\n3-3\n
+find|(?s)\\w*?*?(?U:(?mR:(?i:(?:\x7c)??)+?(?i:[[:^digit:]b]){2,}?{0})\\s{0}\\b{start-half}){2,}???-{0,1}\x01_\xed\x95\x9c\x0dab \xed\x95\x9cA\x0d\xc3\xa9\xed\x95\x9c|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n8-8\n11-11\n12-12\n13-13\n15-15\n18-18\n
+find|(?U)_\x01\xc3\xa9\x0d-_\xc3\xa9\xc3\xa9|4-5\n
+find|(?mR)a(?x: \\S\\b{end}{0,2}?)\x01-caB|2-4\n
+find|\\D\x01|
+find|(?m:(?U:){2,}?(?:[^[:alpha:]a-c\xea\xb0\x80-\xed\x9e\xa3]?\x7c[-[:alpha:][:^digit:]]\\<)\x7c(?i-s:\\.*?\\b{start}?\\n*?)A{0}\x7c\\S(?R:(?m:\\W*?(?:))+b{0,1}+?\x7c\x7c\\d+\xed\x95\x9c(?:){ 1 , 2 })[-1-9\\n])?-*?\\b{end}{0,2}?\x01 -|0-1\n1-2\n
+find|(?U)\x7c(?mR:)[^].\\x41]a{1,2}\x01ba\x0d\xed\x95\x9c_B|0-0\n1-1\n2-2\n3-3\n6-6\n7-7\n8-8\n
+find|\x01B|0-0\n1-1\n
+find|(?i)(?U:(?mR:[^\\]\xea\xb0\x80-\xed\x9e\xa3[:^digit:]](?i:)*?.{0}\x7c\\A{0}(?:\\s\x7c\\b{start-half}+?[]a\xc3\xa9\\W]{2}\\u{D55C})?\x7c)){2,}?*b.{0}\x01\xc3\xa9AB|3-4\n
+find|(?U) \x7c\\b{end}\x7c(?x: .++?((?x: c(?U:)+{0,2}?_){1,}\x7c)[]a-ca-c\\n]*?{1,2})\\D{1,}\\.\x01A\xc3\xa9\n-\na\na|1-1\n7-7\n9-9\n
+find|(?U:)_??(?i-s:((?m:(?R:-\x7caa{0,1}a\x7c)b\\x61\x7c\\w?){2}\\.{1,2}\x7c\\u{D55C}{ 1 , 2 }){ 1 , 2 })\x01\xed\x95\x9c\xc3\xa9b-\x0d\x0d\na-|0-3\n
+find|(?U)\\b{start}(?U:\\B*\xc3\xa9?{1,2})\x01A b-b\nB|0-0\n2-2\n4-4\n6-6\n
+find|(?mR)\x01caBa-\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|(?U)\x7c$[a-c](?i:()+){0,1}\x01ba--a\na|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n
+find|(?i)(a(?mR:(?s:(?i:\\b\\w)??(?R:a[A-B]{0}1+?\x7c a\\<))+(?s:\\b{start}))+\\w)\\D\x7c(?: {1,}{0,1}[[:^digit:]\\x41])??{0}A?\x01b\xed\x95\x9c\nb\x0d|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n
+find|(?U:b{1,2}{1,2})+?(?U:(?i-s:\\>\x7c\\b*?{0}\\n{2}(?s:){0}\x7c[\\d_a]){2,}?){0,2}?\x7c\\.*?\x7c[-\\n\\x41[:alpha:]]{0,1}(?R:){2}\x01 \xc3\xa9\n\naa|0-0\n1-1\n3-3\n4-4\n5-5\n6-6\n7-7\n
+find|(?U)\x01b\xed\x95\x9ccb\xed\x95\x9c|0-0\n1-1\n4-4\n5-5\n6-6\n9-9\n
+find|(?i)\x7c\\D\\s\x01A_|0-0\n1-1\n2-2\n
+find|(?i)\\W+\x01\xed\x95\x9cb\xed\x95\x9c-|0-3\n4-8\n
+find|A{2}(?R:\x7cc{1,}\x7c[[:^digit:]_]??.[^\\d\\Wa-c]?)a+?*?\x7c(?R:.[-\\]]{ 1 , 2 }){1,2}*(?:)+?[\xc3\xa9\\W\\W]\x7c\xc3\xa9+(?i-s:\\z*??\\s(?R:)\x7c\\.?\\>{0,2}?+?\x7cA??*(?R:\x7c\\A1)[-\\x41]+)*\x01Aabababaa1b|
+find|(?x)(?x: (^\\.)\\A{ 1 , 2 }\\.)\x7c^\x7c(?mR: [aA-B\\d]_{2,}?\x7c\\<\\<+?^{1,})\xc3\xa9{1,}\x01BA-|0-0\n
+find|(?m)(?mR:_\\x61{0,2}?{1,2}){0,1}(\x7c\\A\\<+?\xc3\xa9)??{2}(?mR:\x7c(?:\x7c\\b{start-half}{2}\\S\\A+?){1,}\x7c)?\x01|0-0\n
+find|(?s)[\xc3\xa9]\\<{2}\x01B\na1b|
+find|\\z+*(?m:\\w\\b{start}\x7c(\\d{0,2}?\\B*?(\\b{end-half}*?{2,}?\\<{2,}?){1,2}{2})*){ 1 , 2 }b\x01bc_|0-1\n
+find|(?x: )*(?m:\\W{1,}*){0}\x01_c\xc3\xa9\x0dac\x0db|0-0\n1-1\n2-2\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?i-s:(?x: \\b{start-half}*\x7c(?s:(a+b+?c)\\sc{2}){2}(?mR:\\z[.\xea\xb0\x80-\xed\x9e\xa3]b{2,}?){ 1 , 2 }){1,}(?x: )((?:\\b{end}[[:^digit:]1-9]*[\\n]{0,2}?)(?:\\u{D55C}[-a]\\.)\x7c\\S_{0,1}{2}(?U:\\b{end})*)\x7c[.[:^digit:]]{1,2})*\x011bc_bB\n\xc3\xa9\x0d\n_|0-12\n
+find|(?x)1*{1,2}\\W*?\x01-b_\n-b a_|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find| {0,1}\\b*(?i:1(?m:(?i-s:\\b{end}*\\b??(?:))?? (?R:^\\w\\n{0,2}?\x7c\\b{end}\xed\x95\x9c{1,}))A{ 1 , 2 }{1,2})+\x01\n-\xc3\xa9a-B_|
+find|(?s).${2,}?\\w??\x01\xc3\xa9A\xed\x95\x9c\xed\x95\x9cc|9-10\n
+find|(?x)\x7c(?i-s:)+?(?s:(?i:-{2}{0,1}c{0,2}?\x7c\\z_??(?:)\x7c))\x01-_b\n_\x0db\x0d -c|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(\\b{start-half}??a+?)\x7c(?:\x7c(?i:){0,1}(?x: )(\\S[^]b.a-c]\\S?){0,1}\x7c)\xed\x95\x9c{1,2}[^-\\x41\\n]+?{1,}\x7c\x01ca-|0-0\n1-2\n3-3\n
+find|\x01|0-0\n
+find|(?U)(-{0,2}?(?U:\\>(?i-s:){0,1})*)a?\x01b\xc3\xa9b\n\n\nab\x0da|0-0\n1-1\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|\\w{2,}?\x01A\xed\x95\x9c__ba\x0d\n1\nA|4-6\n6-8\n
+find|(?mR)\\b{start}{1,}\x7c(?U: ?A{0,1}\x7c(?s:(?m:(?mR:a+[^-1-9\\d]){2,}?[]\xea\xb0\x80-\xed\x9e\xa3a-c]{0,2}?(?x: a{0,1}\\n){2}\x7c(?i-s:aaa??)\\u{D55C}\x7c)\\b{start-half}\x7c(?x: (?U: {0,2}?a)(?m:aa*?a{2,}?\x7ca1+?)))+?1\x7c){2,}?\\d\x7c_{0}\x01Ab\nAAaa\xed\x95\x9c-BB|error: counted repetition operator must be applied to a sub-expression
+find|\\<??(?x: (?U:\\s{0,1})1\\b{end-half}\x7c)\\.\x01c-\xed\x95\x9c\xed\x95\x9c |
+find|(?x)\x01_\x0d-a\xc3\xa9\xed\x95\x9cB1c|0-0\n1-1\n2-2\n3-3\n4-4\n6-6\n9-9\n10-10\n11-11\n12-12\n
+find|(?:\\b{start}{1,}??\x7c[\\]b]{ 1 , 2 }a\\b{start}{2,}?\x7c\\x61+?)+\\W{1,2}\x7c\\W(?:[\\x41]{2,}?\\s{ 1 , 2 }\\.\x7c\x7c){2,}?\x01b_|
+find|(?mR)[-\\W1-9\\d]{0,2}??(?:(?mR:)?\x7c\\D{1,2}){ 1 , 2 }\x01\n-\xc3\xa9|0-0\n1-1\n2-2\n4-4\n
+find|(?mR)^b\x01a1|
+find|\\b{end}{0}\\>\\w{2}{0}\x01b_B\x0d|3-3\n
+find|(?i)(?m:\xc3\xa9+\x7c(\x7c(?x: -+?\\d(?:a{0}\\x61*?a{2,}?\x7c\x7ca)\x7c\xc3\xa9\x7c$+?{1,})+? ?){1,2}[b\\d]\x7c)(?x: $*\x7c[-\xc3\xa9]\\<{2,}?\x7c)\x01aB_a|0-0\n1-2\n3-3\n4-4\n
+find|(?mR)\x7c\\B{1,2}(?i-s:\x7c \xed\x95\x9c\x7c)(?s:.{2}\xed\x95\x9c{0,1})\x7c\\b{start-half}+(?R:\x7c\\>+?)*?(?U:\\>-{0,1}(?mR:){1,}{2})\x01a aba\xc3\xa9\xc3\xa9\x0dA\xed\x95\x9c|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n7-7\n9-9\n10-10\n11-11\n14-14\n
+find|(?x)\x01|0-0\n
+find|(?s)\\b{end}{2}\x01c__1_\xc3\xa9\xc3\xa9\xed\x95\x9c\xc3\xa9c|5-5\n15-15\n
+find|\xc3\xa9{0,1}\x01 -a-b|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+find|\x7c[[:^digit:]\\W.]\\z{1,2}+?A{0,1}\x7c\xc3\xa9{0}$\x01 \xed\x95\x9c\x0d-aa_|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|\x01a\xed\x95\x9ca1b\xed\x95\x9c\xed\x95\x9cB|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n10-10\n13-13\n14-14\n
+find|(?s)\\S{2,}?{1,}\x7c\\x61\xed\x95\x9c?\x01-Aa\xc3\xa9-\xc3\xa9-AB\xed\x95\x9c\n|0-14\n
+find|(?s)\\w{1,}\x01B\xed\x95\x9c\xed\x95\x9c\x0d1\x0d\xed\x95\x9c\nA\x0d|0-1\n8-9\n14-15\n
+find|(?m)b[b]{2,}?.\x7c\x7c\\u{D55C}{1,}\x01-11 -B B |0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?U)\x01_a\xc3\xa9b-Bc aB|0-0\n1-1\n2-2\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?x)\\b{start}\x01\x0d___-c-11_-|1-1\n5-5\n7-7\n
+find|(?x)\\.*?\x01b\xed\x95\x9cbbB|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n
+find|\x7c$\x7c\x01\xed\x95\x9c aBA\xed\x95\x9caacc|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n10-10\n11-11\n12-12\n13-13\n14-14\n
+find|(?x: \xc3\xa9*b{0}\x7c\x7c(?m:\\D{1,2} \\d*){0,1}){ 1 , 2 }\\s\xc3\xa9\x7c\x01\x0d1_b-bbc1bb|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?mR)(?U:){1,2}??(?:\\b{1,2}{0,1}\\u{D55C}\x7c-\x7ca(?i-s:)*(?i-s:(?U:)c?)?)*?\x011 1cbB\xc3\xa9 __\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n8-8\n9-9\n10-10\n11-11\n12-12\n
+find|(?mR)(?:${2}\x7c\\>1){0,1}\x01\x0dcAAa_|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|\\S\x01b\nBb\xc3\xa9A\x0d|0-1\n2-3\n3-4\n4-6\n6-7\n
+find|(?mR)(?U:\x7c(?:[^\\x41]\x7c)\\z{0,1}\x7c\\b{start})c*{0}\x7c-??+\x7c\\b{end-half}\\<\x01\xed\x95\x9cBa_aA A\n|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?mR)a*?(?mR:)*?(?mR:$[^]A-B](?U:(?i:_{1,2}{1,2}\\d\\u{D55C}*?)\x7c\\>\\B\\b{end-half}\x7c(?m: {0,2}?-\\W)b(?R:(?mR:\\w??\xc3\xa9*?$?*?\x7c\\.[-\\WA-B_]*\x7c)+\\b{start-half}{1,}{1,2})*)){2}+\x7c\\d\\b{end-half}{0,2}???\x01|
+find|\\>*\\>-{1,}\x7c\\W\x01baBa-1ab\x0da_|4-5\n8-9\n
+find|((?i:\\>{1,2}\x7c(?R:(?i:\\.{0,2}?a\x7c\\b*\\s*+a+)\x7c\x7c1{2}(?x: a+?)+){1,2}\x7c )\x7c\\b{end-half})(?:(\\b{start}*\\b{end-half}{ 1 , 2 }\x7c\\A{0,2}?\xed\x95\x9c) +\x7c(?:\x7c\x7c(?:\x7c\x7c\\u{D55C}\\w\\S)*)*c{2}\\z)*?\x01-\xed\x95\x9c_\x0d-b  \xc3\xa9_|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n12-12\n13-13\n
+find|(?m)\x01\xed\x95\x9cBABaa|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?:\x7c(?U:\x7c_{1,2}{ 1 , 2 }(?i:)**?\x7c1{2}[-A-Bb]{0}?)_\\<)\\D{2}{0,1}\x01\x0d1\xc3\xa9\xed\x95\x9c1c1A|0-0\n1-1\n2-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?s)\x01_\x0dab\xed\x95\x9c|0-0\n1-1\n2-2\n3-3\n4-4\n7-7\n
+find|(?i)(?mR:)*(?i:-?\x7c\x7c\\A{0,1}(?s:\\b(?:[A-B[:^digit:]\xc3\xa9]A?*?){2,}?{0}\\b{start})(?x: [\xea\xb0\x80-\xed\x9e\xa3](?mR:A{1,2}){2}(?mR:(?m:\\z\x7c))\x7c(?mR:\\b{end}{1,}\\n+)?(?:\x7c)b{0,2}?\x7c\\D{ 1 , 2 }(?U:\\b{end-half})\\D))\\x61{2,}?\x01cBAb\x0dab bac|
+find|(?i)[-[:^digit:].]\x01\n\xed\x95\x9c\nbbcaA|0-1\n1-4\n4-5\n5-6\n6-7\n7-8\n8-9\n9-10\n
+find|(?m)\\.(?i-s:(?x: [\\n[:^digit:]]\\b{start}\x7c\\<\x7c[^\\x41]*?{0}[]\\dA-B]{0,2}?))?a\x011|
+find|(?mR:\\W?[\\n]??)??[a-c\\W]\xc3\xa9\x01\xc3\xa9\nbaB\n1\x0d|
+find|(?mR:(?s:\x7c)\\u{D55C}{0,1}\\b{start-half})\\<[^a-c]{0,1}\x01ab1 1 aBb|0-0\n4-5\n6-6\n
+find|.{1,2}[-a.\\W]?$?{2,}?\x01\xed\x95\x9c\n_-B\n|0-4\n4-6\n6-8\n
+find|(?mR)\x7c[^-\\x41]{2}b([^]\xea\xb0\x80-\xed\x9e\xa3\xea\xb0\x80-\xed\x9e\xa3]{0,2}?\\b{start-half}{0,1}[]\\n]{1,2})??\x01A_bA\na|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|(?x: \\b{0,2}?(?R: \x7c1_{0,1}[][:alpha:]_A-B]){2}*?(?s:\\b{start-half}\x7c\x7c\xc3\xa9))\\b{end-half}*?*\x7c-{0}\x01\x0d-_1bB-\x0da|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?U)\\w{ 1 , 2 }{2,}?\\b\x01\x0d \n |
+find|_{0}\x7c1(?x: \xc3\xa9{0,1}(?s:)??\x7c(?x: [^]\xc3\xa9_\\n]{ 1 , 2 }){1,}*(?i-s:(?i:)+?{1,2}\\w{0,2}??\\A{1,}\x7c)+?\\<{0,2}?\x7c ?(?i-s:)*\\<+?)\x01Aaaa\xed\x95\x9c_a\x0daA|error: uncounted repetition operator must be applied to a sub-expression
+find|\\z\x7c(?i-s:((?R: {2}\\b{end-half})1\\n{1,}\x7c\x7cc+?){0,1}[]\xc3\xa9]{2}(?i:[\xc3\xa9])\x7c\\b{end-half}(?mR:(?i-s:(?:a{2,}?a\x7c){2,}?(?x: a+?{0,1}1)*?\x7c(?x: 1+??\\b{end-half}\\z{0}{0,1}\x7c\x7c){1,}){2,}?{ 1 , 2 }\xed\x95\x9c{2}?){0,2}?(?x: \\s{0,2}?[-\\]]{2}){2,}?\x7cA{2,}?A*?)\\Db{0}\x01\x0d|1-1\n
+find|(?x)\\B\x7c-{1,2}.??\x7c[\\d]{2}\x01a|
+find|(?i)[^\xc3\xa9]??(?mR:\\b\\w\x7c\\x61.{0,2}?\x7c(?:a[^\xc3\xa9]{0}){ 1 , 2 }\\d((?:(?i-s:1\x7cA{0,2}?\\<++?)(?R:\\b\\W{0}{1,}a{ 1 , 2 })(?:){0,1}{0}\x7c)\\A+?a){1,2}?)(?m:)??\x7c\\x61??\x7c\x01-c\xed\x95\x9ccb-cca|0-2\n2-6\n7-9\n9-11\n
+find|\x7c\x01b \xed\x95\x9cb bB |0-0\n1-1\n2-2\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|(?i)(?i:(?i-s:(?mR:\\d{2}??[_](?s:\\.a{2}\x7c\\<{0,2}?\\z\x7c)){0,2}?$\\b{ 1 , 2 })_{2,}?)\x01 Bb\xc3\xa9_\xc3\xa9aB\xed\x95\x9c|
+find|(?s)-{0,2}?a+\x01a\n_b\xed\x95\x9ca|0-1\n7-8\n
+find|(?s)A??\x01\x0d _\xc3\xa9|0-0\n1-1\n2-2\n3-3\n5-5\n
+find|(?i)(?m:[\\]\xc3\xa9\xc3\xa9])-{2}\\b{start}{0,2}?+\x7c(?:\\A.){0,1}+\x7c\x01\xc3\xa91a a \x0da|0-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?s)\x7c1\\D{0,1}\x01|0-0\n
+find|\\n{0,2}?\x7c(?x: \x7c\\.\\x61(?:(?U:\x7c\\W\\.*?\x7c${2}\\b{start-half}?)A*{1,2}\x7c\\b{start}{1,}{1,2}c(?mR:(?U:\\b{end})+?\x7c(?s:a{0}\xc3\xa9\\>+?){ 1 , 2 }){0}{ 1 , 2 }\x7c))\\x61(?i-s:(?s:(?i-s:[-[:alpha:].[:alpha:]]\\>{0}(?:[^\\na-ca]-+\x7c\x7c[a-c]+?a{2,}?{0}))\\x61*?{1,}\\D?)){0,2}?\x01\x0d \xed\x95\x9c |0-0\n1-1\n2-2\n5-5\n6-6\n
+find|\x011\n\xed\x95\x9c|0-0\n1-1\n2-2\n5-5\n
+find|(?U)[^\xc3\xa9]{0,1}\x01B\nb\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|\\W{0,1}_{0,1}{0,1}.+?{0,2}?\x011ca\xc3\xa9\xed\x95\x9c\xc3\xa9b|0-0\n1-1\n2-2\n3-5\n5-8\n8-10\n11-11\n
+find|(?i-s:-**?)\\bA{2,}???\x01\xed\x95\x9c\nBA|4-4\n6-6\n
+find|(?i).{1,2}{0,1}(?R:\x7c(?s:)\\s(?U:)\x7c(?s:\x7c\x7c){2,}?a){ 1 , 2 }\x01_\n\x0da\nb_- c|0-1\n2-4\n5-7\n7-9\n9-10\n
+find|\x7c(?i-s:\\D{ 1 , 2 }*\\S{ 1 , 2 }(?i:\\b{0,2}?b*\x7c)\x7c-)\x7ca\\D(?i:1\x7c[^-a-c\\d]*?{0,1}\\x61\x7c\\b{end})\x01A_ab 1ac-A_|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?s)(?s:A{1,}{ 1 , 2 })\x01\x0d\nB 1Aaa-|5-6\n
+find|(?mR)_{2}\\u{D55C}{1,2}\x7c(?:(?s:\\B*?\x7c\x7c$\\b{start}A){1,}(?x: _\\s? *?{0})?){1,}\\w\\u{D55C}+?\x01aA|
+find|\\b{start-half}1?\\w??{2}\x7c\\<(?m:\\u{D55C}+\x7c\\n*-)?\x7c\\b{start}{1,2}\x01ab\xc3\xa9\x0da\xc3\xa9|0-0\n4-4\n5-5\n8-8\n
+find|(?U)\x01\x0dc1|0-0\n1-1\n2-2\n3-3\n
+find|(?x)\x7c\\W{2,}?\x01-\xc3\xa9aB \xed\x95\x9cbBa\xc3\xa9|0-0\n1-1\n3-3\n4-4\n5-5\n6-6\n9-9\n10-10\n11-11\n12-12\n14-14\n
+find|(?s)\x01|0-0\n
+find|\\.{ 1 , 2 }(?:(?U:\\D\\W{ 1 , 2 }[^A-BA-B])*?\\S{2,}?\x7c(?R:(?i:(\xc3\xa9a{0,1}a\x7c)(^??\\D{1,}??a+?{0,1})??(?m:)){0}\\b{start}?){0,2}?(?x: )\\b{end}{0,2}?*\x7c(?U: )?\\u{D55C}(?m:){0})*?\\b{start}\x01\x0dBb|
+find|A[[:alpha:]\\na-c]{1,}\x01b b\x0d|
+find|(?U)^{1,2}(?s:(\\z\x7c(?mR:_(?i:a{0,1})c)[^a\\x41a-c](?:\\u{D55C}{0}\\b{end-half}\x7c))?\\u{D55C})*\x7c\x7c\\w{2,}?\\w??\x011Ab|0-0\n1-1\n2-2\n3-3\n
+find|\\d\x7cb\xc3\xa9\\.\x7c(1{1,}){ 1 , 2 }{2}\x01\n\x0d1|2-3\n
+find|(?x)\\u{D55C}{2}-{1,2}{ 1 , 2 }(?s:[-\\W]{2}(?:_\\A\\.\x7c[-a1-9\\n](?x: (?i:.\xc3\xa9{2}a\x7ca)?{2}[\\n\\n[:alpha:]]??1*?){0,2}?\x7c(?x: _(\\b{end}{0,1}a)\\w\x7cc\x7c)){2,}?\\<{0,1})?{2}\x01|
+find|(?U)\xed\x95\x9c\x011c\xc3\xa9-\xc3\xa9\n|
+find|\\A[.1-9][]\xea\xb0\x80-\xed\x9e\xa3\\d]{ 1 , 2 }\x01b 1aBa-A|
+find|(?i:)\\x61\x01B\xed\x95\x9ccAA-a Bc\xc3\xa9|8-9\n
+find|[\xea\xb0\x80-\xed\x9e\xa3\\]]??{1,2}\\n+?\x01a\xc3\xa9-b\xc3\xa9\x0d1- |
+find|\\d(?U:)+?a\x01B\xc3\xa9Bbcaa\xed\x95\x9cB_|
+find|\\b{end}\x7c\x7c(?mR:b?){1,}\x01\xed\x95\x9c\nA|0-0\n3-3\n4-4\n5-5\n
+find|(?x)(?i:(?i-s:\\>b)\x7c\\b{start-half}+?)(?R:\\s\\S\x7c\x7c\\b){0}\x7c^.{2}(?U:\\b{end}b\\s\x7ca){2,}?\x7c[\\x41]*(?i:\xc3\xa9{2}-)\x01-b-a |0-0\n1-1\n3-3\n5-5\n
+find|\x7c\\b{end-half}*?(?s:)(?i-s:_*\\b{end-half}\x7c-{0,1}*\\W\x7c\\D??)\x7c_?\xed\x95\x9c\\D{0,1}\x01B\x0dB-|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|\x7c(?i-s:\\u{D55C}{ 1 , 2 }){1,2}\x01-\na\xed\x95\x9ca\x0dab-c|0-0\n1-1\n2-2\n3-3\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n
+find|-{2}?\\D\x01b_\x0d1B_ aBBA|
+find|(?i)\x01A1\xc3\xa91A \xed\x95\x9c|0-0\n1-1\n2-2\n4-4\n5-5\n6-6\n7-7\n10-10\n
+find|\\x61{2}+?\x01\n1|
+find|(?m)(?m:)\x7c\x7c\x01 b|0-0\n1-1\n2-2\n
+find|(?mR)\\.c\\>??\x7c\\b{start-half}(?i:\xed\x95\x9c(?x: (?R:\\S(\\D{0}1?){0}A)(?m:1*?.))?)\x01ba1\nbba|
+find|(?x)\\x61([\xc3\xa9[:alpha:]_]\x7c\x7c\\s{1,})[\\n]{ 1 , 2 }\x01ccB\n|
+find|(?s)(?U:(?s:\\n)*[-\\n]){0,2}?\\u{D55C}{ 1 , 2 }\x0111\x0d|
+find|(?U)\\u{D55C}{0,2}?+.{0,1}(?m:[^][:^digit:]a[:^digit:]]+)+\x01a|
+find|[b]\x7c\\x61+?b?{2,}?\x01\xc3\xa9|
+find|(?m)\x01|0-0\n
+find|\x01Aa_\xed\x95\x9cB|0-0\n1-1\n2-2\n3-3\n6-6\n7-7\n
+find|(?s)\\bA{0,1}\x01AbcabB\xc3\xa9\nB|0-1\n6-6\n9-9\n10-10\n
+find|(?U)\\S\\>{0,1}{ 1 , 2 }\x01\xed\x95\x9caba1a\n\x0da|0-3\n3-4\n4-5\n5-6\n6-7\n7-8\n10-11\n
+find|$\\A+(?R:(?R:\\B[-_[:alpha:]\xc3\xa9]{0,1}{0,2}?\\b{start}??)\x7cb{1,}A\\B{2})\x7c\\n\\Sa\x7c\x01b \n bAa|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n
+find|(?U)\x01abA \xed\x95\x9ca\xed\x95\x9c\xc3\xa9_a|0-0\n1-1\n2-2\n3-3\n4-4\n7-7\n8-8\n11-11\n13-13\n14-14\n15-15\n
+find|(?i)\xc3\xa9?(?i-s:\\<{ 1 , 2 }\x7c$)\x01c\n\xc3\xa9\xc3\xa9\nb\xed\x95\x9c|0-0\n7-7\n11-11\n
+find|(?m)c\x01c\xc3\xa9a_\xc3\xa9A |0-1\n
+find|(?i-s:(?x: [^\\x411-9]\\w{0,2}?(?mR:A\xc3\xa9{0,1})\x7c\x7c(?x: (?U:\\b{start}{0}[\xea\xb0\x80-\xed\x9e\xa3]{1,2}a)+?\x7c(?:\\b{start-half}+{0,1}[.]\x7c\\b{start-half}{1,2}{0}\\b{end-half}\x7ca*?)\\n(?i-s:a\\S\x7c\\.*?+\x7caa))\\b{end-half}))*[-[:alpha:]]\x01-Bb\nAAbca1|0-1\n1-2\n2-3\n3-6\n6-7\n7-8\n8-9\n
+find|(?s)[\\nb[:alpha:]]+?(?s:(?R:(?U:\x7c)\\b{end-half}*?(?m:\\S){0,1}\x7c[-\\x41]{1,2}{2}\x7c\\u{D55C}*{0,1}) [-\xc3\xa9]{0}\x7c){0}\x011\x0dc1a-|2-3\n4-5\n
+find|(?s)\x01caab\xc3\xa9|0-0\n1-1\n2-2\n3-3\n4-4\n6-6\n
+find|(?m)(?:\\>{0,1}){1,2}\\.??{2}\x01\n1aa\xc3\xa9B\xc3\xa9aa|0-0\n1-1\n2-2\n3-3\n4-4\n6-6\n7-7\n9-9\n10-10\n11-11\n
+find|\x01Ba-\x0da|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+find|(?U)(\xc3\xa9${1,2}(?:(?R:(?i-s:a[^]a-c\\x41\\x41]{1,}){0,1}\\w)+?(?m:(?i:^\\b{end}a)+?\x7cb{ 1 , 2 }.){0,2}?{0,1})){1,}\\b{end}\x01\n\n\n-b|
+find|\x01-_A\n-\xc3\xa9|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n7-7\n
+find|(?x)A{0,1}\x01_abBc\xc3\xa9A|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n7-8\n
+find|(?i)[_1-9]{0,2}?\x01\xc3\xa9\n\nbc\nB1ba\xc3\xa9|0-0\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n13-13\n
+find|(?i)[\\n]{ 1 , 2 }{1,2}^+{ 1 , 2 }\x01\xc3\xa9_|
+find|[-\\n\xea\xb0\x80-\xed\x9e\xa3]??\x7c(?s:(?R:.{ 1 , 2 }){ 1 , 2 })(?m:c*?[..a]{0}){1,}b\x7c(?U:\\A{0,2}?)\x01-\x0d-a1_c-\xc3\xa9\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n10-10\n11-11\n
+find|\x7c\x01a\x0d|0-0\n1-1\n2-2\n
+find|\x01acBa ac1ab-|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?mR)\x01\x0d\xed\x95\x9cb\xed\x95\x9c\x0d_|0-0\n1-1\n4-4\n5-5\n8-8\n9-9\n10-10\n
+find|\x01\x0dBc|0-0\n1-1\n2-2\n3-3\n
+find|(?x)(?R:(?x: ){2}(?R:(?s:\xed\x95\x9c \x7c)A*?{2}(?mR:(?i-s:\\W)(?x: \\d+?a{0,1}\xc3\xa9{0,2}?*\x7c\xc3\xa9\x7ca{0,1}a[-A-B])*)\x7c\x7c)(?i:b{0,1}(?:\x7c\x7cc\\A+?*?){1,}+?(?x: ){2,}?)){0,2}?\x01c\xed\x95\x9c|0-0\n1-1\n4-4\n
+find|(?i)c\x01B\xed\x95\x9c|
+find|\\<\\b{start-half}{ 1 , 2 }\x01\xc3\xa9\xed\x95\x9cc\xed\x95\x9c\n|5-5\n
+find|(?R:[\xea\xb0\x80-\xed\x9e\xa3a]+\\b{start-half}{2}\\<{0,2}?\x7c\\u{D55C}{0}{0,1}(?mR:\\B{ 1 , 2 }\\W?\x7c[^]_[:^digit:]]{0,1}){2,}?\\A+\x7c){0,1}(?m:(?:){2,}?\\.+?\\W\x7cc){2}\\B{0}{ 1 , 2 }\x7c(?:\xc3\xa9+\\A\x7cb\\x61{2}[\xc3\xa9aA-B])\x7c\\b{start-half}\x01__A1_\x0dBb_|0-0\n6-6\n
+find|\x01-a\xc3\xa9-|0-0\n1-1\n2-2\n4-4\n5-5\n
+find|(?mR)\xed\x95\x9c_*?b+?\x01\nc_\x0db-A1|
+find|(?m)1*?+?\\D*\x01aA\x0d\nac|0-6\n
+find|(?x)(?m:\x7c\\b{end-half}+?(?s:)\x7c)+?\x01|0-0\n
+find|\\S{0,2}?(?U:\x7c\\W\\d\\u{D55C}+\x7c){2,}?\x7c\\A*?{1,2}\\b{start-half}?{ 1 , 2 }\x7c\x01\na\nA\x0dab\xc3\xa9a\n|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n9-9\n10-10\n11-11\n
+find|(?U) (?i-s:\x7c){2}{ 1 , 2 }\x01B-|
+find|(?m)c\\b\\S*?\x01\nc\nb\x0db-c|1-2\n7-8\n
+find|(?mR)A+\x7c(?m:\x7c)\\B(?x: ((?i-s:\\b{end}\\x61)\x7c)+?\x7c(?i-s:\x7c(?x: ) {1,2})+?\\D{0}(?m:[^a-c]\\b{start}c){0,2}?)\x7c((?:(?x: (\\w+$\\B\x7c \\u{D55C}\\>{1,}\x7c){1,2}))??\\b{start-half}(?R:)+){0}\\A?(?s:\x7c\\D\xed\x95\x9c)\x01Ab\n\n\xed\x95\x9c-_b|0-1\n2-2\n3-3\n4-4\n7-7\n8-8\n9-9\n10-10\n
+find|(?mR)1+?c(?i-s:\\<{2,}???)\x7c\\z(?s:^{ 1 , 2 }(?s:(?mR:\x7ca(?i:[^[:^digit:]]+\\u{D55C}\\w{0,2}?\x7c-{0,1}\\s_{0}\x7c)\x7c\\z{0,2}?)*?{1,2}A{0}\x7c\\<\\b{start}{ 1 , 2 }[^a-c\\d]).{0,1}\x7c\\s*?){2,}?\xed\x95\x9c+?\x01a\x0d\xed\x95\x9c_bb|
+find|(?U)A[\\W]{0}\x01a|
+find|(\\u{D55C}{0,2}?\\b{end-half}{0}(?m:\x7c\\z\\>{ 1 , 2 }\\S{0}{2,}?\x7c\\z\\w{1,2}\\A?+?))\xc3\xa9{2}\x01-|
+find|(?x)\x011\xc3\xa9_ cc\xc3\xa9b|0-0\n1-1\n3-3\n4-4\n5-5\n6-6\n7-7\n9-9\n10-10\n
+find|(?m)\x01Ba1abbb\nAba|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?mR)\\S{1,}??(?:(?i:\xc3\xa9*[\\W.]{2}[-\\W\xc3\xa9b]){2,}?{0,1})+\x01\nc\n\nA\xc3\xa9ab-|0-0\n1-2\n3-3\n4-5\n5-7\n7-8\n8-9\n9-10\n
+find|(?m)\\b{1,2}{1,}\x01|
+find|(?i)^?(?i-s:)*(?:\xed\x95\x9c{0,2}?(?i:(?i:(?s:\xed\x95\x9c{0,1}){1,}(?R:\\d+?\xc3\xa9{0,2}?b\x7c\\u{D55C}{1,2})c+?\x7c)\x7c((?x: )\x7c\\x61\x7c(?:[1-9[:alpha:]]\\.+?\\D{2,}?){0}))*?\\B{0}??)\x01\xed\x95\x9c\x0daA\nc_\n|0-0\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|(?U)(?x: (?R:_{1,2})??\\b{start}(?s:(?i:(\\s{1,2}a+?)[a]{ 1 , 2 }\x7c)\x7c\\>\\b{start-half}+?{0,1} \x7c(?:(?x: \\x61{0,1}[-aa-c]*\\u{D55C}{0,1})\\<{2,}?)(?mR:)+)){0,2}?\x01|0-0\n
+find|(?m)\\d{2}(?mR:){0,2}?(?:(\\<\\.*)*?(?i-s:(?s:A{2}){1,2}){2,}?(?:(?U:\\.c)?\x7c$)\x7c){1,}\x01\na 1b|
+find|(?i)\\u{D55C}\x01a\x0d1\n|
+find|\x01ab\xed\x95\x9c|0-0\n1-1\n2-2\n5-5\n
+find|(?i)\x7c(?m:-{0}?){1,2}{0,1}\x01-Bb\nb|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+find|(?mR)\\S+?\\A+?{0,2}?\x01Bb|0-1\n1-2\n
+find|(?x)()\x7c\\d\x01ab|0-0\n1-1\n2-2\n
+find|(?x)\\<\\w\x7c\\<(?R:)\x7c\x01a|0-1\n
+find|(?mR)1a?\x01b|
+find|(?m)(?mR:\x7c\x7c){2}a\x01A\xc3\xa9\x0d-A\xed\x95\x9c\xc3\xa911 a|14-15\n
+find|(?i:(?:(?i:[^-a-ca-c\xc3\xa9]{0}{0,2}?.{ 1 , 2 })\\.)(?mR:[]1-9_\\x41](){1,}{2,}?\\>{1,}){1,2}\\W{2})1(?:)+?{ 1 , 2 }\x7c\\b{end}{ 1 , 2 }\\<{0}\x7c\\d\x01ba|2-2\n
+find|\x01\n1aB_a\xc3\xa9\xc3\xa9bb|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n8-8\n10-10\n11-11\n12-12\n
+find|(?i)b??(?U:\xc3\xa9+\x7c\\S{0}){1,2}\x01\xc3\xa9\xed\x95\x9c\n bbcb a\xed\x95\x9c|0-2\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n13-13\n16-16\n
+find|(?i)\x01bbb \xed\x95\x9c_1Bb\x0da|0-0\n1-1\n2-2\n3-3\n4-4\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n13-13\n
+find|(?i-s:\x7c\\A\x7c((?s:(?i:\x7ca{2,}?+\\A*[]\\Wa\\x41]{0,2}?\x7cb?))[][:alpha:]b\xea\xb0\x80-\xed\x9e\xa3]\\b{end-half}*?\x7c\\z{2,}?\x7c(?i-s:_{0,2}?(?:)))??{2,}?){0,2}?{0}\x01B|0-0\n1-1\n
+find|\\n{0,1}[]\\x41\\d\xea\xb0\x80-\xed\x9e\xa3]{ 1 , 2 }\\W\x7c\\z*?\x7c\\b{end-half}\xed\x95\x9c{0,1}\x01\n\n\xed\x95\x9cA_\xed\x95\x9c1b\x0d\xc3\xa9|0-0\n1-1\n2-2\n5-5\n6-6\n7-7\n10-10\n11-11\n12-12\n13-13\n15-15\n
+find|(?m)\x01__1-__Ba\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|[-_a-c\\]]??(?U:\xed\x95\x9c{0,2}?+?)\\.{0,2}?\x7c\\u{D55C}\x7ca{1,}\x0111_ 1aa\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?s)(\\B_{2}\\b?\x7cc) *?{0}\x01aaB\xc3\xa9ac\xc3\xa9aA\x0d|6-7\n
+find|(?s)(?s:\\s*\x7c\\u{D55C}{ 1 , 2 }\\S{0}\\W+){1,2}\x01AcaaBcb\xc3\xa9_\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n9-9\n10-11\n
+find|(?m)\\w\x01ba\xc3\xa9_ _\xed\x95\x9cA-|0-1\n1-2\n4-5\n6-7\n10-11\n
+find|(?s)(\x7c\\>\\W+(?i:[\xc3\xa9.]{ 1 , 2 }\\b{end}(\\z?))){2}\xc3\xa9*\x7c\\x61?(?i-s:(?U:\x7c\x7ca+?_\\A+)){0,1}\x01a  \xc3\xa91|0-0\n1-1\n2-2\n3-5\n6-6\n
+find|(cb(?x: \xed\x95\x9c*(?mR:(?R: { 1 , 2 }a)+\x7c\xc3\xa9*\\b{start-half}{1,}A)\x7c\\s{2,}?(?s:(\\wc\\x61{1,2}+\x7c\\n{2}\x7cb-{1,2}+a{ 1 , 2 }{ 1 , 2 }){2,}?\\>\\>*){1,2}+\x7c\\b)*){0}{2,}?[^-\\x41]\x01-_ac1|error: counted repetition operator must be applied to a sub-expression
+find|(?m)\x7c\\>+?\\b^\x7cc\xc3\xa9{1,2}1{2,}?\x01 -ba\x0da\x0dc|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?mR:(?U: { 1 , 2 })[^][:alpha:]A-B\\n]\x7c\\b{start}\x7c\\z{ 1 , 2 }(?x: ))\\W{1,2}{ 1 , 2 }\\s*?\x7c\\b\x01\n\xed\x95\x9c\xc3\xa9b|6-6\n7-7\n
+find|(?mR)(?i:\x7c\\b{end-half}{1,}$)\\s?\x7c\xed\x95\x9c\x01b_ba11\x0d_b|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-7\n8-8\n9-9\n
+find|(?mR)(\\d{2,}?\xc3\xa9[^]_]{0,1}??)+?-\x7c[^\\n]{0}${0,1}(?U:(?i:(?i-s:\\b\\<{0,2}?){0}\x7cb*?(\\A*?)c*?{2,}?\x7c\\b{end-half}\\D)*\\u{D55C}*?){0}??\x01-_|0-0\n1-1\n2-2\n
+find|(?mR)\\u{D55C}+?+(?m:)\x01cB\xed\x95\x9caAa\xc3\xa9|2-5\n
+find|(?i-s:\x7c\\s{0}\x7c(((?:)\xed\x95\x9c)\\b{start}{2,}?\x7c\\n$\\b)){0}*\\d{ 1 , 2 }(?mR:.(?i:\\<{0,2}?(?:(?U:aa{2}){0,2}?\xed\x95\x9c(?i:[-A-B]\\A)))){ 1 , 2 }\x01bb|
+find|(?U)\\w\x01c\nB\xed\x95\x9cbb|0-1\n2-3\n6-7\n7-8\n
+find|(?s)(?U:\x7c\x7c(?U:\x7c\\d1{1,2})\\b{end}??{2}).[^-_.A-B]\x7c\\w\\S*?(?R:[^]a]{1,}\x7c.(?R:^*(?i-s:(?mR:[\\n\xea\xb0\x80-\xed\x9e\xa3]a+?{0,2}?)(?U:c+?\\<a*)+1?)(?m:Ac{ 1 , 2 })+?\x7c\\B{0,1}(?mR:\x7cb)){0,2}?)?\x7c(?s:\\b(?i:\xed\x95\x9c[]\\x41](?s:)*{1,2})+?{0,1}){2,}?\xc3\xa9\xc3\xa9\x01|
+find|1\\<{0,1}\x01|
+find|(?i)\\B\\w+\\D\x01_A__-\x0d|1-5\n
+find|(?x)\\b[]a-c.]{0,1}(?i-s:()+?)\x01A1ab|0-0\n4-4\n
+find|\\w-{1,2}[-\xea\xb0\x80-\xed\x9e\xa3\\d]{2}\x01-\n ab__\xed\x95\x9c1|
+find|(?m)c??\x7c(?m:(?m:(?x: )+?$??(?:)+?))()\x01_\xc3\xa9\na_ 1\x0d1_\x0d|0-0\n1-1\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n
+find|\x01a-b\xc3\xa9acc\xed\x95\x9c\x0d\xc3\xa9|0-0\n1-1\n2-2\n3-3\n5-5\n6-6\n7-7\n8-8\n11-11\n12-12\n14-14\n
+find|(?U)\\.\xc3\xa9\\b{start}\x01\xed\x95\x9cBb \xc3\xa9aB1B|
+find|(?i)((?s:\x7c(?mR:)??\x7c){1,2}_\x7c(?s:[-\\][:alpha:]]{ 1 , 2 }\\u{D55C}\x7c(?mR:))+?[_\\n]{ 1 , 2 })*?+?\\<{2}{2,}?[^]_]+?\x01\x0daa|1-2\n
+find|\x01\xc3\xa9-\na\xc3\xa9a1\x0d\nA|0-0\n2-2\n3-3\n4-4\n5-5\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n
+find|(?mR)\\b{start}\x7c[]\xc3\xa9]\\b{0}\x7c[^\xc3\xa9[:alpha:]]??\xed\x95\x9c+?\x01\xc3\xa9b\xc3\xa9\xc3\xa9|0-2\n3-5\n5-7\n
+find|(?s)\x01 b\xed\x95\x9ca\xed\x95\x9c\x0d|0-0\n1-1\n2-2\n5-5\n6-6\n9-9\n10-10\n
+find|(?U)\x01BbA\x0d|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|\x01\xc3\xa9\xed\x95\x9c\x0d\xed\x95\x9c1|0-0\n2-2\n5-5\n6-6\n9-9\n10-10\n
+find|(?U)\x01\xc3\xa9Bbb_c-\xed\x95\x9c|0-0\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n11-11\n
+find|\\D\\D\x01b\xed\x95\x9cc AA111\n|0-4\n4-6\n6-8\n
+find|(?m:\\n+?(?i-s:[-a-c]_{0,1}{1,}\x7c)[^A-B]\x7c(?m:(?x: [][:alpha:]\\Wb]?*?)))?[\\x41]{2,}?\\d+?\x01bba|
+find|(?s)(?i:\\B {1,}){2}\\b{start-half}*(?i-s:\\S1{1,2}){2}\x01b\xed\x95\x9cb-Bb\xed\x95\x9cbb|
+find|(?mR)[_1-9a-c]{0,2}?{0}\\b{start-half}a\x7c\\x61{2}[\\W][A-B]\x7c\x01|0-0\n
+find|(?s)(\\b.{0,1}*?)+?{1,}\\d\x01ba_\xed\x95\x9c b\x0d\xed\x95\x9c_-A|
+find|\\n\x7c\\x61\x7ca*?-{1,}(?s:[-\\x41\xc3\xa9]){1,2}*\x01aa\xed\x95\x9c\xc3\xa9a|0-1\n1-2\n7-8\n
+find|.a(?mR:\\x61\\D\x7c(?i-s:[^-\xea\xb0\x80-\xed\x9e\xa3]){1,}\\>\\b{end-half}+\x7c)\x011 aB cc|1-7\n
+find|\x01b\xed\x95\x9c\xc3\xa9B_b|0-0\n1-1\n4-4\n6-6\n7-7\n8-8\n9-9\n
+find|a\x01cc\xc3\xa9_bca|7-8\n
+find|(?s)^+? \x01a\x0d|
+find|(?i)(?U:c(?i:\\b{end-half}{1,}(?mR:\\b{start}{1,}[\\d\xc3\xa9]{0,1}1\x7c){1,2}){0,1})\x7c_{1,2}{2,}?\x01|
+find|(?m)(?i:\\S){0,1}\x01 c\n\xed\x95\x9c\xc3\xa9|0-0\n1-2\n3-6\n6-8\n
+find|\\b{start-half}?(?s:\x7c\\b{end}(?x: )(?m:\x7c.{0}(?:(?mR:\\B\x7c\x7c\\W\\<*?\\A{0,2}?)?{1,2}_+\x7c-{1,}{ 1 , 2 }\x7c(?m:a{1,2}a{0,2}?\\W\x7c\x7c\\n {0,2}?)???\\b{start})??b{0,1}))+?\x01\n_b1a|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+find|(?mR)\x01__\x0dAa\xc3\xa9\n\n|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n7-7\n8-8\n9-9\n
+find|(?U)(?s:\x7c){2,}?\x01-|0-0\n1-1\n
+find|(?U)A\\b{1,2}\\b*\x7c\\.((?U:(?U:\\b{start}+?{0}\xed\x95\x9c{1,}\\W{0}\x7c(?i:\\d)^+?\\>?\x7c))*?\x7c\x7c(?R:\\b{start-half}*?*?\x7c\\b{end}+\x7c\\x61{0,1}\\S??)[]\\d\xea\xb0\x80-\xed\x9e\xa3]{0,2}?{1,2}){1,}\x01c|
+find|\\u{D55C}^{2}\x01Bc1\n\xed\x95\x9c|
+find|(?m)[-aA-Bb]??{0,1}\x01\nb _ _b a\n|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|(?s)\\S{1,2}\x7c(?:)\\b{end}\x7c\\s{2}\xed\x95\x9c{ 1 , 2 }\xc3\xa9{0,1}\x01\xed\x95\x9c|0-3\n
+find|a{1,}??\\w{0,1}\\u{D55C}\x01a\xc3\xa9\n-|
+find|\x01a\xed\x95\x9cb_Ba1aa\n|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n12-12\n
+find|(?mR)(?s:\\<*?)\x7c\x01|0-0\n
+find|[^\\n[:^digit:]\\n]??\x7c\\z$\x01B\n\nA|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|(?s)\x7c\x7c {0,2}?(?s:\x7c\\b{start}+)\x01\nacb\x0dcB_|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?m)\xc3\xa9{2}{0}\x7c\\b{end-half}\\<{0}(?:(?mR:)\\W{2})\x01|0-0\n
+find|(?m)\x01b_\xc3\xa9B|0-0\n1-1\n2-2\n4-4\n5-5\n
+find|(?s:\\B{0,1}\\d(?:\\w)){1,2}(?x: \x7c +\\A{ 1 , 2 }\\.{ 1 , 2 }\x7c){2,}?\x7c\\b{start}\x01|error: uncounted repetition operator must be applied to a sub-expression
+find|\\d*?\\z_??\x01a\xc3\xa9Bb\xed\x95\x9cAB|10-10\n
+find|\\S\\B?{ 1 , 2 }\x7c\\b{end-half}(?x: ){1,}\x01|0-0\n
+find|(?m)\x01|0-0\n
+find|(?U:(\x7c(?mR:c[]\\d]\x7c){ 1 , 2 })\x7cb){1,}(?U:^[^\\W\xea\xb0\x80-\xed\x9e\xa3\\d]{0,1}[^__\\]]{1,}\x7c)*\x01a1ba|0-1\n2-2\n3-3\n4-4\n
+find|(?U)(?i-s:[^]\xea\xb0\x80-\xed\x9e\xa3]{0,1}c+?)??\\A**?(?U:(\\b{start-half}*?(?i:\\z(?x: )(?s:\x7ca-{1,}\xed\x95\x9c{0,2}?)\x7c(?m:\xc3\xa9{0}){2}^{1,}[^-A-B]*?\x7c(?:a\x7c\x7c\\u{D55C})$)+?)*?(?i:\\D*?){2} ?)\x01aa--\xed\x95\x9c\nBb_cb|0-13\n
+find|(?x)\\b{end}(?i:(?mR:\\n{0})[^a[:alpha:]](?x: ))*?\x7c^{0}(?s:[-a-c]\\u{D55C}{1,})\x7c(?i-s:(?i:b*?{0,1})){1,}[[:^digit:]\\]]{1,}\x01\xc3\xa9  A_b|0-7\n
+find|(?mR)\\>(?i-s:\\b{start}_? ){1,}\x7c.\x01ab|0-1\n1-2\n
+find|\\s\x01|
+find|(?m)\x01 \nc--AB|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n
+find|-\x7c\\D+-?\x01a1bc\xed\x95\x9c|0-1\n2-7\n
+find|(?x)\\.[-A-B]b{ 1 , 2 }*?\x7c(?x: \\u{D55C}{2,}?\x7c(?s:\x7c\\<)\\A(?m:[^\xc3\xa9\xea\xb0\x80-\xed\x9e\xa3A-B]\\.?){0}*?)\\b{start-half}\x01\xed\x95\x9c\xc3\xa9\xed\x95\x9cA\xc3\xa9A|0-0\n
+find|(?U)\x01Aa-b_11AB|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?i)(?mR:)\x7cb+*?\\>{1,2}\x7c\xc3\xa9{0,1}\x01\n1bb  1\xed\x95\x9ca\xed\x95\x9c|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n10-10\n11-11\n14-14\n
+find|(?R:\\>+*?$\x7c\\B*?\x7cc{0}*[]A-Ba-c]\\b{start}??{2,}?)\x7c\x01B1\xc3\xa9cba|0-0\n1-1\n2-2\n4-4\n5-5\n6-6\n7-7\n
+find|(?s)\x01\n\x0d11  |0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|(?m).{2}\x01cA|0-2\n
+find|(?m)(?:(?R:)?\\z{0}\\u{D55C}+?{1,}\x7c\\b{start}$+?)*\x01|0-0\n
+find|(?U)\x01 bcAAa|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|(?U)(?R:\x7c\\B*?(?R:_{1,}(\\x61*?{0,1}\x7c(?:a{1,}{0,2}?a\\u{D55C}){0,2}?\x7c(?x: \x7ca\\D\x7c.{0}\\S){1,}*1+(?U:\\u{D55C}*))?){0,1}\\b{start}?)\x7c-{1,2}{0}\x011a_A\n_Aa|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?m)\x01a|0-0\n1-1\n
+find|(?:\x7c(?m:(?R: \\b)){0,2}?(?s:\x7c)[\\x41\xc3\xa91-9]{ 1 , 2 }\x7c)$\\>+?\x01|
+find|(?m)\x01b1-_\xc3\xa9bbc|0-0\n1-1\n2-2\n3-3\n4-4\n6-6\n7-7\n8-8\n9-9\n
+find|(?i)(?x: (?s:\\D{1,})\\u{D55C}*\x7c\xed\x95\x9c{1,2}\\x61?){2,}?(\\d\\A+(\\u{D55C}{2}))\x01\xc3\xa9Bbbb\na|
+find|(?i:[\xea\xb0\x80-\xed\x9e\xa3]*{1,2})[^-\\x41]{0}\x01\n|0-0\n1-1\n
+find|(?U)\\b{ 1 , 2 }\x01|
+find|(?m)A\x01c_ A|3-4\n
+find|(?i)\\S*\x01|0-0\n
+find|c\\b{start-half}[a-cA-B]\x01a|
+find|(?s:\\b{end}{ 1 , 2 }\\b{end}{0,2}?\\x61{0,2}?\x7c\x7c\\<+?(?x: \xc3\xa9{0,2}?(?:)\x7c)\\b{start}){2}b(?m:(?i-s:(?i:a{ 1 , 2 }.)??{0,2}?)(?:\\u{D55C}*?\\s+(?i-s:\\>${2}\x7c[\xc3\xa9]{0,2}?$(?i-s:){1,}\x7c_))??(?mR:(?m:(?i-s:\x7c)\x7c\\x61+\x7c)(?s:b\\>)\\.\x7c(?i-s:\xc3\xa9{2}{ 1 , 2 }([-a]*?a?\x7c\x7c\xc3\xa9\\D?)??){ 1 , 2 }*\\b{end}(?i-s:\\D{2}(?i-s:\\w\\b{start}){0,2}?(?x: \x7c){2}){0,2}?{1,}\x7c\\ba{0,2}?)\x7c\\b{end}\\W+*?\x7cb{ 1 , 2 }[-\\x41[:^digit:]]{0}){ 1 , 2 }\x7c\x01|0-0\n
+find|${ 1 , 2 }(?R: {2}\\b{start-half}{2}){2,}?\x01 bA_\xed\x95\x9cb|
+find|(?s)1{ 1 , 2 }-\x01\xc3\xa9|
+find|\x7c\x7c[^]\xc3\xa9\\]a-c]\x01ac1_a\nc |0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|(?U)(?R:\x7c(?:(?i-s:(?U:\\D^){ 1 , 2 }){0,1}a{2}){2,}?(?i-s:\\W{0}[^]b[:alpha:]]{0,1}[-\\]]+)??\\b{start-half}+)*?{2,}?a{2,}?\x7c.{0,1}{ 1 , 2 }\x01bc\xc3\xa9\xc3\xa9\xed\x95\x9c1ba\x0d |0-0\n1-1\n2-2\n4-4\n6-6\n9-9\n10-10\n11-11\n12-12\n13-13\n14-14\n
+find|\x7c\\B{1,2}\x7c(?U:(?i-s:()\\w)[-\\x41[:^digit:]](?m:(?R:b{1,}_)\\b{start}{0}){0,1}){1,}(?R:\\b{end}{2,}?)*b\x01ba\x0d|0-0\n1-1\n2-2\n3-3\n
+find|(?m)\x01\nbB1a\n1a|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n
+find|\\A{1,}{2}(?s:\x7c((?i-s:\\W\\>\x7c\x7c[-\\n]+{1,}\\w_){0})(?R:\\.{1,2}\\B{2}){ 1 , 2 }){1,2}+?\\D*?\x01AAab1\xc3\xa9ab|0-0\n
+find|(?m)^{0}\x011_cB|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|(?U)\\S{0,2}?(?mR:)+?\x7c\\n{0}\\B*\x01ba|0-2\n
+find|(?s)-\\x61??\x01\nBa\xc3\xa9ab_\xc3\xa9aa|
+find|(?i)(?U:\\B**?\\b{end}{1,2}\xc3\xa9{1,2})\\B\x01aa|
+find|\\>\\.[-\xc3\xa9\\n\\]]\x01\xc3\xa9 a\xc3\xa9|
+find|(?s)[[:^digit:]\\x41]{0,1}\\S*\x01\x0db  \x0d\n\xed\x95\x9c\na\xc3\xa9|0-2\n2-3\n3-4\n4-5\n5-9\n9-13\n
+find|(?m)\\B+?\x01\n-a1ac\xc3\xa9B |0-0\n1-1\n3-3\n4-4\n5-5\n10-10\n
+find|(?i)\x01abc_1B|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|(?x)\x7c(?m:\\x61(?x: \\b\xed\x95\x9c*?\\b{0,1})+?{0,2}?)?\\A{1,}(?i:$+)\x01_|0-0\n1-1\n
+find|(?mR)(?mR:)*\x01 b-\xed\x95\x9c-aa\xed\x95\x9c|0-0\n1-1\n2-2\n3-3\n6-6\n7-7\n8-8\n9-9\n12-12\n
+find|c+\\b{start}{0}{0,1}(\\S1{0}{ 1 , 2 }(?m:\x7c){1,2}\x7c\x7cA?){0,1}\x01BbA\xed\x95\x9cb1a\xed\x95\x9caa|
+find|(?U:\\n(?U:\xc3\xa9(?m:)(?U:-+?){2}){2}\x7c\\<+){2,}?{2}(?:\\W+(?i-s:\x7c)(?m:){2}{2})\x7cA\\b{start-half}\\>\x7c(?x: _\x7c(?x: \x7c\\W??\x7c\\b{end}{0})\x7cb*?)\x01\nB \n\xed\x95\x9cA|0-0\n1-1\n2-2\n3-3\n4-4\n7-7\n8-8\n
+find|\\>+?\x01\n_\xed\x95\x9c|2-2\n
+find|(?m)^(?m:\\>\x7c\\b{end}{2,}?{ 1 , 2 }[^].]??+?\\>\x7c[^\xc3\xa9\\]]{0,2}?\\D)[^1-9b]\x01\x0d |0-2\n
+find|$\\b{0}{1,2}1{2,}?\x01\xc3\xa9bB|
+find|\\b{end-half}{0,2}?(?mR:)a\x01b\x0dBc\n\xed\x95\x9c|
+find|\x01a\nBb|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|(?m:\x7ca{2}-^){ 1 , 2 }+?.?\\n\x01\xc3\xa9bB_\nB\x0d|4-6\n
+find|[-\\x41]\x01_ba\naA\x0d\xed\x95\x9ca1|5-6\n
+find|(?i)(?x: (?s:\\b{start}c{0,2}?(?:\\S{0,2}?\\d{ 1 , 2 }\x7c\\x61(?x: )\\D{1,2}\x7c))?*\\s(?x: \\zc\\s??)\x7c[^]A-B]*[]1-9a-c\\]]{1,}{1,}\x7c[]bA-Ba]){2}(?s:\x7ca(?:\\A{0,2}?\x7c_{0,1}(?R:)*?*a\x7c\\>+?){0}$)+\x01\xc3\xa9\xed\x95\x9c\nab|0-8\n
+find|(?m)b(?s:(?x: \x7c\\.{1,}\\w\\b{end}?){2}$(?m:)*?*)[\\d]\x01|
+find|(?mR)\\B(?i:\\B{ 1 , 2 }$+?\\>)[^\\x41\\W\xea\xb0\x80-\xed\x9e\xa3]*?{0}\x7c(?mR:(?R:\x7c$\\u{D55C}+\x7c(?s:\xed\x95\x9c{2,}?\\z{0,1}){1,2}[^a](?s:[^-b\\W]+)){0,1}(?s:(?U:(?R:[\\n1-9]{2,}?+a\x7c[\\].]+{0}\xed\x95\x9c\x7cA{2})\\S{ 1 , 2 }(?mR:)\x7c[-a-c]+\\d{0,2}?1+?\x7c){ 1 , 2 }A[-[:^digit:]_1-9]{0,1}*){2,}?)??c-{1,2}\x01b\xed\x95\x9c\nc\xed\x95\x9ca_|
+find|(?mR)\xed\x95\x9c{ 1 , 2 }{2,}?\\.((?x: (?R:\x7c\x7c)\\d\\>)*??(?m:\\u{D55C}??(?mR: *\\d{2}{2,}?\xc3\xa9)\\b{end}+\x7c(?x: []1-9.]\\<(?:\\b{start-half}{ 1 , 2 }c{0,1}a)\x7ca\\n*[-\\]b.]\x7c-{0,1}\\b{end-half}{0,2}?)){ 1 , 2 }b){0,1}\x01__\xc3\xa9\xed\x95\x9c\xc3\xa9\x0dbA\xc3\xa9|
+find|(?s:(?:_?)\\s)b\\b{start-half}\x01A|
+find|(?m)(?s:\\S{2,}?{2,}?\\u{D55C}\\s){0,1}+?\x7c\x7c\\D\\Sa+?{1,2}\x011b|0-0\n1-1\n2-2\n
+find|(?s)\xed\x95\x9c*?b{2,}?(?i-s:\\A*{1,}\x7c1\x7c\\B{1,2}?){2}*\x01Aca|
+find|_(?U:\\B\\b{end-half}{1,}\x7c\\S{ 1 , 2 })\\d+?\x7c1(?U:[\\x41](?mR:(?mR:\\D{0,2}?*?\\n)){0}\\n{1,})\\b{end-half}\x01_|
+find|^+\x7c\x01a|0-0\n1-1\n
+find|(?x)\\A\\S(?x: .?(?i:){1,}{2,}?\\z+?)\x011A \xed\x95\x9c_A\x0d_a|
+find|(?x)\x01-Aa|0-0\n1-1\n2-2\n3-3\n
+find|(?x)\x01cA\x0d_ _a A  |0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|\\A{0}((?s:^\\>\\S)1){ 1 , 2 }\x7c\\D\x7c\\W\x01\n\x0d1AbB|0-1\n1-2\n3-4\n4-5\n5-6\n
+find|(?i)\\W\\b{end-half}*?\xc3\xa9+?\x01B1b|
+find|(?U)\\A{ 1 , 2 }+?(?i:(?i-s:[]\\]b]c){1,2}(?U:(?U:a{0}\\d)??(?i:)(?i-s:\\x61{0,1}\\z{1,}(?x: _{ 1 , 2 }{0,1}\\w*??){1,2})\x7c-{1,2}(?R:\x7c-{0,1}\x7c){ 1 , 2 }{0,2}?\\S{1,2}\x7c(?s:\x7c\x7c\\b{end}\\b{start}[]\\x41\xea\xb0\x80-\xed\x9e\xa3[:alpha:]]{2}?)+1?[^\\d\\W]){2,}?\x7c\x7c(?x: \x7c(?m:c*?\\<{0,2}?\\x61{2})\x7c\\A)(?R:\\W(?R:[-a\xc3\xa9\xea\xb0\x80-\xed\x9e\xa3]*)+(?x: [\\]b1-9]+\x7c)*?+){1,}\\.{ 1 , 2 })*???\x011\xed\x95\x9c 1cB-c_\xc3\xa9a|0-0\n
+find|[\\d\\d\xc3\xa9]{2}\x7c(\\S(?U:\\.{1,}(){1,}(?x: ){2,}?\x7c\x7cA\\b{start})-\x7c(?i:\x7c\x7c(?mR:\\z??{1,}[^\xc3\xa9])b????(?i:\xed\x95\x9c+\\A)+)*?(?s:$*A{ 1 , 2 }\\s+{1,}){0,1}{0,2}?\\A\x7c)(?:)\\x61{0}\x7c\\b{end-half}(?i-s:(?s:c\x7c(?U:\\n{ 1 , 2 }*[^\\W\xea\xb0\x80-\xed\x9e\xa3]${2}){1,}\\b{end}\x7c(?R:\\u{D55C}(?s:a??\x7c)[^[:alpha:][:alpha:]\\x41]){2,}?(?:_(\\AAa{0,2}?)(?mR:\\z)+?)+?_*)*??(?m:\\x61??\x7cA{ 1 , 2 }+){0,1}^)*?\x01\xc3\xa9\x0d\x0d|0-0\n2-2\n3-3\n4-4\n
+find|(?U)\x7c\\>[[:alpha:][:alpha:]]\\b{start}\x7c\\S\x01a\xed\x95\x9cbaab\n|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?m)[][:^digit:]aa-c]*\x01-__\x0dc|0-5\n
+find|(?U)\\b{ 1 , 2 }[^aa]A{1,2}\x01|
+find|\x01 \x0da\xed\x95\x9c\xed\x95\x9c\xc3\xa9bBac|0-0\n1-1\n2-2\n3-3\n6-6\n9-9\n11-11\n12-12\n13-13\n14-14\n15-15\n
+find|(?x: (?i:b*[]\\x41a-c])\x7c)\\A\x7c\\u{D55C}{2}^*?\x01\xed\x95\x9c\xed\x95\x9cAaA-|0-0\n
+find|(?s)\\b{end-half}+?\\>\x01\nbAaA_\x0d\xc3\xa9\xc3\xa9\xed\x95\x9c|6-6\n
+find|(?s)\\B\x01|0-0\n
+find|(?i:$\\.+){1,2}\x01\n b1ab|
+find|\\W+(?x: [-.b]{0,1}+c?\\>{2})\x01\xed\x95\x9cb|0-4\n
+find|\\D+?\x7c\x01a--\xc3\xa9ba aaA|0-1\n1-2\n2-3\n3-5\n5-6\n6-7\n7-8\n8-9\n9-10\n10-11\n
+find|(?m:)**?(?i:){0}\x01 \xed\x95\x9cbA\n\nBA\xed\x95\x9c|0-0\n1-1\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n13-13\n
+find|(?mR)\x01a_c1\xed\x95\x9c\xed\x95\x9cA1\xc3\xa9|0-0\n1-1\n2-2\n3-3\n4-4\n7-7\n10-10\n11-11\n12-12\n14-14\n
+find|(?m)\x011|0-0\n1-1\n
+find|-{ 1 , 2 }\\b{start}\\<+\x7c\x01a|0-0\n1-1\n
+find|\x01bAc|0-0\n1-1\n2-2\n3-3\n
+find|\x01A\xc3\xa91\n|0-0\n1-1\n3-3\n4-4\n5-5\n
+find|(?mR)\x01 b \n|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|(?mR)\\B+\x7c\\u{D55C}\\A??+\x7c\x01\xc3\xa9 bB|0-0\n2-2\n3-3\n4-4\n5-5\n
+find|(?m)\x7c\x7c\x01-b\n\xed\x95\x9c\xc3\xa9|0-0\n1-1\n2-2\n3-3\n6-6\n8-8\n
+find|(?i)[^.\\]\\x41]{2}*?[[:^digit:]]{2}[]b]\x01\xed\x95\x9c-b_1|0-5\n
+find|\x01AB-1A\x0d1\xc3\xa9aA|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n9-9\n10-10\n11-11\n
+find|\x7c(?i:\\u{D55C}{ 1 , 2 }\\b{end-half}[^b\xc3\xa9\\]]*+?\x7c(?m:[]\\W])(?:_{0,2}?[^\\n]{1,}{ 1 , 2 }){2,}?+?)?\x7c\\b{start}\\x61?\\w\x011\xed\x95\x9c\xc3\xa9\n \xc3\xa9\xc3\xa9-\xed\x95\x9c\x0d\n|0-0\n1-1\n4-4\n6-6\n7-7\n8-8\n10-10\n12-12\n13-13\n16-16\n17-17\n18-18\n
+find|\x011B1\x0dBaa\x0d1|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?s)$*?(?U:\\b*??){0,2}?\x7c\x01\n |0-0\n1-1\n2-2\n
+find|\\b{end}+[^-\xc3\xa9_b]\x7c\x7c\x01\xc3\xa9ABac|0-0\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|\\w{0,2}?\x01\xc3\xa9\xc3\xa9b a\xc3\xa9a|0-0\n2-2\n4-4\n5-5\n6-6\n7-7\n9-9\n10-10\n
+find|\\B\\A*?\x7c\\n(?x: .?^\\w{0,1}\x7c){0}\x01a\xed\x95\x9c|4-4\n
+find|\x01\xc3\xa9bab1B\xed\x95\x9c|0-0\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n10-10\n
+find|^++[^-.]\x01-b\xc3\xa9aaa1B  |
+find|.{0}(?i-s:\x7c\\n(?R:\\x61{0,2}?+?)\x7c-*){0,2}?\\W*?\x7c(?R:^(?U:[]\\Wb1-9]{1,}\x7c)(?m:_{2}b{0}){2,}?)1(?:-{2}\x7c\\W{0,1}A*\\A\x7c\\z+?\\n?+\\b{end}{ 1 , 2 }){0,2}?\x01Aab\xed\x95\x9cc|0-0\n1-1\n2-2\n3-3\n6-6\n7-7\n
+find|(?i)\\d-{0,2}?\x7c\x7c\\x61{ 1 , 2 }\x01|0-0\n
+find|\xc3\xa9{1,}+?\\>?\x01bA\xed\x95\x9cba|
+find|A\x011b\xc3\xa9aA\xed\x95\x9c|5-6\n
+find|(?s)(?x:  *?{ 1 , 2 }\x7c\\n{0,2}?{1,}[]a-c](?i:\\s*(?m:(?x: )\\x61{2}) \x7c(?s:[^[:alpha:]\\n_]\x7c\\b[\\n]{0,1}\\b{end}{ 1 , 2 }\x7c(?m:)*?\\b{start}{2}{0,1})+?\\A+?\x7c\\w)){0}\\<_{0,1}\x01 \xed\x95\x9cb\naB _|error: uncounted repetition operator must be applied to a sub-expression
+find|(?m)[^[:^digit:]\\x41[:alpha:]]\\u{D55C}(?x: (c{2}\\>{2,}?)(?m:(){1,2}(?i:\\>{ 1 , 2 }{1,}^(?:a[-[:alpha:][:alpha:]\xea\xb0\x80-\xed\x9e\xa3]a*?)){0}(?m:[^]\\d]{0,2}?(?x: []1-9]* )))\\z\x7c\x7c(?x: \\<+?{0,2}?\\.{ 1 , 2 }*?\x7c[\xc3\xa9\\]]+?\x7c)(?m:$?+?\\D\\n{0})*){0}\x7c[[:alpha:]]\\b{start}{2,}?{0,2}?\x7c\x01bb\x0dBb|0-1\n1-2\n3-4\n4-5\n
+find|\\B{1,}(?:\\b{end}\\W{1,}{2})\x01\xc3\xa9A|
+find|(\\b{ 1 , 2 }\\b{start-half}*)(?x: (?m:[\\n][]A-B]??\x7c(?i-s:[^\xc3\xa9\\W]\x7c\x7c ))+?\\w\x7c\\w([].\\]]{2,}?\\>{0}+)\x7c\\A{1,}+?(?:)(?U:1+?[[:^digit:]]{0,2}?\\S{0,1})+)\x01|
+find|\x01|0-0\n
+find|(?x)(?s:)*?\x7c\\S{1,}\\B(?i-s:(\\u{D55C}{2})??[\\W]\x7c\\B\\S*?\x7c(?:\\d\x7c\x7c))\x7c\\b{start}{1,2}(?x: [\\W\\n]{0,1}){1,2}\x01\n|0-0\n1-1\n
+find|(?m)  \x01c\nc_b|
+find|\\b{start-half}\x01a\nBA\xed\x95\x9c_A\x0d\nb\xed\x95\x9c|0-0\n2-2\n7-7\n10-10\n11-11\n15-15\n
+find|\\<*?[^-\\n]{2,}?\\b{start}{2}\x7c[\\n]\x01|
+find|(?s)(?m:)*{0}.?? \x01\x0d1-a\n-_|
+find|(?m)\x7c1\x7c\x01|0-0\n
+find|(?mR)\x7c(?s:\\>)(?U:\x7c_{0,1}(?U:^+)\x7c)\x7c\x01a_b |0-0\n1-1\n2-2\n3-3\n4-4\n
+find|(?m)\\B\\A{0,1}\x7c(?R:\\s?{ 1 , 2 })*\xc3\xa9^??\x01aa\x0d|1-1\n3-3\n
+find|[^-1-9]??{ 1 , 2 }[a-c\\x41[:^digit:]]\\<{1,2}\x7c\\A(?m:\x7c(?:)A{0}[^]a]\x7c)+?\x01B\nc|0-2\n
+find|\x01A\xc3\xa9_\xc3\xa9_1\xc3\xa9|0-0\n1-1\n3-3\n4-4\n6-6\n7-7\n8-8\n10-10\n
+find|(?s)(?i-s:(?R:\\b{end-half}\x7c\xed\x95\x9c{2}{2}\x7c\\b{1,})*)(?:)\x011|0-0\n1-1\n
+find|(?s)(\\s{ 1 , 2 }??)(?:\\u{D55C}\\n+?){0}\\D\x7c\x01\x0d-|0-2\n
+find|(?x)\\b{start-half}(?x: (?x: \\b{start}\\b{start-half})){2,}?{2,}?(?i-s:\\d{1,}\x7c[]b]\\z??(?i-s:){1,})\x01a|
+find|(?s)[A-B\\x41[:alpha:]]+[\\nA-B\xc3\xa9]+?\\S??\x01A_BBB \xed\x95\x9c |2-5\n
+find|(?mR)[][:^digit:]\\x41b]\x7c(?i:^a*?){0}{1,}\x7c\\b{0,1}(?i-s:\\DA{1,2})(?m:\\>(?s:\x7c(?R:\x7c\x7c\\b{end-half}(?i-s:\\S*\\>)(?U:\\n))\\>??\x7c\\z(?mR:)*?\xed\x95\x9c+?))\x01-Ba|0-1\n1-2\n2-3\n
+find|(?x)((?i-s:\\D(?i:\\D{2,}?\\z{ 1 , 2 }\\n{1,2}+)?\x7c\x7c))[a-c\\d]\x7c\x7c\\x61{2}A?\x01B-|0-0\n1-1\n2-2\n
+find|(?x)\\A?\x7c(?m:(?m:\\n(?m:(?m:\\n*?){2}\\S(?U:)\x7c[]a-ca](?U:\\b{start-half}\x7c[1-9\\W]{0,2}?a{1,}{0,2}?\x7c.\\u{D55C}b{2,}?+?)?b)\\D)(?i: {2})(?i:[-1-9[:alpha:]\\n][1-9\xea\xb0\x80-\xed\x9e\xa3]{0,2}?{0,2}?)\x7c(?i:\\A[]\\W]+??_){2,}?\\W??)\x01c1c\xc3\xa9\xc3\xa9\x0dba\x0d-b|error: counted repetition operator must be applied to a sub-expression
+find|(?s)\x7c(?R:-{2}(?i:\\A??)(?mR:\\.[-[:alpha:]]))(?x: .+[-[:alpha:]b.])\x7c\\b{start-half}*\x01_\nca\x0dc|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|(?i)\\B\\W+\x7c\xed\x95\x9c\x01\n |0-2\n
+find|(?x)\\b{end-half}{ 1 , 2 }*?\\S\x01|
+find|(?x)[^\\x411-9]+?(?x: (?m:\\n){2}\\s\x7c(?x: \\A*{0,2}?(?:\\z{2,}?1{0,1}){0,1}{0}\\s{0,2}?)??){0,1}\x7c(?x: \x7c){ 1 , 2 }\\w{ 1 , 2 }(?i:1+?[-\\na-ca-c](?s:){0,2}?\x7c\\n+?*?(?i:){2}\\b{end}{0,2}?){2,}?\x01A|0-1\n
+find|(?s)(?s:.\\<{0,2}?)\x01\xed\x95\x9cA\x0d\x0d\xc3\xa9b\n \na|0-3\n3-4\n4-5\n5-6\n6-8\n8-9\n9-10\n10-11\n11-12\n12-13\n
+find|(?i)-{0,1}\x7c\\S\xed\x95\x9c\x01bB\xed\x95\x9c -aba\n_|0-0\n1-1\n2-2\n5-5\n6-7\n8-8\n9-9\n10-10\n11-11\n12-12\n
+find|(?x)\\W(?i-s:(\\Wb)(?U:a+)*?){1,2}{2,}?\x01\xed\x95\x9c\xed\x95\x9cb\xc3\xa9\xc3\xa9B\nbA|7-14\n
+find|(?mR:\\b{end}{0}*\\w{0}{1,2}(\x7c\\S*(?mR:1{0,1}{0,2}?\\b\\u{D55C}{1,}{0,2}?)*?))\\W{0,2}?\x01\x0dA_\xc3\xa9 _baba|0-0\n1-1\n2-2\n3-3\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n11-11\n
+find|(?i)-\x7c(?U:\\x61{2}\x7c\xed\x95\x9c)\\b{start}*???\\b{end-half}{0}\x01\x0dAB\xc3\xa9\n -__ b|7-8\n
+find|(?U)\\B{0}{1,2} {0,1}_{2,}?\x7c\x7cc(?U:){0,1}\\b{end-half}\x01Bb|0-0\n1-1\n2-2\n
+find|\xed\x95\x9c+\x01-a\x0dbb \xc3\xa9|
+find|\x01\xed\x95\x9ca\xc3\xa9-|0-0\n3-3\n4-4\n6-6\n7-7\n
+find|\x01- -\x0dAa-Bbb|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n8-8\n9-9\n10-10\n
+find|(?mR)(?R:){1,}[b]\x7cc+?\x7c(?R:\\A){ 1 , 2 }(?:(?:\\sb+)**1?\x7c\\.\\d{ 1 , 2 }\x7c(?U:\x7c\x7c\\z+?A(?i-s:(?i-s:\\b{end}){2,}?(?U:[\\d]*\x7c\\A?{0}\x7ca+???)){ 1 , 2 })(?mR:[1-9\\W\\W]{0,2}?(?s:\x7c\\u{D55C}(?i-s:\\d\xc3\xa9[\\]]{1,2}\x7caa?\\W\x7c\\z{1,2}+[]\\n]?){2}(?mR:aa)\x7c(?i-s:c^a){0,1}(?:a[^]a])){2,}?{2,}?(?s:[^b[:^digit:]a]{ 1 , 2 })+\x7c(?m:A{1,2}\\S){2,}?){1,})+?^\x01B\xc3\xa9c_A|0-0\n3-4\n
+find|(?i)1[a-ca-c]{0,1}\x01_acb_\x0d\n\xc3\xa9\na|
+find|(?U)(?m:\\s+?\x7c(?m:(?U:)*{2}\\B{1,2})\\z([_\\x41])\x7c\\z\\.{2,}?(?m:(?i-s:\\B\x7c\x7c){2,}?\xc3\xa9{0,2}?\\<{1,2}))A\\D{0}\x0111\xc3\xa9\xed\x95\x9c |
+find|(?U)(?i-s:\\>{0,2}?)b+??\x01-c\xc3\xa9|0-0\n1-1\n2-2\n4-4\n
+find|[^]\\W\\]A-B]??{ 1 , 2 }\\d{1,}\x01-a\xed\x95\x9ca__|
+find|_{ 1 , 2 }(?U:\\n${ 1 , 2 }+?)?\x01b|
+find|\\.??\\b{end-half}a{2,}?\x01|
+find|^(?i:\\x61{0,1}\\b{end}\x7c\x7c){ 1 , 2 }+?\x01a\xc3\xa9\xc3\xa9c-\nb-B_|0-1\n
+find|(?mR)\\>{2}(?i:){0,2}?{0,1}\x7c\\d(?R:)*?\x01cBBa-abBa|4-4\n9-9\n
+find|(?m)\\W\\b{0,1}\\d\x7c[\\][:alpha:]]A{1,}(?R:\\b\\W+\x7c\\B+?\x7c\\d{ 1 , 2 }??){2,}?\x7c\x01BbbAA|0-0\n1-1\n2-5\n
+find|(?m)(?U:-{0}1)*{0,1}\\n \x01_ \xed\x95\x9cA\xc3\xa9|
+find|(?U)\x01|0-0\n
+find|(?x)1{ 1 , 2 }??((?i:(?s:(?i:\xc3\xa9*a\x7cba))(?:\xc3\xa9{2}(?m:){0,2}?{0,1}\x7cA(?U:\\b\\b)??.{2,}?{0})?{1,}\x7ca\\<*?)+?\\b{end-half}{0}\x7c(?s:\\z+?\\S*(?:\\W?\x7c\\s\\x61{0,2}?){1,2}\x7c(\\<*\\x61??{1,2}(?x: ){2,}?\x7c\\<{2,}?\x7c)+?[-\xea\xb0\x80-\xed\x9e\xa3\\W])[^-\xea\xb0\x80-\xed\x9e\xa3\xc3\xa9_]??\\d\x7c\\A*?(?U:.\\z+?)??b){1,2}{2}\x01|
+find|(?U:\\W+?A){0,2}?\x7c\\D{0,2}?_\x7c(?:)??\x011Bc _|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n
+find|\x7c\x7c${1,}\x01\x0db\n \n1|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n
+find|(?U)\x01-_\xed\x95\x9c_B|0-0\n1-1\n2-2\n5-5\n6-6\n7-7\n
+find|(?m)[^]\\W]{1,2}{1,2} ?\x01_1\x0d|0-2\n
+find|(?i)(?m:\\>)\x01-a|2-2\n
+find|\\n{1,2}\x01\xc3\xa9BB1bA a\nbb|9-10\n
+find|\x7c(?m:(?mR:$.{0,2}?){2,}?${0,2}?-*){0,2}?\\A{1,2}*\x011a-\xc3\xa9_ ab|0-0\n1-1\n2-2\n3-3\n5-5\n6-6\n7-7\n8-8\n9-9\n
+find|(?s)\x7c\x7c^{0,1}+?\x01\naab \x0db|0-0\n1-1\n2-2\n3-3\n4-4\n5-5\n6-6\n7-7\n
+find|(?i)\\d??\x01 aba|0-0\n1-1\n2-2\n3-3\n4-4\n
+find|\x7c(?i-s:){2}\x01-\xc3\xa9-a1|0-0\n1-1\n3-3\n4-4\n5-5\n6-6\n
+find|(?mR)a\\s\\d{0,1}\x7cc()\x7c\\b{start-half}\x01|0-0\n
+find|\\B{2,}?\x7c\x01\n\xc3\xa9a-|0-0\n1-1\n3-3\n4-4\n5-5\n
+find|-{1,}\\<*??\x01--b1\nb|0-2\n
+find|\\B.(?R:\x7c\\b{end}\\n{1,2}){0}\x7cc?{0,1}(?:\\A*{1,}(?s:[\xea\xb0\x80-\xed\x9e\xa3])\x7c\\z{ 1 , 2 })\x7c\\.*\\b{2,}?+?\x01b1\xc3\xa9\x0d|0-0\n1-2\n4-5\n
+find|(?U)\x7c\x7c\x01a\nc|0-0\n1-1\n2-2\n3-3\n
+escape|\x01|
+escape|\x01a.b|a\\.b
+escape|\x01\\.+*?()\x7c[]{}^$#&-~|\\\\\\.\\+\\*\\?\\(\\)\\\x7c\\[\\]\\{\\}\\^\\$\\#\\&\\-\\~
+escape|\x01\xed\x95\x9c \xea\xb8\x80 \xc3\xa9|\xed\x95\x9c \xea\xb8\x80 \xc3\xa9
+escape|\x010aZ_<>\n|0aZ_<>\n

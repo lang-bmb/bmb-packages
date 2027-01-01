@@ -1,0 +1,309 @@
+#[summary("regex_lite: regular expressions, ported from the Rust crate regex-lite 0.1.9. new reads a pattern, find gives the first match, next walks over all of them")]
+mod regex_lite {
+    #[summary("A pattern made ready: the table of ranges is prog.ranges, and at_start says that it can match at the start of a text only")]
+    struct Regex { re: regex_lite_re::Re, prog: regex_lite_vm::Prog, at_start: bool }
+
+    #[summary("Where a match begins and ends")]
+    struct Span { from: usize, to: usize }
+
+    #[summary("Where a walk over the matches goes on, and whether a match has ended there")]
+    struct Walk { at: usize, behind: bool }
+
+    #[summary("The pattern matches from i up to some place from k on")]
+    spec fn begins(r: &Regex, s: &[u8], i: usize, k: usize) -> bool
+        decreases s.len() - k,
+    {
+        k <= s.len() && (matches(r, s, i, k) || begins(r, s, i, k + 1))
+    }
+
+    #[uses(free, regex_lite_vm::none)]
+    proof fn clear(r: &Regex, s: &[u8], lo: usize, m: usize)
+        requires ready(r), s.len() < 4294967296, 0 <= lo, regex_lite_vm::none(&r.prog, s, lo, m, 144115188075855873),
+        ensures free(r, s, lo, m),
+        decreases m,
+    {
+        if m > lo {
+            clear(r, s, lo, m - 1);
+            if !regex_lite_char::inside(s, m - 1) && begins(r, s, m - 1, m - 1) {
+                taken(r, s, m - 1, m - 1);
+            }
+        }
+    }
+
+    #[uses(free)]
+    proof fn clear_none(r: &Regex, s: &[u8], lo: usize)
+        ensures free(r, s, lo, lo),
+    {}
+
+    #[effects(pure)]
+    #[uses(ends_at, lies)]
+    fn close(a: Option<Span>, w: &mut Walk, n: usize) -> (b: Option<Span>)
+        requires w.at <= n, lies(&a, w.at, n),
+        ensures w.at <= n, w.at >= old(w).at, b == a, ends_at(&b, w),
+    {
+        match a {
+            None => None,
+            Some(t) => { w.at = t.to; w.behind = true; Some(t) },
+        }
+    }
+
+    spec fn ends_at(a: &Option<Span>, w: &Walk) -> bool {
+        match a {
+            None => true,
+            Some(t) => w.at == t.to && w.behind,
+        }
+    }
+
+    #[summary("A pattern that matches the text t and nothing else")]
+    #[effects(alloc)]
+    fn escape(t: &[u8]) -> Vec<u8> {
+        let mut out: Vec<u8> = Vec::new();
+        for k in 0..t.len() {
+            if regex_lite_parse::meta(t[k]) {
+                out.push(b'\\');
+            }
+            out.push(t[k]);
+        }
+        out
+    }
+
+    #[summary("The first match")]
+    #[effects(alloc)]
+    fn find(r: &Regex, s: &[u8]) -> (a: Option<Span>)
+        requires ready(r), s.len() < 4294967296,
+        ensures found(r, s, 0, a),
+    {
+        find_at(r, s, 0)
+    }
+
+    #[summary("The leftmost match at lo or after; of those that begin there, the one that the pattern prefers")]
+    #[effects(alloc)]
+    #[uses(found, ready, regex_lite_build::ends, regex_lite_build::laid, regex_lite_build::okay, regex_lite_vm::first, regex_lite_vm::here, regex_lite_vm::matches_at, regex_lite_vm::won)]
+    fn find_at(r: &Regex, s: &[u8], lo: usize) -> (a: Option<Span>)
+        requires ready(r), lo <= s.len(), s.len() < 4294967296,
+        ensures found(r, s, lo, a),
+    {
+        if r.at_start {
+            if lo > 0 {
+                proof {
+                    nowhere(r, s, lo, s.len() + 1);
+                }
+                return None;
+            }
+            let one: Option<regex_lite_vm::Found> = regex_lite_vm::search_here(&r.prog, s, 0, plenty());
+            return match one { None => { proof { clear(r, s, 0, 1); nowhere(r, s, 0, s.len() + 1); } None }, Some(u) => { proof { clear_none(r, s, 0); regex_lite_build::sound(&r.prog, s, &r.re, 1, 0, u.from, u.at, u.to, u.steps); right(r, s, u.from, u.from, u.at, u.to, u.steps); } Some(Span { from: u.from, to: u.to }) }, };
+        }
+        let h: Option<regex_lite_vm::Found> = regex_lite_vm::search(&r.prog, s, lo, plenty());
+        match h {
+            None => { proof { clear(r, s, lo, s.len() + 1); } None },
+            Some(t) => { proof { clear(r, s, lo, t.from); regex_lite_build::sound(&r.prog, s, &r.re, 1, 0, t.from, t.at, t.to, t.steps); right(r, s, t.from, t.from, t.at, t.to, t.steps); } Some(Span { from: t.from, to: t.to }) },
+        }
+    }
+
+    #[summary("The first match from at on; but when that is an empty one where the last match ended, the first from the next character on")]
+    spec fn follows(r: &Regex, s: &[u8], at: usize, behind: bool, a: Option<Span>) -> bool {
+        found(r, s, at, a) || behind && matches(r, s, at, at) && found(r, s, onward(s, at), a)
+    }
+
+    #[summary("The first match at lo or after, or none when there is none")]
+    spec fn found(r: &Regex, s: &[u8], lo: usize, a: Option<Span>) -> bool {
+        match a {
+            None => free(r, s, lo, s.len() + 1),
+            Some(t) => lo <= t.from && t.from <= t.to && t.to <= s.len() && matches(r, s, t.from, t.to) && free(r, s, lo, t.from),
+        }
+    }
+
+    #[summary("No match begins in lo..m, where a character begins")]
+    spec fn free(r: &Regex, s: &[u8], lo: usize, m: usize) -> bool
+        decreases m,
+    {
+        m <= lo || free(r, s, lo, m - 1) && (regex_lite_char::inside(s, m - 1) || !begins(r, s, m - 1, m - 1))
+    }
+
+    #[summary("Yes: a part of the text is a match. No: none begins where a character begins")]
+    spec fn hit(r: &Regex, s: &[u8], y: bool) -> bool {
+        if y {
+            exists|i: usize| i <= s.len() && #[trigger] begins(r, s, i, i)
+        } else {
+            free(r, s, 0, s.len() + 1)
+        }
+    }
+
+    #[summary("The pattern matches somewhere")]
+    #[effects(alloc)]
+    #[uses(found, hit)]
+    fn is_match(r: &Regex, s: &[u8]) -> (y: bool)
+        requires ready(r), s.len() < 4294967296,
+        ensures hit(r, s, y),
+    {
+        let a: Option<Span> = find_at(r, s, 0);
+        match a {
+            None => false,
+            Some(t) => { proof { longer(r, s, t.from, t.from, t.to); } true },
+        }
+    }
+
+    spec fn lies(a: &Option<Span>, at: usize, n: usize) -> bool {
+        match a {
+            None => true,
+            Some(t) => at <= t.to && t.to <= n,
+        }
+    }
+
+    #[uses(begins)]
+    proof fn longer(r: &Regex, s: &[u8], i: usize, k: usize, j: usize)
+        requires k <= j, j <= s.len(), matches(r, s, i, j),
+        ensures begins(r, s, i, k),
+        decreases j - k,
+    {
+        if k < j {
+            longer(r, s, i, k + 1, j);
+        }
+    }
+
+    #[summary("The pattern matches s[i..j]")]
+    spec fn matches(r: &Regex, s: &[u8], i: usize, j: usize) -> bool {
+        regex_lite_re::m(r.prog.ranges.as_slice(), &r.re, s, i, j)
+    }
+
+    #[summary("The words of the crate regex-lite for what is wrong with a pattern")]
+    #[effects(alloc)]
+    fn message(w: &regex_lite_parse::Why) -> String {
+        regex_lite_parse::message(w)
+    }
+
+    #[summary("Reads the pattern t, which is UTF-8, and makes it ready")]
+    #[effects(alloc)]
+    #[uses(regex_lite_parse::made, usable)]
+    fn new(t: &[u8]) -> (y: Result<Regex, regex_lite_parse::Why>)
+        requires t.len() < 4294967296,
+        ensures usable(&y),
+    {
+        let p: regex_lite_parse::Read = regex_lite_parse::parse(t)?;
+        Ok(ready_made(p.re, p.ranges))
+    }
+
+    #[summary("The next match. Matches do not overlap, and an empty one where the last one ended is passed over")]
+    #[effects(alloc)]
+    #[uses(follows, found, free, onward)]
+    fn next(r: &Regex, s: &[u8], w: &mut Walk) -> (a: Option<Span>)
+        requires ready(r), w.at <= s.len(), s.len() < 4294967296,
+        ensures w.at <= s.len(), w.at >= old(w).at, follows(r, s, old(w).at, old(w).behind, a), ends_at(&a, w),
+    {
+        let first: Option<Span> = find_at(r, s, w.at);
+        match first {
+            None => None,
+            Some(t) => { if w.behind && t.from == t.to && t.to == w.at { let h: usize = regex_lite_char::after(s, w.at); if h > s.len() { return None; } let again: Option<Span> = find_at(r, s, h); return close(again, w, s.len()); } close(Some(t), w, s.len()) },
+        }
+    }
+
+    #[uses(begins, matches)]
+    proof fn not_behind(r: &Regex, s: &[u8], i: usize, k: usize)
+        requires regex_lite_re::pinned(&r.re), 0 < i, i <= k,
+        ensures !begins(r, s, i, k),
+        decreases s.len() - k,
+    {
+        if begins(r, s, i, k) {
+            if matches(r, s, i, k) {
+                regex_lite_re::at_start(r.prog.ranges.as_slice(), &r.re, s, i, k);
+            } else {
+                not_behind(r, s, i, k + 1);
+            }
+        }
+    }
+
+    #[summary("A pattern that matches at the start only matches nowhere behind it")]
+    #[uses(free)]
+    proof fn nowhere(r: &Regex, s: &[u8], lo: usize, m: usize)
+        requires regex_lite_re::pinned(&r.re), 0 <= lo, lo > 0 || free(r, s, lo, 1),
+        ensures free(r, s, lo, m),
+        decreases m,
+    {
+        if m > lo && m > 1 {
+            nowhere(r, s, lo, m - 1);
+            not_behind(r, s, m - 1, m - 1);
+        }
+    }
+
+    #[summary("Where the character after the one at i begins; one behind the end at the end")]
+    spec fn onward(s: &[u8], i: usize) -> usize {
+        if i < s.len() {
+            regex_lite_char::hop(s, i)
+        } else {
+            s.len() + 1
+        }
+    }
+
+    #[summary("How many steps are more than any match takes")]
+    #[effects(pure)]
+    fn plenty() -> (n: usize)
+        ensures n == 144115188075855873,
+    {
+        144115188075855873
+    }
+
+    spec fn ready(r: &Regex) -> bool {
+        regex_lite_vm::formed(&r.prog) && r.prog.insts.len() <= 16777216 && r.prog.insts[0] == regex_lite_vm::Inst::Match && regex_lite_build::laid(r.prog.insts.as_slice(), &r.re, 1, 0) && r.prog.start == regex_lite_build::entry(&r.re, 1, 0) && (r.at_start ==> regex_lite_re::pinned(&r.re))
+    }
+
+    #[summary("The program of a pattern whose ranges are in g")]
+    #[effects(alloc)]
+    #[uses(ready, regex_lite_build::aims, regex_lite_build::all_aim, regex_lite_build::same, regex_lite_vm::formed, regex_lite_vm::names, table)]
+    fn ready_made(re: regex_lite_re::Re, g: Vec<regex_lite_vm::Range>) -> (r: Regex)
+        requires regex_lite_build::fits(&re, g.len()), regex_lite_build::size(&re) < 16777216,
+        ensures ready(&r), r.re == re, table(r.prog.ranges.as_slice(), g.as_slice()),
+    {
+        let y: bool = regex_lite_re::is_pinned(&re);
+        let mut t: Vec<regex_lite_vm::Inst> = Vec::new();
+        regex_lite_build::put(&mut t, regex_lite_vm::Inst::Match, g.len());
+        let a: usize = regex_lite_build::lay(&re, &mut t, 0, g.len());
+        Regex { re: re, prog: regex_lite_vm::Prog { insts: t, ranges: g, start: a }, at_start: y }
+    }
+
+    #[uses(matches, ready, regex_lite_build::thru, regex_lite_vm::reach)]
+    proof fn right(r: &Regex, s: &[u8], i: usize, k: usize, x: usize, j: usize, n: usize)
+        requires ready(r), regex_lite_build::thru(&r.prog, s, &r.re, 0, i, k, x, j, n),
+        ensures matches(r, s, i, j),
+        decreases j - k,
+    {
+        if !(regex_lite_re::m(r.prog.ranges.as_slice(), &r.re, s, i, k) && regex_lite_vm::reach(&r.prog, s, 0, k, x, j, n)) {
+            right(r, s, i, k + 1, x, j, n);
+        }
+    }
+
+    spec fn table(a: &[regex_lite_vm::Range], b: &[regex_lite_vm::Range]) -> bool {
+        a.len() == b.len() && (forall|k: usize| k < b.len() ==> #[trigger] a[k] == b[k])
+    }
+
+    #[uses(begins, matches, ready, regex_lite_build::easy, regex_lite_build::laid, regex_lite_vm::acc, regex_lite_vm::matches_at)]
+    proof fn taken(r: &Regex, s: &[u8], i: usize, k: usize)
+        requires ready(r), s.len() < 4294967296, 0 <= i, i <= k, begins(r, s, i, k),
+        ensures regex_lite_vm::acc(&r.prog, s, r.prog.start, i, 144115188075855873),
+        decreases s.len() - k,
+    {
+        if matches(r, s, i, k) {
+            regex_lite_build::entry_in(r.prog.insts.as_slice(), &r.re, 1, 0);
+            regex_lite_build::light(&r.prog, &r.re, 1, 0);
+            regex_lite_build::cost_top(regex_lite_build::load(&r.re), k - i);
+            assert(regex_lite_vm::acc(&r.prog, s, 0, k, 1));
+            regex_lite_build::whole(&r.prog, s, &r.re, 1, 0, i, k, 1);
+            regex_lite_vm::more(&r.prog, s, r.prog.start, i, 1 + regex_lite_build::cost(regex_lite_build::load(&r.re), k - i), 144115188075855873);
+        } else {
+            taken(r, s, i, k + 1);
+        }
+    }
+
+    spec fn usable(y: &Result<Regex, regex_lite_parse::Why>) -> bool {
+        match y {
+            Ok(r) => ready(r),
+            Err(w) => true,
+        }
+    }
+
+    #[effects(pure)]
+    fn walk() -> (w: Walk)
+        ensures w.at == 0, !w.behind,
+    {
+        Walk { at: 0, behind: false }
+    }
+}

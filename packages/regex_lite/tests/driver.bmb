@@ -1,0 +1,61 @@
+#[summary("Test driver of the regex_lite package. Standard input is a pattern, a byte 1 and a text. find writes the places of all matches as from-to, one to a line, and escape the text made a pattern that matches only itself. What is no pattern is written as error: and the origin's words")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(fault) => { std::process::exit(2); },
+        }
+        if args.len() != 2 || s.len() >= 4294967296 {
+            std::process::exit(2);
+        }
+        let mut bar: usize = 0;
+        while bar < s.len() && s[bar] != 1
+            invariant bar <= s.len(),
+            decreases s.len() - bar,
+        {
+            bar = bar + 1;
+        }
+        if bar == s.len() {
+            std::process::exit(2);
+        }
+        let t: Vec<u8> = part(s.as_slice(), 0, bar);
+        let x: Vec<u8> = part(s.as_slice(), bar + 1, s.len());
+        let op: String = args[1].clone();
+        if op == "escape" {
+            let e: Vec<u8> = regex_lite::escape(x.as_slice());
+            print_bytes(e.as_slice());
+        } else if op == "find" {
+            places(t.as_slice(), x.as_slice());
+        } else {
+            std::process::exit(2);
+        }
+    }
+
+    #[effects(alloc)]
+    fn part(s: &[u8], a: usize, b: usize) -> (z: Vec<u8>)
+        requires a <= b, b <= s.len(),
+        ensures z.len() == b - a,
+    {
+        let mut v: Vec<u8> = Vec::new();
+        for k in a..b
+            invariant b <= s.len(), v.len() == k - a,
+        {
+            v.push(s[k]);
+        }
+        v
+    }
+
+    #[effects(alloc, io)]
+    #[uses(regex_lite::usable)]
+    fn places(t: &[u8], x: &[u8]) -> ()
+        requires t.len() < 4294967296, x.len() < 4294967296,
+    {
+        match regex_lite::new(t) {
+            Ok(r) => { let mut w: regex_lite::Walk = regex_lite::walk(); let mut out: Vec<u8> = Vec::new(); for k in 0..x.len() + 2 invariant w.at <= x.len(), x.len() < 4294967296, regex_lite::ready(&r), { match regex_lite::next(&r, x, &mut w) { None => { break; }, Some(m) => { std::bytes::push_u64(&mut out, m.from as u64); out.push(b'-'); std::bytes::push_u64(&mut out, m.to as u64); out.push(10); }, } } if (out.len() > 0) != regex_lite::is_match(&r, x) { print_str("is_match says otherwise\n"); } print_bytes(out.as_slice()); },
+            Err(e) => { let why: String = regex_lite::message(&e); print_str("error: "); print_str(why.as_str()); },
+        }
+    }
+}

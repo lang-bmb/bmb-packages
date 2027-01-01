@@ -1,0 +1,157 @@
+#[summary("What a pattern means: the parts of a text that it matches")]
+mod regex_lite_re {
+    #[summary("A pattern: nothing, one character of ranges[a..b], a look at the place, one after the other, either (the first is preferred), one or more times (as many as can be when true), or any number of times")]
+    enum Re { Empty, Set(usize, usize), Look(u8), Cat(Box<Re>, Box<Re>), Alt(Box<Re>, Box<Re>), Plus(bool, Box<Re>), Star(bool, Box<Re>) }
+
+    #[uses(deep, m, pinned, regex_lite_vm::looks)]
+    proof fn at_start(g: &[regex_lite_vm::Range], e: &Re, s: &[u8], i: usize, j: usize)
+        requires pinned(e), m(g, e, s, i, j),
+        ensures i == 0,
+        decreases deep(e) * 8589934592,
+    {
+        match e {
+            Re::Empty => {},
+            Re::Set(a, b) => {},
+            Re::Look(k) => {},
+            Re::Cat(q, r) => { deep_is(&**q); deep_is(&**r); at_start_cat(g, &**q, &**r, s, i, i, j); },
+            Re::Alt(q, r) => { deep_is(&**q); deep_is(&**r); if m(g, &**q, s, i, j) { at_start(g, &**q, s, i, j); } else { at_start(g, &**r, s, i, j); } },
+            Re::Plus(w, r) => { deep_is(&**r); at_start_round(g, &**r, s, i, i, j); },
+            Re::Star(w, r) => {},
+        }
+    }
+
+    #[uses(cats)]
+    proof fn at_start_cat(g: &[regex_lite_vm::Range], q: &Re, r: &Re, s: &[u8], i: usize, k: usize, j: usize)
+        requires pinned(q), 0 <= i, j < 4294967296, cats(g, q, r, s, i, k, j),
+        ensures i == 0,
+        decreases deep(q) * 8589934592 + (j - k) + 1,
+    {
+        deep_is(q);
+        if m(g, q, s, i, k) {
+            at_start(g, q, s, i, k);
+        } else {
+            at_start_cat(g, q, r, s, i, k + 1, j);
+        }
+    }
+
+    #[uses(rounds)]
+    proof fn at_start_round(g: &[regex_lite_vm::Range], r: &Re, s: &[u8], i: usize, k: usize, j: usize)
+        requires pinned(r), 0 <= i, j < 4294967296, rounds(g, r, s, i, k, j),
+        ensures i == 0,
+        decreases deep(r) * 8589934592 + (j - k) + 1,
+    {
+        deep_is(r);
+        if m(g, r, s, i, k) {
+            at_start(g, r, s, i, k);
+        } else {
+            at_start_round(g, r, s, i, k + 1, j);
+        }
+    }
+
+    #[uses(cats)]
+    proof fn cat_in(g: &[regex_lite_vm::Range], q: &Re, r: &Re, s: &[u8], i: usize, a: usize, k: usize, j: usize)
+        requires i <= a, a <= k, k <= j, m(g, q, s, i, k), m(g, r, s, k, j),
+        ensures cats(g, q, r, s, i, a, j),
+        decreases k - a,
+    {
+        deep_is(q);
+        deep_is(r);
+        if a < k {
+            cat_in(g, q, r, s, i, a + 1, k, j);
+        }
+    }
+
+    #[summary("For some place from k to j, q matches up to it and r from there")]
+    spec fn cats(g: &[regex_lite_vm::Range], q: &Re, r: &Re, s: &[u8], i: usize, k: usize, j: usize) -> bool
+        decreases (deep(q) + deep(r)) * 8589934592 + (j - k) + 1,
+    {
+        deep(q) > 0 && deep(r) > 0 && i <= k && k <= j && (m(g, q, s, i, k) && m(g, r, s, k, j) || k < j && cats(g, q, r, s, i, k + 1, j))
+    }
+
+    spec fn deep(e: &Re) -> usize
+        decreases e,
+    {
+        match e {
+            Re::Empty => 1,
+            Re::Set(a, b) => 1,
+            Re::Look(k) => 1,
+            Re::Cat(q, r) => 1 + deep(&**q) + deep(&**r),
+            Re::Alt(q, r) => 1 + deep(&**q) + deep(&**r),
+            Re::Plus(w, r) => 1 + deep(&**r),
+            Re::Star(w, r) => 1 + deep(&**r),
+        }
+    }
+
+    proof fn deep_is(e: &Re)
+        ensures deep(e) > 0,
+        decreases e,
+    {
+        match e {
+            Re::Empty => {},
+            Re::Set(a, b) => {},
+            Re::Look(k) => {},
+            Re::Cat(q, r) => { deep_is(&**q); deep_is(&**r); },
+            Re::Alt(q, r) => { deep_is(&**q); deep_is(&**r); },
+            Re::Plus(w, r) => { deep_is(&**r); },
+            Re::Star(w, r) => { deep_is(&**r); },
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(pinned)]
+    fn is_pinned(e: &Re) -> (y: bool)
+        ensures y == pinned(e),
+        decreases e,
+    {
+        match e {
+            Re::Empty => false,
+            Re::Set(a, b) => false,
+            Re::Look(k) => *k == 0,
+            Re::Cat(q, r) => is_pinned(&**q),
+            Re::Alt(q, r) => is_pinned(&**q) && is_pinned(&**r),
+            Re::Plus(w, r) => is_pinned(&**r),
+            Re::Star(w, r) => false,
+        }
+    }
+
+    #[summary("The pattern matches s[i..j]")]
+    spec fn m(g: &[regex_lite_vm::Range], e: &Re, s: &[u8], i: usize, j: usize) -> bool
+        decreases deep(e) * 8589934592,
+    {
+        0 <= i && i <= j && j <= s.len() && s.len() < 4294967296 && (match e { Re::Empty => i == j, Re::Set(a, b) => i < s.len() && regex_lite_vm::in_set(g, *a, *b, regex_lite_char::code(s, i)) && j == regex_lite_char::hop(s, i), Re::Look(k) => i == j && regex_lite_vm::looks(s, i, *k), Re::Cat(q, r) => deep(e) == 1 + deep(&**q) + deep(&**r) && deep(&**q) > 0 && deep(&**r) > 0 && cats(g, &**q, &**r, s, i, i, j), Re::Alt(q, r) => deep(e) == 1 + deep(&**q) + deep(&**r) && deep(&**q) > 0 && deep(&**r) > 0 && (m(g, &**q, s, i, j) || m(g, &**r, s, i, j)), Re::Plus(w, r) => deep(e) == 1 + deep(&**r) && deep(&**r) > 0 && rounds(g, &**r, s, i, i, j), Re::Star(w, r) => i == j || deep(e) == 1 + deep(&**r) && deep(&**r) > 0 && rounds(g, &**r, s, i, i, j), })
+    }
+
+    #[summary("The pattern matches at the start of a text only, as its text says")]
+    spec fn pinned(e: &Re) -> bool
+        decreases e,
+    {
+        match e {
+            Re::Empty => false,
+            Re::Set(a, b) => false,
+            Re::Look(k) => *k == 0,
+            Re::Cat(q, r) => pinned(&**q),
+            Re::Alt(q, r) => pinned(&**q) && pinned(&**r),
+            Re::Plus(w, r) => pinned(&**r),
+            Re::Star(w, r) => false,
+        }
+    }
+
+    #[uses(rounds)]
+    proof fn round_in(g: &[regex_lite_vm::Range], r: &Re, s: &[u8], i: usize, a: usize, k: usize, j: usize)
+        requires i <= a, a <= k, k <= j, m(g, r, s, i, k), k == j || i < k && rounds(g, r, s, k, k, j),
+        ensures rounds(g, r, s, i, a, j),
+        decreases k - a,
+    {
+        deep_is(r);
+        if a < k {
+            round_in(g, r, s, i, a + 1, k, j);
+        }
+    }
+
+    #[summary("A round of r from i ends at some place from k to j, and then it is done or the next round begins. A round that takes nothing is the last")]
+    spec fn rounds(g: &[regex_lite_vm::Range], r: &Re, s: &[u8], i: usize, k: usize, j: usize) -> bool
+        decreases deep(r) * 8589934592 + (j - k) + (j - i) + 1,
+    {
+        deep(r) > 0 && i <= k && k <= j && (m(g, r, s, i, k) && (k == j || i < k && rounds(g, r, s, k, k, j)) || k < j && rounds(g, r, s, i, k + 1, j))
+    }
+}

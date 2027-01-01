@@ -1,0 +1,1127 @@
+#[summary("Searching a text with a compiled pattern, one character at a time")]
+mod regex_lite_vm {
+    #[summary("Where a match begins and ends, the instruction that matched, and within how many steps it was reached")]
+    struct Found { from: usize, to: usize, at: usize, steps: usize }
+
+    #[summary("One instruction: take a character that lies in ranges[a..b] and go on, look at the place and go on, try both (the first is preferred), stop, or match")]
+    enum Inst { Set(usize, usize, usize), Look(u8, usize), Split(usize, usize), Fail, Match }
+
+    struct Prog { insts: Vec<Inst>, ranges: Vec<Range>, start: usize }
+
+    struct Range { lo: u32, hi: u32 }
+
+    #[summary("The instructions visited at one place, in order of preference, each with where its attempt began; at[ids[k]] is k")]
+    struct Set { ids: Vec<usize>, from: Vec<usize>, at: Vec<usize> }
+
+    #[summary("Within n steps the program goes from instruction id at the place i to a match")]
+    spec fn acc(p: &Prog, s: &[u8], id: usize, i: usize, n: usize) -> bool
+        decreases n,
+    {
+        n > 0 && id < p.insts.len() && (match p.insts[id] { Inst::Set(a, b, t) => i < s.len() && in_set(p.ranges.as_slice(), a, b, regex_lite_char::code(s, i)) && acc(p, s, t, regex_lite_char::hop(s, i), n - 1), Inst::Look(k, t) => looks(s, i, k) && acc(p, s, t, i, n - 1), Inst::Split(x, y) => acc(p, s, x, i, n - 1) || acc(p, s, y, i, n - 1), Inst::Fail => false, Inst::Match => true, })
+    }
+
+    #[effects(alloc)]
+    #[uses(closed, formed, grown, led, moved, names, tidy)]
+    fn advance(p: &Prog, s: &[u8], i: usize, t: &mut Set, st: &mut Vec<usize>, f: usize, c: usize, z: usize) -> ()
+        requires fresh(t, z, f), z <= t.ids.len(), slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), come(p, s, i, st.as_slice(), f, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), named(st.as_slice(), p.insts.len()), st.len() > 0, closed(p, s, i, t, st.as_slice(), f),
+        ensures fresh(t, z, f), came(p, s, i, t, c + t.ids.len()), come(p, s, i, st.as_slice(), f, c + t.ids.len()), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), named(st.as_slice(), p.insts.len()), grown(old(t), t), moved(old(t), old(st).as_slice(), t, st.as_slice(), f), t.ids.len() == old(t).ids.len() && st.len() < old(st).len() || t.ids.len() == old(t).ids.len() + 1 && st.len() <= old(st).len() + 1 && t.from[old(t).ids.len()] == f, closed(p, s, i, t, st.as_slice(), f),
+    {
+        proof {
+            is_late(p, s, i, t, st.as_slice(), f);
+        }
+        step(p, s, i, t, st, f, c);
+        proof {
+            fresh_on(old(t), t, z, f);
+        }
+    }
+
+    #[summary("Follows the attempt that begins at i, unless a match was found")]
+    #[effects(alloc)]
+    #[uses(formed, late)]
+    fn begin(p: &Prog, s: &[u8], i: usize, t: &mut Set, lo: usize, b: usize, n: usize, c: usize) -> ()
+        requires slight(p, s, i, i, c), came(p, s, i, t, c + t.ids.len()), formed(p), since(t, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), rising(t), late(t, i), full(p, s, i, t, i), pend(p, s, i, t, lo, i, b, n),
+        ensures came(p, s, i, t, c + t.ids.len()), since(t, lo), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), rising(t), late(t, i), full(p, s, i, t, i), pend(p, s, i, t, lo, i + 1, b, n),
+    {
+        proof {
+            itself(p, s, p.start, i, c + t.ids.len());
+        }
+        visit(p, s, i, t, p.start, i, c);
+        proof {
+            rises(old(t), t, i);
+            since_on(old(t), t, i, lo);
+            pend_new(p, s, i, old(t), t, i, lo, b, n);
+        }
+    }
+
+    #[summary("Each entry is reached at i within n steps by the attempt it is of")]
+    spec fn came(p: &Prog, s: &[u8], i: usize, t: &Set, n: usize) -> bool {
+        forall|k: usize| k < t.ids.len() ==> reach(p, s, p.start, t.from[k], #[trigger] t.ids[k], i, n)
+    }
+
+    #[uses(came)]
+    proof fn came_none(p: &Prog, s: &[u8], i: usize, t: &Set, c: usize)
+        requires t.ids.len() == 0,
+        ensures came(p, s, i, t, c + t.ids.len()),
+    {}
+
+    #[uses(came, late, slack, tidy)]
+    proof fn came_up(p: &Prog, s: &[u8], i: usize, t: &Set, n: usize, f: usize)
+        requires formed(p), p.start < p.insts.len(), n < 18446744073709551615, s.len() < 4294967296, came(p, s, i, t, n), tidy(t, p.insts.len()), late(t, f),
+        ensures came(p, s, i, t, n + 1),
+    {
+        slacks(p, s, p.start, i, n);
+    }
+
+    #[uses(grown, has, keeps, late, met, moved, on, popped, tidy)]
+    proof fn carries(t: &Set, u: &Set, a: &[usize], c: &[usize], y: usize, f: usize)
+        requires tidy(t, t.at.len()), tidy(u, t.at.len()), keeps(t, u), grown(t, u), popped(a, c, y), has(u, y, f), late(t, f), y < t.at.len(), t.at[y] < t.ids.len() && t.ids[t.at[y]] == y ==> has(u, y, t.from[t.at[y]]),
+        ensures moved(t, a, u, c, f),
+    {}
+
+    spec fn closed(p: &Prog, s: &[u8], i: usize, t: &Set, st: &[usize], f: usize) -> bool {
+        forall|k: usize| k < t.ids.len() ==> 0 <= #[trigger] t.from[k] && t.from[k] <= f && led(p, s, i, t, st, k, f)
+    }
+
+    #[summary("Each instruction on the stack is reached at i within n steps by the attempt f")]
+    spec fn come(p: &Prog, s: &[u8], i: usize, st: &[usize], f: usize, n: usize) -> bool {
+        forall|q: usize| q < st.len() ==> reach(p, s, p.start, f, #[trigger] st[q], i, n)
+    }
+
+    #[uses(come, named, slack)]
+    proof fn come_up(p: &Prog, s: &[u8], i: usize, st: &[usize], f: usize, n: usize)
+        requires formed(p), p.start < p.insts.len(), n < 18446744073709551615, s.len() < 4294967296, come(p, s, i, st, f, n),
+        ensures come(p, s, i, st, f, n + 1),
+    {
+        slacks(p, s, p.start, i, n);
+    }
+
+    #[summary("How many of the first m instructions were visited")]
+    spec fn count(t: &Set, m: usize) -> usize
+        decreases m,
+    {
+        if m == 0 {
+            0
+        } else {
+            count(t, m - 1) + (if seen(t, m - 1) { 1 } else { 0 })
+        }
+    }
+
+    #[uses(count, seen)]
+    proof fn count_none(t: &Set, m: usize)
+        requires t.ids.len() == 0, m <= t.at.len(),
+        ensures count(t, m) == 0,
+        decreases m,
+    {
+        if m > 0 {
+            count_none(t, m - 1);
+        }
+    }
+
+    #[uses(count, grown, keeps, seen, tidy)]
+    proof fn count_one(t: &Set, u: &Set, y: usize, m: usize)
+        requires m <= t.at.len(), y < t.at.len(), tidy(t, t.at.len()), tidy(u, t.at.len()), !seen(t, y), seen(u, y), keeps(t, u), grown(t, u), u.ids.len() == t.ids.len() + 1, u.ids[t.ids.len()] == y,
+        ensures count(u, m) == count(t, m) + (if y < m { 1 } else { 0 }),
+        decreases m,
+    {
+        if m > 0 {
+            count_one(t, u, y, m - 1);
+            assert(u.at[m - 1] == t.at[m - 1] || !seen(t, m - 1));
+        }
+    }
+
+    #[summary("Who goes on to a match at i does so at the next place, or a match by as early an attempt was found")]
+    #[uses(acc, has, leaf, names, over, passed, ready, rising, tidy)]
+    proof fn cross(p: &Prog, s: &[u8], i: usize, h: usize, t: &Set, z: usize, u: &Set, f: usize, k: usize, g: usize, n: usize)
+        requires i < s.len() ==> h == regex_lite_char::hop(s, i), formed(p), i <= s.len(), tidy(t, p.insts.len()), rising(t), z <= t.ids.len(), k <= t.ids.len(), passed(p, s, i, t, z, u), tidy(u, p.insts.len()), i < s.len() ==> full(p, s, h, u, f), ready(p, s, i, t, k, g, n),
+        ensures z < t.ids.len() && t.from[z] <= g || i < s.len() && ready(p, s, h, u, u.ids.len(), g, n),
+        decreases k,
+    {
+        if t.from[k - 1] <= g && leaf(p, t.ids[k - 1]) && acc(p, s, t.ids[k - 1], i, n) {
+            if k - 1 < z {
+                names_at(p, t.ids[k - 1]);
+                match p.insts[t.ids[k - 1]] {
+                    Inst::Set(a, b, y) => { regex_lite_char::hops(s, i); assert(over(p, s, i, t.ids[k - 1], t.from[k - 1], u)); lit(p, s, h, u, f, y, g, n - 1, n); },
+                    Inst::Look(w2, y) => {},
+                    Inst::Split(v2, w3) => {},
+                    Inst::Fail => {},
+                    Inst::Match => { assert(over(p, s, i, t.ids[k - 1], t.from[k - 1], u)); },
+                }
+            } else {
+                assert(t.from[z] <= t.from[k - 1]);
+            }
+        } else {
+            cross(p, s, i, h, t, z, u, f, k - 1, g, n);
+        }
+    }
+
+    #[summary("b at j leads to c at h in one step")]
+    spec fn edge(p: &Prog, s: &[u8], b: usize, j: usize, c: usize, h: usize) -> bool {
+        b < p.insts.len() && (match p.insts[b] { Inst::Set(x, y, t) => j < s.len() && in_set(p.ranges.as_slice(), x, y, regex_lite_char::code(s, j)) && c == t && h == regex_lite_char::hop(s, j), Inst::Look(k, t) => looks(s, j, k) && c == t && h == j, Inst::Split(u, v) => (c == u || c == v) && h == j, Inst::Fail => false, Inst::Match => false, })
+    }
+
+    #[effects(alloc)]
+    #[uses(count, tidy)]
+    fn empty(n: usize) -> (r: Set)
+        ensures tidy(&r, n), r.ids.len() == 0, r.at.len() == n,
+    {
+        let mut at: Vec<usize> = Vec::new();
+        at.resize(n, 0);
+        Set { ids: Vec::new(), from: Vec::new(), at: at }
+    }
+
+    #[summary("Puts y at the end of the list")]
+    #[effects(alloc)]
+    #[uses(grown, has, keeps, seen, tidy)]
+    fn enter(t: &mut Set, y: usize, f: usize) -> ()
+        requires tidy(t, t.at.len()), y < t.at.len(), t.at[y] >= t.ids.len() || t.ids[t.at[y]] != y, count(t, t.at.len()) == t.ids.len(),
+        ensures tidy(t, old(t).at.len()), grown(old(t), t), t.ids.len() == old(t).ids.len() + 1, t.ids[old(t).ids.len()] == y, t.from[old(t).ids.len()] == f, keeps(old(t), t), has(t, y, f), count(t, t.at.len()) == t.ids.len(),
+    {
+        proof {
+            room(t, y, t.at.len());
+        }
+        t.at[y] = t.ids.len();
+        t.ids.push(y);
+        t.from.push(f);
+        proof {
+            count_one(old(t), t, y, t.at.len());
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(in_set)]
+    fn find_range(r: &[Range], a: usize, b: usize, c: u32) -> (y: bool)
+        requires a <= b, b <= r.len(),
+        ensures y == in_set(r, a, b, c),
+        decreases b - a,
+    {
+        if a >= b {
+            return false;
+        }
+        if r[a].lo <= c && c <= r[a].hi {
+            return true;
+        }
+        find_range(r, a + 1, b, c)
+    }
+
+    spec fn first(p: &Prog, s: &[u8], lo: usize, r: Option<Found>, n: usize) -> bool {
+        match r {
+            None => none(p, s, lo, s.len() + 1, n),
+            Some(m) => lo <= m.from && m.from <= m.to && m.to <= s.len() && 0 <= m.steps && m.steps < 9223372036854775808 && none(p, s, lo, m.from, n) && won(p, s, m.from, m.to, m.at, m.steps),
+        }
+    }
+
+    #[summary("Puts what the last entry leads to on the stack")]
+    #[effects(alloc)]
+    #[uses(come, edge, formed, led, longer, met, named, names, on, slight)]
+    fn follow(p: &Prog, s: &[u8], i: usize, t: &Set, st: &mut Vec<usize>, f: usize, c: usize) -> ()
+        requires slight(p, s, i, f, 0), c > 0, c < 18446744073709551615, come(p, s, i, st.as_slice(), f, c), reach(p, s, p.start, f, t.ids[t.ids.len() - 1], i, c - 1), formed(p), t.ids.len() > 0, t.from.len() == t.ids.len(), t.ids[t.ids.len() - 1] < p.insts.len(), t.from[t.ids.len() - 1] == f, named(st.as_slice(), p.insts.len()),
+        ensures come(p, s, i, st.as_slice(), f, c), named(st.as_slice(), p.insts.len()), led(p, s, i, t, st.as_slice(), t.ids.len() - 1, f), st.len() >= old(st).len(), st.len() <= old(st).len() + 2, longer(old(st).as_slice(), st.as_slice()),
+    {
+        match p.insts[t.ids[t.ids.len() - 1]] {
+            Inst::Set(a, b, u) => {},
+            Inst::Look(w, u) => { if look(s, i, w) { proof { reach_on(p, s, p.start, f, t.ids[t.ids.len() - 1], i, u, i, c - 1); } st.push(u); } },
+            Inst::Split(u, v) => { proof { reach_on(p, s, p.start, f, t.ids[t.ids.len() - 1], i, u, i, c - 1); reach_on(p, s, p.start, f, t.ids[t.ids.len() - 1], i, v, i, c - 1); } st.push(v); st.push(u); },
+            Inst::Fail => {},
+            Inst::Match => {},
+        }
+    }
+
+    #[summary("Every instruction names instructions and ranges that are there")]
+    spec fn formed(p: &Prog) -> bool {
+        p.start < p.insts.len() && p.insts.len() <= 16777216 && (forall|k: usize| k < p.insts.len() ==> names(p, #[trigger] p.insts[k]))
+    }
+
+    #[summary("The entries of u from n on are of the attempt f")]
+    spec fn fresh(u: &Set, n: usize, f: usize) -> bool {
+        forall|k: usize| n <= k && k < u.ids.len() ==> #[trigger] u.from[k] == f
+    }
+
+    #[uses(fresh, grown)]
+    proof fn fresh_on(t: &Set, u: &Set, z: usize, f: usize)
+        requires z <= t.ids.len(), fresh(t, z, f), grown(t, u), u.ids.len() == t.ids.len() || u.ids.len() == t.ids.len() + 1 && u.from[t.ids.len()] == f,
+        ensures fresh(u, z, f),
+    {}
+
+    #[summary("All that is reached without taking a character was visited, by attempts that began at f or before")]
+    spec fn full(p: &Prog, s: &[u8], i: usize, t: &Set, f: usize) -> bool {
+        forall|k: usize| k < t.ids.len() ==> 0 <= #[trigger] t.from[k] && t.from[k] <= f && sure(p, s, i, t, k)
+    }
+
+    #[uses(full, late)]
+    proof fn full_by(p: &Prog, s: &[u8], i: usize, t: &Set, f: usize, g: usize)
+        requires full(p, s, i, t, f), late(t, g),
+        ensures full(p, s, i, t, g),
+    {}
+
+    #[summary("The list t goes on as u")]
+    spec fn grown(t: &Set, u: &Set) -> bool {
+        t.ids.len() <= u.ids.len() && (forall|k: usize| k < t.ids.len() ==> #[trigger] u.ids[k] == t.ids[k] && u.from[k] == t.from[k])
+    }
+
+    #[summary("x was visited by an attempt that began at f or before")]
+    spec fn has(t: &Set, x: usize, f: usize) -> bool {
+        x < t.at.len() && t.at[x] < t.ids.len() && t.ids[t.at[x]] == x && t.from[t.at[x]] <= f
+    }
+
+    #[summary("Either no match was found and attempts begin up to i, or one from b to e was and no later attempt counts")]
+    spec fn held(len: usize, lo: usize, i: usize, b: usize, e: usize, top: usize) -> bool {
+        b == len + 1 && top == i || lo <= b && b <= e && e < i && top == b
+    }
+
+    #[summary("What search_here promises: none only when nothing that begins at lo goes on to a match within n steps, else a match that begins there")]
+    spec fn here(p: &Prog, s: &[u8], lo: usize, r: Option<Found>, n: usize) -> bool {
+        match r {
+            None => none(p, s, lo, lo + 1, n),
+            Some(m) => m.from == lo && lo <= m.to && m.to <= s.len() && 0 <= m.steps && m.steps < 9223372036854775808 && won(p, s, lo, m.to, m.at, m.steps),
+        }
+    }
+
+    #[summary("c lies in one of the ranges from a to b")]
+    spec fn in_set(r: &[Range], a: usize, b: usize, c: u32) -> bool
+        decreases b - a,
+    {
+        a < b && b <= r.len() && (r[a].lo <= c && c <= r[a].hi || in_set(r, a + 1, b, c))
+    }
+
+    #[uses(closed, late)]
+    proof fn is_late(p: &Prog, s: &[u8], i: usize, t: &Set, st: &[usize], f: usize)
+        requires closed(p, s, i, t, st, f),
+        ensures late(t, f),
+    {}
+
+    #[effects(pure)]
+    #[uses(word_byte)]
+    fn is_word(c: u8) -> (y: bool)
+        ensures y == word_byte(c),
+    {
+        48 <= c && c <= 57 || 65 <= c && c <= 90 || c == 95 || 97 <= c && c <= 122
+    }
+
+    #[effects(pure)]
+    #[uses(word_after, word_byte)]
+    fn is_word_after(s: &[u8], i: usize) -> (y: bool)
+        requires i <= s.len(),
+        ensures y == word_after(s, i),
+    {
+        i < s.len() && is_word(s[i])
+    }
+
+    #[effects(pure)]
+    #[uses(word_before, word_byte)]
+    fn is_word_before(s: &[u8], i: usize) -> (y: bool)
+        requires i <= s.len(),
+        ensures y == word_before(s, i),
+    {
+        0 < i && is_word(s[i - 1])
+    }
+
+    #[uses(grown, has, stays, tidy)]
+    proof fn it_stays(t: &Set, u: &Set, n: usize)
+        requires tidy(t, n), tidy(u, n), grown(t, u),
+        ensures stays(t, u),
+    {}
+
+    #[uses(reach)]
+    proof fn itself(p: &Prog, s: &[u8], a: usize, i: usize, n: usize)
+        ensures reach(p, s, a, i, a, i, n),
+    {}
+
+    #[summary("What was visited in t was so in u")]
+    spec fn keeps(t: &Set, u: &Set) -> bool {
+        forall|x: usize| x < t.at.len() && t.at[x] < t.ids.len() && t.ids[t.at[x]] == x ==> #[trigger] u.at[x] == t.at[x]
+    }
+
+    spec fn late(t: &Set, f: usize) -> bool {
+        forall|k: usize| k < t.ids.len() ==> 0 <= #[trigger] t.from[k] && t.from[k] <= f
+    }
+
+    #[uses(late)]
+    proof fn later(t: &Set, f: usize, g: usize)
+        requires late(t, f), f <= g,
+        ensures late(t, g),
+    {}
+
+    spec fn leads(p: &Prog, s: &[u8], i: usize, x: usize, y: usize) -> bool {
+        edge(p, s, x, i, y, regex_lite_char::hop(s, i))
+    }
+
+    #[summary("Instruction x takes a character or matches")]
+    spec fn leaf(p: &Prog, x: usize) -> bool {
+        match p.insts[x] {
+            Inst::Set(a, b, t) => true,
+            Inst::Look(k, t) => false,
+            Inst::Split(u, v) => false,
+            Inst::Fail => false,
+            Inst::Match => true,
+        }
+    }
+
+    #[summary("What follows entry k without taking a character was visited or waits")]
+    spec fn led(p: &Prog, s: &[u8], i: usize, t: &Set, st: &[usize], k: usize, f: usize) -> bool {
+        match p.insts[t.ids[k]] {
+            Inst::Set(a, b, u) => true,
+            Inst::Look(w, u) => !looks(s, i, w) || met(t, st, u, t.from[k], f),
+            Inst::Split(x, y) => met(t, st, x, t.from[k], f) && met(t, st, y, t.from[k], f),
+            Inst::Fail => true,
+            Inst::Match => true,
+        }
+    }
+
+    #[summary("An instruction that was visited and goes on to a match has an entry that does")]
+    #[uses(acc, full, has, leaf, names, sure, tidy)]
+    proof fn lit(p: &Prog, s: &[u8], i: usize, t: &Set, f: usize, x: usize, g: usize, m: usize, n: usize)
+        requires formed(p), tidy(t, p.insts.len()), full(p, s, i, t, f), i <= s.len(), x < p.insts.len(), has(t, x, g), acc(p, s, x, i, m), m <= n,
+        ensures ready(p, s, i, t, t.ids.len(), g, n),
+        decreases m,
+    {
+        names_at(p, x);
+        assert(t.from[t.at[x]] <= f);
+        match p.insts[x] {
+            Inst::Set(a, b, u) => { more(p, s, x, i, m, n); ready_by(p, s, i, t, t.at[x], t.ids.len(), g, n); },
+            Inst::Look(k, u) => { lit(p, s, i, t, f, u, g, m - 1, n); },
+            Inst::Split(u, v) => { if acc(p, s, u, i, m - 1) { lit(p, s, i, t, f, u, g, m - 1, n); } else { lit(p, s, i, t, f, v, g, m - 1, n); } },
+            Inst::Fail => {},
+            Inst::Match => { more(p, s, x, i, m, n); ready_by(p, s, i, t, t.at[x], t.ids.len(), g, n); },
+        }
+    }
+
+    spec fn longer(a: &[usize], b: &[usize]) -> bool {
+        a.len() <= b.len() && (forall|q: usize| q < a.len() ==> #[trigger] b[q] == a[q])
+    }
+
+    #[effects(pure)]
+    #[uses(looks)]
+    fn look(s: &[u8], i: usize, k: u8) -> (y: bool)
+        requires i <= s.len(),
+        ensures y == looks(s, i, k),
+    {
+        if k == 0 {
+            i == 0
+        } else if k == 1 {
+            i == s.len()
+        } else if k == 2 {
+            i == 0 || s[i - 1] == 10
+        } else if k == 3 {
+            i == s.len() || s[i] == 10
+        } else if k == 4 {
+            i == 0 || s[i - 1] == 10 || s[i - 1] == 13 && (i == s.len() || s[i] != 10)
+        } else if k == 5 {
+            i == s.len() || s[i] == 13 || s[i] == 10 && (i == 0 || s[i - 1] != 13)
+        } else if k == 6 {
+            is_word_before(s, i) != is_word_after(s, i)
+        } else if k == 7 {
+            is_word_before(s, i) == is_word_after(s, i)
+        } else if k == 8 {
+            !is_word_before(s, i) && is_word_after(s, i)
+        } else if k == 9 {
+            is_word_before(s, i) && !is_word_after(s, i)
+        } else if k == 10 {
+            !is_word_before(s, i)
+        } else {
+            !is_word_after(s, i)
+        }
+    }
+
+    #[summary("What a look of kind k asks of the place i. 0: the start of the text. 1: its end. 2, 3: the start, the end of a line. 4, 5: the same when \\r ends a line too. 6, 7: the edge of a word, no edge. 8, 9: the start, the end of a word. 10, 11: no word before, no word after")]
+    spec fn looks(s: &[u8], i: usize, k: u8) -> bool {
+        if k == 0 {
+            i == 0
+        } else if k == 1 {
+            i == s.len()
+        } else if k == 2 {
+            i == 0 || s[i - 1] == 10
+        } else if k == 3 {
+            i == s.len() || s[i] == 10
+        } else if k == 4 {
+            i == 0 || s[i - 1] == 10 || s[i - 1] == 13 && (i == s.len() || s[i] != 10)
+        } else if k == 5 {
+            i == s.len() || s[i] == 13 || s[i] == 10 && (i == 0 || s[i - 1] != 13)
+        } else if k == 6 {
+            word_before(s, i) != word_after(s, i)
+        } else if k == 7 {
+            word_before(s, i) == word_after(s, i)
+        } else if k == 8 {
+            !word_before(s, i) && word_after(s, i)
+        } else if k == 9 {
+            word_before(s, i) && !word_after(s, i)
+        } else if k == 10 {
+            !word_before(s, i)
+        } else {
+            !word_after(s, i)
+        }
+    }
+
+    spec fn matches_at(p: &Prog, x: usize) -> bool {
+        match p.insts[x] {
+            Inst::Set(a, b, y) => false,
+            Inst::Look(k, y) => false,
+            Inst::Split(v, w) => false,
+            Inst::Fail => false,
+            Inst::Match => true,
+        }
+    }
+
+    #[summary("x was visited by an attempt as early as g, or waits on the stack of the attempt f")]
+    spec fn met(t: &Set, st: &[usize], x: usize, g: usize, f: usize) -> bool {
+        has(t, x, g) || g == f && on(st, x)
+    }
+
+    #[uses(acc)]
+    proof fn more(p: &Prog, s: &[u8], x: usize, i: usize, m: usize, n: usize)
+        requires formed(p), x < p.insts.len(), i <= s.len(), acc(p, s, x, i, m), m <= n,
+        ensures acc(p, s, x, i, n),
+        decreases m,
+    {
+        names_at(p, x);
+        match p.insts[x] {
+            Inst::Set(a, b, t) => { regex_lite_char::hops(s, i); more(p, s, t, regex_lite_char::hop(s, i), m - 1, n - 1); },
+            Inst::Look(k, t) => { more(p, s, t, i, m - 1, n - 1); },
+            Inst::Split(u, v) => { if acc(p, s, u, i, m - 1) { more(p, s, u, i, m - 1, n - 1); } else { more(p, s, v, i, m - 1, n - 1); } },
+            Inst::Fail => {},
+            Inst::Match => {},
+        }
+    }
+
+    #[summary("What was met with the stack a is met with b")]
+    spec fn moved(t: &Set, a: &[usize], u: &Set, b: &[usize], f: usize) -> bool {
+        forall|x: usize, g: usize| met(t, a, x, g, f) ==> #[trigger] met(u, b, x, g, f)
+    }
+
+    spec fn named(st: &[usize], n: usize) -> bool {
+        forall|q: usize| q < st.len() ==> #[trigger] st[q] < n
+    }
+
+    spec fn names(p: &Prog, x: Inst) -> bool {
+        match x {
+            Inst::Set(a, b, t) => 0 <= a && a <= b && b <= p.ranges.len() && 0 <= t && t < p.insts.len(),
+            Inst::Look(k, t) => 0 <= k && k < 256 && 0 <= t && t < p.insts.len(),
+            Inst::Split(u, v) => 0 <= u && u < p.insts.len() && 0 <= v && v < p.insts.len(),
+            Inst::Fail => true,
+            Inst::Match => true,
+        }
+    }
+
+    #[uses(formed)]
+    proof fn names_at(p: &Prog, x: usize)
+        requires formed(p), x < p.insts.len(),
+        ensures names(p, p.insts[x]),
+    {}
+
+    #[summary("No attempt that began in lo..m, where a character begins, goes on to a match")]
+    spec fn none(p: &Prog, s: &[u8], lo: usize, m: usize, n: usize) -> bool
+        decreases m,
+    {
+        m <= lo || none(p, s, lo, m - 1, n) && (regex_lite_char::inside(s, m - 1) || !acc(p, s, p.start, m - 1, n))
+    }
+
+    spec fn on(st: &[usize], x: usize) -> bool {
+        exists|q: usize| q < st.len() && #[trigger] st[q] == x
+    }
+
+    #[effects(alloc)]
+    #[uses(came, edge, late, leads, rising, since, slight)]
+    fn one(p: &Prog, s: &[u8], i: usize, h: usize, t: &Set, k: usize, u: &mut Set, y: usize, top: usize, lo: usize, c: usize, d: usize) -> ()
+        requires i < s.len() ==> h == regex_lite_char::hop(s, i), slight(p, s, i, t.from[k], c), leads(p, s, i, t.ids[k], y), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), since(u, lo), i < s.len(), k < t.ids.len(), t.from.len() == t.ids.len(), tidy(t, p.insts.len()), rising(t), late(t, top), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, t.from[k]), y < p.insts.len(),
+        ensures came(p, s, h, u, d + u.ids.len()), since(u, lo), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, t.from[k]), has(u, y, t.from[k]),
+    {
+        proof {
+            regex_lite_char::hops(s, i);
+            assert(reach(p, s, p.start, t.from[k], t.ids[k], i, c + t.ids.len()));
+            reach_on(p, s, p.start, t.from[k], t.ids[k], i, y, h, c + t.ids.len());
+            reach_more(p, s, p.start, t.from[k], y, h, c + t.ids.len() + 1, d + u.ids.len());
+        }
+        take(p, s, h, u, y, t.from[k], top, lo, d);
+        proof {
+            passed_on(p, s, i, t, k, old(u), u, top);
+        }
+    }
+
+    #[uses(closed, formed, full, led, met, names, sure, tidy)]
+    proof fn opens(p: &Prog, s: &[u8], i: usize, t: &Set, st: &[usize], f: usize)
+        requires formed(p), tidy(t, p.insts.len()), full(p, s, i, t, f),
+        ensures closed(p, s, i, t, st, f),
+    {}
+
+    spec fn over(p: &Prog, s: &[u8], i: usize, x: usize, g: usize, u: &Set) -> bool {
+        match p.insts[x] {
+            Inst::Set(a, b, y) => i < s.len() && in_set(p.ranges.as_slice(), a, b, regex_lite_char::code(s, i)) ==> has(u, y, g),
+            Inst::Look(k, y) => true,
+            Inst::Split(v, w) => true,
+            Inst::Fail => true,
+            Inst::Match => false,
+        }
+    }
+
+    #[summary("Follows the entries of t that take the character at i into u, up to the first that matches: its index, or the length of t")]
+    #[effects(alloc)]
+    #[uses(edge, formed, late, leads, names, over, passed, regex_lite_char::code_or, rising, since, slight, tidy)]
+    fn pass(p: &Prog, s: &[u8], i: usize, q: u32, h: usize, t: &Set, u: &mut Set, top: usize, lo: usize, c: usize, d: usize) -> (z: usize)
+        requires q == regex_lite_char::code_or(s, i), i < h, h <= s.len() + 1, i < s.len() ==> h == regex_lite_char::hop(s, i), top <= i, slight(p, s, i, i, c), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), i <= s.len(), s.len() < 4294967296, tidy(t, p.insts.len()), rising(t), late(t, top), tidy(u, p.insts.len()), u.ids.len() == 0, count(u, u.at.len()) == 0,
+        ensures came(p, s, h, u, d + u.ids.len()), since(u, lo), z <= t.ids.len(), z < t.ids.len() ==> matches_at(p, t.ids[z]), passed(p, s, i, t, z, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, top), full(p, s, h, u, top), i == s.len() ==> u.ids.len() == 0, z < t.ids.len() ==> late(u, t.from[z]),
+    {
+        for k in 0..t.ids.len()
+            invariant q == regex_lite_char::code_or(s, i), i < h, i < s.len() ==> h == regex_lite_char::hop(s, i), top <= i, slight(p, s, i, i, c), c + t.ids.len() < d && d < 9223372036854775808 && came(p, s, i, t, c + t.ids.len()), came(p, s, h, u, d + u.ids.len()), formed(p), since(t, lo), since(u, lo), i <= s.len(), tidy(t, p.insts.len()), rising(t), late(t, top), passed(p, s, i, t, k, u), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), full(p, s, h, u, top), late(u, top), i == s.len() ==> u.ids.len() == 0, k > 0 ==> late(u, t.from[k - 1]), k == 0 ==> u.ids.len() == 0,
+        {
+            match p.insts[t.ids[k]] {
+                Inst::Set(a, b, y) => { if i < s.len() && find_range(p.ranges.as_slice(), a, b, q) { one(p, s, i, h, t, k, u, y, top, lo, c, d); } },
+                Inst::Look(w, y) => {},
+                Inst::Split(v, w2) => {},
+                Inst::Fail => {},
+                Inst::Match => { return k; },
+            }
+        }
+        t.ids.len()
+    }
+
+    #[summary("The entries of t before z that take the character at i were followed into u, and none of them matches")]
+    spec fn passed(p: &Prog, s: &[u8], i: usize, t: &Set, z: usize, u: &Set) -> bool {
+        forall|k: usize| k < z ==> over(p, s, i, #[trigger] t.ids[k], t.from[k], u)
+    }
+
+    #[uses(formed, late, names, over, passed, stays, tidy)]
+    proof fn passed_on(p: &Prog, s: &[u8], i: usize, t: &Set, z: usize, u: &Set, w: &Set, top: usize)
+        requires late(t, top), formed(p), tidy(t, p.insts.len()), z <= t.ids.len(), passed(p, s, i, t, z, u), stays(u, w),
+        ensures passed(p, s, i, t, z, w),
+    {}
+
+    #[summary("No attempt that began in lo..m and before b goes on to a match, but by an entry of t")]
+    spec fn pend(p: &Prog, s: &[u8], i: usize, t: &Set, lo: usize, m: usize, b: usize, n: usize) -> bool
+        decreases m,
+    {
+        m <= lo || pend(p, s, i, t, lo, m - 1, b, n) && (!regex_lite_char::inside(s, m - 1) && acc(p, s, p.start, m - 1, n) ==> b <= m - 1 || ready(p, s, i, t, t.ids.len(), m - 1, n))
+    }
+
+    #[summary("At the last place, or when no entry is left")]
+    #[uses(none, pend, ready)]
+    proof fn pend_end(p: &Prog, s: &[u8], i: usize, t: &Set, z: usize, u: &Set, lo: usize, m: usize, b: usize, c: usize, n: usize)
+        requires formed(p), i <= s.len(), tidy(t, p.insts.len()), rising(t), z <= t.ids.len(), passed(p, s, i, t, z, u), tidy(u, p.insts.len()), t.ids.len() == 0 || i == s.len(), pend(p, s, i, t, lo, m, b, n), c <= b, z < t.ids.len() ==> c <= t.from[z],
+        ensures none(p, s, lo, if c < m { c } else { m }, n),
+        decreases m,
+    {
+        if m > lo {
+            pend_end(p, s, i, t, z, u, lo, m - 1, b, c, n);
+            if !regex_lite_char::inside(s, m - 1) && acc(p, s, p.start, m - 1, n) && c > m - 1 && t.ids.len() > 0 {
+                cross(p, s, i, i + 1, t, z, u, 0, t.ids.len(), m - 1, n);
+            }
+        }
+    }
+
+    #[summary("Inside a character no attempt begins")]
+    #[uses(pend, regex_lite_char::gap)]
+    proof fn pend_gap(p: &Prog, s: &[u8], h: usize, t: &Set, lo: usize, m: usize, k: usize, b: usize, n: usize)
+        requires m <= k, k <= s.len(), pend(p, s, h, t, lo, m, b, n), regex_lite_char::gap(s, m, k),
+        ensures pend(p, s, h, t, lo, k, b, n),
+        decreases k,
+    {
+        if m < k {
+            pend_gap(p, s, h, t, lo, m, k - 1, b, n);
+            assert(regex_lite_char::inside(s, k - 1));
+        }
+    }
+
+    #[summary("The attempt that begins at i was followed")]
+    #[uses(pend)]
+    proof fn pend_new(p: &Prog, s: &[u8], i: usize, t: &Set, u: &Set, f: usize, lo: usize, b: usize, n: usize)
+        requires formed(p), i <= s.len(), grown(t, u), pend(p, s, i, t, lo, i, b, n), tidy(u, p.insts.len()), full(p, s, i, u, f), b <= i || has(u, p.start, i), s.len() < 4294967296,
+        ensures pend(p, s, i, u, lo, i + 1, b, n),
+    {
+        pend_on(p, s, i, t, u, lo, i, b, n);
+        if acc(p, s, p.start, i, n) && b > i {
+            starts(p);
+            lit(p, s, i, u, f, p.start, i, n, n);
+        }
+    }
+
+    #[uses(pend)]
+    proof fn pend_none(p: &Prog, s: &[u8], i: usize, t: &Set, b: usize, n: usize)
+        ensures pend(p, s, i, t, i, i, b, n),
+    {}
+
+    #[summary("The list may go on")]
+    #[uses(grown, pend)]
+    proof fn pend_on(p: &Prog, s: &[u8], i: usize, t: &Set, u: &Set, lo: usize, m: usize, b: usize, n: usize)
+        requires grown(t, u), pend(p, s, i, t, lo, m, b, n),
+        ensures pend(p, s, i, u, lo, m, b, n),
+        decreases m,
+    {
+        if m > lo {
+            pend_on(p, s, i, t, u, lo, m - 1, b, n);
+            if !regex_lite_char::inside(s, m - 1) && acc(p, s, p.start, m - 1, n) && b > m - 1 {
+                ready_on(p, s, i, t, u, t.ids.len(), m - 1, n);
+                ready_up(p, s, i, u, t.ids.len(), u.ids.len(), m - 1, n);
+            }
+        }
+    }
+
+    #[summary("From one place to the next: c is where the attempt began whose match was found at i, or b as before")]
+    #[uses(pend)]
+    proof fn pend_step(p: &Prog, s: &[u8], i: usize, h: usize, t: &Set, z: usize, u: &Set, f: usize, lo: usize, m: usize, b: usize, c: usize, n: usize)
+        requires i < s.len() ==> h == regex_lite_char::hop(s, i), formed(p), i < s.len(), tidy(t, p.insts.len()), rising(t), z <= t.ids.len(), passed(p, s, i, t, z, u), tidy(u, p.insts.len()), full(p, s, h, u, f), pend(p, s, i, t, lo, m, b, n), c <= b, z < t.ids.len() ==> c <= t.from[z],
+        ensures pend(p, s, h, u, lo, m, c, n),
+        decreases m,
+    {
+        if m > lo {
+            pend_step(p, s, i, h, t, z, u, f, lo, m - 1, b, c, n);
+            if !regex_lite_char::inside(s, m - 1) && acc(p, s, p.start, m - 1, n) && c > m - 1 {
+                cross(p, s, i, h, t, z, u, f, t.ids.len(), m - 1, n);
+            }
+        }
+    }
+
+    #[summary("The stack c is a without its last instruction y, and what was put there since")]
+    spec fn popped(a: &[usize], c: &[usize], y: usize) -> bool {
+        a.len() > 0 && a.len() - 1 <= c.len() && a[a.len() - 1] == y && (forall|q: usize| q < a.len() - 1 ==> #[trigger] c[q] == a[q])
+    }
+
+    #[summary("Within n steps the program goes from instruction a at the place i to instruction b at the place j")]
+    spec fn reach(p: &Prog, s: &[u8], a: usize, i: usize, b: usize, j: usize, n: usize) -> bool
+        decreases n,
+    {
+        a == b && i == j || n > 0 && a < p.insts.len() && (match p.insts[a] { Inst::Set(x, y, t) => i < s.len() && in_set(p.ranges.as_slice(), x, y, regex_lite_char::code(s, i)) && reach(p, s, t, regex_lite_char::hop(s, i), b, j, n - 1), Inst::Look(k, t) => looks(s, i, k) && reach(p, s, t, i, b, j, n - 1), Inst::Split(u, v) => reach(p, s, u, i, b, j, n - 1) || reach(p, s, v, i, b, j, n - 1), Inst::Fail => false, Inst::Match => false, })
+    }
+
+    #[uses(names, reach)]
+    proof fn reach_more(p: &Prog, s: &[u8], a: usize, i: usize, b: usize, j: usize, m: usize, n: usize)
+        requires formed(p), a < p.insts.len(), i <= s.len(), reach(p, s, a, i, b, j, m), m <= n,
+        ensures reach(p, s, a, i, b, j, n),
+        decreases m,
+    {
+        names_at(p, a);
+        if !(a == b && i == j) {
+            match p.insts[a] {
+                Inst::Set(x, y, t) => { regex_lite_char::hops(s, i); reach_more(p, s, t, regex_lite_char::hop(s, i), b, j, m - 1, n - 1); },
+                Inst::Look(k, t) => { reach_more(p, s, t, i, b, j, m - 1, n - 1); },
+                Inst::Split(u, v) => { if reach(p, s, u, i, b, j, m - 1) { reach_more(p, s, u, i, b, j, m - 1, n - 1); } else { reach_more(p, s, v, i, b, j, m - 1, n - 1); } },
+                Inst::Fail => {},
+                Inst::Match => {},
+            }
+        }
+    }
+
+    #[uses(edge, names, reach)]
+    proof fn reach_on(p: &Prog, s: &[u8], a: usize, i: usize, b: usize, j: usize, c: usize, h: usize, n: usize)
+        requires formed(p), a < p.insts.len(), i <= s.len(), reach(p, s, a, i, b, j, n), edge(p, s, b, j, c, h), n < 18446744073709551615,
+        ensures reach(p, s, a, i, c, h, n + 1),
+        decreases n,
+    {
+        names_at(p, a);
+        if !(a == b && i == j) {
+            match p.insts[a] {
+                Inst::Set(x, y, t) => { regex_lite_char::hops(s, i); reach_on(p, s, t, regex_lite_char::hop(s, i), b, j, c, h, n - 1); },
+                Inst::Look(k, t) => { reach_on(p, s, t, i, b, j, c, h, n - 1); },
+                Inst::Split(u, v) => { if reach(p, s, u, i, b, j, n - 1) { reach_on(p, s, u, i, b, j, c, h, n - 1); } else { reach_on(p, s, v, i, b, j, c, h, n - 1); } },
+                Inst::Fail => {},
+                Inst::Match => {},
+            }
+        }
+    }
+
+    #[summary("One of the first k entries is of an attempt as early as g and goes on to a match")]
+    spec fn ready(p: &Prog, s: &[u8], i: usize, t: &Set, k: usize, g: usize, n: usize) -> bool
+        decreases k,
+    {
+        k > 0 && (t.from[k - 1] <= g && leaf(p, t.ids[k - 1]) && acc(p, s, t.ids[k - 1], i, n) || ready(p, s, i, t, k - 1, g, n))
+    }
+
+    #[uses(ready)]
+    proof fn ready_by(p: &Prog, s: &[u8], i: usize, t: &Set, z: usize, k: usize, g: usize, n: usize)
+        requires z < k, t.from[z] <= g, leaf(p, t.ids[z]), acc(p, s, t.ids[z], i, n),
+        ensures ready(p, s, i, t, k, g, n),
+        decreases k,
+    {
+        if z < k - 1 {
+            ready_by(p, s, i, t, z, k - 1, g, n);
+        }
+    }
+
+    #[uses(grown, ready)]
+    proof fn ready_on(p: &Prog, s: &[u8], i: usize, t: &Set, u: &Set, k: usize, g: usize, n: usize)
+        requires grown(t, u), k <= t.ids.len(), ready(p, s, i, t, k, g, n),
+        ensures ready(p, s, i, u, k, g, n),
+        decreases k,
+    {
+        if !(t.from[k - 1] <= g && leaf(p, t.ids[k - 1]) && acc(p, s, t.ids[k - 1], i, n)) {
+            ready_on(p, s, i, t, u, k - 1, g, n);
+        }
+    }
+
+    #[uses(ready)]
+    proof fn ready_up(p: &Prog, s: &[u8], i: usize, t: &Set, k: usize, m: usize, g: usize, n: usize)
+        requires k <= m, ready(p, s, i, t, k, g, n),
+        ensures ready(p, s, i, t, m, g, n),
+        decreases m,
+    {
+        if k < m {
+            ready_up(p, s, i, t, k, m - 1, g, n);
+        }
+    }
+
+    #[uses(fresh, grown, late, rising)]
+    proof fn rises(t: &Set, u: &Set, f: usize)
+        requires rising(t), late(t, f), grown(t, u), fresh(u, t.ids.len(), f),
+        ensures rising(u), late(u, f),
+    {}
+
+    spec fn rising(t: &Set) -> bool {
+        forall|a: usize, b: usize| a <= b && b < t.ids.len() ==> #[trigger] t.from[a] <= #[trigger] t.from[b]
+    }
+
+    #[summary("One that was not visited leaves room in the list")]
+    #[uses(count, seen)]
+    proof fn room(t: &Set, y: usize, m: usize)
+        requires m <= t.at.len(), y < t.at.len(), !seen(t, y),
+        ensures count(t, m) <= m, y < m ==> count(t, m) < m,
+        decreases m,
+    {
+        if m > 0 {
+            room(t, y, m - 1);
+        }
+    }
+
+    #[uses(grown)]
+    proof fn same(t: &Set)
+        ensures grown(t, t),
+    {}
+
+    #[summary("The match that begins first at lo or after: of those that begin there, the one that the pattern prefers. No attempt before it goes on to a match within n steps, whatever n")]
+    #[effects(alloc)]
+    #[uses(came, first, formed, held, late, since, slight, tidy, won)]
+    fn search(p: &Prog, s: &[u8], lo: usize, n: usize) -> (r: Option<Found>)
+        requires formed(p), lo <= s.len(), s.len() < 4294967296,
+        ensures first(p, s, lo, r, n),
+    {
+        let mut cur: Set = empty(p.insts.len());
+        let mut nxt: Set = empty(p.insts.len());
+        let mut i: usize = lo;
+        let mut b: usize = s.len() + 1;
+        let mut e: usize = 0;
+        let mut top: usize = lo;
+        let mut x: usize = 0;
+        let mut w: usize = 0;
+        let mut c: usize = 0;
+        wipe(&mut cur, p, s, lo, lo, lo);
+        proof {
+            pend_none(p, s, lo, &cur, b, n);
+            came_none(p, s, lo, &cur, c);
+        }
+        loop
+            invariant w < 9223372036854775808, formed(p), c <= 16777217 * i, came(p, s, i, &cur, c + cur.ids.len()), b <= s.len() ==> won(p, s, b, e, x, w), since(&cur, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(&cur, p.insts.len()), count(&cur, cur.at.len()) == cur.ids.len(), tidy(&nxt, p.insts.len()), rising(&cur), pend(p, s, i, &cur, lo, i, b, n), late(&cur, top), full(p, s, i, &cur, top), held(s.len(), lo, i, b, e, top),
+            decreases s.len() - i,
+        {
+            if b <= s.len() && cur.ids.len() == 0 {
+                proof {
+                    still(p, s, i, &cur);
+                    pend_end(p, s, i, &cur, 0, &cur, lo, i, b, b, n);
+                }
+                return Some(Found { from: b, to: e, at: x, steps: w });
+            }
+            if b > s.len() {
+                begin(p, s, i, &mut cur, lo, b, n, c);
+            } else {
+                proof {
+                    same(&cur);
+                    pend_new(p, s, i, &cur, &cur, top, lo, b, n);
+                }
+            }
+            let q: u32 = regex_lite_char::read(s, i);
+            let h: usize = regex_lite_char::after(s, i);
+            let d: usize = c + p.insts.len() + 1;
+            wipe(&mut nxt, p, s, h, top, lo);
+            proof {
+                starts(p);
+                came_none(p, s, h, &nxt, d);
+            }
+            let z: usize = pass(p, s, i, q, h, &cur, &mut nxt, top, lo, c, d);
+            let hit: bool = z < cur.ids.len();
+            let a: usize = if hit {
+                cur.from[z]
+            } else {
+                b
+            };
+            if hit {
+                e = i;
+                x = cur.ids[z];
+                w = c + cur.ids.len();
+            }
+            if i == s.len() {
+                proof {
+                    pend_end(p, s, i, &cur, z, &nxt, lo, i + 1, b, a, n);
+                }
+                return if a <= s.len() { Some(Found { from: a, to: e, at: x, steps: w }) } else { None };
+            }
+            proof {
+                pend_step(p, s, i, h, &cur, z, &nxt, top, lo, i + 1, b, a, n);
+                pend_gap(p, s, h, &nxt, lo, i + 1, h, a, n);
+            }
+            if hit {
+                proof {
+                    full_by(p, s, h, &nxt, top, a);
+                }
+                top = a;
+            } else if b > s.len() {
+                proof {
+                    later(&nxt, top, h);
+                    full_by(p, s, h, &nxt, top, h);
+                }
+                top = h;
+            }
+            b = a;
+            c = d;
+            std::mem::swap(&mut cur, &mut nxt);
+            i = h;
+        }
+    }
+
+    #[summary("The match that begins at lo and that the pattern prefers")]
+    #[effects(alloc)]
+    #[uses(came, formed, here, late, since, slight, tidy, won)]
+    fn search_here(p: &Prog, s: &[u8], lo: usize, n: usize) -> (r: Option<Found>)
+        requires formed(p), lo <= s.len(), s.len() < 4294967296,
+        ensures here(p, s, lo, r, n),
+    {
+        let mut cur: Set = empty(p.insts.len());
+        let mut nxt: Set = empty(p.insts.len());
+        let mut i: usize = lo;
+        let mut b: usize = s.len() + 1;
+        let mut e: usize = 0;
+        let mut x: usize = 0;
+        let mut w: usize = 0;
+        let mut c: usize = 0;
+        wipe(&mut cur, p, s, lo, lo, lo);
+        proof {
+            pend_none(p, s, lo, &cur, b, n);
+            came_none(p, s, lo, &cur, c);
+        }
+        begin(p, s, lo, &mut cur, lo, b, n, c);
+        loop
+            invariant w < 9223372036854775808, formed(p), c <= 16777217 * i, came(p, s, i, &cur, c + cur.ids.len()), b == s.len() + 1 || b == lo && e <= s.len() && lo <= e && won(p, s, lo, e, x, w), since(&cur, lo), lo <= i, i <= s.len(), s.len() < 4294967296, tidy(&cur, p.insts.len()), count(&cur, cur.at.len()) == cur.ids.len(), tidy(&nxt, p.insts.len()), rising(&cur), pend(p, s, i, &cur, lo, lo + 1, b, n), late(&cur, lo), full(p, s, i, &cur, lo),
+            decreases s.len() - i,
+        {
+            if cur.ids.len() == 0 {
+                proof {
+                    still(p, s, i, &cur);
+                    pend_end(p, s, i, &cur, 0, &cur, lo, lo + 1, b, b, n);
+                }
+                return if b <= s.len() { Some(Found { from: lo, to: e, at: x, steps: w }) } else { None };
+            }
+            let q: u32 = regex_lite_char::read(s, i);
+            let h: usize = regex_lite_char::after(s, i);
+            let d: usize = c + p.insts.len() + 1;
+            wipe(&mut nxt, p, s, h, lo, lo);
+            proof {
+                starts(p);
+                came_none(p, s, h, &nxt, d);
+            }
+            let z: usize = pass(p, s, i, q, h, &cur, &mut nxt, lo, lo, c, d);
+            let hit: bool = z < cur.ids.len();
+            let a: usize = if hit {
+                lo
+            } else {
+                b
+            };
+            if hit {
+                e = i;
+                x = cur.ids[z];
+                w = c + cur.ids.len();
+            }
+            if i == s.len() {
+                proof {
+                    pend_end(p, s, i, &cur, z, &nxt, lo, lo + 1, b, a, n);
+                }
+                return if a <= s.len() { Some(Found { from: lo, to: e, at: x, steps: w }) } else { None };
+            }
+            proof {
+                pend_step(p, s, i, h, &cur, z, &nxt, lo, lo, lo + 1, b, a, n);
+            }
+            b = a;
+            c = d;
+            std::mem::swap(&mut cur, &mut nxt);
+            i = h;
+        }
+    }
+
+    spec fn seen(t: &Set, x: usize) -> bool {
+        t.at[x] < t.ids.len() && t.ids[t.at[x]] == x
+    }
+
+    #[uses(closed, formed, full, led, met, names, on, sure, tidy)]
+    proof fn shuts(p: &Prog, s: &[u8], i: usize, t: &Set, st: &[usize], f: usize)
+        requires formed(p), tidy(t, p.insts.len()), closed(p, s, i, t, st, f), st.len() == 0,
+        ensures full(p, s, i, t, f),
+    {}
+
+    #[summary("No entry is of an attempt before lo")]
+    spec fn since(t: &Set, lo: usize) -> bool {
+        forall|k: usize| k < t.ids.len() ==> lo <= #[trigger] t.from[k]
+    }
+
+    #[uses(fresh, grown, since)]
+    proof fn since_on(t: &Set, u: &Set, f: usize, lo: usize)
+        requires since(t, lo), lo <= f, grown(t, u), fresh(u, t.ids.len(), f),
+        ensures since(u, lo),
+    {}
+
+    #[summary("Who is reached within n steps is so within n + 1")]
+    spec fn slack(p: &Prog, s: &[u8], a: usize, j: usize, n: usize) -> bool {
+        forall|i: usize, b: usize| reach(p, s, a, i, b, j, n) ==> #[trigger] reach(p, s, a, i, b, j, n + 1)
+    }
+
+    #[uses(names, reach, regex_lite_char::hop, regex_lite_char::inside, regex_lite_char::wide, slack)]
+    proof fn slacks(p: &Prog, s: &[u8], a: usize, j: usize, n: usize)
+        requires formed(p), a < p.insts.len(), n < 18446744073709551615, s.len() < 4294967296,
+        ensures slack(p, s, a, j, n),
+        decreases n,
+    {
+        if n > 0 {
+            names_at(p, a);
+            match p.insts[a] {
+                Inst::Set(x, y, t) => { slacks(p, s, t, j, n - 1); },
+                Inst::Look(k, t) => { slacks(p, s, t, j, n - 1); },
+                Inst::Split(u, v) => { slacks(p, s, u, j, n - 1); slacks(p, s, v, j, n - 1); },
+                Inst::Fail => {},
+                Inst::Match => {},
+            }
+        }
+    }
+
+    #[summary("The place and the count of steps are small")]
+    spec fn slight(p: &Prog, s: &[u8], i: usize, f: usize, c: usize) -> bool {
+        formed(p) && p.start < p.insts.len() && s.len() < 4294967296 && f <= i && i <= s.len() && c < 9223372036854775808
+    }
+
+    #[uses(formed)]
+    proof fn starts(p: &Prog)
+        requires formed(p),
+        ensures p.start < p.insts.len(),
+    {}
+
+    spec fn stays(t: &Set, u: &Set) -> bool {
+        forall|x: usize, g: usize| has(t, x, g) ==> #[trigger] has(u, x, g)
+    }
+
+    #[summary("Takes one instruction from the stack and visits it")]
+    #[effects(alloc)]
+    #[uses(came, come, formed, grown, has, keeps, late, longer, met, moved, named, names, on, popped, seen, slight, tidy)]
+    fn step(p: &Prog, s: &[u8], i: usize, t: &mut Set, st: &mut Vec<usize>, f: usize, c: usize) -> ()
+        requires slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), come(p, s, i, st.as_slice(), f, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), named(st.as_slice(), p.insts.len()), st.len() > 0, late(t, f),
+        ensures came(p, s, i, t, c + t.ids.len()), come(p, s, i, st.as_slice(), f, c + t.ids.len()), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), named(st.as_slice(), p.insts.len()), grown(old(t), t), moved(old(t), old(st).as_slice(), t, st.as_slice(), f), t.ids.len() == old(t).ids.len() && st.len() < old(st).len() || t.ids.len() == old(t).ids.len() + 1 && st.len() <= old(st).len() + 1 && t.from[old(t).ids.len()] == f && led(p, s, i, t, st.as_slice(), old(t).ids.len(), f),
+    {
+        let y: usize = st[st.len() - 1];
+        st.truncate(st.len() - 1);
+        let k: usize = t.at[y];
+        if k < t.ids.len() && t.ids[k] == y {
+            return;
+        }
+        enter(t, y, f);
+        proof {
+            assert(has(t, y, f));
+        }
+        proof {
+            assert(old(st)[st.len()] == y);
+            assert(reach(p, s, p.start, f, y, i, c + old(t).ids.len()));
+            came_up(p, s, i, old(t), c + old(t).ids.len(), f);
+            come_up(p, s, i, st.as_slice(), f, c + old(t).ids.len());
+            reach_more(p, s, p.start, f, y, i, c + old(t).ids.len(), c + t.ids.len());
+        }
+        follow(p, s, i, t, st, f, c + t.ids.len());
+        proof {
+            carries(old(t), t, old(st).as_slice(), st.as_slice(), y, f);
+        }
+    }
+
+    #[uses(passed)]
+    proof fn still(p: &Prog, s: &[u8], i: usize, t: &Set)
+        ensures passed(p, s, i, t, 0, t),
+    {}
+
+    #[summary("What entry k leads to without taking a character was visited, by an attempt as early")]
+    spec fn sure(p: &Prog, s: &[u8], i: usize, t: &Set, k: usize) -> bool {
+        match p.insts[t.ids[k]] {
+            Inst::Set(a, b, u) => true,
+            Inst::Look(w, u) => !looks(s, i, w) || has(t, u, t.from[k]),
+            Inst::Split(x, y) => has(t, x, t.from[k]) && has(t, y, t.from[k]),
+            Inst::Fail => true,
+            Inst::Match => true,
+        }
+    }
+
+    #[summary("Follows the attempt f to y at the next place")]
+    #[effects(alloc)]
+    #[uses(late)]
+    fn take(p: &Prog, s: &[u8], i: usize, u: &mut Set, y: usize, f: usize, top: usize, lo: usize, c: usize) -> ()
+        requires slight(p, s, i, f, c), came(p, s, i, u, c + u.ids.len()), reach(p, s, p.start, f, y, i, c + u.ids.len()), formed(p), since(u, lo), lo <= f, tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), f <= top, full(p, s, i, u, top), y < p.insts.len(),
+        ensures came(p, s, i, u, c + u.ids.len()), since(u, lo), tidy(u, p.insts.len()), count(u, u.at.len()) == u.ids.len(), rising(u), late(u, f), full(p, s, i, u, top), stays(old(u), u), has(u, y, f),
+    {
+        proof {
+            full_by(p, s, i, u, top, f);
+        }
+        visit(p, s, i, u, y, f, c);
+        proof {
+            rises(old(u), u, f);
+            since_on(old(u), u, f, lo);
+            it_stays(old(u), u, p.insts.len());
+            assert(late(u, top));
+            full_by(p, s, i, u, f, top);
+        }
+    }
+
+    #[summary("The places of the instructions fit the list")]
+    spec fn tidy(t: &Set, n: usize) -> bool {
+        t.at.len() == n && t.from.len() == t.ids.len() && t.ids.len() <= n && (forall|k: usize| k < t.ids.len() ==> 0 <= #[trigger] t.ids[k] && t.ids[k] < n && t.at[t.ids[k]] == k)
+    }
+
+    #[summary("Visits what the instruction x leads to at the place i without taking a character, for the attempt that began at f")]
+    #[effects(alloc)]
+    #[uses(come, fresh, grown, met, moved, named, on)]
+    fn visit(p: &Prog, s: &[u8], i: usize, t: &mut Set, x: usize, f: usize, c: usize) -> ()
+        requires slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), reach(p, s, p.start, f, x, i, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), x < p.insts.len(), full(p, s, i, t, f),
+        ensures came(p, s, i, t, c + t.ids.len()), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), full(p, s, i, t, f), grown(old(t), t), fresh(t, old(t).ids.len(), f), has(t, x, f),
+    {
+        let z: usize = t.ids.len();
+        let mut st: Vec<usize> = Vec::new();
+        st.push(x);
+        proof {
+            opens(p, s, i, t, st.as_slice(), f);
+            assert(st[0] == x);
+        }
+        while st.len() > 0
+            invariant slight(p, s, i, f, c), came(p, s, i, t, c + t.ids.len()), come(p, s, i, st.as_slice(), f, c + t.ids.len()), formed(p), tidy(t, p.insts.len()), count(t, t.at.len()) == t.ids.len(), closed(p, s, i, t, st.as_slice(), f), grown(old(t), t), z == old(t).ids.len(), fresh(t, z, f), named(st.as_slice(), p.insts.len()), met(t, st.as_slice(), x, f, f),
+            decreases 3 * (p.insts.len() - t.ids.len()) + st.len(),
+        {
+            advance(p, s, i, t, &mut st, f, c, z);
+        }
+        proof {
+            shuts(p, s, i, t, st.as_slice(), f);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(full, late, rising, since, tidy)]
+    fn wipe(t: &mut Set, p: &Prog, s: &[u8], i: usize, f: usize, lo: usize) -> ()
+        requires tidy(t, p.insts.len()),
+        ensures since(t, lo), tidy(t, p.insts.len()), t.ids.len() == 0, count(t, t.at.len()) == 0, full(p, s, i, t, f), rising(t), late(t, f),
+    {
+        t.ids.truncate(0);
+        t.from.truncate(0);
+        proof {
+            count_none(t, t.at.len());
+        }
+    }
+
+    #[summary("The attempt that began at b reached an instruction that matches, x at e")]
+    spec fn won(p: &Prog, s: &[u8], b: usize, e: usize, x: usize, n: usize) -> bool {
+        x < p.insts.len() && matches_at(p, x) && reach(p, s, p.start, b, x, e, n)
+    }
+
+    spec fn word_after(s: &[u8], i: usize) -> bool {
+        i < s.len() && word_byte(s[i])
+    }
+
+    spec fn word_before(s: &[u8], i: usize) -> bool {
+        0 < i && word_byte(s[i - 1])
+    }
+
+    spec fn word_byte(c: u8) -> bool {
+        48 <= c && c <= 57 || 65 <= c && c <= 90 || c == 95 || 97 <= c && c <= 122
+    }
+}
