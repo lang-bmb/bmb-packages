@@ -1,19 +1,40 @@
 #[summary("JSON as httpbin writes it: members in the order of their names, two spaces for each level")]
 mod httpbin_json {
     const ARRAY: u8 = 5;
-    const OBJECT: u8 = 6;
+    const NUMBER: u8 = 3;
     const STRING: u8 = 4;
+
+    #[summary("The names of an object and the nodes of their values")]
+    struct Members { names: Vec<String>, nodes: Vec<usize> }
 
     #[summary("A name and a value")]
     struct Pair { name: String, value: String }
 
-    #[summary("Begins a line with `n` levels of space")]
+    #[summary("The names of the object that is node `i`, and behind each the node of its value; none when a name is no text")]
     #[effects(alloc)]
-    fn line(out: &mut String, n: usize) -> () {
-        out.push('\n');
-        for k in 0..n {
-            out.push_str("  ");
+    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::of_text)]
+    fn members(d: &std::json::Doc, t: &[u8], i: usize) -> Option<Members>
+        requires std::json::node_pos(d, i), std::json::of_text(d, t),
+    {
+        let end: usize = d.next(i);
+        let mut c: usize = i + 1;
+        let mut names: Vec<String> = Vec::new();
+        let mut nodes: Vec<usize> = Vec::new();
+        while c < end
+            invariant std::json::node_pos(d, i), std::json::of_text(d, t), i < c, end <= d.nodes.len(),
+            decreases end - c,
+        {
+            match d.string_value(t, c) {
+                None => { return None; },
+                Some(s) => names.push(s),
+            }
+            nodes.push(c + 1);
+            if c + 1 >= end {
+                return None;
+            }
+            c = d.next(c + 1);
         }
+        Some(Members { names: names, nodes: nodes })
     }
 
     #[summary("The names in the order of their bytes; names that are the same stay in the order they came")]
@@ -28,165 +49,164 @@ mod httpbin_json {
 
     #[summary("Writes an object with a member for each name: its value, or a list when the name came more than once")]
     #[effects(alloc)]
-    fn put_group(out: &mut String, v: &[Pair], at: usize) -> ()
-        requires at <= 1000,
+    #[uses(json_writer::begun, json_writer::ended, json_writer::inner, json_writer::same, json_writer::takes_end, json_writer::takes_key, json_writer::takes_value, json_writer_text::begun, json_writer_text::kind, json_writer_text::same_open, std::json::kept, told, within)]
+    fn put_group(w: &mut json_writer::Writer, v: &[Pair]) -> ()
+        requires json_writer::takes_value(w),
+        ensures told(old(w), w),
     {
         let o: Vec<usize> = order(v);
         let mut k: usize = 0;
-        out.push('{');
+        json_writer::begin_object(w);
         while k < o.len()
+            invariant within(old(w), w, 6),
             decreases o.len() - k,
         {
-            if k > 0 {
-                out.push(',');
-            }
-            line(out, at + 1);
             let e: usize = run(v, o.as_slice(), k);
-            put_run(out, v, &o[k..e], at + 1);
+            put_run(w, v, &o[k..e]);
             k = e;
         }
-        if o.len() > 0 {
-            line(out, at);
-        }
-        out.push('}');
+        json_writer::end(w);
     }
 
     #[effects(alloc)]
-    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::of_text)]
-    fn put_items(out: &mut String, d: &std::json::Doc, t: &[u8], i: usize, at: usize, depth: usize) -> bool
-        requires std::json::node_pos(d, i), std::json::of_text(d, t), 0 < depth, depth < 900, at <= 999 - depth,
+    #[uses(json_writer::begun, json_writer::ended, json_writer::inner, json_writer::same, json_writer::takes_end, json_writer::takes_key, json_writer::takes_value, json_writer_text::begun, json_writer_text::kind, json_writer_text::same_open, std::json::after, std::json::doc_sound, std::json::kept, std::json::node_count, std::json::node_pos, std::json::of_text, told, within)]
+    fn put_items(w: &mut json_writer::Writer, d: &std::json::Doc, t: &[u8], i: usize, depth: usize) -> (r: bool)
+        requires std::json::node_pos(d, i), std::json::of_text(d, t), 0 < depth, json_writer::takes_value(w),
+        ensures r ==> told(old(w), w),
         decreases depth,
     {
         let end: usize = d.next(i);
         let mut c: usize = i + 1;
-        out.push('[');
+        json_writer::begin_array(w);
         while c < end
-            invariant std::json::node_pos(d, i), std::json::of_text(d, t), i < c, end <= d.nodes.len(), 0 < depth, depth < 900, at <= 999 - depth,
+            invariant std::json::node_pos(d, i), std::json::of_text(d, t), i < c, end <= d.nodes.len(), 0 < depth, within(old(w), w, 5),
             decreases end - c,
         {
-            if c > i + 1 {
-                out.push(',');
-            }
-            line(out, at + 1);
-            if !put_node(out, d, t, c, at + 1, depth - 1) {
+            if !put_node(w, d, t, c, depth - 1) {
                 return false;
             }
             c = d.next(c);
         }
-        if end > i + 1 {
-            line(out, at);
-        }
-        out.push(']');
+        json_writer::end(w);
         true
+    }
+
+    #[effects(alloc)]
+    #[uses(json_writer::begun, json_writer::ended, json_writer::inner, json_writer::same, json_writer::takes_end, json_writer::takes_key, json_writer::takes_value, json_writer_text::begun, json_writer_text::kind, json_writer_text::same_open, std::json::kept, told, within)]
+    fn put_list(w: &mut json_writer::Writer, v: &[Pair], o: &[usize]) -> ()
+        requires json_writer::takes_value(w),
+        ensures told(old(w), w),
+    {
+        json_writer::begin_array(w);
+        for k in 0..o.len()
+            invariant within(old(w), w, 5),
+        {
+            if o[k] < v.len() {
+                json_writer::lossy(w, v[o[k]].value.as_bytes());
+            }
+        }
+        json_writer::end(w);
+    }
+
+    #[effects(alloc)]
+    #[uses(json_writer::begun, json_writer::ended, json_writer::inner, json_writer::same, json_writer::takes_end, json_writer::takes_key, json_writer::takes_value, json_writer_text::begun, json_writer_text::kind, json_writer_text::same_open, std::json::kept, told, within)]
+    fn put_many(w: &mut json_writer::Writer, v: &[Pair], o: &[usize]) -> ()
+        requires json_writer::takes_key(w),
+        ensures told(old(w), w),
+    {
+        if o.len() > 0 && o[0] < v.len() {
+            json_writer::lossy_key(w, v[o[0]].name.as_bytes());
+        } else {
+            json_writer::lossy_key(w, b"");
+        }
+        put_list(w, v, o);
     }
 
     #[summary("Of members with the same name the last one counts")]
     #[effects(alloc)]
-    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::of_text)]
-    fn put_members(out: &mut String, d: &std::json::Doc, t: &[u8], i: usize, at: usize, depth: usize) -> bool
-        requires std::json::node_pos(d, i), std::json::of_text(d, t), 0 < depth, depth < 900, at <= 999 - depth,
+    #[uses(json_writer::begun, json_writer::ended, json_writer::inner, json_writer::same, json_writer::takes_end, json_writer::takes_key, json_writer::takes_value, json_writer_text::begun, json_writer_text::kind, json_writer_text::same_open, std::json::after, std::json::doc_sound, std::json::kept, std::json::node_count, std::json::node_pos, std::json::of_text, told, within)]
+    fn put_members(w: &mut json_writer::Writer, d: &std::json::Doc, t: &[u8], m: &Members, depth: usize) -> (r: bool)
+        requires std::json::of_text(d, t), 0 < depth, json_writer::takes_value(w),
+        ensures r ==> told(old(w), w),
         decreases depth,
     {
-        let end: usize = d.next(i);
-        let mut c: usize = i + 1;
-        let mut names: Vec<String> = Vec::new();
-        let mut nodes: Vec<usize> = Vec::new();
-        while c < end
-            invariant std::json::node_pos(d, i), std::json::of_text(d, t), i < c, end <= d.nodes.len(),
-            decreases end - c,
-        {
-            match d.string_value(t, c) {
-                None => { return false; },
-                Some(s) => names.push(s),
-            }
-            nodes.push(c + 1);
-            if c + 1 >= end {
-                return false;
-            }
-            c = d.next(c + 1);
-        }
-        let o: Vec<usize> = std::slice::sort_indices::<String>(names.as_slice());
-        let mut first: bool = true;
-        out.push('{');
+        let o: Vec<usize> = std::slice::sort_indices::<String>(m.names.as_slice());
+        json_writer::begin_object(w);
         for k in 0..o.len()
-            invariant std::json::of_text(d, t), 0 < depth, depth < 900, at <= 999 - depth,
+            invariant std::json::of_text(d, t), 0 < depth, within(old(w), w, 6),
         {
-            let m: usize = o[k];
-            if m >= names.len() || m >= nodes.len() || k + 1 < o.len() && o[k + 1] < names.len() && names[o[k + 1]] == names[m] {
+            let j: usize = o[k];
+            if j >= m.names.len() || j >= m.nodes.len() || k + 1 < o.len() && o[k + 1] < m.names.len() && m.names[o[k + 1]] == m.names[j] {
                 continue;
             }
-            if !first {
-                out.push(',');
+            json_writer::lossy_key(w, m.names[j].as_bytes());
+            if m.nodes[j] >= d.count() {
+                return false;
             }
-            first = false;
-            line(out, at + 1);
-            std::json::push_string(out, names[m].as_str());
-            out.push_str(": ");
-            if nodes[m] >= d.count() || !put_node(out, d, t, nodes[m], at + 1, depth - 1) {
+            if !put_node(w, d, t, m.nodes[j], depth - 1) {
                 return false;
             }
         }
-        if !first {
-            line(out, at);
-        }
-        out.push('}');
+        json_writer::end(w);
         true
     }
 
-    #[summary("Writes the node `i` of a JSON text anew. False when it lies too deep")]
+    #[summary("Writes the node `i` of a JSON text anew. False when it lies too deep, or holds a string that is no text; then what is written is not whole")]
     #[effects(alloc)]
-    #[uses(std::json::after, std::json::doc_sound, std::json::node_count, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::span_end, std::json::span_start)]
-    fn put_node(out: &mut String, d: &std::json::Doc, t: &[u8], i: usize, at: usize, depth: usize) -> bool
-        requires std::json::node_pos(d, i), std::json::of_text(d, t), depth <= 900, at <= 1000 - depth,
+    #[uses(json_writer::begun, json_writer::ended, json_writer::inner, json_writer::same, json_writer::takes_end, json_writer::takes_key, json_writer::takes_value, json_writer_text::begun, json_writer_text::kind, json_writer_text::same_open, std::json::after, std::json::doc_sound, std::json::kept, std::json::node_count, std::json::node_pos, std::json::nodes_in, std::json::of_text, std::json::span_end, std::json::span_start, told)]
+    fn put_node(w: &mut json_writer::Writer, d: &std::json::Doc, t: &[u8], i: usize, depth: usize) -> (r: bool)
+        requires std::json::node_pos(d, i), std::json::of_text(d, t), json_writer::takes_value(w),
+        ensures r ==> told(old(w), w),
         decreases depth,
     {
         let k: u8 = d.kind(i);
         if k == STRING {
             match d.string_value(t, i) {
                 None => { return false; },
-                Some(s) => std::json::push_string(out, s.as_str()),
+                Some(s) => json_writer::lossy(w, s.as_bytes()),
             }
             return true;
         }
-        if k != ARRAY && k != OBJECT {
-            out.push_str(std::utf8::from_utf8_lossy(&t[d.start(i)..d.end(i)]).as_str());
+        if k == NUMBER {
+            let n: String = std::utf8::from_utf8_lossy(&t[d.start(i)..d.end(i)]);
+            if !json_writer::is_number(n.as_bytes()) {
+                return false;
+            }
+            json_writer::number(w, n.as_str());
+            return true;
+        }
+        if k < NUMBER {
+            if k == 0 {
+                json_writer::null(w);
+            } else {
+                json_writer::boolean(w, k == 2);
+            }
             return true;
         }
         if depth < 2 {
             return false;
         }
         if k == ARRAY {
-            return put_items(out, d, t, i, at, depth - 1);
+            return put_items(w, d, t, i, depth - 1);
         }
-        put_members(out, d, t, i, at, depth - 1)
+        match members(d, t, i) {
+            None => false,
+            Some(m) => put_members(w, d, t, &m, depth - 1),
+        }
     }
 
     #[effects(alloc)]
-    fn put_run(out: &mut String, v: &[Pair], o: &[usize], at: usize) -> ()
-        requires at <= 1001,
+    #[uses(json_writer::begun, json_writer::ended, json_writer::inner, json_writer::same, json_writer::takes_end, json_writer::takes_key, json_writer::takes_value, json_writer_text::begun, json_writer_text::kind, json_writer_text::same_open, std::json::kept, told, within)]
+    fn put_run(w: &mut json_writer::Writer, v: &[Pair], o: &[usize]) -> ()
+        requires json_writer::takes_key(w),
+        ensures told(old(w), w),
     {
-        for k in 0..o.len() {
-            if o[k] >= v.len() {
-                return;
-            }
-            if k == 0 {
-                std::json::push_string(out, v[o[0]].name.as_str());
-                out.push_str(": ");
-                if o.len() > 1 {
-                    out.push('[');
-                }
-            } else {
-                out.push(',');
-            }
-            if o.len() > 1 {
-                line(out, at + 1);
-            }
-            std::json::push_string(out, v[o[k]].value.as_str());
+        if o.len() == 1 && o[0] < v.len() {
+            json_writer::lossy_key(w, v[o[0]].name.as_bytes());
+            json_writer::lossy(w, v[o[0]].value.as_bytes());
+            return;
         }
-        if o.len() > 1 {
-            line(out, at);
-            out.push(']');
-        }
+        put_many(w, v, o);
     }
 
     #[summary("Where the run of the name that stands at `k` ends")]
@@ -203,5 +223,15 @@ mod httpbin_json {
             e = e + 1;
         }
         e
+    }
+
+    #[summary("One value is written")]
+    spec fn told(v: &json_writer::Writer, w: &json_writer::Writer) -> bool {
+        json_writer::same(v, w) && w.state == 5
+    }
+
+    #[summary("`w` is `v` with one more of kind `k` open, and is there where a value or its end may come, or a name when it is an object")]
+    spec fn within(v: &json_writer::Writer, w: &json_writer::Writer, k: u8) -> bool {
+        std::json::kept(w.out.as_bytes(), v.out.as_bytes()) && w.pretty == v.pretty && w.open.len() == v.open.len() + 1 && json_writer_text::same_open(v.open.as_slice(), w.open.as_slice(), v.open.len()) && w.open[v.open.len()] == k && (w.state == json_writer_text::begun(k) || w.state == 5)
     }
 }

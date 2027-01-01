@@ -1,0 +1,9 @@
+[package]
+name = "json_writer-reference"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Answers the asks that tests/driver.bmb reads with the origin crate"
+
+[dependencies]
+json-writer = "=0.4.0"

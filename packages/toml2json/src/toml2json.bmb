@@ -1,26 +1,10 @@
 #[summary("A TOML text written as JSON, its tables in the order of the text")]
 mod toml2json {
-    #[summary("Why there is no JSON. `Broken`: what was written is not JSON, which would be a fault of this program and is looked at before it is given out; `Encoding`, `Grammar`, `Name`: the text is not TOML; `Large`: an integer that 64 bits do not hold, `Number`: `inf` or `nan`, which JSON has no number for; each with the name of the entry")]
+    #[summary("Why there is no JSON. `Broken`: an entry does not stand where JSON may have it, which would be a fault of this program and is looked at before each one is written; `Encoding`, `Grammar`, `Name`: the text is not TOML; `Large`: an integer that 64 bits do not hold, `Number`: `inf` or `nan`, which JSON has no number for; each with the name of the entry")]
     enum Fault { Broken, Encoding, Grammar, Large(String), Name, Number(String) }
 
     #[summary("How to write. `compact`: no white space; `typed`: every value as `{\"type\":..,\"value\":\"..\"}`, as the decoders of toml-test do")]
     struct Form { compact: bool, typed: bool }
-
-    #[effects(alloc)]
-    fn bracket(out: &mut String, d: &toml::Doc, i: usize, table: char, array: char) -> ()
-        requires i < d.entries.len(), d.marks.len() == d.entries.len(),
-    {
-        let how: u8 = d.marks[i].how;
-        let c: usize = d.marks[i].node;
-        out.push(if how == 4 || how == 5 && c < d.nodes.len() && d.nodes[c].kind == 5 { array } else { table });
-    }
-
-    #[effects(alloc)]
-    fn close(out: &mut String, d: &toml::Doc, i: usize) -> ()
-        requires i < d.entries.len(), d.marks.len() == d.entries.len(),
-    {
-        bracket(out, d, i, '}', ']');
-    }
 
     #[summary("The text `t` as JSON, or why not (the origin's `examples/toml2json.rs`)")]
     #[effects(alloc)]
@@ -32,7 +16,7 @@ mod toml2json {
             return Err(Fault::Encoding);
         }
         match toml::parse(t) {
-            Ok(d) => { match write(t, &d, form) { Ok(s) => { if s.len() < 1152921504606846975 && std::json::is_json(s.as_bytes()) { return Ok(s); } Err(Fault::Broken) }, Err(w) => Err(w), } },
+            Ok(d) => { write(t, &d, form) },
             Err(f) => { match f { toml::Fault::Grammar => Err(Fault::Grammar), toml::Fault::Name => Err(Fault::Name), } },
         }
     }
@@ -72,25 +56,19 @@ mod toml2json {
         String::from("datetime-local")
     }
 
-    #[effects(alloc)]
-    fn either(out: &mut String, c: bool, a: &str, b: &str) -> () {
-        if c {
-            out.push_str(a);
-        } else {
-            out.push_str(b);
-        }
-    }
-
     #[summary("Writes a number that is no `i64` with the digits it has in the text, without `_` and a `+` at its front: no digit is rounded")]
     #[effects(alloc)]
     #[uses(late_open, of_value)]
-    fn float(out: &mut String, s: &[u8], at: &[u8], form: &Form) -> (r: Result<bool, Fault>)
+    fn float(w: &mut json_writer::Writer, s: &[u8], at: &[u8], form: &Form) -> (r: Result<bool, Fault>)
+        requires json_writer::takes_value(w),
         ensures late_open(&r),
     {
         let mut v: Vec<u8> = Vec::new();
         let mut whole: bool = true;
         let mut wild: bool = false;
-        for i in 0..s.len() {
+        for i in 0..s.len()
+            invariant json_writer::takes_value(w),
+        {
             let b: u8 = s[i];
             if b != b'_' && !(i == 0 && b == b'+') {
                 v.push(b);
@@ -108,14 +86,21 @@ mod toml2json {
         if !wild && (whole || s.len() > 1 && s[1] == b'x') {
             return Err(Fault::Large(std::utf8::from_utf8_lossy(at)));
         }
+        if form.typed {
+            typed(w, "float", v.as_slice());
+            return Ok(false);
+        }
         let u: String = std::utf8::from_utf8_lossy(v.as_slice());
-        plain(out, u.as_str(), "float", form);
+        if !json_writer::is_number(u.as_bytes()) {
+            return Err(Fault::Broken);
+        }
+        json_writer::number(w, u.as_str());
         Ok(false)
     }
 
     spec fn late(r: &Result<String, Fault>) -> bool {
         match r {
-            Ok(s) => true,
+            Ok(s) => std::json::text_is(s.as_bytes()),
             Err(f) => of_value(f),
         }
     }
@@ -127,23 +112,12 @@ mod toml2json {
         }
     }
 
-    #[summary("A new line, with two spaces for each level")]
-    #[effects(alloc)]
-    fn line(out: &mut String, deep: usize, form: &Form) -> () {
-        if !form.compact {
-            out.push('\n');
-            for k in 0..deep {
-                out.push_str("  ");
-            }
-        }
-    }
-
     #[summary("What to tell about a text that is not written as JSON")]
     #[effects(alloc)]
     fn message(f: &Fault) -> String {
         let mut s: String = String::new();
         match f {
-            Fault::Broken => { s.push_str("what was written is not JSON: this is a fault of the program"); },
+            Fault::Broken => { s.push_str("an entry does not stand where JSON may have it: this is a fault of the program"); },
             Fault::Encoding => { s.push_str("the text is not UTF-8"); },
             Fault::Grammar => { s.push_str("the text is not TOML"); },
             Fault::Large(n) => { s.push_str("an integer that 64 bits do not hold: "); s.push_str(n.as_str()); },
@@ -153,16 +127,10 @@ mod toml2json {
         s
     }
 
-    #[effects(alloc)]
-    fn name(out: &mut String, s: &[u8], form: &Form) -> () {
-        text(out, s);
-        either(out, form.compact, ":", ": ");
-    }
-
-    #[summary("The fault is that of a value")]
+    #[summary("The fault is none of the text: a value JSON has no number for, or where an entry stands")]
     spec fn of_value(f: &Fault) -> bool {
         match f {
-            Fault::Broken => false,
+            Fault::Broken => true,
             Fault::Encoding => false,
             Fault::Grammar => false,
             Fault::Large(a) => true,
@@ -174,92 +142,92 @@ mod toml2json {
     #[summary("Writes the value of entry `i`, or what begins a table or an array, and then gives true")]
     #[effects(alloc)]
     #[uses(late_open, of_value, toml::sound, toml_names::fine, toml_view::ends, toml_view::stands, toml_view::starts, toml_view::told)]
-    fn open(out: &mut String, t: &[u8], d: &toml::Doc, i: usize, form: &Form) -> (r: Result<bool, Fault>)
+    fn open(w: &mut json_writer::Writer, t: &[u8], d: &toml::Doc, i: usize, form: &Form) -> (r: Result<bool, Fault>)
         requires toml::of(t, d), i < d.entries.len(), d.marks.len() == d.entries.len(),
         ensures late_open(&r),
     {
+        if d.entries[i].named {
+            if !json_writer::can_key(w) {
+                return Err(Fault::Broken);
+            }
+            json_writer::lossy_key(w, d.entries[i].name.as_slice());
+        }
+        if !json_writer::can_value(w) {
+            return Err(Fault::Broken);
+        }
         match toml_view::value(t, d, i) {
-            toml_view::Value::Array => { out.push('['); Ok(true) },
-            toml_view::Value::Bool(b) => { if b { plain(out, "true", "bool", form); } else { plain(out, "false", "bool", form); } Ok(false) },
-            toml_view::Value::Date(a, e) => { let s: String = date(&t[a..e]); if form.typed { let k: String = date_kind(&t[a..e]); plain(out, s.as_str(), k.as_str(), form); } else { std::json::push_string(out, s.as_str()); } Ok(false) },
-            toml_view::Value::Integer(n) => { let mut s1: String = String::new(); std::num::push_i64(&mut s1, n); plain(out, s1.as_str(), "integer", form); Ok(false) },
-            toml_view::Value::Number(a1, e1) => float(out, &t[a1..e1], d.entries[i].name.as_slice(), form),
-            toml_view::Value::Table => { out.push('{'); Ok(true) },
-            toml_view::Value::Text(s2) => { if form.typed { let u: String = std::utf8::from_utf8_lossy(s2.as_slice()); plain(out, u.as_str(), "string", form); } else { text(out, s2.as_slice()); } Ok(false) },
+            toml_view::Value::Array => { json_writer::begin_array(w); return Ok(true); },
+            toml_view::Value::Bool(b) => { if !form.typed { json_writer::boolean(w, b); } else if b { typed(w, "bool", b"true"); } else { typed(w, "bool", b"false"); } },
+            toml_view::Value::Date(a, e) => { let s: String = date(&t[a..e]); if form.typed { let k: String = date_kind(&t[a..e]); typed(w, k.as_str(), s.as_bytes()); } else { json_writer::lossy(w, s.as_bytes()); } },
+            toml_view::Value::Integer(n) => { if form.typed { let mut s1: String = String::new(); std::num::push_i64(&mut s1, n); typed(w, "integer", s1.as_bytes()); } else { json_writer::int(w, n); } },
+            toml_view::Value::Number(a1, e1) => { return float(w, &t[a1..e1], d.entries[i].name.as_slice(), form); },
+            toml_view::Value::Table => { json_writer::begin_object(w); return Ok(true); },
+            toml_view::Value::Text(s2) => { if form.typed { typed(w, "string", s2.as_slice()); } else { json_writer::lossy(w, s2.as_slice()); } },
         }
+        Ok(false)
     }
 
-    #[summary("Adds `s` as it is, or with its type")]
+    #[summary("Writes `s` with its type, on one line")]
     #[effects(alloc)]
-    fn plain(out: &mut String, s: &str, kind: &str, form: &Form) -> () {
-        if !form.typed {
-            out.push_str(s);
-            return;
-        }
-        either(out, form.compact, "{\"type\":\"", "{\"type\": \"");
-        out.push_str(kind);
-        either(out, form.compact, "\",\"value\":", "\", \"value\": ");
-        std::json::push_string(out, s);
-        out.push('}');
-    }
-
-    #[summary("Adds the bytes `s`, which are UTF-8, as a JSON string")]
-    #[effects(alloc)]
-    fn text(out: &mut String, s: &[u8]) -> () {
-        let u: String = std::utf8::from_utf8_lossy(s);
-        std::json::push_string(out, u.as_str());
+    #[uses(json_writer::begun, json_writer::inner, json_writer::same, json_writer::takes_end, json_writer::takes_key, json_writer::takes_value, json_writer_text::begun, json_writer_text::kind, json_writer_text::same_open)]
+    fn typed(w: &mut json_writer::Writer, kind: &str, s: &[u8]) -> ()
+        requires json_writer::takes_value(w),
+    {
+        json_writer::begin_object(w);
+        let pretty: bool = w.pretty;
+        w.pretty = false;
+        json_writer::lossy_key(w, b"type");
+        json_writer::lossy(w, kind.as_bytes());
+        json_writer::lossy_key(w, b"value");
+        json_writer::lossy(w, s);
+        json_writer::end(w);
+        w.pretty = pretty;
     }
 
     #[summary("Writes what was read from `t`, every entry once")]
     #[effects(alloc)]
-    #[uses(late, late_open, toml::sound, toml_names::fine, toml_names::once, toml_view::linked, toml_view::nearest)]
+    #[uses(late, late_open, of_value, toml::sound, toml_names::fine, toml_names::once, toml_view::linked, toml_view::nearest)]
     fn write(t: &[u8], d: &toml::Doc, form: &Form) -> (r: Result<String, Fault>)
         requires toml::of(t, d),
         ensures late(&r),
     {
         let l: toml_view::Links = toml_view::links(d);
         let n: usize = d.entries.len();
-        let mut out: String = String::new();
+        let mut w: json_writer::Writer = json_writer::new(!form.compact);
         let mut i: usize = 0;
-        let mut deep: usize = 0;
         for step in 0..n
-            invariant i < n, deep <= step, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
+            invariant i < n, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
         {
-            if d.entries[i].named {
-                name(&mut out, d.entries[i].name.as_slice(), form);
-            }
-            let inner: bool = match open(&mut out, t, d, i, form) {
+            let inner: bool = match open(&mut w, t, d, i, form) {
                 Ok(b) => b,
                 Err(e) => { return Err(e); },
             };
             if inner && l.first[i] < n {
-                deep = deep + 1;
-                line(&mut out, deep, form);
                 i = l.first[i];
             } else {
-                if inner {
-                    close(&mut out, d, i);
+                if inner && json_writer::can_end(&w) {
+                    json_writer::end(&mut w);
                 }
                 while i > 0 && l.after[i] >= n
-                    invariant i < n, deep <= step, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
+                    invariant i < n, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
                     decreases i,
                 {
                     i = d.entries[i].up;
-                    if deep > 0 {
-                        deep = deep - 1;
+                    if !json_writer::can_end(&w) {
+                        return Err(Fault::Broken);
                     }
-                    line(&mut out, deep, form);
-                    close(&mut out, d, i);
+                    json_writer::end(&mut w);
                 }
                 if i == 0 {
                     break;
                 }
-                out.push(',');
-                line(&mut out, deep, form);
                 i = l.after[i];
             }
         }
-        out.push('\n');
-        Ok(out)
+        if w.state != 5 || w.open.len() > 0 {
+            return Err(Fault::Broken);
+        }
+        json_writer::end_line(&mut w);
+        Ok(json_writer::finish(w))
     }
 }

@@ -1,0 +1,65 @@
+# Test cases of the json_writer package, kept as data, in gotgan's case format.
+#
+# One case per line: ARGS|STDIN|STDOUT. STDIN is an ask for tests/driver.bmb, its words between blanks:
+# `p` to write on many lines, `[` and `{` to begin, `]` to end either, `k` and `s` with a name or a string in
+# hexadecimal, `i` with an integer, `n` with a number, `t`, `f`, `0`. The answer is the text, or `!` when a
+# word may not stand where it does or the ask is not whole.
+#
+# One value alone.
+|0 \x1e|null\x1e
+|t \x1e|true\x1e
+|f \x1e|false\x1e
+|i0 \x1e|0\x1e
+|i-9223372036854775808 \x1e|-9223372036854775808\x1e
+|i9223372036854775807 \x1e|9223372036854775807\x1e
+|s \x1e|""\x1e
+|p 0 \x1e|null\x1e
+# Numbers written as they are given, and what is no number.
+|n-0 \x1e|-0\x1e
+|n1.50E+07 \x1e|1.50E+07\x1e
+|n123456789012345678901234567890.5 \x1e|123456789012345678901234567890.5\x1e
+|n01 \x1e|!\x1e
+|n1. \x1e|!\x1e
+|n.5 \x1e|!\x1e
+|n+1 \x1e|!\x1e
+|n \x1e|!\x1e
+|n1e \x1e|!\x1e
+|nnull \x1e|!\x1e
+|n1,2 \x1e|!\x1e
+# Strings: what is escaped, what is not, and bytes that are not UTF-8.
+|s612f6222635c \x1e|"a/b\\"c\\\\"\x1e
+|s08090a0c0d \x1e|"\\b\\t\\n\\f\\r"\x1e
+|s00011f7f \x1e|"\\u0000\\u0001\\u001f\x7f"\x1e
+|sc3a9e282acf09f9880 \x1e|"\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80"\x1e
+|sff61c3 \x1e|"\xef\xbf\xbda\xef\xbf\xbd"\x1e
+# Arrays and objects on one line.
+|[ ] \x1e|[]\x1e
+|{ ] \x1e|{}\x1e
+|[ i1 i2 i3 ] \x1e|[1,2,3]\x1e
+|{ k61 i1 k i2 k61 i3 ] \x1e|{"a":1,"":2,"a":3}\x1e
+|[ [ ] { ] [ 0 ] ] \x1e|[[],{},[null]]\x1e
+|{ k61 { k62 [ i1 { ] ] ] k63 t ] \x1e|{"a":{"b":[1,{}]},"c":true}\x1e
+# The same on many lines: nothing stands between the ends of what is empty.
+|p [ ] \x1e|[]\x1e
+|p { ] \x1e|{}\x1e
+|p [ i1 i2 ] \x1e|[\n  1,\n  2\n]\x1e
+|p { k61 i1 k62 [ ] ] \x1e|{\n  "a": 1,\n  "b": []\n}\x1e
+|p [ [ [ 0 ] ] { k61 { k62 f ] ] ] \x1e|[\n  [\n    [\n      null\n    ]\n  ],\n  {\n    "a": {\n      "b": false\n    }\n  }\n]\x1e
+# A word where it may not stand: a second value, a value without a name, a name in an array, a name
+# without a value, an end with nothing open or after a name.
+|i1 i2 \x1e|!\x1e
+|[ ] [ ] \x1e|!\x1e
+|{ i1 ] \x1e|!\x1e
+|{ k61 i1 i2 ] \x1e|!\x1e
+|[ k61 ] \x1e|!\x1e
+|[ i1 k61 ] \x1e|!\x1e
+|{ k61 k62 ] \x1e|!\x1e
+|k61 \x1e|!\x1e
+|] \x1e|!\x1e
+|i1 ] \x1e|!\x1e
+|{ k61 ] \x1e|!\x1e
+# What is not whole.
+|\x1e|!\x1e
+|[ \x1e|!\x1e
+|{ k61 \x1e|!\x1e
+|{ k61 [ i1 ] \x1e|!\x1e

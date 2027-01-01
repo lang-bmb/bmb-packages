@@ -1,0 +1,697 @@
+#[summary("A JSON text that is being written: what it is so far, and that it stays so as it grows. The grammar is that of `std::json`")]
+mod json_writer_text {
+    #[summary("One word more")]
+    #[uses(at, goes, longer)]
+    proof fn add(t: &[u8], u: &[u8], open: &[u8], z: u8)
+        requires at(t, open, z), longer(t, u), t.len() < u.len(), hop(u, t.len(), z, kind(open, open.len())) == u.len(), !shuts(u, t.len(), z, kind(open, open.len())),
+        ensures at(u, open, turn(u, t.len(), z, kind(open, open.len()))),
+    {
+        goes_stays(t, u, 0, 0, open, 0, z, open.len());
+        goes_on(u, 0, 0, open, 0, t.len(), z, open.len(), u.len(), turn(u, t.len(), z, kind(open, open.len())), open.len());
+    }
+
+    #[summary("The innermost array or object closes")]
+    #[uses(at, closed, longer, same_open)]
+    proof fn add_close(t: &[u8], u: &[u8], open: &[u8], now: &[u8], z: u8)
+        requires at(t, open, z), longer(t, u), u.len() == t.len() + 1, open.len() == now.len() + 1, same_open(open, now, now.len()), shuts(u, t.len(), z, kind(open, open.len())),
+        ensures at(u, now, 5),
+    {
+        goes_stays(t, u, 0, 0, open, 0, z, open.len());
+        goes_closed(u, 0, 0, open, 0, t.len(), z, open.len());
+        goes_same(u, 0, 0, open, now, 0, u.len(), 5, now.len());
+    }
+
+    #[summary("An array or an object of kind `k` opens")]
+    #[uses(at, goes, kind, longer, opens, same_open)]
+    proof fn add_open(t: &[u8], u: &[u8], open: &[u8], now: &[u8], z: u8, k: u8)
+        requires at(t, open, z), longer(t, u), u.len() == t.len() + 1, opens(u, t.len(), z, k), now.len() == open.len() + 1, same_open(open, now, open.len()), now[open.len()] == k,
+        ensures at(u, now, begun(k)),
+    {
+        goes_stays(t, u, 0, 0, open, 0, z, open.len());
+        goes_same(u, 0, 0, open, now, 0, t.len(), z, open.len());
+        goes_on(u, 0, 0, now, 0, t.len(), z, open.len(), u.len(), begun(k), now.len());
+    }
+
+    #[summary("`t` is read to its end, and is there in state `z` with all of `open` open")]
+    spec fn at(t: &[u8], open: &[u8], z: u8) -> bool {
+        goes(t, 0, 0, open, 0, t.len(), z, open.len())
+    }
+
+    #[summary("The state in an array or an object of kind `k` that has nothing in it yet")]
+    spec fn begun(k: u8) -> u8 {
+        if k == 5 {
+            1
+        } else {
+            3
+        }
+    }
+
+    #[summary("The byte `b` after a number ends it")]
+    spec fn calm(b: u8) -> bool {
+        !std::json::digit(b) && b != 43 && b != 45 && b != 46 && b != 69 && b != 101
+    }
+
+    #[uses(std::json::char_len, std::json::esc_len, std::utf8::cont, std::utf8::second3, std::utf8::second4, std::utf8::seq_len)]
+    proof fn char_at(t: &[u8], l: usize, s: &[u8], j: usize)
+        requires std::json::string_at(t, l, s), j < s.len(), std::json::esc_len(s[j]) == 1, 0 < std::utf8::seq_len(s, j), j + std::utf8::seq_len(s, j) <= s.len(),
+        ensures std::json::char_len(t, l + 1 + std::json::quote_at(s, j)) == std::utf8::seq_len(s, j), std::json::quote_at(s, j + std::utf8::seq_len(s, j)) == std::json::quote_at(s, j) + std::utf8::seq_len(s, j), t[l + 1 + std::json::quote_at(s, j)] == s[j],
+    {
+        plain_at(t, l, s, j);
+        if std::utf8::seq_len(s, j) > 1 {
+            plain_at(t, l, s, j + 1);
+        }
+        if std::utf8::seq_len(s, j) > 2 {
+            plain_at(t, l, s, j + 2);
+        }
+        if std::utf8::seq_len(s, j) > 3 {
+            plain_at(t, l, s, j + 3);
+        }
+    }
+
+    #[summary("The byte at `n` closes the array or the object that is innermost there: it is read whole, and what is around it goes on past it")]
+    spec fn closed(t: &[u8], i: usize, s: u8, open: &[u8], d: usize, n: usize, e: usize) -> bool {
+        if d == e {
+            std::json::read_on(t, i, s, kind(open, d)) == n + 1
+        } else {
+            goes(t, i, s, open, d, n + 1, 5, e - 1)
+        }
+    }
+
+    #[uses(closed, goes)]
+    proof fn closed_hop(t: &[u8], i: usize, s: u8, open: &[u8], d: usize, n: usize, e: usize)
+        requires i < n, n < t.len(), d <= e, e <= open.len(), i < hop(t, i, s, kind(open, d)), hop(t, i, s, kind(open, d)) <= n, !shuts(t, i, s, kind(open, d)), closed(t, hop(t, i, s, kind(open, d)), turn(t, i, s, kind(open, d)), open, d, n, e),
+        ensures closed(t, i, s, open, d, n, e),
+    {
+        hops(t, i, s, kind(open, d));
+    }
+
+    #[uses(closed, goes)]
+    proof fn closed_in(t: &[u8], i: usize, s: u8, open: &[u8], d: usize, n: usize, e: usize)
+        requires i < n, n < t.len(), d < e, e <= open.len(), opens(t, i, s, kind(open, d + 1)), closed(t, i + 1, begun(kind(open, d + 1)), open, d + 1, n, e),
+        ensures closed(t, i, s, open, d, n, e),
+    {
+        opens_hop(t, i, s, kind(open, d + 1), kind(open, d));
+    }
+
+    #[summary("The digits of `x` from `a` on are digits, the first of them no 0 but for 0 itself")]
+    #[uses(digital, std::json::digit, std::num::is_dec, std::num::width)]
+    proof fn dec_digital(t: &[u8], a: usize, x: u64, i: usize)
+        requires std::num::is_dec(t, a, t.len(), x), a <= i, i <= t.len(),
+        ensures digital(t, i),
+        decreases t.len() - i,
+    {
+        if i < t.len() {
+            dig_low(x, t.len() - 1 - i);
+            dec_digital(t, a, x, i + 1);
+        }
+    }
+
+    #[uses(digital, std::json::digit, std::json::exp_to, std::json::frac_to, std::json::int_to, std::json::past_int, std::num::dig, std::num::is_dec, std::num::width)]
+    proof fn dec_read(t: &[u8], a: usize, x: u64)
+        requires std::num::is_dec(t, a, t.len(), x), a < t.len(),
+        ensures std::json::past_int(t, std::json::int_to(t, a)) == t.len(), std::json::digit(t[a]),
+    {
+        dec_digital(t, a, x, a);
+        dec_digital(t, a, x, a + 1);
+        digits_all(t, a + 1);
+        if x > 0 {
+            dig_first(x);
+        }
+    }
+
+    #[uses(std::num::dig, std::num::width)]
+    proof fn dig_first(x: u64)
+        requires x > 0,
+        ensures 0 < std::num::width(x), std::num::dig(x, std::num::width(x) - 1) > 0,
+        decreases x,
+    {
+        if x > 9 {
+            width_next(x);
+            dig_first(x / 10);
+        }
+    }
+
+    #[uses(std::num::dig)]
+    proof fn dig_low(x: u64, k: usize)
+        ensures 0 <= std::num::dig(x, k), std::num::dig(x, k) < 10,
+        decreases k,
+    {
+        if k > 0 {
+            dig_low(x / 10, k - 1);
+        }
+    }
+
+    #[summary("Digits stand from `i` to the end")]
+    spec fn digital(t: &[u8], i: usize) -> bool {
+        forall|k: usize| i <= k && k < t.len() ==> std::json::digit(#[trigger] t[k])
+    }
+
+    #[uses(digital, std::json::digits_end)]
+    proof fn digits_all(t: &[u8], i: usize)
+        requires i <= t.len(), digital(t, i),
+        ensures std::json::digits_end(t, i) == t.len(),
+        decreases t.len() - i,
+    {
+        if i < t.len() {
+            digits_all(t, i + 1);
+        }
+    }
+
+    #[uses(std::json::digits_end, tail)]
+    proof fn digits_shift(u: &[u8], l: usize, s: &[u8], i: usize)
+        requires tail(u, l, s), i <= s.len(),
+        ensures std::json::digits_end(u, l + i) == l + std::json::digits_end(s, i), i <= std::json::digits_end(s, i), std::json::digits_end(s, i) <= s.len(),
+        decreases s.len() - i,
+    {
+        if i < s.len() && std::json::digit(s[i]) {
+            digits_shift(u, l, s, i + 1);
+        }
+    }
+
+    #[uses(calm, fair, longer, std::json::digit, std::json::digits_end, std::json::kept)]
+    proof fn digits_stay(t: &[u8], u: &[u8], i: usize)
+        requires longer(t, u), fair(t, u, i),
+        ensures std::json::digits_end(u, i) == std::json::digits_end(t, i), i <= std::json::digits_end(t, i), std::json::digits_end(t, i) <= t.len(), fair(t, u, std::json::digits_end(t, i)),
+        decreases t.len() - i,
+    {
+        if i < t.len() && std::json::digit(t[i]) {
+            digits_stay(t, u, i + 1);
+        }
+    }
+
+    #[summary("An escape in a JSON string is one word of it")]
+    #[uses(std::json::char_len, std::json::ends_by, std::json::esc_byte, std::json::esc_len, std::json::hex, std::json::low_hex, std::json::placed, std::json::spelled, std::json::string_at)]
+    proof fn escape_at(t: &[u8], l: usize, s: &[u8], j: usize)
+        requires std::json::string_at(t, l, s), j < s.len(), std::json::esc_len(s[j]) > 1,
+        ensures std::json::char_len(t, l + 1 + std::json::quote_at(s, j)) == std::json::esc_len(s[j]), t[l + 1 + std::json::quote_at(s, j)] == 92,
+    {
+        plain_at(t, l, s, j);
+        std::json::quote_part(s, s.len(), j, std::json::quote_at(s, j));
+    }
+
+    #[uses(std::json::exp_to, std::json::some_digits, tail)]
+    proof fn exp_shift(u: &[u8], l: usize, s: &[u8], j: usize)
+        requires tail(u, l, s), 0 < j, j <= s.len(), std::json::exp_to(s, j) != 0,
+        ensures std::json::exp_to(u, l + j) == l + std::json::exp_to(s, j),
+    {
+        if j + 1 < s.len() {
+            digits_shift(u, l, s, j + 2);
+        }
+        if j < s.len() {
+            digits_shift(u, l, s, j + 1);
+        }
+    }
+
+    #[uses(calm, fair, longer, std::json::digit, std::json::exp_to, std::json::kept, std::json::some_digits)]
+    proof fn exp_stays(t: &[u8], u: &[u8], j: usize)
+        requires longer(t, u), fair(t, u, j),
+        ensures std::json::exp_to(u, j) == std::json::exp_to(t, j), 0 <= std::json::exp_to(t, j), std::json::exp_to(t, j) <= t.len(),
+    {
+        if j < t.len() && (t[j] == 101 || t[j] == 69) {
+            digits_stay(t, u, j + 1);
+            if j + 1 < t.len() && (t[j + 1] == 43 || t[j + 1] == 45) {
+                digits_stay(t, u, j + 2);
+            }
+        }
+    }
+
+    #[summary("What is read of a number up to `i` ends in `u` where it ends in `t`")]
+    spec fn fair(t: &[u8], u: &[u8], i: usize) -> bool {
+        i < t.len() || i == t.len() && (u.len() == t.len() || calm(u[t.len()]) || i > 0 && !calm(t[i - 1]))
+    }
+
+    #[uses(calm, fair, longer, std::json::digit, std::json::frac_to, std::json::kept, std::json::some_digits)]
+    proof fn frac_stays(t: &[u8], u: &[u8], j: usize)
+        requires longer(t, u), fair(t, u, j),
+        ensures std::json::frac_to(u, j) == std::json::frac_to(t, j), 0 <= std::json::frac_to(t, j), std::json::frac_to(t, j) <= t.len(), std::json::frac_to(t, j) != 0 ==> fair(t, u, std::json::frac_to(t, j)),
+    {
+        if j < t.len() && t[j] == 46 {
+            digits_stay(t, u, j + 1);
+        }
+    }
+
+    #[summary("The text from `i`, in state `s` at depth `d`, is read up to `n` and is there in state `z` at depth `e`: what closes before `n` is read whole, and the first `e` of `open` are still open there")]
+    spec fn goes(t: &[u8], i: usize, s: u8, open: &[u8], d: usize, n: usize, z: u8, e: usize) -> bool
+        decreases n - i,
+    {
+        if i >= n {
+            i == n && s == z && d == e
+        } else {
+            i < hop(t, i, s, kind(open, d)) && hop(t, i, s, kind(open, d)) <= n && !shuts(t, i, s, kind(open, d)) && goes(t, hop(t, i, s, kind(open, d)), turn(t, i, s, kind(open, d)), open, d, n, z, e) || d < e && opens(t, i, s, kind(open, d + 1)) && goes(t, i + 1, begun(kind(open, d + 1)), open, d + 1, n, z, e)
+        }
+    }
+
+    #[uses(closed, goes)]
+    proof fn goes_closed(t: &[u8], i: usize, s: u8, open: &[u8], d: usize, n: usize, z: u8, e: usize)
+        requires goes(t, i, s, open, d, n, z, e), 0 < e, e <= open.len(), d <= e, n < t.len(), shuts(t, n, z, kind(open, e)),
+        ensures closed(t, i, s, open, d, n, e),
+        decreases n - i,
+    {
+        if i >= n {
+            shut_here(t, n, z, kind(open, e));
+        } else if d < e && opens(t, i, s, kind(open, d + 1)) && goes(t, i + 1, begun(kind(open, d + 1)), open, d + 1, n, z, e) {
+            goes_closed(t, i + 1, begun(kind(open, d + 1)), open, d + 1, n, z, e);
+            closed_in(t, i, s, open, d, n, e);
+        } else {
+            goes_closed(t, hop(t, i, s, kind(open, d)), turn(t, i, s, kind(open, d)), open, d, n, z, e);
+            closed_hop(t, i, s, open, d, n, e);
+        }
+    }
+
+    #[summary("A text that is read to its end with nothing left open is JSON")]
+    #[uses(goes, kind, std::json::read_on)]
+    proof fn goes_done(t: &[u8], i: usize, s: u8, open: &[u8])
+        requires goes(t, i, s, open, 0, t.len(), 5, 0), i <= t.len(),
+        ensures std::json::read_on(t, i, s, 0) == t.len(),
+        decreases t.len() - i,
+    {
+        if i < t.len() {
+            goes_done(t, hop(t, i, s, 0), turn(t, i, s, 0), open);
+            hops(t, i, s, 0);
+        }
+    }
+
+    #[summary("What is read up to `n` and from there up to `m` is read up to `m`")]
+    #[uses(goes)]
+    proof fn goes_on(t: &[u8], i: usize, s: u8, open: &[u8], d: usize, n: usize, z: u8, e: usize, m: usize, y: u8, c: usize)
+        requires goes(t, i, s, open, d, n, z, e), goes(t, n, z, open, e, m, y, c), n <= m, n <= t.len(), e <= c, c <= open.len(), d <= e,
+        ensures goes(t, i, s, open, d, m, y, c),
+        decreases n - i,
+    {
+        if i < n {
+            if d < e && opens(t, i, s, kind(open, d + 1)) && goes(t, i + 1, begun(kind(open, d + 1)), open, d + 1, n, z, e) {
+                goes_on(t, i + 1, begun(kind(open, d + 1)), open, d + 1, n, z, e, m, y, c);
+            } else {
+                goes_on(t, hop(t, i, s, kind(open, d)), turn(t, i, s, kind(open, d)), open, d, n, z, e, m, y, c);
+            }
+        }
+    }
+
+    #[uses(goes, kind, same_open)]
+    proof fn goes_same(t: &[u8], i: usize, s: u8, a: &[u8], b: &[u8], d: usize, n: usize, z: u8, e: usize)
+        requires goes(t, i, s, a, d, n, z, e), same_open(a, b, e), d <= e, n <= t.len(),
+        ensures goes(t, i, s, b, d, n, z, e),
+        decreases n - i,
+    {
+        if i < n {
+            if d < e && opens(t, i, s, kind(a, d + 1)) && goes(t, i + 1, begun(kind(a, d + 1)), a, d + 1, n, z, e) {
+                goes_same(t, i + 1, begun(kind(a, d + 1)), a, b, d + 1, n, z, e);
+            } else {
+                goes_same(t, hop(t, i, s, kind(a, d)), turn(t, i, s, kind(a, d)), a, b, d, n, z, e);
+            }
+        }
+    }
+
+    #[summary("What is read so far stays so when more follows")]
+    #[uses(goes, kind, longer, opens, same_hop, std::json::kept)]
+    proof fn goes_stays(t: &[u8], u: &[u8], i: usize, s: u8, open: &[u8], d: usize, z: u8, e: usize)
+        requires longer(t, u), goes(t, i, s, open, d, t.len(), z, e), e <= open.len(), d <= e,
+        ensures goes(u, i, s, open, d, t.len(), z, e),
+        decreases t.len() - i,
+    {
+        if i < t.len() {
+            if d < e && opens(t, i, s, kind(open, d + 1)) && goes(t, i + 1, begun(kind(open, d + 1)), open, d + 1, t.len(), z, e) {
+                goes_stays(t, u, i + 1, begun(kind(open, d + 1)), open, d + 1, z, e);
+            } else {
+                if s < 2 && !std::json::ws(t[i]) {
+                    inside_stays(t, u, i, s, kind(open, d));
+                }
+                hop_stays(t, u, i, s, kind(open, d));
+                goes_stays(t, u, hop(t, i, s, kind(open, d)), turn(t, i, s, kind(open, d)), open, d, z, e);
+            }
+        }
+    }
+
+    #[summary("Where the word at `i` ends that `std::json::read_on` takes in state `s`, a whole array or object too; 0 when none is there, and for what closes")]
+    spec fn hop(t: &[u8], i: usize, s: u8, k: u8) -> usize {
+        if std::json::ws(t[i]) {
+            i + 1
+        } else if s < 2 {
+            if s == 1 && t[i] == 93 {
+                0
+            } else if t[i] == 91 {
+                std::json::read_on(t, i + 1, 1, 5)
+            } else if t[i] == 123 {
+                std::json::read_on(t, i + 1, 3, 6)
+            } else {
+                std::json::scalar_to(t, i)
+            }
+        } else if s < 4 {
+            if t[i] == 34 {
+                std::json::string_to(t, i + 1)
+            } else {
+                0
+            }
+        } else if s == 4 && t[i] == 58 || s > 4 && k != 0 && t[i] == 44 {
+            i + 1
+        } else {
+            0
+        }
+    }
+
+    #[uses(hop, longer, std::json::kept)]
+    proof fn hop_most(t: &[u8], i: usize, s: u8, k: u8)
+        requires i < t.len(),
+        ensures 0 <= hop(t, i, s, k), hop(t, i, s, k) <= t.len(),
+        decreases 2 * (t.len() - i),
+    {
+        if !std::json::ws(t[i]) {
+            if s < 2 {
+                if t[i] == 91 {
+                    read_most(t, i + 1, 1, 5);
+                } else if t[i] == 123 {
+                    read_most(t, i + 1, 3, 6);
+                } else if std::json::scalar_to(t, i) != 0 {
+                    scalar_stays(t, t, i);
+                }
+            } else if s < 4 {
+                if t[i] == 34 && std::json::string_to(t, i + 1) != 0 {
+                    string_stays(t, t, i + 1);
+                }
+            }
+        }
+    }
+
+    #[uses(hop, longer, same_hop, same_inside, shuts, std::json::kept, turn)]
+    proof fn hop_stays(t: &[u8], u: &[u8], i: usize, s: u8, k: u8)
+        requires longer(t, u), i < t.len(), hop(t, i, s, k) != 0, s < 2 && !std::json::ws(t[i]) ==> same_inside(t, u, i),
+        ensures same_hop(t, u, i, s, k),
+    {
+        if !std::json::ws(t[i]) {
+            if s < 2 {
+                if t[i] != 91 && t[i] != 123 && !(s == 1 && t[i] == 93) {
+                    scalar_stays(t, u, i);
+                }
+            } else if s < 4 {
+                if t[i] == 34 {
+                    string_stays(t, u, i + 1);
+                }
+            }
+        }
+    }
+
+    #[summary("What is read to its end closes here, or has a word here")]
+    #[uses(hop, shuts, std::json::read_on, std::json::shut, turn)]
+    proof fn hopped(t: &[u8], i: usize, s: u8, k: u8)
+        requires i < t.len(), std::json::read_on(t, i, s, k) != 0,
+        ensures shuts(t, i, s, k) && std::json::read_on(t, i, s, k) == i + 1 || !shuts(t, i, s, k) && i < hop(t, i, s, k) && std::json::read_on(t, i, s, k) == std::json::read_on(t, hop(t, i, s, k), turn(t, i, s, k), k),
+    {}
+
+    #[summary("One word is read, and then the rest")]
+    #[uses(hop, shuts, std::json::read_on, std::json::shut, turn)]
+    proof fn hops(t: &[u8], i: usize, s: u8, k: u8)
+        requires i < t.len(), i < hop(t, i, s, k), hop(t, i, s, k) <= t.len(), !shuts(t, i, s, k),
+        ensures std::json::read_on(t, i, s, k) == std::json::read_on(t, hop(t, i, s, k), turn(t, i, s, k), k),
+    {}
+
+    #[uses(std::json::read_on)]
+    proof fn inside_end(t: &[u8], i: usize, s: u8, k: u8)
+        requires k != 0, std::json::read_on(t, i, s, k) != 0,
+        ensures i < t.len(),
+    {}
+
+    #[uses(hop, same_inside)]
+    proof fn inside_stays(t: &[u8], u: &[u8], i: usize, s: u8, k: u8)
+        requires longer(t, u), i < t.len(), s < 2, !std::json::ws(t[i]), hop(t, i, s, k) != 0,
+        ensures same_inside(t, u, i),
+        decreases 2 * (t.len() - i),
+    {
+        if t[i] == 91 {
+            read_stays(t, u, i + 1, 1, 5);
+        } else if t[i] == 123 {
+            read_stays(t, u, i + 1, 3, 6);
+        }
+    }
+
+    #[summary("What `std::num::push_i64` adds is a JSON number")]
+    #[uses(std::json::digit, std::json::number_to, std::json::scalar_to, std::num::is_dec, std::num::width, std::num::wrote_i64)]
+    proof fn int_read(t: &[u8], u: &[u8], x: i64)
+        requires std::num::wrote_i64(t, u, x),
+        ensures u.len() < t.len(), std::json::scalar_to(t, u.len()) == t.len(), t[u.len()] == 45 || std::json::digit(t[u.len()]),
+    {
+        if x >= 0 {
+            dec_read(t, u.len(), x);
+        } else {
+            dec_read(t, u.len() + 1, 0 - x);
+        }
+    }
+
+    #[uses(calm, fair, longer, std::json::digit, std::json::int_to, std::json::kept)]
+    proof fn int_stays(t: &[u8], u: &[u8], j: usize)
+        requires longer(t, u), fair(t, u, j),
+        ensures std::json::int_to(u, j) == std::json::int_to(t, j), 0 <= std::json::int_to(t, j), std::json::int_to(t, j) <= t.len(), std::json::int_to(t, j) != 0 ==> fair(t, u, std::json::int_to(t, j)),
+    {
+        if j < t.len() && std::json::digit(t[j]) {
+            digits_stay(t, u, j + 1);
+        }
+    }
+
+    #[summary("The text `s` is a JSON number")]
+    spec fn is_number(s: &[u8]) -> bool {
+        s.len() > 0 && std::json::number_to(s, 0) == s.len()
+    }
+
+    #[summary("The kind of what is open at depth `d`: 5 an array, 6 an object, 0 the text itself")]
+    spec fn kind(open: &[u8], d: usize) -> u8 {
+        if d == 0 || d > open.len() {
+            0
+        } else {
+            open[d - 1]
+        }
+    }
+
+    #[summary("`u` is `t`, or `t` with more after it, and no number of `t` goes on in it")]
+    spec fn longer(t: &[u8], u: &[u8]) -> bool {
+        std::json::kept(u, t) && (u.len() == t.len() || calm(u[t.len()]) || t.len() == 0 || calm(t[t.len() - 1]))
+    }
+
+    #[summary("A JSON number is one after any text")]
+    #[uses(is_number, std::json::digit, std::json::int_to, std::json::number_to, std::json::past_int, std::json::scalar_to, tail)]
+    proof fn number_read(u: &[u8], l: usize, s: &[u8])
+        requires tail(u, l, s), is_number(s),
+        ensures std::json::scalar_to(u, l) == u.len(), u[l] == 45 || std::json::digit(u[l]),
+    {
+        if s[0] == 45 {
+            if s.len() > 1 {
+                digits_shift(u, l, s, 2);
+                past_shift(u, l, s, std::json::int_to(s, 1));
+            }
+        } else {
+            digits_shift(u, l, s, 1);
+            past_shift(u, l, s, std::json::int_to(s, 0));
+        }
+    }
+
+    #[uses(calm, fair, longer, std::json::kept, std::json::number_to)]
+    proof fn number_stays(t: &[u8], u: &[u8], i: usize)
+        requires longer(t, u), i < t.len(),
+        ensures std::json::number_to(u, i) == std::json::number_to(t, i), 0 <= std::json::number_to(t, i), std::json::number_to(t, i) <= t.len(),
+    {
+        if t[i] == 45 {
+            int_stays(t, u, i + 1);
+            past_stays(t, u, std::json::int_to(t, i + 1));
+        } else {
+            int_stays(t, u, i);
+            past_stays(t, u, std::json::int_to(t, i));
+        }
+    }
+
+    #[summary("The array or the object of kind `k` opens at `i`")]
+    spec fn opens(t: &[u8], i: usize, s: u8, k: u8) -> bool {
+        s < 2 && (t[i] == 91 && k == 5 || t[i] == 123 && k == 6)
+    }
+
+    #[summary("An array or an object that is read whole is one word")]
+    #[uses(begun, hop, opens, shuts, std::json::ws, turn)]
+    proof fn opens_hop(t: &[u8], i: usize, s: u8, k: u8, q: u8)
+        requires i < t.len(), opens(t, i, s, k),
+        ensures hop(t, i, s, q) == std::json::read_on(t, i + 1, begun(k), k), turn(t, i, s, q) == 5, !shuts(t, i, s, q),
+    {}
+
+    #[uses(std::json::exp_to, std::json::frac_to, std::json::past_int, std::json::some_digits, tail)]
+    proof fn past_shift(u: &[u8], l: usize, s: &[u8], j: usize)
+        requires tail(u, l, s), 0 < j, j <= s.len(), std::json::past_int(s, j) != 0,
+        ensures std::json::past_int(u, l + j) == l + std::json::past_int(s, j),
+    {
+        if j < s.len() && s[j] == 46 {
+            digits_shift(u, l, s, j + 1);
+        }
+        exp_shift(u, l, s, std::json::frac_to(s, j));
+    }
+
+    #[uses(longer, std::json::kept, std::json::past_int)]
+    proof fn past_stays(t: &[u8], u: &[u8], j: usize)
+        requires longer(t, u), j != 0 ==> fair(t, u, j),
+        ensures std::json::past_int(u, j) == std::json::past_int(t, j), 0 <= std::json::past_int(t, j), std::json::past_int(t, j) <= t.len(),
+    {
+        if j != 0 {
+            frac_stays(t, u, j);
+            if std::json::frac_to(t, j) != 0 {
+                exp_stays(t, u, std::json::frac_to(t, j));
+            }
+        }
+    }
+
+    #[summary("A byte that stands for itself in a JSON string")]
+    #[uses(std::json::ends_by, std::json::esc_byte, std::json::esc_len, std::json::holds, std::json::placed, std::json::quote_more, std::json::spelled, std::json::string_at)]
+    proof fn plain_at(t: &[u8], l: usize, s: &[u8], j: usize)
+        requires std::json::string_at(t, l, s), j < s.len(),
+        ensures std::json::quote_at(s, j + 1) == std::json::quote_at(s, j) + std::json::esc_len(s[j]), 0 <= std::json::quote_at(s, j), l + 1 + std::json::quote_at(s, j + 1) < t.len(), std::json::esc_len(s[j]) == 1 ==> t[l + 1 + std::json::quote_at(s, j)] == s[j],
+    {
+        quote_grows(s, j, s.len());
+        std::json::quote_next(s, j);
+        std::json::quote_part(s, s.len(), j, std::json::quote_at(s, j));
+    }
+
+    #[uses(std::json::esc_len, std::json::quote_at)]
+    proof fn quote_grows(s: &[u8], j: usize, n: usize)
+        requires j <= n, n <= s.len(),
+        ensures 0 <= std::json::quote_at(s, j), std::json::quote_at(s, j) <= std::json::quote_at(s, n),
+        decreases n,
+    {
+        if j < n {
+            quote_grows(s, j, n - 1);
+        } else if n > 0 {
+            quote_grows(s, n - 1, n - 1);
+        }
+    }
+
+    proof fn read_most(t: &[u8], i: usize, s: u8, k: u8)
+        requires i <= t.len(), k != 0,
+        ensures 0 <= std::json::read_on(t, i, s, k), std::json::read_on(t, i, s, k) <= t.len(),
+        decreases 2 * (t.len() - i) + 1,
+    {
+        if std::json::read_on(t, i, s, k) != 0 {
+            inside_end(t, i, s, k);
+            hopped(t, i, s, k);
+            hop_most(t, i, s, k);
+            if !shuts(t, i, s, k) {
+                read_most(t, hop(t, i, s, k), turn(t, i, s, k), k);
+            }
+        }
+    }
+
+    #[summary("What is read to the end of an array or an object is read in the same way when more follows")]
+    #[uses(longer, same_hop, std::json::kept)]
+    proof fn read_stays(t: &[u8], u: &[u8], i: usize, s: u8, k: u8)
+        requires longer(t, u), i <= t.len(), k != 0, std::json::read_on(t, i, s, k) != 0,
+        ensures std::json::read_on(u, i, s, k) == std::json::read_on(t, i, s, k),
+        decreases 2 * (t.len() - i) + 1,
+    {
+        inside_end(t, i, s, k);
+        hopped(t, i, s, k);
+        hop_most(t, i, s, k);
+        if shuts(t, i, s, k) {
+            shut_here(t, i, s, k);
+            shut_same(t, u, i, s, k);
+            shut_here(u, i, s, k);
+        } else {
+            inside_end(t, hop(t, i, s, k), turn(t, i, s, k), k);
+            if s < 2 && !std::json::ws(t[i]) {
+                inside_stays(t, u, i, s, k);
+            }
+            hop_stays(t, u, i, s, k);
+            read_stays(t, u, hop(t, i, s, k), turn(t, i, s, k), k);
+            hops(u, i, s, k);
+        }
+    }
+
+    spec fn same_hop(t: &[u8], u: &[u8], i: usize, s: u8, k: u8) -> bool {
+        hop(u, i, s, k) == hop(t, i, s, k) && turn(u, i, s, k) == turn(t, i, s, k) && shuts(u, i, s, k) == shuts(t, i, s, k)
+    }
+
+    #[summary("The array or the object that opens at `i` is read in `u` as in `t`")]
+    spec fn same_inside(t: &[u8], u: &[u8], i: usize) -> bool {
+        (t[i] == 91 ==> std::json::read_on(u, i + 1, 1, 5) == std::json::read_on(t, i + 1, 1, 5)) && (t[i] == 123 ==> std::json::read_on(u, i + 1, 3, 6) == std::json::read_on(t, i + 1, 3, 6))
+    }
+
+    #[summary("The first `e` of `a` and `b` are the same")]
+    spec fn same_open(a: &[u8], b: &[u8], e: usize) -> bool {
+        e <= a.len() && e <= b.len() && (forall|k: usize| k < e ==> #[trigger] b[k] == a[k])
+    }
+
+    #[uses(longer, std::json::digit, std::json::kept, std::json::literal_to, std::json::scalar_to)]
+    proof fn scalar_stays(t: &[u8], u: &[u8], i: usize)
+        requires longer(t, u), i < t.len(), std::json::scalar_to(t, i) != 0,
+        ensures std::json::scalar_to(u, i) == std::json::scalar_to(t, i), 0 <= std::json::scalar_to(t, i), std::json::scalar_to(t, i) <= t.len(),
+    {
+        if t[i] == 34 {
+            string_stays(t, u, i + 1);
+        } else {
+            number_stays(t, u, i);
+        }
+    }
+
+    #[uses(shuts, std::json::read_on, std::json::shut)]
+    proof fn shut_here(t: &[u8], i: usize, s: u8, k: u8)
+        requires i < t.len(), shuts(t, i, s, k),
+        ensures std::json::read_on(t, i, s, k) == i + 1,
+    {}
+
+    #[uses(longer, shuts, std::json::kept)]
+    proof fn shut_same(t: &[u8], u: &[u8], i: usize, s: u8, k: u8)
+        requires longer(t, u), i < t.len(),
+        ensures shuts(u, i, s, k) == shuts(t, i, s, k),
+    {}
+
+    #[summary("The byte at `i` closes the array or the object")]
+    spec fn shuts(t: &[u8], i: usize, s: u8, k: u8) -> bool {
+        !std::json::ws(t[i]) && (s == 1 && t[i] == 93 || s == 3 && t[i] == 125 || s > 4 && k != 0 && t[i] == std::json::shut(k))
+    }
+
+    #[summary("What `std::json::push_string` adds for a text that is UTF-8 is a JSON string")]
+    #[uses(std::json::esc_len, std::json::string_at, std::json::string_to, std::utf8::parses, std::utf8::seq_len)]
+    proof fn string_read(t: &[u8], l: usize, s: &[u8], j: usize)
+        requires std::json::string_at(t, l, s), j <= s.len(), std::utf8::parses(s, j, s.len()),
+        ensures std::json::string_to(t, l + 1 + std::json::quote_at(s, j)) == t.len(),
+        decreases s.len() - j,
+    {
+        if j < s.len() {
+            plain_at(t, l, s, j);
+            if std::json::esc_len(s[j]) > 1 {
+                escape_at(t, l, s, j);
+                string_read(t, l, s, j + 1);
+            } else {
+                char_at(t, l, s, j);
+                string_read(t, l, s, j + std::utf8::seq_len(s, j));
+            }
+        }
+    }
+
+    #[uses(std::json::char_len, std::json::kept, std::json::string_to, std::utf8::seq_len)]
+    proof fn string_stays(t: &[u8], u: &[u8], j: usize)
+        requires std::json::kept(u, t), std::json::string_to(t, j) != 0,
+        ensures std::json::string_to(u, j) == std::json::string_to(t, j), j < std::json::string_to(t, j), std::json::string_to(t, j) <= t.len(),
+        decreases t.len() - j,
+    {
+        if t[j] != 34 {
+            string_stays(t, u, j + std::json::char_len(t, j));
+        }
+    }
+
+    #[summary("`u` has `s` from `l` to its end")]
+    spec fn tail(u: &[u8], l: usize, s: &[u8]) -> bool {
+        u.len() == l + s.len() && (forall|k: usize| k < s.len() ==> u[l + k] == #[trigger] s[k])
+    }
+
+    #[summary("The state after that word")]
+    spec fn turn(t: &[u8], i: usize, s: u8, k: u8) -> u8 {
+        if std::json::ws(t[i]) {
+            s
+        } else if s < 2 {
+            5
+        } else if s < 4 {
+            4
+        } else if s == 4 || k == 5 {
+            0
+        } else {
+            2
+        }
+    }
+
+    #[uses(std::num::width)]
+    proof fn width_next(x: u64)
+        requires x > 9,
+        ensures std::num::width(x) == 1 + std::num::width(x / 10), 0 < std::num::width(x / 10),
+    {}
+}

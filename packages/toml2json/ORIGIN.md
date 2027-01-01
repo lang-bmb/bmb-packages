@@ -12,17 +12,17 @@
 toml2json [-c] [-t] [FILE]
 ```
 
-It writes the TOML text of `FILE`, or of standard input, as JSON. `-c` leaves out the white space. `-t` writes each value with its type, `{"type": "integer", "value": "1"}`, which is what the test suite toml-test asks of a decoder. It ends with 1 when the text is not read or has no JSON, and with 2 when the command is wrong; the reason is on standard error.
+It writes the TOML text of `FILE`, or of standard input, as JSON. `-c` leaves out the white space. `-t` writes each value with its type, `{"type":"integer","value":"1"}`, which is what the test suite toml-test asks of a decoder. It ends with 1 when the text is not read or has no JSON, and with 2 when the command is wrong; the reason is on standard error.
 
 It is made of two packages, `toml` and `lexopt`, and the JSON strings and the integers of the standard library.
 
 ## What is proved
 
-Every index, every sum and every call is within its bounds, whatever the text and the arguments are, and every loop ends. So the program stops before its end only for want of memory. It goes through the tables without calling itself, so no depth of tables uses up its stack. What it gives out is JSON (`converted`, by the grammar of `std::json`). That is not proved of the writing: the program reads what it wrote once more before it gives it out, and would say that it is at fault rather than give out anything else. None of the texts below makes it say so, and the time it takes is not seen beside the rest. A text is refused as no UTF-8, as no TOML or for its names only when it is so. What the JSON says has no contract: that is tested against toml-test and the origin.
+Every index, every sum and every call is within its bounds, whatever the text and the arguments are, and every loop ends. So the program stops before its end only for want of memory. It goes through the tables without calling itself, so no depth of tables uses up its stack. What it gives out is JSON (`converted`, by the grammar of `std::json`). It is so because the package `json_writer` writes it, whose contracts carry that through every call; what is written is not read again. Before each entry the program asks the writer whether one may stand there, and would say that it is at fault if not: that the entries of a TOML text always do is not proved. None of the texts below makes it say so. A text is refused as no UTF-8, as no TOML or for its names only when it is so. What the JSON says has no contract: that is tested against toml-test and the origin.
 
-These functions have a contract without an `ensures`, since they only put together text that the program itself writes, or read its own options: `toml2json::bracket`, `toml2json::close`, `toml2json::date`, `toml2json::date_kind`, `toml2json::either`, `toml2json::line`, `toml2json::message`, `toml2json::name`, `toml2json::plain`, `toml2json::text`, `toml2json_args::file`, `toml2json_args::known`, `toml2json_args::letters`, `toml2json_args::read`, `main::input`, `main::main`, `main::tell`.
+These functions have a contract without an `ensures`, since they only put together text that the program itself writes, or read its own options: `toml2json::date`, `toml2json::date_kind`, `toml2json::message`, `toml2json::typed`, `toml2json_args::file`, `toml2json_args::known`, `toml2json_args::letters`, `toml2json_args::read`, `main::input`, `main::main`, `main::tell`.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 21 definitions, 94 obligations, total rlimit 739,230, the largest single query 41,303.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 15 definitions, 115 obligations, total rlimit 1,584,631, the largest single query 57,842.
 
 **What the proof refuses.** Of the 193 programs that one wrong edit makes of `toml2json` and its options, the proof refuses 74 and the tests all 105 others that answer wrongly; 14 are the same program. So a contract of this kind keeps the form of what is written and not its values.
 

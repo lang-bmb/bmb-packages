@@ -20,7 +20,7 @@
 -c|a=1979-05-27 07:32z\nb=07:32\nc=1979-05-27t00:00:00.50\nd=1979-05-27\n\x1e|{"a":"1979-05-27T07:32Z","b":"07:32","c":"1979-05-27T00:00:00.50","d":"1979-05-27"}\n
 # With the types.
 -ct|a=[1,2.5,nan,-inf]\nb="x"\nc=true\nd=1979-05-27\ne=07:32:00\nf=1979-05-27T07:32:00\ng=1979-05-27T07:32:00-07:00\n\x1e|{"a":[{"type":"integer","value":"1"},{"type":"float","value":"2.5"},{"type":"float","value":"nan"},{"type":"float","value":"-inf"}],"b":{"type":"string","value":"x"},"c":{"type":"bool","value":"true"},"d":{"type":"date-local","value":"1979-05-27"},"e":{"type":"time-local","value":"07:32:00"},"f":{"type":"datetime-local","value":"1979-05-27T07:32:00"},"g":{"type":"datetime","value":"1979-05-27T07:32:00-07:00"}}\n
---typed|a=1\n\x1e|{\n  "a": {"type": "integer", "value": "1"}\n}\n
+--typed|a=1\n\x1e|{\n  "a": {"type":"integer","value":"1"}\n}\n
 # What has no JSON.
 -c|a=nan\n\x1e|!JSON has no number for `inf` and `nan`: a\n
 -c|a=[1,-inf]\n\x1e|!JSON has no number for `inf` and `nan`: \n

@@ -7,7 +7,7 @@ mod httpbin {
     struct Content { fields: Vec<httpbin_json::Pair>, files: Vec<httpbin_json::Pair>, data: Vec<u8> }
 
     #[summary("A code, the media type and the body of an answer, and the methods that would be allowed")]
-    struct Reply { code: u16, kind: String, body: Vec<u8>, allow: String }
+    struct Reply { code: u16, kind: String, body: String, allow: String }
 
     #[summary("Adds one part, whose data ends at `to`")]
     #[effects(alloc)]
@@ -34,10 +34,13 @@ mod httpbin {
     }
 
     #[effects(alloc)]
-    fn bad(code: u16, allow: &str) -> Reply {
-        let mut t: Vec<u8> = Vec::new();
-        t.extend_from_slice(reason(code).as_bytes());
-        t.push(10);
+    #[uses(told_in_json)]
+    fn bad(code: u16, allow: &str) -> (r: Reply)
+        requires code != 200,
+        ensures told_in_json(&r),
+    {
+        let mut t: String = reason(code);
+        t.push('\n');
         Reply { code: code, kind: String::from("text/plain"), body: t, allow: String::from(allow) }
     }
 
@@ -117,17 +120,40 @@ mod httpbin {
         }
     }
 
+    #[summary("The members of a full answer that stand before `json`")]
     #[effects(alloc)]
-    fn good(t: String) -> Reply {
-        let mut v: Vec<u8> = Vec::new();
-        v.extend_from_slice(t.as_bytes());
-        Reply { code: 200, kind: String::from("application/json"), body: v, allow: String::new() }
+    fn front(w: &mut json_writer::Writer, args: &[httpbin_json::Pair], c: &Content, lines: &[httpbin_json::Pair]) -> ()
+        requires in_answer(w),
+        ensures in_answer(w),
+    {
+        group(w, b"args", args);
+        string(w, b"data", shown(c.data.as_slice(), "application/octet-stream").as_bytes());
+        group(w, b"files", c.files.as_slice());
+        group(w, b"form", c.fields.as_slice());
+        group(w, b"headers", lines);
+    }
+
+    #[summary("The object `w`, whole, as a reply; a line ends behind it")]
+    #[effects(alloc)]
+    #[uses(in_answer, json_writer::ended, json_writer::same, json_writer::takes_end, json_writer_text::same_open, told_in_json)]
+    fn good(w: json_writer::Writer) -> (r: Reply)
+        requires in_answer(&w),
+        ensures told_in_json(&r),
+    {
+        let mut u: json_writer::Writer = w;
+        json_writer::end(&mut u);
+        json_writer::end_line(&mut u);
+        Reply { code: 200, kind: String::from("application/json"), body: json_writer::finish(u), allow: String::new() }
     }
 
     #[effects(alloc)]
-    fn group(out: &mut String, name: &str, v: &[httpbin_json::Pair]) -> () {
-        member(out, name);
-        httpbin_json::put_group(out, v, 1);
+    #[uses(httpbin_json::told, in_answer, json_writer::inner, json_writer::same, json_writer::takes_key, json_writer::takes_value, json_writer_text::kind, json_writer_text::same_open)]
+    fn group(w: &mut json_writer::Writer, name: &[u8], v: &[httpbin_json::Pair]) -> ()
+        requires in_answer(w),
+        ensures in_answer(w),
+    {
+        json_writer::lossy_key(w, name);
+        httpbin_json::put_group(w, v);
     }
 
     #[summary("The value of the first header with the name, in small letters; empty when there is none")]
@@ -178,35 +204,48 @@ mod httpbin {
         v
     }
 
-    #[summary("The body as a JSON text written anew, or `null` when it is none")]
+    #[summary("An object of the answer is open, and nothing else: a member may come next, or the end")]
+    spec fn in_answer(w: &json_writer::Writer) -> bool {
+        w.open.len() == 1 && w.open[0] == 6 && (w.state == 3 || w.state == 5)
+    }
+
+    #[summary("Writes the body as a JSON text anew, or `null` when it is none. False when it lies too deep or holds a string that is no text; then what is written is not whole")]
     #[effects(alloc)]
-    #[uses(std::json::doc_sound, std::json::node_pos, std::json::of_text, std::json::parsed, std::json::short)]
-    fn json(out: &mut String, b: &[u8]) -> () {
-        member(out, "json");
-        let mut v: String = String::new();
-        let mut done: bool = false;
+    #[uses(httpbin_json::told, in_answer, json_writer::inner, json_writer::same, json_writer::takes_key, json_writer::takes_value, json_writer_text::kind, json_writer_text::same_open, std::json::doc_sound, std::json::node_pos, std::json::of_text, std::json::parsed, std::json::short)]
+    fn json(w: &mut json_writer::Writer, b: &[u8]) -> (r: bool)
+        requires in_answer(w),
+        ensures r ==> in_answer(w),
+    {
+        json_writer::lossy_key(w, b"json");
         if b.len() < 1152921504606846975 && std::utf8::is_valid(b) {
             match std::json::parse(b) {
                 None => {},
-                Some(d) => { done = httpbin_json::put_node(&mut v, &d, b, 0, 1, 900); },
+                Some(d) => { return httpbin_json::put_node(w, &d, b, 0, 900); },
             }
         }
-        if done {
-            out.push_str(v.as_str());
-        } else {
-            out.push_str("null");
-        }
+        json_writer::null(w);
+        true
     }
 
-    #[summary("Writes a member of the object that is the answer: a comma behind the one before, and the name")]
     #[effects(alloc)]
-    fn member(out: &mut String, name: &str) -> () {
-        if out.len() > 1 {
-            out.push(',');
-        }
-        httpbin_json::line(out, 1);
-        std::json::push_string(out, name);
-        out.push_str(": ");
+    #[uses(in_answer, json_writer::inner, json_writer::same, json_writer::takes_key, json_writer::takes_value, json_writer_text::kind, json_writer_text::same_open)]
+    fn nothing(w: &mut json_writer::Writer) -> ()
+        requires in_answer(w),
+        ensures in_answer(w),
+    {
+        json_writer::lossy_key(w, b"json");
+        json_writer::null(w);
+    }
+
+    #[summary("The object that is the answer, with nothing in it yet")]
+    #[effects(alloc)]
+    #[uses(in_answer, json_writer::begun, json_writer::takes_value, json_writer_text::begun)]
+    fn object() -> (r: json_writer::Writer)
+        ensures in_answer(&r),
+    {
+        let mut w: json_writer::Writer = json_writer::new(true);
+        json_writer::begin_object(&mut w);
+        w
     }
 
     #[effects(alloc)]
@@ -258,8 +297,9 @@ mod httpbin {
 
     #[summary("The answer to a request that was read, whose body without the coding of its transfer is `b`")]
     #[effects(alloc)]
-    fn reply(s: &[u8], h: &httparse::Request, b: &[u8]) -> Reply
+    fn reply(s: &[u8], h: &httparse::Request, b: &[u8]) -> (r: Reply)
         requires httparse::is_request(s, h),
+        ensures told_in_json(&r),
     {
         proof {
             target_in(s, h);
@@ -295,20 +335,19 @@ mod httpbin {
             return bad(405, want.as_str());
         }
         if path == "/headers" || path == "/cookies" {
-            let mut out: String = String::from("{");
+            let mut w: json_writer::Writer = object();
             if path == "/headers" {
-                group(&mut out, "headers", headers(s, h).as_slice());
+                group(&mut w, b"headers", headers(s, h).as_slice());
             } else {
-                group(&mut out, "cookies", cookies(header(s, h, b"cookie").as_slice()).as_slice());
+                group(&mut w, b"cookies", cookies(header(s, h, b"cookie").as_slice()).as_slice());
             }
-            out.push_str("\n}\n");
-            return good(out);
+            return good(w);
         }
         if path == "/ip" {
-            return good(single("origin", header(s, h, b"x-forwarded-for").as_slice()));
+            return good(single(b"origin", header(s, h, b"x-forwarded-for").as_slice()));
         }
         if path == "/user-agent" {
-            return good(single("user-agent", header(s, h, b"user-agent").as_slice()));
+            return good(single(b"user-agent", header(s, h, b"user-agent").as_slice()));
         }
         good(told(s, h, body, want != "GET", false))
     }
@@ -330,7 +369,7 @@ mod httpbin {
         if !stay {
             field(&mut fs, "Connection", b"close");
         }
-        match http1_write::answer(r.code, reason(r.code).as_bytes(), fs.as_slice(), r.body.as_slice()) {
+        match http1_write::answer(r.code, reason(r.code).as_bytes(), fs.as_slice(), r.body.as_bytes()) {
             None => Vec::new(),
             Some(a) => a.bytes,
         }
@@ -368,17 +407,22 @@ mod httpbin {
 
     #[summary("An object with one member")]
     #[effects(alloc)]
-    fn single(name: &str, v: &[u8]) -> String {
-        let mut out: String = String::from("{");
-        string(&mut out, name, text(v).as_str());
-        out.push_str("\n}\n");
-        out
+    fn single(name: &[u8], v: &[u8]) -> (r: json_writer::Writer)
+        ensures in_answer(&r),
+    {
+        let mut w: json_writer::Writer = object();
+        string(&mut w, name, v);
+        w
     }
 
     #[effects(alloc)]
-    fn string(out: &mut String, name: &str, v: &str) -> () {
-        member(out, name);
-        std::json::push_string(out, v);
+    #[uses(in_answer, json_writer::inner, json_writer::same, json_writer::takes_key, json_writer::takes_value, json_writer_text::kind, json_writer_text::same_open)]
+    fn string(w: &mut json_writer::Writer, name: &[u8], v: &[u8]) -> ()
+        requires in_answer(w),
+        ensures in_answer(w),
+    {
+        json_writer::lossy_key(w, name);
+        json_writer::lossy(w, v);
     }
 
     #[uses(httparse::is_request, httparse::visibles)]
@@ -409,33 +453,41 @@ mod httpbin {
 
     #[summary("Tells the request back; `full` with what its body holds, and `method` with the method")]
     #[effects(alloc)]
-    fn told(s: &[u8], h: &httparse::Request, body: Vec<u8>, full: bool, method: bool) -> String
+    fn told(s: &[u8], h: &httparse::Request, body: Vec<u8>, full: bool, method: bool) -> (r: json_writer::Writer)
         requires httparse::is_request(s, h),
+        ensures in_answer(&r),
     {
         proof {
             target_in(s, h);
         }
         let target: Vec<u8> = part(s, &h.target);
         let q: usize = path_end(target.as_slice());
-        let mut out: String = String::from("{");
-        group(&mut out, "args", fields(&target[if q < target.len() { q + 1 } else { q }..target.len()]).as_slice());
+        let args: Vec<httpbin_json::Pair> = fields(&target[if q < target.len() { q + 1 } else { q }..target.len()]);
+        let lines: Vec<httpbin_json::Pair> = headers(s, h);
+        let mut w: json_writer::Writer = object();
         if full {
             let c: Content = content(body, header(s, h, b"content-type").as_slice());
-            string(&mut out, "data", shown(c.data.as_slice(), "application/octet-stream").as_str());
-            group(&mut out, "files", c.files.as_slice());
-            group(&mut out, "form", c.fields.as_slice());
-            group(&mut out, "headers", headers(s, h).as_slice());
-            json(&mut out, c.data.as_slice());
+            front(&mut w, args.as_slice(), &c, lines.as_slice());
+            if !json(&mut w, c.data.as_slice()) {
+                w = object();
+                front(&mut w, args.as_slice(), &c, lines.as_slice());
+                nothing(&mut w);
+            }
         } else {
-            group(&mut out, "headers", headers(s, h).as_slice());
+            group(&mut w, b"args", args.as_slice());
+            group(&mut w, b"headers", lines.as_slice());
         }
         if method {
-            string(&mut out, "method", text(part(s, &h.method).as_slice()).as_str());
+            string(&mut w, b"method", part(s, &h.method).as_slice());
         }
-        string(&mut out, "origin", text(header(s, h, b"x-forwarded-for").as_slice()).as_str());
-        string(&mut out, "url", address(header(s, h, b"host").as_slice(), target.as_slice()).as_str());
-        out.push_str("\n}\n");
-        out
+        string(&mut w, b"origin", header(s, h, b"x-forwarded-for").as_slice());
+        string(&mut w, b"url", address(header(s, h, b"host").as_slice(), target.as_slice()).as_bytes());
+        w
+    }
+
+    #[summary("The body of an answer 200 is JSON")]
+    spec fn told_in_json(r: &Reply) -> bool {
+        r.code == 200 ==> std::json::text_is(r.body.as_bytes())
     }
 
     #[summary("The body of a message, without the compression that the line Content-Encoding tells; None when it is not what the line says")]

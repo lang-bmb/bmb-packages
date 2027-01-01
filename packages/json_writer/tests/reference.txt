@@ -1,0 +1,102 @@
+# Texts drawn at random, with the answers of the origin (json-writer 0.4.0).
+# Made by tests/reference; the same format as cases.txt.
+|f \x1e|false\x1e
+|p 0 \x1e|null\x1e
+|t \x1e|true\x1e
+|p { ] \x1e|{}\x1e
+|i-1 \x1e|-1\x1e
+|0 \x1e|null\x1e
+|[ { kc0e9b15767f15c2f1f55f09f98801444 { ] ] f [ [ i17212876840393645 ] n0.987248857812021837 ] ] \x1e|[{"\xef\xbf\xbd\xef\xbf\xbdWg\xef\xbf\xbd\\\\/\\u001fU\xf0\x9f\x98\x80\\u0014D":{}},false,[[17212876840393645],0.987248857812021837]]\x1e
+|t \x1e|true\x1e
+|p s737f314f9f \x1e|"s\x7f1O\xef\xbf\xbd"\x1e
+|p [ ] \x1e|[]\x1e
+|n0E+187 \x1e|0E+187\x1e
+|p t \x1e|true\x1e
+|f \x1e|false\x1e
+|t \x1e|true\x1e
+|p [ t sf1e1 f ] \x1e|[\n  true,\n  "\xef\xbf\xbd\xef\xbf\xbd",\n  false\n]\x1e
+|p { ] \x1e|{}\x1e
+|n-65051367 \x1e|-65051367\x1e
+|s1fe282acbdefbfbf83 \x1e|"\\u001f\xe2\x82\xac\xef\xbf\xbd\xef\xbf\xbf\xef\xbf\xbd"\x1e
+|[ 0 ] \x1e|[null]\x1e
+|{ k485c4339e0a080f09f98807f58e280a8dfbf781f t ] \x1e|{"H\\\\C9\xe0\xa0\x80\xf0\x9f\x98\x80\x7fX\xe2\x80\xa8\xdf\xbfx\\u001f":true}\x1e
+|f \x1e|false\x1e
+|p f \x1e|false\x1e
+|p t \x1e|true\x1e
+|p f \x1e|false\x1e
+|p [ ] \x1e|[]\x1e
+|p f \x1e|false\x1e
+|p 0 \x1e|null\x1e
+|{ k44c3a94be0a08013 n-0e82 k [ { ] { k2fdfbfaae282ac5cf0908080770b410d0e2f t ] [ 0 ] ] k5c0a [ n-0.4e-251 0 0 ] ] \x1e|{"D\xc3\xa9K\xe0\xa0\x80\\u0013":-0e82,"":[{},{"/\xdf\xbf\xef\xbf\xbd\xe2\x82\xac\\\\\xf0\x90\x80\x80w\\u000bA\\r\\u000e/":true},[null]],"\\\\\\n":[-0.4e-251,null,null]}\x1e
+|p i-9223372036854775808 \x1e|-9223372036854775808\x1e
+|p [ i0 ] \x1e|[\n  0\n]\x1e
+|i-1 \x1e|-1\x1e
+|p t \x1e|true\x1e
+|p [ ] \x1e|[]\x1e
+|p s16 \x1e|"\\u0016"\x1e
+|p f \x1e|false\x1e
+|p [ f [ { k1ce0a08051ff35228e6d5cf09f9880f09f988051 { ] ] [ [ [ ] n-31E-111 [ t n-6607.5292 ] ] { k i5533418299507 k92 [ ] k0953 [ f f t ] ] 0 ] [ ] ] f ] \x1e|[\n  false,\n  [\n    {\n      "\\u001c\xe0\xa0\x80Q\xef\xbf\xbd5\\"\xef\xbf\xbdm\\\\\xf0\x9f\x98\x80\xf0\x9f\x98\x80Q": {}\n    },\n    [\n      [\n        [],\n        -31E-111,\n        [\n          true,\n          -6607.5292\n        ]\n      ],\n      {\n        "": 5533418299507,\n        "\xef\xbf\xbd": [],\n        "\\tS": [\n          false,\n          false,\n          true\n        ]\n      },\n      null\n    ],\n    []\n  ],\n  false\n]\x1e
+|[ { ] { ] f ] \x1e|[{},{},false]\x1e
+|{ ] \x1e|{}\x1e
+|p [ t f ] \x1e|[\n  true,\n  false\n]\x1e
+|p { k62f41b6b321f0c12e0a080640445 [ n0.036325e286 [ ] ] ] \x1e|{\n  "b\xef\xbf\xbd\\u001bk2\\u001f\\f\\u0012\xe0\xa0\x80d\\u0004E": [\n    0.036325e286,\n    []\n  ]\n}\x1e
+|p { k1be280a8e0a080432f [ ] kefbfbf { k0f09dfbf79774466e438e282ac72e0a080 [ ] k33 0 ] ] \x1e|{\n  "\\u001b\xe2\x80\xa8\xe0\xa0\x80C/": [],\n  "\xef\xbf\xbf": {\n    "\\u000f\\t\xdf\xbfywDf\xef\xbf\xbd8\xe2\x82\xacr\xe0\xa0\x80": [],\n    "3": null\n  }\n}\x1e
+|[ [ [ ] { ke0a080efbfbf064c1bc3a9049b3737c3a94d i0 ] f ] [ se280a8dfbf i-9223372036854775808 ] s2d5c2fdfbfe282acefbfbf48054e7ff80751 ] \x1e|[[[],{"\xe0\xa0\x80\xef\xbf\xbf\\u0006L\\u001b\xc3\xa9\\u0004\xef\xbf\xbd77\xc3\xa9M":0},false],["\xe2\x80\xa8\xdf\xbf",-9223372036854775808],"-\\\\/\xdf\xbf\xe2\x82\xac\xef\xbf\xbfH\\u0005N\x7f\xef\xbf\xbd\\u0007Q"]\x1e
+|f \x1e|false\x1e
+|t \x1e|true\x1e
+|p 0 \x1e|null\x1e
+|n-0.87e163 \x1e|-0.87e163\x1e
+|p s \x1e|""\x1e
+|p [ ] \x1e|[]\x1e
+|{ k023a48f090808029dfbf4bf09080801f427f96 0 k s6f77 ke280a8e7 s2fe0a0802f2f6e31e282ac3e513df09f98804a ] \x1e|{"\\u0002:H\xf0\x90\x80\x80)\xdf\xbfK\xf0\x90\x80\x80\\u001fB\x7f\xef\xbf\xbd":null,"":"ow","\xe2\x80\xa8\xef\xbf\xbd":"/\xe0\xa0\x80//n1\xe2\x82\xac>Q=\xf0\x9f\x98\x80J"}\x1e
+|n4083462 \x1e|4083462\x1e
+|n-8446038470394588318116e+188 \x1e|-8446038470394588318116e+188\x1e
+|p { ] \x1e|{}\x1e
+|f \x1e|false\x1e
+|{ ] \x1e|{}\x1e
+|p 0 \x1e|null\x1e
+|[ ] \x1e|[]\x1e
+|p [ s59 i-1 0 ] \x1e|[\n  "Y",\n  -1,\n  null\n]\x1e
+|n4288151838090699.327 \x1e|4288151838090699.327\x1e
+|{ ] \x1e|{}\x1e
+|i-9223372036854775808 \x1e|-9223372036854775808\x1e
+|p s22 \x1e|"\\""\x1e
+|[ { k90755ae282ac495de600cf4d0df0908080 t kdfbf f ] i-24213423267567959 ] \x1e|[{"\xef\xbf\xbduZ\xe2\x82\xacI]\xef\xbf\xbd\\u0000\xef\xbf\xbdM\\r\xf0\x90\x80\x80":true,"\xdf\xbf":false},-24213423267567959]\x1e
+|n-76711716579183641442520e-73 \x1e|-76711716579183641442520e-73\x1e
+|p [ ] \x1e|[]\x1e
+|p 0 \x1e|null\x1e
+|p [ ] \x1e|[]\x1e
+|p se280a8e282ac \x1e|"\xe2\x80\xa8\xe2\x82\xac"\x1e
+|n557561.893 \x1e|557561.893\x1e
+|p s \x1e|""\x1e
+|p [ [ [ ] n-358885763627719013981.95584848886389 ] ] \x1e|[\n  [\n    [],\n    -358885763627719013981.95584848886389\n  ]\n]\x1e
+|p 0 \x1e|null\x1e
+|f \x1e|false\x1e
+|[ f ] \x1e|[false]\x1e
+|[ 0 { k f k f ] ] \x1e|[null,{"":false,"":false}]\x1e
+|{ ke282ac5a [ [ [ ] [ ] ] { k 0 ke280a8 n0 kc3a9e282ac43e282ac65 s35 ] { k177f [ [ n0e-281 n-0.8034059E122 t ] [ i0 ] 0 ] k [ ] k f ] ] k595c15f15c20efbfbf5fdfbf4b22f0908080 { ] k94087f28727f19c3a9dfbf3fdfbff09f9880 [ ] ] \x1e|{"\xe2\x82\xacZ":[[[],[]],{"":null,"\xe2\x80\xa8":0,"\xc3\xa9\xe2\x82\xacC\xe2\x82\xace":"5"},{"\\u0017\x7f":[[0e-281,-0.8034059E122,true],[0],null],"":[],"":false}],"Y\\\\\\u0015\xef\xbf\xbd\\\\ \xef\xbf\xbf_\xdf\xbfK\\"\xf0\x90\x80\x80":{},"\xef\xbf\xbd\\b\x7f(r\x7f\\u0019\xc3\xa9\xdf\xbf?\xdf\xbf\xf0\x9f\x98\x80":[]}\x1e
+|t \x1e|true\x1e
+|p t \x1e|true\x1e
+|p [ { k { kefbfbf 0 ] ] i0 n-0.1744727 ] \x1e|[\n  {\n    "": {\n      "\xef\xbf\xbf": null\n    }\n  },\n  0,\n  -0.1744727\n]\x1e
+|{ ] \x1e|{}\x1e
+|[ f ] \x1e|[false]\x1e
+|f \x1e|false\x1e
+|p 0 \x1e|null\x1e
+|[ [ ] n-0.86949518044060 ] \x1e|[[],-0.86949518044060]\x1e
+|{ k65 n-0 ] \x1e|{"e":-0}\x1e
+|p f \x1e|false\x1e
+|p { k222f10e280a8f09080805c4a84e0a0800aeb90 0 k i-1 k406be280a822da { ] ] \x1e|{\n  "\\"/\\u0010\xe2\x80\xa8\xf0\x90\x80\x80\\\\J\xef\xbf\xbd\xe0\xa0\x80\\n\xef\xbf\xbd": null,\n  "": -1,\n  "@k\xe2\x80\xa8\\"\xef\xbf\xbd": {}\n}\x1e
+|p se280a87f \x1e|"\xe2\x80\xa8\x7f"\x1e
+|n0.97359058224323e303 \x1e|0.97359058224323e303\x1e
+|{ k55 f ke280a8f09f9880694322 n412857807153545299696482 k n-0 ] \x1e|{"U":false,"\xe2\x80\xa8\xf0\x9f\x98\x80iC\\"":412857807153545299696482,"":-0}\x1e
+|{ k [ t ] ke280a8b34023f09f9880 sf090808067 kc3a92f { ke280a8efbfbf s67e0a0801d2fefbfbfefefbfbf7f5c2f124a ] ] \x1e|{"":[true],"\xe2\x80\xa8\xef\xbf\xbd@#\xf0\x9f\x98\x80":"\xf0\x90\x80\x80g","\xc3\xa9/":{"\xe2\x80\xa8\xef\xbf\xbf":"g\xe0\xa0\x80\\u001d/\xef\xbf\xbf\xef\xbf\xbd\xef\xbf\xbf\x7f\\\\/\\u0012J"}}\x1e
+|p t \x1e|true\x1e
+|p i9223372036854775807 \x1e|9223372036854775807\x1e
+|i-9223372036854775808 \x1e|-9223372036854775808\x1e
+|sd2 \x1e|"\xef\xbf\xbd"\x1e
+|n0.10146658909900776 \x1e|0.10146658909900776\x1e
+|i-1020387496487234 \x1e|-1020387496487234\x1e
+|t \x1e|true\x1e
+|p { ] \x1e|{}\x1e
+|{ k22e0a080077399e0a080ea79dfbff09f9880325c i0 ] \x1e|{"\\"\xe0\xa0\x80\\u0007s\xef\xbf\xbd\xe0\xa0\x80\xef\xbf\xbdy\xdf\xbf\xf0\x9f\x98\x802\\\\":0}\x1e
+|0 \x1e|null\x1e

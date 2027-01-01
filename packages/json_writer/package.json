@@ -1,0 +1,20 @@
+{
+  "name": "json_writer",
+  "version": "0.1.0",
+  "summary": "A JSON text written value after value, without a tree of it in memory, on one line or on many: what is written is proved to be JSON",
+  "licence": "MIT",
+  "units": ["json_writer", "json_writer_text"],
+  "deps": {
+    "std": ["json", "num", "utf8"]
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+  ],
+  "origin": {
+    "crate": "json-writer",
+    "version": "0.4.0",
+    "repository": "https://github.com/zotta/json-writer-rs",
+    "commit": "f45e2f25cede0e06be76a94f6e45608780a835d4",
+    "licence": "Unlicense"
+  }
+}

@@ -1,0 +1,508 @@
+#[summary("A JSON text written one value after another, without a tree of it in memory. The order of the calls is in the contracts, and what `finish` gives is proved to be JSON")]
+mod json_writer {
+    #[summary("The text so far, the kinds of the arrays (5) and objects (6) that are open, from the outermost, and what comes next: 0 a value, 1 the first value of an array or its end, 2 a name, 3 the first name of an object or its end, 4 a `:`, 5 what follows a value. `pretty` is how to write: a line for each value, with two spaces for each level")]
+    #[invariant(sound)]
+    struct Writer { out: String, open: Vec<u8>, state: u8, pretty: bool }
+
+    #[summary("What stands before a value or a name: a comma when one is there already, and the new line")]
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::same_open, same, sound, std::json::kept)]
+    fn ahead(w: &mut Writer) -> ()
+        requires w.state == 5 ==> w.open.len() > 0,
+        ensures same(old(w), w), ready(w.out.as_bytes()), w.state == (if old(w).state != 5 { old(w).state } else if inner(old(w)) == 5 { 0 } else { 2 }),
+    {
+        if w.state == 0 {
+            return;
+        }
+        if w.state == 5 {
+            byte(w, ',');
+        }
+        let deep: usize = w.open.len();
+        line(w, deep);
+    }
+
+    #[summary("The next value is an array: what follows is in it, up to its `end` (Rust: `array`)")]
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::kind, json_writer_text::same_open, same, sound, std::json::kept, takes_value)]
+    fn begin_array(w: &mut Writer) -> ()
+        requires takes_value(w),
+        ensures begun(old(w), w, 5),
+    {
+        ahead(w);
+        open(w, '[');
+    }
+
+    #[summary("The next value is an object: what follows is in it, up to its `end` (Rust: `object`)")]
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::kind, json_writer_text::same_open, same, sound, std::json::kept, takes_value)]
+    fn begin_object(w: &mut Writer) -> ()
+        requires takes_value(w),
+        ensures begun(old(w), w, 6),
+    {
+        ahead(w);
+        open(w, '{');
+    }
+
+    #[summary("One more of kind `k` is open, with nothing in it")]
+    #[uses(json_writer_text::begun)]
+    spec fn begun(v: &Writer, w: &Writer, k: u8) -> bool {
+        std::json::kept(w.out.as_bytes(), v.out.as_bytes()) && w.pretty == v.pretty && w.open.len() == v.open.len() + 1 && json_writer_text::same_open(v.open.as_slice(), w.open.as_slice(), v.open.len()) && w.open[v.open.len()] == k && w.state == json_writer_text::begun(k)
+    }
+
+    #[summary("The next value is true or false (Rust: `value`)")]
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::kind, json_writer_text::same_open, json_writer_text::tail, plain, same, says, sound, std::json::kept, takes_value, word)]
+    fn boolean(w: &mut Writer, b: bool) -> ()
+        requires takes_value(w),
+        ensures same(old(w), w), w.state == 5, says(w.out.as_bytes(), b),
+    {
+        ahead(w);
+        if b {
+            scalar(w, "true");
+        } else {
+            scalar(w, "false");
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::calm, json_writer_text::hop, json_writer_text::longer, json_writer_text::same_open, json_writer_text::shuts, json_writer_text::turn, ready, same, sound, std::json::digit, std::json::kept, std::json::shut, std::json::ws)]
+    fn byte(w: &mut Writer, c: char) -> ()
+        requires u32::from(c) == 32 || u32::from(c) == 10 || u32::from(c) == 58 && w.state == 4 || u32::from(c) == 44 && w.state == 5 && w.open.len() > 0,
+        ensures same(old(w), w), u32::from(c) == 58 ==> w.state == 0, u32::from(c) == 44 ==> w.state == (if inner(old(w)) == 5 { 0 } else { 2 }), u32::from(c) < 44 ==> w.state == old(w).state, ready(w.out.as_bytes()),
+    {
+        w.out.push(c);
+        proof {
+            kind_known(w.open.as_slice());
+            json_writer_text::add(old(w).out.as_bytes(), w.out.as_bytes(), w.open.as_slice(), w.state);
+        }
+        if c == ':' {
+            w.state = 0;
+        } else if c == ',' {
+            w.state = if w.open[w.open.len() - 1] == 5 {
+                0
+            } else {
+                2
+            };
+        }
+    }
+
+    #[summary("Whether the innermost array or object may end, as `end` asks")]
+    #[effects(pure)]
+    #[uses(takes_end)]
+    fn can_end(w: &Writer) -> (r: bool)
+        ensures r == takes_end(w),
+    {
+        w.open.len() > 0 && (w.state == 1 || w.state == 3 || w.state == 5)
+    }
+
+    #[summary("Whether a name may come next, as `key` asks")]
+    #[effects(pure)]
+    #[uses(takes_key)]
+    fn can_key(w: &Writer) -> (r: bool)
+        ensures r == takes_key(w),
+    {
+        w.state == 3 || w.state == 5 && innermost(w) == 6
+    }
+
+    #[summary("Whether a value may come next, as the functions that write one ask")]
+    #[effects(pure)]
+    #[uses(takes_value)]
+    fn can_value(w: &Writer) -> (r: bool)
+        ensures r == takes_value(w),
+    {
+        w.state < 2 || w.state == 5 && innermost(w) == 5
+    }
+
+    #[effects(alloc)]
+    #[uses(ended, fits, inner, json_writer_text::calm, json_writer_text::kind, json_writer_text::longer, json_writer_text::same_open, json_writer_text::shuts, kinds, ready, sound, std::json::digit, std::json::kept, std::json::shut, std::json::ws)]
+    fn close(w: &mut Writer) -> ()
+        requires w.open.len() > 0, w.state == 1 || w.state == 3 || w.state == 5,
+        ensures ended(old(w), w),
+    {
+        let c: char = if w.open[w.open.len() - 1] == 5 {
+            ']'
+        } else {
+            '}'
+        };
+        w.out.push(c);
+        w.open.pop();
+        proof {
+            json_writer_text::add_close(old(w).out.as_bytes(), w.out.as_bytes(), old(w).open.as_slice(), w.open.as_slice(), w.state);
+        }
+        w.state = 5;
+    }
+
+    #[summary("The innermost array or object is whole (Rust: `end`, or the drop of its writer)")]
+    #[effects(alloc)]
+    #[uses(ended, fits, inner, json_writer_text::kind, json_writer_text::same_open, same, sound, std::json::kept, takes_end)]
+    fn end(w: &mut Writer) -> ()
+        requires takes_end(w),
+        ensures ended(old(w), w),
+    {
+        if w.state == 5 {
+            let deep: usize = w.open.len() - 1;
+            line(w, deep);
+        }
+        close(w);
+    }
+
+    #[summary("Ends the line. White space may stand anywhere between the parts of a JSON text, so what comes next is as before")]
+    #[effects(alloc)]
+    fn end_line(w: &mut Writer) -> ()
+        ensures same(old(w), w), w.state == old(w).state,
+    {
+        byte(w, '\n');
+    }
+
+    #[summary("The innermost is no longer open, and what it was in has one value more")]
+    spec fn ended(v: &Writer, w: &Writer) -> bool {
+        std::json::kept(w.out.as_bytes(), v.out.as_bytes()) && w.pretty == v.pretty && v.open.len() == w.open.len() + 1 && json_writer_text::same_open(v.open.as_slice(), w.open.as_slice(), w.open.len()) && w.state == 5
+    }
+
+    #[summary("The text ends with `s`")]
+    spec fn ends(t: &[u8], s: &[u8]) -> bool {
+        s.len() <= t.len() && json_writer_text::tail(t, t.len() - s.len(), s)
+    }
+
+    #[summary("The text ends with the digits of `x`, after a `-` when it is negative")]
+    spec fn ends_int(t: &[u8], x: i64) -> bool {
+        if x >= 0 {
+            std::num::width(x) <= t.len() && std::num::is_dec(t, t.len() - std::num::width(x), t.len(), x)
+        } else {
+            std::num::width(0 - x) < t.len() && t[t.len() - std::num::width(0 - x) - 1] == 45 && std::num::is_dec(t, t.len() - std::num::width(0 - x), t.len(), 0 - x)
+        }
+    }
+
+    #[summary("The text ends with `s` as a JSON string, each byte as `std::json::quote_byte` has it")]
+    spec fn ends_string(t: &[u8], s: &[u8]) -> bool {
+        std::json::quote_at(s, s.len()) + 2 <= t.len() && std::json::string_at(t, t.len() - 2 - std::json::quote_at(s, s.len()), s)
+    }
+
+    #[summary("The text written, which is JSON (Rust: the `String` written to)")]
+    #[effects(pure)]
+    #[uses(json_writer_text::at, json_writer_text::goes, sound, std::json::text_is)]
+    fn finish(w: Writer) -> (r: String)
+        requires w.state == 5, w.open.len() == 0,
+        ensures std::json::text_is(r.as_bytes()),
+    {
+        proof {
+            json_writer_text::goes_done(w.out.as_bytes(), 0, 0, w.open.as_slice());
+        }
+        w.out
+    }
+
+    #[summary("The state may be where something of kind `k` is innermost")]
+    spec fn fits(state: u8, k: u8) -> bool {
+        state == 0 || state == 1 && k == 5 || 2 <= state && state <= 4 && k == 6 || state == 5
+    }
+
+    #[summary("The kind of what is innermost: 5 an array, 6 an object, 0 the text itself")]
+    spec fn inner(w: &Writer) -> u8 {
+        json_writer_text::kind(w.open.as_slice(), w.open.len())
+    }
+
+    #[summary("The kind of what is innermost, computed: 5 an array, 6 an object, 0 the text itself")]
+    #[effects(pure)]
+    #[uses(inner, json_writer_text::kind)]
+    fn innermost(w: &Writer) -> (k: u8)
+        ensures k == inner(w),
+    {
+        if w.open.len() == 0 {
+            0
+        } else {
+            w.open[w.open.len() - 1]
+        }
+    }
+
+    #[summary("The next value is the integer `x` (Rust: `value`)")]
+    #[effects(alloc)]
+    #[uses(ends_int, fits, inner, json_writer_text::calm, json_writer_text::hop, json_writer_text::kind, json_writer_text::longer, json_writer_text::same_open, json_writer_text::shuts, json_writer_text::turn, ready, same, sound, std::json::digit, std::json::kept, std::json::ws, std::num::grew, std::num::wrote_i64, takes_value)]
+    fn int(w: &mut Writer, x: i64) -> ()
+        requires takes_value(w),
+        ensures same(old(w), w), w.state == 5, ends_int(w.out.as_bytes(), x),
+    {
+        ahead(w);
+        whole(w, x);
+    }
+
+    #[summary("Whether the text `s` is a JSON number, as `number` asks")]
+    #[effects(pure)]
+    #[uses(json_writer_text::is_number, std::json::ended, std::json::stop)]
+    fn is_number(s: &[u8]) -> (r: bool)
+        ensures r == json_writer_text::is_number(s),
+    {
+        if s.len() == 0 {
+            return false;
+        }
+        match std::json::number_end(s, 0) {
+            None => false,
+            Some(n) => n == s.len(),
+        }
+    }
+
+    #[summary("The name of the next value of an object (Rust: `write_key`)")]
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::kind, json_writer_text::same_open, same, sound, std::json::kept, takes_key)]
+    fn key(w: &mut Writer, name: &str) -> ()
+        requires takes_key(w), std::utf8::valid(name.as_bytes()),
+        ensures same(old(w), w), w.state == 0,
+    {
+        ahead(w);
+        text(w, name);
+        byte(w, ':');
+        if w.pretty {
+            byte(w, ' ');
+        }
+    }
+
+    #[uses(json_writer_text::kind, kinds)]
+    proof fn kind_known(open: &[u8])
+        requires kinds(open),
+        ensures open.len() == 0 ==> json_writer_text::kind(open, open.len()) == 0, open.len() > 0 ==> json_writer_text::kind(open, open.len()) == open[open.len() - 1] && (open[open.len() - 1] == 5 || open[open.len() - 1] == 6),
+    {}
+
+    spec fn kinds(open: &[u8]) -> bool {
+        forall|k: usize| k < open.len() ==> #[trigger] open[k] == 5 || open[k] == 6
+    }
+
+    #[summary("A new line, with two spaces for each of `deep` levels")]
+    #[effects(alloc)]
+    #[uses(inner, json_writer_text::same_open, same, std::json::kept)]
+    fn line(w: &mut Writer, deep: usize) -> ()
+        ensures same(old(w), w), w.state == old(w).state, ready(old(w).out.as_bytes()) ==> ready(w.out.as_bytes()),
+    {
+        if !w.pretty {
+            return;
+        }
+        byte(w, '\n');
+        for i in 0..deep
+            invariant same(old(w), w), w.state == old(w).state, ready(w.out.as_bytes()),
+        {
+            byte(w, ' ');
+            byte(w, ' ');
+        }
+    }
+
+    #[summary("The next value is the string the bytes `s` stand for, with U+FFFD where they are not UTF-8: what `string` is for when it is not proved that `s` is")]
+    #[effects(alloc)]
+    #[uses(std::utf8::mended)]
+    fn lossy(w: &mut Writer, s: &[u8]) -> ()
+        requires takes_value(w),
+        ensures same(old(w), w), w.state == 5,
+    {
+        let t: String = std::utf8::from_utf8_lossy(s);
+        proof {
+            mended_valid(s, 0, t.as_bytes(), 0);
+        }
+        string(w, t.as_str());
+    }
+
+    #[summary("The name of the next value, from bytes, as `lossy`")]
+    #[effects(alloc)]
+    #[uses(std::utf8::mended)]
+    fn lossy_key(w: &mut Writer, s: &[u8]) -> ()
+        requires takes_key(w),
+        ensures same(old(w), w), w.state == 0,
+    {
+        let t: String = std::utf8::from_utf8_lossy(s);
+        proof {
+            mended_valid(s, 0, t.as_bytes(), 0);
+        }
+        key(w, t.as_str());
+    }
+
+    #[summary("Text that was mended is UTF-8")]
+    #[uses(std::utf8::mends, std::utf8::parses, std::utf8::valid, std::utf8::valid_upto)]
+    proof fn mended_valid(s: &[u8], i: usize, t: &[u8], o: usize)
+        requires std::utf8::mends(s, i, s.len(), t, o, t.len()), i <= s.len(), o <= t.len(),
+        ensures std::utf8::parses(t, o, t.len()), o == 0 ==> std::utf8::valid(t),
+        decreases s.len() - i,
+    {
+        if i < s.len() {
+            piece_valid(s, i, t, o);
+            mended_valid(s, i + std::utf8::take(s, i), t, o + std::utf8::put(s, i));
+        }
+    }
+
+    #[summary("A writer of one value, on one line or, when `pretty`, on many (Rust: `JSONWriter for String`, `PrettyJSONWriter`)")]
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::at, json_writer_text::goes, json_writer_text::kind, kinds, ready, sound)]
+    fn new(pretty: bool) -> (r: Writer)
+        ensures r.state == 0, r.open.len() == 0, r.pretty == pretty,
+    {
+        Writer { out: String::new(), open: Vec::new(), state: 0, pretty: pretty }
+    }
+
+    #[summary("The next value is null (Rust: `Null`)")]
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::kind, json_writer_text::same_open, plain, same, sound, std::json::kept, takes_value, word)]
+    fn null(w: &mut Writer) -> ()
+        requires takes_value(w),
+        ensures same(old(w), w), w.state == 5,
+    {
+        ahead(w);
+        scalar(w, "null");
+    }
+
+    #[summary("The next value is the number `s` stands for, written as `s` (Rust: `write_raw_value`, for a number)")]
+    #[effects(alloc)]
+    #[uses(ends, fits, inner, json_writer_text::calm, json_writer_text::hop, json_writer_text::is_number, json_writer_text::kind, json_writer_text::longer, json_writer_text::same_open, json_writer_text::shuts, json_writer_text::tail, json_writer_text::turn, ready, same, sound, std::json::digit, std::json::kept, std::json::ws, takes_value)]
+    fn number(w: &mut Writer, s: &str) -> ()
+        requires takes_value(w), json_writer_text::is_number(s.as_bytes()),
+        ensures same(old(w), w), w.state == 5, ends(w.out.as_bytes(), s.as_bytes()),
+    {
+        ahead(w);
+        scalar(w, s);
+    }
+
+    #[effects(alloc)]
+    #[uses(begun, fits, inner, json_writer_text::begun, json_writer_text::calm, json_writer_text::kind, json_writer_text::longer, json_writer_text::opens, json_writer_text::same_open, kinds, ready, sound, std::json::digit, std::json::kept)]
+    fn open(w: &mut Writer, c: char) -> ()
+        requires w.state < 2, ready(w.out.as_bytes()), c == '[' || c == '{',
+        ensures begun(old(w), w, if c == '[' { 5 } else { 6 }),
+    {
+        let k: u8 = if c == '[' {
+            5
+        } else {
+            6
+        };
+        w.out.push(c);
+        w.open.push(k);
+        proof {
+            json_writer_text::add_open(old(w).out.as_bytes(), w.out.as_bytes(), old(w).open.as_slice(), w.open.as_slice(), w.state, k);
+        }
+        w.state = if c == '[' {
+            1
+        } else {
+            3
+        };
+    }
+
+    #[uses(std::utf8::cont, std::utf8::piece, std::utf8::put, std::utf8::second3, std::utf8::second4, std::utf8::seq_len, std::utf8::take)]
+    proof fn piece_valid(s: &[u8], i: usize, t: &[u8], o: usize)
+        requires std::utf8::piece(s, i, t, o), i < s.len(),
+        ensures std::utf8::seq_len(t, o) == std::utf8::put(s, i), 0 < std::utf8::put(s, i), o + std::utf8::put(s, i) <= t.len(),
+    {}
+
+    #[summary("The text `s` is a value that is no string, array or object")]
+    spec fn plain(s: &[u8]) -> bool {
+        json_writer_text::is_number(s) || word(s)
+    }
+
+    #[uses(json_writer_text::is_number, json_writer_text::tail, plain, std::json::digit, std::json::literal_to, std::json::scalar_to, std::json::ws, word)]
+    proof fn plain_read(u: &[u8], l: usize, s: &[u8])
+        requires plain(s), json_writer_text::tail(u, l, s),
+        ensures l < u.len(), std::json::scalar_to(u, l) == u.len(), !std::json::ws(u[l]), u[l] != 91, u[l] != 93, u[l] != 123, u[l] != 125,
+    {
+        if json_writer_text::is_number(s) {
+            json_writer_text::number_read(u, l, s);
+        }
+    }
+
+    #[uses(std::json::quote_at)]
+    proof fn quote_zero(s: &[u8])
+        ensures std::json::quote_at(s, 0) == 0,
+    {}
+
+    #[summary("The text does not end in a number, so that one may follow")]
+    spec fn ready(t: &[u8]) -> bool {
+        t.len() == 0 || json_writer_text::calm(t[t.len() - 1])
+    }
+
+    #[summary("The text goes on from what it was; what is open and the form are as they were")]
+    spec fn same(v: &Writer, w: &Writer) -> bool {
+        std::json::kept(w.out.as_bytes(), v.out.as_bytes()) && w.pretty == v.pretty && w.open.len() == v.open.len() && json_writer_text::same_open(v.open.as_slice(), w.open.as_slice(), v.open.len())
+    }
+
+    #[summary("The text ends with `true`, or with `false`")]
+    spec fn says(t: &[u8], b: bool) -> bool {
+        if b {
+            t.len() > 3 && t[t.len() - 4] == 116 && t[t.len() - 3] == 114 && t[t.len() - 2] == 117 && t[t.len() - 1] == 101
+        } else {
+            t.len() > 4 && t[t.len() - 5] == 102 && t[t.len() - 4] == 97 && t[t.len() - 3] == 108 && t[t.len() - 2] == 115 && t[t.len() - 1] == 101
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::calm, json_writer_text::hop, json_writer_text::longer, json_writer_text::same_open, json_writer_text::shuts, json_writer_text::tail, json_writer_text::turn, plain, ready, same, sound, std::json::digit, std::json::kept, std::json::ws)]
+    fn scalar(w: &mut Writer, s: &str) -> ()
+        requires w.state < 2, ready(w.out.as_bytes()), plain(s.as_bytes()),
+        ensures same(old(w), w), w.state == 5, json_writer_text::tail(w.out.as_bytes(), old(w).out.len(), s.as_bytes()),
+    {
+        w.out.push_str(s);
+        proof {
+            plain_read(w.out.as_bytes(), old(w).out.len(), s.as_bytes());
+            json_writer_text::add(old(w).out.as_bytes(), w.out.as_bytes(), w.open.as_slice(), w.state);
+        }
+        w.state = 5;
+    }
+
+    #[summary("The text is read to its end as `state` and `open` say, and no number ends it where one may follow")]
+    spec fn sound(w: &Writer) -> bool {
+        json_writer_text::at(w.out.as_bytes(), w.open.as_slice(), w.state) && kinds(w.open.as_slice()) && fits(w.state, inner(w)) && (w.state == 5 || ready(w.out.as_bytes()))
+    }
+
+    #[summary("The string `s` is the next value (Rust: `value`)")]
+    #[effects(alloc)]
+    #[uses(ends_string, fits, inner, json_writer_text::kind, json_writer_text::same_open, same, sound, std::json::kept, std::json::string_at, takes_value)]
+    fn string(w: &mut Writer, s: &str) -> ()
+        requires takes_value(w), std::utf8::valid(s.as_bytes()),
+        ensures same(old(w), w), w.state == 5, ends_string(w.out.as_bytes(), s.as_bytes()),
+    {
+        ahead(w);
+        text(w, s);
+    }
+
+    #[summary("Something is open, and its last name has its value")]
+    spec fn takes_end(w: &Writer) -> bool {
+        w.open.len() > 0 && (w.state == 1 || w.state == 3 || w.state == 5)
+    }
+
+    #[summary("A name may come next: an object is innermost and has all its values")]
+    spec fn takes_key(w: &Writer) -> bool {
+        w.state == 3 || w.state == 5 && inner(w) == 6
+    }
+
+    #[summary("A value may come next: nothing is written, a name was, or an array is innermost")]
+    spec fn takes_value(w: &Writer) -> bool {
+        w.state < 2 || w.state == 5 && inner(w) == 5
+    }
+
+    #[summary("The string `s`, as a value or as a name")]
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::calm, json_writer_text::hop, json_writer_text::longer, json_writer_text::same_open, json_writer_text::shuts, json_writer_text::turn, ready, same, sound, std::json::digit, std::json::kept, std::json::quote_grew, std::json::quoted, std::json::scalar_to, std::json::string_at, std::json::ws, std::utf8::valid, std::utf8::valid_upto)]
+    fn text(w: &mut Writer, s: &str) -> ()
+        requires w.state < 4, std::utf8::valid(s.as_bytes()),
+        ensures same(old(w), w), std::json::string_at(w.out.as_bytes(), old(w).out.len(), s.as_bytes()), w.state == (if old(w).state < 2 { 5 } else { 4 }),
+    {
+        std::json::push_string(&mut w.out, s);
+        proof {
+            quote_zero(s.as_bytes());
+            json_writer_text::string_read(w.out.as_bytes(), old(w).out.len(), s.as_bytes(), 0);
+            json_writer_text::add(old(w).out.as_bytes(), w.out.as_bytes(), w.open.as_slice(), w.state);
+        }
+        w.state = if w.state < 2 {
+            5
+        } else {
+            4
+        };
+    }
+
+    #[effects(alloc)]
+    #[uses(fits, inner, json_writer_text::calm, json_writer_text::hop, json_writer_text::longer, json_writer_text::same_open, json_writer_text::shuts, json_writer_text::turn, ready, same, sound, std::json::digit, std::json::kept, std::json::ws, std::num::grew, std::num::same, std::num::wrote_i64)]
+    fn whole(w: &mut Writer, x: i64) -> ()
+        requires w.state < 2, ready(w.out.as_bytes()),
+        ensures same(old(w), w), w.state == 5, std::num::wrote_i64(w.out.as_bytes(), old(w).out.as_bytes(), x),
+    {
+        std::num::push_i64(&mut w.out, x);
+        proof {
+            json_writer_text::int_read(w.out.as_bytes(), old(w).out.as_bytes(), x);
+            json_writer_text::add(old(w).out.as_bytes(), w.out.as_bytes(), w.open.as_slice(), w.state);
+        }
+        w.state = 5;
+    }
+
+    spec fn word(s: &[u8]) -> bool {
+        s.len() == 4 && (s[0] == 110 && s[1] == 117 && s[2] == 108 && s[3] == 108 || s[0] == 116 && s[1] == 114 && s[2] == 117 && s[3] == 101) || s.len() == 5 && s[0] == 102 && s[1] == 97 && s[2] == 108 && s[3] == 115 && s[4] == 101
+    }
+}
