@@ -5,7 +5,7 @@
   "licence": "MIT",
   "units": ["json_patch", "json_patch_diff", "json_patch_edit", "json_patch_pointer", "json_patch_same"],
   "deps": {
-    "std": ["bytes", "json", "num"],
+    "std": ["bytes", "json", "num", "utf8"],
     "packages": {
       "indexmap": { "path": "../indexmap", "version": "0.2.0" }
     }

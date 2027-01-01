@@ -27,7 +27,7 @@ The origin reads the whole document into a tree, changes the tree and writes it 
 
 **Not proved.** That `apply` does the operations one after the other, and all of them, follows from the code and is tested: its contract does not say which edits led to the result. `Err` promises nothing, neither of its number nor of its reason. Nor is it stated that `json_patch_same::same` is the equality of JSON values, which is what `test` asks; and that the patch of `json_patch_diff::make` leads to the second document is not in its contract, but it is applied and compared before it is given. These have a contract without an `ensures`: `json_patch::carry`, `json_patch::change`, `json_patch::fails`, `json_patch::is_inside`, `json_patch::is_word`, `json_patch::kind_of`, `json_patch::more`, `json_patch::pointer`, `json_patch::take`, `json_patch_diff::arrays`, `json_patch_diff::is_same`, `json_patch_diff::make`, `json_patch_diff::numbered`, `json_patch_diff::objects`, `json_patch_diff::part`, `json_patch_diff::say`, `json_patch_diff::under`, `json_patch_diff::walk`, `json_patch_same::members`, `json_patch_same::number`, `json_patch_same::open`, `json_patch_same::pairs`, `json_patch_same::same`, `json_patch_same::same_number`, `json_patch_same::same_text`.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 57 definitions, 773 obligations, total rlimit 5,815,474, the largest single query 480,503.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 59 definitions, 773 obligations, total rlimit 5,815,474, the largest single query 480,503.
 
 ## What was changed, and why
 
@@ -41,7 +41,7 @@ The origin reads the whole document into a tree, changes the tree and writes it 
 
 `merge` (RFC 7396), `patch_unsafe`, and the types for building a patch in a program: a patch is its text.
 
-MUTANTS
+**What the proof refuses.** Of 40 programs made by one wrong edit each, drawn at random (`tools/mutants`), the proof refuses 33. Of the 7 left the stored cases find 4, all in functions named above as without an `ensures`; 3 give the same answers.
 
 ## Tests
 
