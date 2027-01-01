@@ -1,0 +1,71 @@
+{
+ "functions": [
+  [
+   "punycode::decode_to_string",
+   [
+    "text"
+   ]
+  ],
+  [
+   "punycode::encode_str",
+   [
+    "text"
+   ]
+  ]
+ ],
+ "seeds": [
+  "",
+  "-> $1.00 <-",
+  "-> $1.00 <--",
+  "-with-SUPER-MONKEYS-pc58ag80a8qai00g7n9n",
+  "2-u9tlzr9756bt3uc0v",
+  "3B-ww4c5e180e575a65lsy2b",
+  "3年B組金八先生",
+  "4can8av2009b",
+  "4dbcagdahymbxekheh6e0a7fei0b",
+  "989aomsvi5e83db1d2a355cv1e0vak1dwrv93d5xbh15a0dt30a5jpsd879ccm6fea98c",
+  "Bach",
+  "Bach-",
+  "Hello-Another-Way--fc4qua05auwb3674vfr0b",
+  "Hello-Another-Way-それぞれの場所",
+  "MajiKoi5-783gue6qz075azm5e",
+  "MajiでKoiする5秒前",
+  "PorqunopuedensimplementehablarenEspaol-fmd56a",
+  "PorquénopuedensimplementehablarenEspañol",
+  "Proprostnemluvesky-uyb24dma41a",
+  "Pročprostěnemluvíčesky",
+  "TisaohkhngthchnitingVit-kjcr8268qyxafd2f1b9g",
+  "TạisaohọkhôngthểchỉnóitiếngViệt",
+  "Willst du die Blthe des frhen, die Frchte des spteren Jahres-x9e96lkal",
+  "Willst du die Blüthe des frühen, die Früchte des späteren Jahres",
+  "b1abfaaepdrnnbgefbadotcwatmq2g4l",
+  "bcher-kva",
+  "bücher",
+  "d9juau41awczczp",
+  "de-jg4avhby1noc0d",
+  "egbpdaj6bu4bxfgehfvwxn",
+  "i1baa7eci9glrd9b2ae1bj0hfcgg6iyaf8o0a1dig0cd",
+  "ihqwcrb4cv8a8dqg056pqjye",
+  "ihqwctvzc91f659drss3x8bo0yb",
+  "n8jok5ay5dzabd5bym9f0cm5685rrjetr6pdxa",
+  "tda",
+  "ü",
+  "üëäö♥",
+  "почемужеонинеговорятпорусски",
+  "למההםפשוטלאמדבריםעברית",
+  "ليهمابتكلموشعربي؟",
+  "यहलोगहिन्दीक्योंनहींबोलसकतेहैं",
+  "そのスピードで",
+  "なぜみんな日本語を話してくれないのか",
+  "ひとつ屋根の下2",
+  "パフィーdeルンバ",
+  "他们为什么不说中文",
+  "他們爲什麽不說中文",
+  "安室奈美恵-with-SUPER-MONKEYS",
+  "세계의모든사람들이한국어를이해한다면얼마나좋을까",
+  "",
+  "-",
+  "a-b-é",
+  "􏿿"
+ ]
+}

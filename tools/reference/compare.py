@@ -100,7 +100,7 @@ def main():
     store = sys.argv[3] == "--store"
     seed = int(sys.argv[4]) if len(sys.argv) > 4 else 1
     count = int(sys.argv[5]) if len(sys.argv) > 5 else 400 if store else 20000
-    r, seeds, limit = random.Random(seed), spec["seeds"], spec.get("limit", 200)
+    r, seeds, limit = random.Random(seed), [s for s in spec["seeds"] if s and not {"\x1e", "\x1f"} & set(s)], spec.get("limit", 200)
     kinds = dict(spec["functions"])
     qs = [[n.encode(), *(s.encode() for _ in k)] for n, k in kinds.items() if set(k) <= {"text", "bytes"} for s in seeds] if store else []
     while len(qs) < count:

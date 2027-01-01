@@ -1,0 +1,18 @@
+{
+  "name": "punycode",
+  "version": "0.1.0",
+  "summary": "Punycode (RFC 3492) both ways: reading gives exactly the text that the standard says or the place where it is none, and what is written is proved to read back to the text",
+  "licence": "MIT",
+  "units": ["punycode"],
+  "deps": { "std": ["bytes", "str", "utf8"], "packages": {} },
+  "origin": {
+    "crate": "idna",
+    "version": "1.1.0",
+    "repository": "https://github.com/servo/rust-url",
+    "commit": "91377f48bf35011d042aa5abef9e7f2a0a625aaa",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+  ]
+}

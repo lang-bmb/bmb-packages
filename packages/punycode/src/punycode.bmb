@@ -1,0 +1,627 @@
+#[summary("Punycode (RFC 3492): text of any characters as ASCII letters, digits and `-`, as names of hosts need it")]
+mod punycode {
+    #[summary("A number read: its value, and where the next one begins")]
+    struct Number { value: u64, end: usize }
+
+    #[summary("Where reading stands between two numbers: the next begins at `from`; the last character was put before place `place` and is the character `point`")]
+    struct Stand { from: usize, place: i64, point: i64, bias: i64 }
+
+    #[effects(pure)]
+    #[uses(adapted, scaled)]
+    fn adapt(d: u64, n: u64, first: bool) -> (r: u64)
+        requires d < 4294967296, 1 <= n, n < 4294967296,
+        ensures r == adapted(d, n, first), r < 1000,
+    {
+        let h: u64 = if first {
+            d / 700
+        } else {
+            d / 2
+        };
+        assert(h / n <= h);
+        let mut x: u64 = h + h / n;
+        let mut k: u64 = 0;
+        while x > 455
+            invariant x <= 4294967296, k <= 180, k % 36 == 0, k >= 36 ==> x <= 122713351, k >= 72 ==> x <= 3506095, k >= 108 ==> x <= 100174, k >= 144 ==> x <= 2862, k >= 180 ==> x <= 81, adapted(d, n, first) == scaled(x, k),
+            decreases x,
+        {
+            x = x / 35;
+            k = k + 36;
+        }
+        k + 36 * x / (x + 38)
+    }
+
+    #[summary("The bias after a number d by which the text came to have n characters")]
+    spec fn adapted(d: i64, n: i64, first: bool) -> i64 {
+        if first {
+            scaled(d / 700 + d / 700 / n, 0)
+        } else {
+            scaled(d / 2 + d / 2 / n, 0)
+        }
+    }
+
+    spec fn alike(b: &[char], a: &[char]) -> bool {
+        a.len() == b.len() && (forall|j: usize| j < b.len() ==> #[trigger] b[j] == a[j])
+    }
+
+    #[effects(alloc)]
+    #[uses(holds, right, stand, told)]
+    fn begun(s: &[u8], n: usize) -> (r: Option<Vec<char>>)
+        requires n == plain(s, s.len()), n <= s.len(),
+        ensures match r { None => !right(s, 0), Some(v) => right(s, 0) && holds(s, 0, v.as_slice()), },
+    {
+        let mut v: Vec<char> = Vec::new();
+        for j in 0..n
+            invariant n <= s.len(), v.len() == j, forall|p: usize| p < j ==> s[p] < 128 && u32::from(#[trigger] v[p]) == s[p],
+        {
+            if s[j] >= 128 {
+                assert(!right(s, 0));
+                return None;
+            }
+            match char::from_u32(s[j] as u32) {
+                None => { return None; },
+                Some(c) => { v.push(c); },
+            }
+        }
+        assert(right(s, 0));
+        assert(holds(s, 0, v.as_slice()));
+        Some(v)
+    }
+
+    #[summary("The text that punycode stands for. An error is the number of characters that were put in before the place where s is no punycode")]
+    #[effects(alloc)]
+    #[uses(fine, holds, is_char, moved, reads, refused, right, stand, then, told)]
+    fn decode(s: &[u8]) -> (r: Result<Vec<char>, usize>)
+        requires s.len() < 2147483648,
+        ensures match r { Ok(v) => reads(s, v.as_slice()), Err(m) => refused(s, m), },
+    {
+        let b: usize = plain_of(s);
+        let mut v: Vec<char> = match begun(s, b) {
+            None => { return Err(0); },
+            Some(x) => x,
+        };
+        let mut at: usize = if b == 0 {
+            0
+        } else {
+            b + 1
+        };
+        let mut m: usize = 0;
+        let mut place: u64 = 0;
+        let mut point: u64 = 128;
+        let mut bias: u64 = 72;
+        while at < s.len()
+            invariant b == plain(s, s.len()), b <= s.len(), m <= at, at <= s.len(), right(s, m), holds(s, m, v.as_slice()), at == stand(s, m).from, place == stand(s, m).place, point == stand(s, m).point, bias == stand(s, m).bias, place < 4294967296, point <= 1114111, bias < 1000,
+            decreases s.len() - at,
+        {
+            let y: Number = match number(s, at, bias) {
+                None => { return Err(m); },
+                Some(z) => z,
+            };
+            let n: u64 = (b + m + 1) as u64;
+            let j: u64 = place + y.value;
+            if j >= 4294967296 || j / n > 1114111 {
+                return Err(m);
+            }
+            assert(stand(s, m + 1).point == point + j / n);
+            assert(stand(s, m + 1).place == j % n + 1);
+            match char::from_u32((point + j / n) as u32) {
+                None => { return Err(m); },
+                Some(c) => { put(&mut v, (j % n) as usize, c); },
+            }
+            assert(fine(s, m));
+            assert(right(s, m + 1));
+            assert(holds(s, m + 1, v.as_slice()));
+            bias = adapt(y.value, n, place == 0);
+            place = j % n + 1;
+            point = point + j / n;
+            at = y.end;
+            m = m + 1;
+        }
+        Ok(v)
+    }
+
+    #[summary("The text that punycode stands for, as text")]
+    #[effects(alloc)]
+    fn decode_to_string(s: &str) -> Result<String, usize> {
+        if s.len() >= 2147483648 {
+            return Err(0);
+        }
+        match decode(s.as_bytes()) {
+            Ok(v) => { let mut t: String = String::new(); for i in 0..v.len() { t.push(v[i]); } Ok(t) },
+            Err(m) => Err(m),
+        }
+    }
+
+    #[summary("The value of a digit: `a` to `z` in either case, then `0` to `9`; 36 when it is none")]
+    spec fn digit(c: u8) -> i64 {
+        if 97 <= c && c <= 122 {
+            c - 97
+        } else if 65 <= c && c <= 90 {
+            c - 65
+        } else if 48 <= c && c <= 57 {
+            c - 22
+        } else {
+            36
+        }
+    }
+
+    #[effects(pure)]
+    fn digit_of(c: u8) -> (r: u64)
+        ensures r == digit(c), r <= 36,
+    {
+        if 97 <= c && c <= 122 {
+            c as u64 - 97
+        } else if 65 <= c && c <= 90 {
+            c as u64 - 65
+        } else if 48 <= c && c <= 57 {
+            c as u64 - 22
+        } else {
+            36
+        }
+    }
+
+    #[summary("The punycode of v: what it gives was read again, and stands for v. None when v is too long for it")]
+    #[effects(alloc)]
+    #[uses(alike, holds, plain_fits, reads)]
+    fn encode(v: &[char]) -> (r: Option<Vec<u8>>)
+        requires v.len() < 536870912,
+        ensures match r { None => true, Some(o) => reads(o.as_slice(), v), },
+    {
+        let o: Vec<u8> = match written(v) {
+            None => { return None; },
+            Some(x) => x,
+        };
+        if o.len() >= 2147483648 {
+            return None;
+        }
+        proof {
+            plain_low(o.as_slice(), o.len());
+        }
+        match decode(o.as_slice()) {
+            Ok(w) => { if is_same(w.as_slice(), v) { Some(o) } else { None } },
+            Err(m) => None,
+        }
+    }
+
+    #[summary("The punycode of a text")]
+    #[effects(alloc)]
+    fn encode_str(s: &str) -> Option<String> {
+        let v: Vec<char> = std::str::char_vec(s);
+        if v.len() >= 536870912 {
+            return None;
+        }
+        match encode(v.as_slice()) {
+            None => None,
+            Some(o) => Some(std::utf8::from_utf8_lossy(o.as_slice())),
+        }
+    }
+
+    #[summary("Whether the number after m characters were put in can be read and gives a character")]
+    spec fn fine(s: &[u8], m: usize) -> bool {
+        stop(s, stand(s, m).from, stand(s, m).from, stand(s, m).bias) > 0 && stand(s, m).place + value(s, stand(s, m).from, stand(s, m).bias) < 4294967296 && is_char(stand(s, m + 1).point)
+    }
+
+    spec fn heavy(a: usize, n: usize, bias: i64) -> bool {
+        weight(a, n, bias) >= 1
+    }
+
+    #[summary("The characters of v after m were put in")]
+    spec fn holds(s: &[u8], m: usize, v: &[char]) -> bool {
+        v.len() == plain(s, s.len()) + m && (forall|p: usize| p < v.len() ==> u32::from(#[trigger] v[p]) == told(s, m, p))
+    }
+
+    #[summary("Whether n is the number of a character")]
+    spec fn is_char(n: i64) -> bool {
+        0 <= n && n <= 1114111 && !(55296 <= n && n <= 57343)
+    }
+
+    #[effects(pure)]
+    #[uses(alike)]
+    fn is_same(a: &[char], b: &[char]) -> (r: bool)
+        ensures r ==> alike(b, a),
+    {
+        if a.len() != b.len() {
+            return false;
+        }
+        for i in 0..a.len()
+            invariant a.len() == b.len(), forall|j: usize| j < i ==> #[trigger] b[j] == a[j],
+        {
+            if a[i] != b[i] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The threshold of the digit at place k (36, 72, ..): a digit below it is the last of its number")]
+    spec fn least(k: i64, bias: i64) -> i64 {
+        if k <= bias {
+            1
+        } else if k >= bias + 26 {
+            26
+        } else {
+            k - bias
+        }
+    }
+
+    #[effects(pure)]
+    fn least_of(k: u64, bias: u64) -> (r: u64)
+        requires k < 1000000000000, bias < 1000000000000,
+        ensures r == least(k, bias), 1 <= r, r <= 26,
+    {
+        if k <= bias {
+            1
+        } else if k >= bias + 26 {
+            26
+        } else {
+            k - bias
+        }
+    }
+
+    #[effects(pure)]
+    fn letter(d: u64) -> u8 {
+        if d < 26 {
+            97 + d as u8
+        } else if d < 36 {
+            22 + d as u8
+        } else {
+            b'-'
+        }
+    }
+
+    #[summary("v is o with one character more, which stands at i")]
+    spec fn moved(v: &[char], o: &[char], i: usize) -> bool {
+        forall|p: usize| p < v.len() ==> p == i || #[trigger] v[p] == (if p < i { o[p] } else { o[p - 1] })
+    }
+
+    #[summary("The least number of a character that is at least n; 1114112 when there is none")]
+    #[effects(pure)]
+    fn next_point(v: &[char], n: u64) -> (r: u64)
+        ensures n <= r, n <= 1114112 ==> r <= 1114112,
+    {
+        let mut y: u64 = if n > 1114112 {
+            n
+        } else {
+            1114112
+        };
+        for i in 0..v.len()
+            invariant n <= y, n <= 1114112 ==> y <= 1114112,
+        {
+            let c: u64 = u32::from(v[i]) as u64;
+            if c >= n && c < y {
+                y = c;
+            }
+        }
+        y
+    }
+
+    spec fn no_less(s: &[u8], a: usize, i: usize, n: usize, bias: i64) -> bool {
+        sum(s, a, i, bias) <= sum(s, a, n, bias)
+    }
+
+    #[summary("The number that begins at a. None when it has no end, holds what is no digit, or is 2^32 or more")]
+    #[effects(pure)]
+    #[uses(digit, heavy, least, no_less, stop, stops, sum, value, weight)]
+    fn number(s: &[u8], a: usize, bias: u64) -> (r: Option<Number>)
+        requires bias < 1000, a <= s.len(), s.len() < 4294967296,
+        ensures match r { None => stop(s, a, a, bias) == 0 || value(s, a, bias) >= 4294967296, Some(n) => n.end == stop(s, a, a, bias) && a < n.end && n.end <= s.len() && n.value == value(s, a, bias) && n.value < 4294967296, },
+    {
+        let mut at: usize = a;
+        let mut k: u64 = 36;
+        let mut total: u64 = 0;
+        let mut each: u64 = 1;
+        while at < s.len()
+            invariant a <= at, at <= s.len(), k == 36 + 36 * (at - a), total < 4294967296, 1 <= each, each <= 150323855360, total == sum(s, a, at, bias), each == weight(a, at, bias), stop(s, a, a, bias) == stop(s, a, at, bias),
+            decreases s.len() - at,
+        {
+            let d: u64 = digit_of(s[at]);
+            if d == 36 {
+                return None;
+            }
+            let t: u64 = least_of(k, bias);
+            let more: u64 = d * each;
+            assert(sum(s, a, at + 1, bias) == total + more);
+            if d < t {
+                if total + more >= 4294967296 {
+                    return None;
+                }
+                return Some(Number { value: total + more, end: at + 1 });
+            }
+            if total + more >= 4294967296 {
+                proof {
+                    stop_within(s, a, at + 1, bias);
+                    if stop(s, a, a, bias) > 0 {
+                        sum_grows(s, a, at + 1, stop(s, a, a, bias), bias);
+                    }
+                }
+                return None;
+            }
+            each = each * (36 - t);
+            total = total + more;
+            k = k + 36;
+            at = at + 1;
+        }
+        None
+    }
+
+    #[summary("How many characters stand before the last `-` of the first n")]
+    spec fn plain(s: &[u8], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 || n > s.len() {
+            0
+        } else if s[n - 1] == 45 {
+            n - 1
+        } else {
+            plain(s, n - 1)
+        }
+    }
+
+    spec fn plain_fits(s: &[u8], n: usize) -> bool {
+        0 <= plain(s, n) && plain(s, n) <= n
+    }
+
+    #[uses(plain, plain_fits)]
+    proof fn plain_low(s: &[u8], n: usize)
+        ensures plain_fits(s, n),
+        decreases n,
+    {
+        if n > 0 && n <= s.len() && s[n - 1] != 45 {
+            plain_low(s, n - 1);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(plain)]
+    fn plain_of(s: &[u8]) -> (r: usize)
+        ensures r == plain(s, s.len()), r == 0 || r < s.len(),
+    {
+        let mut n: usize = s.len();
+        while n > 0
+            invariant n <= s.len(), plain(s, s.len()) == plain(s, n),
+            decreases n,
+        {
+            if s[n - 1] == b'-' {
+                return n - 1;
+            }
+            n = n - 1;
+        }
+        0
+    }
+
+    #[summary("Puts c before place i")]
+    #[effects(alloc)]
+    #[uses(moved)]
+    fn put(v: &mut Vec<char>, i: usize, c: char) -> ()
+        requires i <= v.len(), v.len() < 4294967296,
+        ensures v.len() == old(v).len() + 1, v[i] == c, moved(v.as_slice(), old(v).as_slice(), i),
+    {
+        let n: usize = v.len();
+        v.push(c);
+        v.copy_within(i..n, i + 1);
+        v[i] = c;
+    }
+
+    #[summary("Whether v is the text that s stands for")]
+    spec fn reads(s: &[u8], v: &[char]) -> bool {
+        v.len() >= plain(s, s.len()) && right(s, v.len() - plain(s, s.len())) && stand(s, v.len() - plain(s, s.len())).from == s.len() && holds(s, v.len() - plain(s, s.len()), v)
+    }
+
+    #[summary("Whether s is no punycode because of what comes after m characters were put in: for m = 0 also a plain character that is not ASCII")]
+    spec fn refused(s: &[u8], m: usize) -> bool {
+        m == 0 && !right(s, 0) || right(s, m) && stand(s, m).from < s.len() && !fine(s, m)
+    }
+
+    #[summary("Whether the text is right up to the m characters put in")]
+    spec fn right(s: &[u8], m: usize) -> bool
+        decreases m,
+    {
+        if m == 0 {
+            forall|j: usize| j < plain(s, s.len()) ==> #[trigger] s[j] < 128
+        } else {
+            right(s, m - 1) && fine(s, m - 1)
+        }
+    }
+
+    #[summary("How many places a bias is above `36 * d / (d + 38)` for d below 456")]
+    spec fn scaled(d: i64, k: i64) -> i64
+        decreases if d < 0 { 0 } else { d },
+    {
+        if d <= 455 {
+            k + 36 * d / (d + 38)
+        } else {
+            scaled(d / 35, k + 36)
+        }
+    }
+
+    #[summary("Where reading stands after m characters were put into the plain ones")]
+    spec fn stand(s: &[u8], m: usize) -> Stand
+        decreases m,
+    {
+        if m == 0 {
+            Stand { from: if plain(s, s.len()) == 0 { 0 } else { plain(s, s.len()) + 1 }, place: 0, point: 128, bias: 72 }
+        } else {
+            then(s, stand(s, m - 1), plain(s, s.len()) + m)
+        }
+    }
+
+    #[summary("Where the number that begins at a ends, when its digits before n are none of them the last; 0 when it has no end or holds what is no digit")]
+    spec fn stop(s: &[u8], a: usize, n: usize, bias: i64) -> usize
+        decreases s.len() - n,
+    {
+        if n >= s.len() || digit(s[n]) == 36 {
+            0
+        } else if digit(s[n]) < least(36 + 36 * (n - a), bias) {
+            n + 1
+        } else {
+            stop(s, a, n + 1, bias)
+        }
+    }
+
+    #[uses(stop, stops)]
+    proof fn stop_within(s: &[u8], a: usize, n: usize, bias: i64)
+        ensures stops(s, a, n, bias),
+        decreases s.len() - n,
+    {
+        if n < s.len() {
+            stop_within(s, a, n + 1, bias);
+        }
+    }
+
+    spec fn stops(s: &[u8], a: usize, n: usize, bias: i64) -> bool {
+        stop(s, a, n, bias) == 0 || n < stop(s, a, n, bias) && stop(s, a, n, bias) <= s.len()
+    }
+
+    #[summary("The sum of the digits from a up to n, each times its weight")]
+    spec fn sum(s: &[u8], a: usize, n: usize, bias: i64) -> i64
+        decreases n,
+    {
+        if n <= a {
+            0
+        } else {
+            sum(s, a, n - 1, bias) + digit(s[n - 1]) * weight(a, n - 1, bias)
+        }
+    }
+
+    #[uses(digit, heavy, no_less, sum)]
+    proof fn sum_grows(s: &[u8], a: usize, i: usize, n: usize, bias: i64)
+        requires i <= n, n <= s.len(), s.len() < 4294967296,
+        ensures no_less(s, a, i, n, bias),
+        decreases n,
+    {
+        if i < n {
+            sum_grows(s, a, i, n - 1, bias);
+            weight_low(a, n - 1, bias);
+        }
+    }
+
+    #[summary("The stand after one more number, by which the text comes to have n characters")]
+    spec fn then(s: &[u8], t: Stand, n: i64) -> Stand {
+        Stand { from: stop(s, t.from, t.from, t.bias), place: (t.place + value(s, t.from, t.bias)) % n + 1, point: t.point + (t.place + value(s, t.from, t.bias)) / n, bias: adapted(value(s, t.from, t.bias), n, t.place == 0) }
+    }
+
+    #[summary("The character at p after m were put in")]
+    spec fn told(s: &[u8], m: usize, p: usize) -> i64
+        decreases m,
+    {
+        if m == 0 {
+            if p < s.len() {
+                s[p]
+            } else {
+                0
+            }
+        } else if p < stand(s, m).place - 1 {
+            told(s, m - 1, p)
+        } else if p == stand(s, m).place - 1 {
+            stand(s, m).point
+        } else {
+            told(s, m - 1, p - 1)
+        }
+    }
+
+    #[summary("The value of the number that begins at a")]
+    spec fn value(s: &[u8], a: usize, bias: i64) -> i64 {
+        sum(s, a, stop(s, a, a, bias), bias)
+    }
+
+    #[summary("What a digit at n counts for in the number that begins at a")]
+    spec fn weight(a: usize, n: usize, bias: i64) -> i64
+        decreases n,
+    {
+        if n <= a {
+            1
+        } else {
+            weight(a, n - 1, bias) * (36 - least(36 * (n - a), bias))
+        }
+    }
+
+    #[uses(heavy, least, weight)]
+    proof fn weight_low(a: usize, n: usize, bias: i64)
+        requires n <= 4294967296,
+        ensures heavy(a, n, bias),
+        decreases n,
+    {
+        if n > a {
+            weight_low(a, n - 1, bias);
+        }
+    }
+
+    #[summary("Writes a number with the weights that the bias gives")]
+    #[effects(alloc)]
+    fn write_number(o: &mut Vec<u8>, x: u64, bias: u64) -> ()
+        requires bias < 1000,
+    {
+        let mut q: u64 = x;
+        let mut k: u64 = 36;
+        while k < 1000000
+            invariant bias < 1000,
+            decreases 1000036 - k,
+        {
+            let t: u64 = least_of(k, bias);
+            if q < t {
+                o.push(letter(q));
+                return;
+            }
+            o.push(letter(t + (q - t) % (36 - t)));
+            q = (q - t) / (36 - t);
+            k = k + 36;
+        }
+    }
+
+    #[summary("What should be the punycode of v; None when a number comes to 2^32 or more")]
+    #[effects(alloc)]
+    fn written(v: &[char]) -> Option<Vec<u8>>
+        requires v.len() < 536870912,
+    {
+        let mut o: Vec<u8> = Vec::new();
+        for i in 0..v.len() {
+            let c: u32 = u32::from(v[i]);
+            if c < 128 {
+                o.push(c as u8);
+            }
+        }
+        let b: u64 = o.len() as u64;
+        let mut m: u64 = b;
+        if b > 0 {
+            o.push(b'-');
+        }
+        let mut point: u64 = 128;
+        let mut x: u64 = 0;
+        let mut bias: u64 = 72;
+        while point < 1114112
+            invariant b <= m, v.len() < 536870912, x < 4294967296, bias < 1000,
+            decreases 1114112 - point,
+        {
+            let next: u64 = next_point(v, point);
+            if next >= 1114112 {
+                return Some(o);
+            }
+            if m >= 536870912 {
+                return None;
+            }
+            x = x + (next - point) * (m + 1);
+            for i in 0..v.len()
+                invariant b <= m, m < 4294967296, bias < 1000, x <= 600000000000000,
+            {
+                let c1: u64 = u32::from(v[i]) as u64;
+                if c1 < next {
+                    x = x + 1;
+                }
+                if x >= 4294967296 || m >= 536870912 {
+                    return None;
+                }
+                if c1 == next {
+                    write_number(&mut o, x, bias);
+                    bias = adapt(x, m + 1, m == b);
+                    x = 0;
+                    m = m + 1;
+                }
+            }
+            x = x + 1;
+            if x >= 4294967296 {
+                return None;
+            }
+            point = next + 1;
+        }
+        Some(o)
+    }
+}
