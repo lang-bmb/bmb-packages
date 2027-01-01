@@ -27,11 +27,13 @@ It is made of the packages `regex_lite`, `aho_corasick`, `glob`, `ignore`, `lexo
 
 When no one text is in every match, as with `USER|get` or with several patterns, a few texts are looked for at once, one of which each match must have (`ripgrep_many`, with `regex_lite_any` and the package `aho_corasick`). The same is proved of the lines that are passed over then. This is done with up to 10,000 texts.
 
+**Lines that are given without running the pattern** (`ripgrep_many::tells`). Where the text that was found is itself a way of the pattern (`regex_lite_just`), as with `error`, `(?i)error` or `USER|get`, the line has a match and the pattern is not run over it. It is proved that the pattern matches there (`told`). This is done with up to 200 texts.
+
 Every index, sum and call of the program is within its bounds, whatever the files and the arguments are, and every loop ends.
 
 **Not proved, and left to the tests:** how the page looks (the names, the numbers, the lines around, the `--` between groups, what `-r` puts in), the reading of the command line, and which files a walk visits. These functions have a contract without an `ensures` for that reason: `main::bare`, `main::below`, `main::file`, `main::flush`, `main::from_here`, `main::input`, `main::is_dir`, `main::listing`, `main::piece`, `main::quiet`, `main::run`, `main::start`, `main::text`, `main::top`, `main::walk`, `ripgrep_args::bare`, `ripgrep_args::letter`, `ripgrep_args::letters`, `ripgrep_args::long`, `ripgrep_args::placed`, `ripgrep_args::read`, `ripgrep_args::set`, `ripgrep_args::take`, `ripgrep_args::valued`, `ripgrep_find::again`, `ripgrep_find::around`, `ripgrep_find::breaks`, `ripgrep_find::folds`, `ripgrep_find::has`, `ripgrep_find::digit`, `ripgrep_find::keeps`, `ripgrep_find::most`, `ripgrep_find::text`, `ripgrep_find::twice`, `ripgrep_find::wrong`, `ripgrep_show::each`, `ripgrep_show::head`, `ripgrep_show::line`, `ripgrep_show::lines`, `ripgrep_show::one`, `ripgrep_show::total`, `ripgrep_skip::full`, `ripgrep_skip::here`, `ripgrep_skip::join`, `ripgrep_skip::none`, `ripgrep_skip::said`, `ripgrep_skip::there`, `ripgrep_skip::up`, `ripgrep_skip::upto`, `ripgrep_skip::verdict`, `ripgrep_swap::bytes`, `ripgrep_swap::named`, `ripgrep_swap::expand`, `ripgrep_swap::group`, `ripgrep_swap::groups`, `ripgrep_swap::none`, `ripgrep_swap::put`, `ripgrep_text::answer`, `ripgrep_text::binary`, `ripgrep_text::lines_of`, `ripgrep_text::number`, `ripgrep_text::path`, `ripgrep_text::search`.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 143 definitions, 1,260 obligations, total rlimit 17,733,947, the largest single query 501,202.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 151 definitions, 1,338 obligations, total rlimit 20,481,397, the largest single query 501,951.
 
 **What the proof refuses.** Programs made by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed).
 
@@ -43,8 +45,9 @@ Every index, sum and call of the program is within its bounds, whatever the file
 | `ripgrep_skip` | 40 of 117, drawn at random | 28 | 9 | 3 |
 | `ripgrep_fold`, `ripgrep_sieve` | 40 of 81, drawn at random in 0.4.0 | 34 | 0 | 6 |
 | `ripgrep_many`, `regex_lite_any` (0.5.0) | 30 of 157, drawn at random | 21 | 0 | 9 |
+| `ripgrep_many`, `ripgrep_sieve` (0.6.0) | 30 of 132, drawn at random | 20 | 0 | 10 |
 
-The first two lines are those of version 0.1.0, the third of 0.2.0. The 7 and the 3 after them give the same answers. The last 6 and 9 look for fewer letters, or for others, or go by another byte of them, and change no answer. Of the 3 of `ripgrep_skip`, one does not either, and two are in what looks at the disk, which the stored tests do not do; `tests/reference/walks.py` refuses them. So what the lines are is the proof's to keep, and how they look is the tests'. When they were first counted the tests let 18 of 90 pass; cases for `-g`, `-S`, and `-m` with lines around were added for that, and in version 0.2.0 for `\x41` under `-S`.
+The first two lines are those of version 0.1.0, the third of 0.2.0. The 7 and the 3 after them give the same answers. The last 6, 9 and 10 look for fewer letters, or for others, go by another byte of them, or run the pattern where it need not be run, and change no answer. Of the 3 of `ripgrep_skip`, one does not either, and two are in what looks at the disk, which the stored tests do not do; `tests/reference/walks.py` refuses them. So what the lines are is the proof's to keep, and how they look is the tests'. When they were first counted the tests let 18 of 90 pass; cases for `-g`, `-S`, and `-m` with lines around were added for that, and in version 0.2.0 for `\x41` under `-S`.
 
 ## Differences from the origin
 
@@ -70,20 +73,20 @@ The lines of a text of 2.4 MB in 40,000 lines, by the whole program, least of ni
 
 | Pattern | origin | this program | ratio |
 | --- | --- | --- | --- |
-| `error` | 4.3 | 20.1 | 4.7 |
-| `zzz` | 2.4 | 2.9 | 1.2 |
-| `\d{4}-\d\d-\d\d` | 10.3 | 27.3 | 2.6 |
-| `^GET.*html$` | 4.0 | 10.2 | 2.6 |
-| `(?i)USER x` | 5.7 | 8.3 | 1.5 |
-| `(?i)error` | 6.0 | 21.7 | 3.6 |
-| `한글` | 4.2 | 16.9 | 4.1 |
-| `USER\|get` | 2.4 | 2.8 | 1.2 |
-| `(USER\|get) [a-z]+` | 2.6 | 3.0 | 1.2 |
-| `Sherlock\|Moriarty\|Watson\|Irene` | 2.5 | 7.6 | 3.1 |
-| `error\|warn\|index` | 5.9 | 42.5 | 7.2 |
-| `USER` and `get`, two patterns | 2.4 | 2.7 | 1.1 |
+| `error` | 4.5 | 6.6 | 1.5 |
+| `zzz` | 2.5 | 3.1 | 1.2 |
+| `\d{4}-\d\d-\d\d` | 11.1 | 27.0 | 2.4 |
+| `^GET.*html$` | 4.7 | 12.4 | 2.6 |
+| `(?i)USER x` | 6.2 | 6.7 | 1.1 |
+| `(?i)error` | 5.9 | 7.6 | 1.3 |
+| `한글` | 4.5 | 6.5 | 1.5 |
+| `USER\|get` | 2.8 | 3.1 | 1.1 |
+| `(USER\|get) [a-z]+` | 2.8 | 3.0 | 1.1 |
+| `Sherlock\|Moriarty\|Watson\|Irene` | 2.6 | 7.6 | 2.9 |
+| `error\|warn\|index` | 6.2 | 9.7 | 1.5 |
+| `USER` and `get`, two patterns | 2.6 | 3.0 | 1.2 |
 
-The time is proportional to the text. Both look for the letters that a pattern must have in the whole text before they look at a line: in version 0.1.0, which did not, `zzz` took 50 ms and `error` 44. Until version 0.4.0 it did not do so with `-i`, or for letters that are not ASCII: `(?i)USER x` took 61 ms. A text looked for in both cases is at most 64 bytes long, which bounds what is compared at each place. Until version 0.5.0 a pattern of several words was looked for line by line: `USER|get` took 65 ms, and 100 words 2.4 seconds, which now take 9 ms. Where the words begin with more than three different letters, the origin looks for them with vector instructions and this program goes through a table, one byte after the other.
+The time is proportional to the text. Both look for the letters that a pattern must have in the whole text before they look at a line: in version 0.1.0, which did not, `zzz` took 50 ms and `error` 44. Until version 0.4.0 it did not do so with `-i`, or for letters that are not ASCII: `(?i)USER x` took 61 ms. A text looked for in both cases is at most 64 bytes long, which bounds what is compared at each place. Until version 0.5.0 a pattern of several words was looked for line by line: `USER|get` took 65 ms, and 100 words 2.4 seconds, which now take 9 ms. Until version 0.6.0 the pattern was run over every line in which its text stood: `error` took 20 ms, `(?i)error` 22 and `error|warn|index` 42. Where the words begin with more than three different letters, the origin looks for them with vector instructions and this program goes through a table, one byte after the other.
 
 ## Tests
 

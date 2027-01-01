@@ -18,7 +18,7 @@
 | `Regex::replace_all`, `replacen`, a text as `Replacer` | `replace_all`, `replacen` |
 | `escape` | `escape` |
 
-`regex_lite_parse` reads the text of a pattern into the tree `regex_lite_re::Re`, `regex_lite_build` lays the tree out as instructions, `regex_lite_vm` runs them over a text, all attempts side by side, `regex_lite_char` has the characters of UTF-8, `regex_lite_mark` goes through a match once more to see where its groups began and ended, `regex_lite_need` finds letters that every match has, `regex_lite_any` a few texts of which every match has one, and `regex_lite_swap` writes what stands for a match.
+`regex_lite_parse` reads the text of a pattern into the tree `regex_lite_re::Re`, `regex_lite_build` lays the tree out as instructions, `regex_lite_vm` runs them over a text, all attempts side by side, `regex_lite_char` has the characters of UTF-8, `regex_lite_mark` goes through a match once more to see where its groups began and ended, `regex_lite_need` finds letters that every match has, `regex_lite_any` a few texts of which every match has one, `regex_lite_just` tells which texts the pattern matches wherever they stand, and `regex_lite_swap` writes what stands for a match.
 
 ## Contracts
 
@@ -29,6 +29,7 @@
 - **The groups** (`caught`, `part_at`): what is given for a group lies in the match, and the group's own pattern matches it, by the same meaning `m`. Entry 0 is the match.
 - **Letters that every match has** (`regex_lite_need::has`): `needle` gives a text that every match of the pattern has in it, so a text without it need not be searched. Its characters may be any, not ASCII only. When more is known that way, small letters stand in it for the capitals too (`fold`), as with `(?i)`. (`size`, by which the longest is chosen, is without a contract: any choice is right.)
 - **A few texts of which every match has one** (`regex_lite_any::some`): for a pattern such as `USER|get`, in all of whose matches no one text is. `texts` gives what it takes for such a list and is without a contract, as are `both`, `copy`, `join` and `least`, which it is made with. `sure` looks at a list, whoever made it, and when it says yes, every match of the pattern has one of the texts (`kept`), so a text without all of them need not be searched (`nothing`).
+- **Texts that are a match** (`regex_lite_just::given`): `gives` looks at a text and, when it says yes, the pattern matches in every text in which that one stands (`there`), in small letters and capitals when it was asked so, so the pattern need not be run there. It says yes to a text that is one way of the pattern, such as `get` for `USER|get`, and no to everything else, as for a pattern with `^` or `+`.
 - **The pattern without its groups** (`regex_lite_bare`): a pattern with the marks of its groups taken out matches the same parts of a text (`same`). Both are laid out as instructions; a search goes through the ones without marks, and only `groups` through the others.
 - **A pattern tied to the start of the text** (`pinned`) is looked for there only, which is proved to miss nothing (`nowhere`).
 
@@ -41,7 +42,7 @@ How it is proved. The instructions have a meaning of their own, `acc`: within so
 - What is written for a match, the names of groups, and how the text put in is read: `replacen`, `replace_all`, `group_named`, `named`, `seen`, `same`, and in `regex_lite_swap` `expand`, `group`, `named`, `number`, `word` are without a contract on what they give. What they put in for a group is what `groups` gives.
 - That the tree is what the text of the pattern says. The functions that read it promise only that they stay inside the text and go on, or, where they have no contract at all, nothing: `message`, `escape`, `marked`, `meta`, `again`, `copy`, `all_but`, `tidy`, `fold`, `join`, `joined`, `spelled`, `level`, `is_letter`, `pair`, `maybe`, `plus`, `star`, `repeat`, `empty`, `letter`, `dot`, `edge`, `perl`, `posix`, `plain`, `single`, `name_is`, `same_text`, `peek`, `peek_blanks`, `in_name`, `in_edge_name`, `is_char`, `is_space`, `wider` are without a contract for that reason. Nothing is taken from them on trust: `new` looks at the finished tree once more, whether its ranges are there and how many instructions it takes (`in_table`, `weigh`), and a wrong tree could only make a pattern mean something else.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 344 definitions, 5,185 obligations, total rlimit 97,599,183, the largest single query 2,464,962.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 359 definitions, 5,362 obligations, total rlimit 99,015,728, the largest single query 2,464,962.
 
 **What the proof refuses.** Programs made by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed), drawn at random.
 
@@ -51,8 +52,9 @@ How it is proved. The instructions have a meaning of their own, `acc`: within so
 | `regex_lite_parse` | 60 of 1,114 | 15 | 41 | 4 |
 | `regex_lite_mark`, `regex_lite_need`, `regex_lite_swap` | 60 of 345 | 46 | 13 | 1 |
 | `regex_lite_need`, `regex_lite_bare`, `regex_lite_char` | 50, drawn again in 0.3.0 | 45 | 0 | 5 |
+| `regex_lite_just` (0.5.0) | 20 of 105 | 20 | 0 | 0 |
 
-The one is in `escape`, and the two begin a count at 1 that only bounds the work. The second line is what "left to the tests" means: three of four mistakes in reading a pattern are the tests' to find. When they were first counted the tests let 12 of the 60 pass; the cases for every character at every place were added for that. The 5 of the last line find fewer letters to look for first, and change no answer. In the third line the tests let 4 pass until a table of every ASCII character after `$1`, and patterns with sixteen groups, were added; the one left changes an argument that only the proof reads. The first two lines are those of version 0.1.0. The 4 of the second that still pass change no answer: two are estimates of a size that is looked at again later, two a comparison at a value that cannot matter.
+The one is in `escape`, and the two begin a count at 1 that only bounds the work. The second line is what "left to the tests" means: three of four mistakes in reading a pattern are the tests' to find. When they were first counted the tests let 12 of the 60 pass; the cases for every character at every place were added for that. The 5 of the fourth line find fewer letters to look for first, and change no answer. In the third line the tests let 4 pass until a table of every ASCII character after `$1`, and patterns with sixteen groups, were added; the one left changes an argument that only the proof reads. The first two lines are those of version 0.1.0. The 4 of the second that still pass change no answer: two are estimates of a size that is looked at again later, two a comparison at a value that cannot matter.
 
 ## Differences from the origin
 

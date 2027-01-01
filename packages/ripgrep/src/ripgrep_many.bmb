@@ -63,17 +63,17 @@ mod ripgrep_many {
         if w.many {
             all_want(rs, &w.all) && (w.just ==> all_given(rs, w.all.texts.as_slice(), w.who.as_slice(), w.all.texts.len()))
         } else {
-            ripgrep_sieve::fits(rs, &w.one) && (w.just ==> !w.one.fold && rs.len() > 0 && regex_lite_just::given(rs[0].prog.ranges.as_slice(), &rs[0].re, w.one.finder.text.as_slice()))
+            ripgrep_sieve::fits(rs, &w.one) && (w.just ==> rs.len() > 0 && regex_lite_just::given(rs[0].prog.ranges.as_slice(), &rs[0].re, w.one.finder.text.as_slice(), w.one.fold))
         }
     }
 
     #[effects(pure)]
     fn giver(rs: &[regex_lite::Regex], t: &[u8]) -> (p: usize)
-        ensures p < rs.len() ==> regex_lite_just::given(rs[p].prog.ranges.as_slice(), &rs[p].re, t),
+        ensures p < rs.len() ==> regex_lite_just::given(rs[p].prog.ranges.as_slice(), &rs[p].re, t, false),
     {
         if t.len() < 4294967296 {
             for k in 0..rs.len() {
-                if regex_lite_just::gives(rs[k].prog.ranges.as_slice(), &rs[k].re, t) {
+                if regex_lite_just::gives(rs[k].prog.ranges.as_slice(), &rs[k].re, t, false) {
                     return k;
                 }
             }
@@ -147,9 +147,9 @@ mod ripgrep_many {
     }
 
     #[uses(regex_lite_need::alike, regex_lite_need::stands)]
-    proof fn in_part(s: &[u8], a: usize, b: usize, t: &[u8], p: usize)
-        requires a <= p, p + t.len() <= b, b <= s.len(), regex_lite_need::stands(s, p, t, false, 0, t.len()),
-        ensures regex_lite_need::stands(&s[a..b], p - a, t, false, 0, t.len()),
+    proof fn in_part(s: &[u8], a: usize, b: usize, t: &[u8], f: bool, p: usize)
+        requires a <= p, p + t.len() <= b, b <= s.len(), regex_lite_need::stands(s, p, t, f, 0, t.len()),
+        ensures regex_lite_need::stands(&s[a..b], p - a, t, f, 0, t.len()),
     {}
 
     #[uses(clear_to)]
@@ -165,7 +165,7 @@ mod ripgrep_many {
     }
 
     spec fn is_way(rs: &[regex_lite::Regex], p: usize, t: &[Vec<u8>], n: usize) -> bool {
-        regex_lite_just::given(rs[p].prog.ranges.as_slice(), &rs[p].re, t[n].as_slice())
+        regex_lite_just::given(rs[p].prog.ranges.as_slice(), &rs[p].re, t[n].as_slice(), false)
     }
 
     #[summary("No line that begins in a..b has a match, for the texts stand nowhere from a on and before z, and each of those lines ends before z")]
@@ -193,7 +193,7 @@ mod ripgrep_many {
         requires ripgrep_sieve::fits(rs, &t),
         ensures fits(rs, &w),
     {
-        let just: bool = t.on && !t.fold && rs.len() > 0 && t.finder.text.len() < 4294967296 && regex_lite_just::gives(rs[0].prog.ranges.as_slice(), &rs[0].re, t.finder.text.as_slice());
+        let just: bool = t.on && rs.len() > 0 && t.finder.text.len() < 4294967296 && regex_lite_just::gives(rs[0].prog.ranges.as_slice(), &rs[0].re, t.finder.text.as_slice(), t.fold);
         Guide { many: false, all: aho_corasick::Finder { texts: Vec::new(), col: Vec::new(), wide: 0, next: Vec::new(), nodes: Vec::new(), kind: aho_corasick::Kind::First, quick: Vec::new(), first: Vec::new() }, one: t, just: just, who: Vec::new() }
     }
 
@@ -337,7 +337,7 @@ mod ripgrep_many {
             }
             proof {
                 way(rs, w.all.texts.as_slice(), w.who.as_slice(), x.text);
-                told(rs, w.who[x.text], s, a, b, w.all.texts[x.text].as_slice(), x.at);
+                told(rs, w.who[x.text], s, a, b, w.all.texts[x.text].as_slice(), false, x.at);
             }
             return true;
         }
@@ -345,19 +345,19 @@ mod ripgrep_many {
             return false;
         }
         proof {
-            told(rs, 0, s, a, b, w.one.finder.text.as_slice(), x.at);
+            told(rs, 0, s, a, b, w.one.finder.text.as_slice(), w.one.fold, x.at);
         }
         true
     }
 
     #[summary("The line a..b has a match, since a text stands in it that is a way of a pattern")]
     #[uses(ripgrep::any)]
-    proof fn told(rs: &[regex_lite::Regex], k: usize, s: &[u8], a: usize, b: usize, t: &[u8], p: usize)
-        requires s.len() < 4294967296, k < rs.len(), regex_lite_just::given(rs[k].prog.ranges.as_slice(), &rs[k].re, t), a <= p, p + t.len() <= b, b <= s.len(), regex_lite_need::stands(s, p, t, false, 0, t.len()),
+    proof fn told(rs: &[regex_lite::Regex], k: usize, s: &[u8], a: usize, b: usize, t: &[u8], f: bool, p: usize)
+        requires s.len() < 4294967296, k < rs.len(), regex_lite_just::given(rs[k].prog.ranges.as_slice(), &rs[k].re, t, f), a <= p, p + t.len() <= b, b <= s.len(), regex_lite_need::stands(s, p, t, f, 0, t.len()),
         ensures ripgrep::any(rs, &s[a..b], true),
     {
-        in_part(s, a, b, t, p);
-        regex_lite_just::there(&rs[k], t, &s[a..b], p - a);
+        in_part(s, a, b, t, f, p);
+        regex_lite_just::there(&rs[k], t, f, &s[a..b], p - a);
     }
 
     #[summary("Every match of pattern p has one of the texts")]
@@ -368,7 +368,7 @@ mod ripgrep_many {
     #[uses(all_given, is_way)]
     proof fn way(rs: &[regex_lite::Regex], t: &[Vec<u8>], who: &[usize], n: usize)
         requires all_given(rs, t, who, t.len()), n < t.len(),
-        ensures n < who.len(), who[n] < rs.len(), regex_lite_just::given(rs[who[n]].prog.ranges.as_slice(), &rs[who[n]].re, t[n].as_slice()),
+        ensures n < who.len(), who[n] < rs.len(), regex_lite_just::given(rs[who[n]].prog.ranges.as_slice(), &rs[who[n]].re, t[n].as_slice(), false),
     {
         assert(is_way(rs, who[n], t, n));
     }
