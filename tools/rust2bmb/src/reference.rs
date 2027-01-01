@@ -241,6 +241,42 @@ fn makers(found: &Extract, sources: &[(&str, &str)], places: &Places) -> Makers 
     m
 }
 
+/// The `to_string` of each type that a text makes and that the crate writes by
+/// `Display`. Such a function has no line, as it is not one that the crate
+/// declares.
+fn written(sources: &[(&str, &str)], places: &Places, made: &Makers) -> Vec<PubFn> {
+    let mut all = Vec::new();
+    for (file, text) in sources {
+        let Ok(f) = syn::parse_file(text) else {
+            continue;
+        };
+        for i in &f.items {
+            let syn::Item::Impl(x) = i else { continue };
+            let of = x.trait_.as_ref().and_then(|t| t.1.segments.last());
+            if of.is_none_or(|t| t.ident != "Display") {
+                continue;
+            }
+            let Some(name) = named(&x.self_ty).filter(|n| made.contains_key(n)) else {
+                continue;
+            };
+            let Some(path) = places.path(&name, file) else {
+                continue;
+            };
+            all.push(PubFn {
+                file: file.to_string(),
+                line: 0,
+                owner: Some(path),
+                name: "to_string".into(),
+                signature: String::new(),
+                params: vec![("self".into(), format!("&{name}"))],
+                returns: "String".into(),
+                summary: None,
+            });
+        }
+    }
+    all
+}
+
 fn aliases(sources: &[(&str, &str)]) -> Aliases {
     let files = sources.iter().filter_map(|s| syn::parse_file(s.1).ok());
     files
@@ -738,6 +774,20 @@ fn in_port<'a>(
         .filter(of)
         .find(|d| d.name.trim_end_matches('_') == exact)
         .or(port.iter().filter(of).find(|d| d.name.ends_with(&tail)))
+        .or_else(|| {
+            // What `Display` writes has a name of the port's own.
+            let text = ["String", "Vec<u8>", "Option<String>", "Option<Vec<u8>>"];
+            let writes = |d: &&Declared| {
+                text.contains(&d.gives)
+                    && ["print", "write", "text", "format"]
+                        .iter()
+                        .any(|w| d.name.starts_with(w))
+            };
+            port.iter()
+                .filter(of)
+                .filter(|_| f.line == 0 && f.name == "to_string")
+                .find(writes)
+        })
         .cloned()
 }
 
@@ -824,14 +874,17 @@ pub fn reference(
             })
         })
         .collect();
+    let by_display = written(sources, &places, &own.made);
     for f in found
         .functions
         .iter()
         .filter(|f| !f.file.contains("/tests/"))
         .chain(&by_trait)
+        .chain(&by_display)
     {
         let by = f.owner.as_ref().filter(|_| f.line == 0);
         let path = match by {
+            Some(o) if f.name == "to_string" => Some(format!("{o}::to_string")),
             Some(o) => Some(format!("{o}::FromStr")),
             None => places.function(f),
         };
@@ -974,7 +1027,12 @@ pub fn reference(
             "        \"{path}\" => {{\n            {first}{}\n        }}",
             rust_value(&ret, &call, &mut 0)
         );
-        let gives_kind = declared(&ret, gives, unit);
+        // A text of the crate that the port may not have.
+        let may = gives
+            .strip_prefix("Option<")
+            .and_then(|t| t.strip_suffix('>'))
+            .filter(|_| matches!(ret, Kind::Text));
+        let gives_kind = declared(&ret, may.unwrap_or(gives), unit);
         let asked = format!("{unit}::{called}({})", passed.join(", "));
         let own_name = format!("ask_{}", path.replace("::", "_").to_lowercase());
         let _ = writeln!(
@@ -992,6 +1050,10 @@ pub fn reference(
                 ),
                 Kind::Result(k) if gives.starts_with("Option<") => format!(
                     "match {asked} {{ None => {{ o.push(b'E'); }}, Some(v) => {{ o.push(b'O'); {} }}, }}",
+                    bmb_value(k, "v", false, &mut 0)
+                ),
+                k if may.is_some() => format!(
+                    "match {asked} {{ None => {{ o.push(b'!'); }}, Some(v) => {{ {} }}, }}",
                     bmb_value(k, "v", false, &mut 0)
                 ),
                 _ => bmb_value(&gives_kind, &asked, true, &mut 0),

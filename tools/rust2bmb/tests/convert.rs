@@ -597,15 +597,18 @@ fn reference_makes_a_value_of_the_crate_from_its_text() {
                     pub fn matches(&self, name: &Name) -> bool { true }\n\
                     pub fn order(&self, other: &Self) -> Ordering { todo!() }\n\
                     pub fn set(&mut self, n: u8) {}\n\
-                }\n";
+                }\n\
+                impl std::fmt::Display for Req {}\n\
+                impl std::fmt::Display for Unmade {}\n";
     let inner = "pub struct Name<'a> { s: &'a str }\n\
                  impl FromStr for Name<'_> { type Err = Error; }\n\
+                 impl fmt::Display for Name<'_> {}\n\
                  pub fn hidden(s: &str) -> bool { true }\n";
-    let port = "mod p {\n    fn to_text(s: &str) -> Result<String, Error> {\n    }\n\n    fn read_name(s: &str) -> (r: Option<Name>)\n        ensures true,\n    {\n    }\n\n    fn parse_req(s: &[u8]) -> (r: Result<Req, Error>)\n        ensures true,\n    {\n    }\n\n    fn name_matches(n: &Name, m: &Name) -> bool {\n    }\n\n    fn req_matches(r: &Req, n: &Name) -> (y: bool)\n        ensures true,\n    {\n    }\n\n    fn order(a: &Req, b: &Req) -> i8 {\n    }\n}\n";
+    let port = "mod p {\n    fn to_text(s: &str) -> Result<String, Error> {\n    }\n\n    fn read_name(s: &str) -> (r: Option<Name>)\n        ensures true,\n    {\n    }\n\n    fn parse_req(s: &[u8]) -> (r: Result<Req, Error>)\n        ensures true,\n    {\n    }\n\n    fn name_matches(n: &Name, m: &Name) -> bool {\n    }\n\n    fn req_matches(r: &Req, n: &Name) -> (y: bool)\n        ensures true,\n    {\n    }\n\n    fn order(a: &Req, b: &Req) -> i8 {\n    }\n\n    fn print_req(r: &Req) -> (t: Vec<u8>)\n        ensures true,\n    {\n    }\n\n    fn write(n: &Name) -> Option<String> {\n    }\n}\n";
     let files = [("c/src/lib.rs", root), ("c/src/inner.rs", inner)];
     let found = rust2bmb::extract::extract(&files).unwrap();
     let r = rust2bmb::reference::reference(&found, &files, "c", "1.0.0", "p", port);
-    assert_eq!(r.served, 4, "{:?}", r.left);
+    assert_eq!(r.served, 6, "{:?}", r.left);
     for l in [
         "hidden: in a private module",
         "show: not in the port with these arguments",
@@ -628,6 +631,14 @@ fn reference_makes_a_value_of_the_crate_from_its_text() {
             "match p::parse_req(a1.as_bytes()) { Ok(m1) => { match p::read_name(a2.as_str()) { None => { o.push(b'!'); }, Some(m2) => { let v1: bool = p::req_matches(&m1, &m2);",
         ),
         (&r.driver_bmb, "let v1: i8 = p::order(&m1, &m2);"),
+        // What `Display` writes, by the port's name; it may have no such text.
+        (&r.main_rs, "c::Req::to_string(&m1)"),
+        (&r.main_rs, "c::Name::to_string(&m1)"),
+        (&r.driver_bmb, "p::print_req(&m1)"),
+        (
+            &r.driver_bmb,
+            "match p::write(&m1) { None => { o.push(b'!'); }, Some(v) => {",
+        ),
         (
             &r.functions_json,
             "[\"Req::matches\", [\"text\", \"text\"]]",
