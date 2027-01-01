@@ -1,0 +1,67 @@
+#[summary("The command line of `toml2json`")]
+mod toml2json_args {
+    #[summary("What is asked for: the form, and the file to read, none for standard input")]
+    struct Options { form: toml2json::Form, file: Option<String>, help: bool }
+
+    #[summary("The file that is named, none for `-`")]
+    #[effects(alloc)]
+    fn file(a: lexopt::Arg) -> Option<String> {
+        match a {
+            lexopt::Arg::Short(c) => None,
+            lexopt::Arg::Long(n) => None,
+            lexopt::Arg::Value(v) => if v.as_str() == "-" { None } else { Some(v) },
+        }
+    }
+
+    #[summary("The letter of an option, `f` for a file, 0 for what is not known")]
+    #[effects(pure)]
+    fn known(a: &lexopt::Arg) -> u8 {
+        match a {
+            lexopt::Arg::Short(c) => if *c == 'c' { b'c' } else if *c == 't' { b't' } else if *c == 'h' { b'h' } else { 0 },
+            lexopt::Arg::Long(n) => if n.as_str() == "compact" { b'c' } else if n.as_str() == "typed" { b't' } else if n.as_str() == "help" { b'h' } else { 0 },
+            lexopt::Arg::Value(v) => b'f',
+        }
+    }
+
+    #[summary("More than the number of the options and the values in `args`")]
+    #[effects(pure)]
+    fn letters(args: &Vec<String>) -> usize {
+        let mut n: usize = 1;
+        for i in 0..args.len() {
+            n = n.saturating_add(args[i].len()).saturating_add(1);
+        }
+        n
+    }
+
+    #[summary("Reads the arguments, the first of which is the program's name, or says what is wrong with them")]
+    #[effects(alloc)]
+    fn read(args: Vec<String>) -> (r: Result<Options, String>) {
+        let mut o: Options = Options { form: toml2json::Form { compact: false, typed: false }, file: None, help: false };
+        let mut given: bool = false;
+        let mut left: usize = letters(&args);
+        let mut p: lexopt::Parser = lexopt::from_iter(args);
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            let g: lexopt::Arg = match lexopt::next(&mut p) {
+                Ok(a) => match a { None => { return Ok(o); }, Some(b) => b, },
+                Err(e) => { return Err(lexopt::message(&e)); },
+            };
+            let k: u8 = known(&g);
+            if k == b'c' {
+                o.form.compact = true;
+            } else if k == b't' {
+                o.form.typed = true;
+            } else if k == b'h' {
+                o.help = true;
+            } else if k == b'f' && !given {
+                given = true;
+                o.file = file(g);
+            } else {
+                return Err(lexopt::message(&lexopt::unexpected(g)));
+            }
+        }
+        Ok(o)
+    }
+}

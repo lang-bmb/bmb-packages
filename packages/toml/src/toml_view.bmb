@@ -1,0 +1,125 @@
+#[summary("What a program reads from a parsed TOML text: the value of an entry, and the entries of a table or an array one after another")]
+mod toml_view {
+    #[summary("For every entry the first one that is in it, and the next one that is in the same; the number of the entries where there is none")]
+    struct Links { first: Vec<usize>, after: Vec<usize> }
+
+    #[summary("What an entry is. `Number`: a number that is no integer of 64 bits, with its bytes in the text; `Date`: a date, a time or both, with its bytes in the text")]
+    enum Value { Array, Bool(bool), Date(usize, usize), Integer(i64), Number(usize, usize), Table, Text(Vec<u8>) }
+
+    spec fn ends(d: &toml::Doc, i: usize) -> usize {
+        d.nodes[d.marks[i].node].end
+    }
+
+    #[summary("The links from entry `n` on are right, and the first ones are so among the entries from `n` on")]
+    spec fn linked(v: &[toml_names::Entry], f: &[usize], g: &[usize], n: usize) -> bool {
+        f.len() == v.len() && g.len() == v.len() && (forall|i: usize| i < v.len() ==> nearest(v, i, n, #[trigger] f[i])) && (forall|x: usize| n <= x && x < v.len() ==> nearest(v, v[x].up, x + 1, #[trigger] g[x]))
+    }
+
+    #[summary("The entries of every table and array, in the order of the text: `first[i]`, then `after` of that one, and so on")]
+    #[effects(alloc)]
+    #[uses(linked, nearest, toml::sound, toml_names::fine, toml_names::once)]
+    fn links(d: &toml::Doc) -> (r: Links)
+        ensures linked(d.entries.as_slice(), r.first.as_slice(), r.after.as_slice(), 1),
+    {
+        let n: usize = d.entries.len();
+        let mut f: Vec<usize> = Vec::new();
+        let mut g: Vec<usize> = Vec::new();
+        for i in 0..n
+            invariant n == d.entries.len(), f.len() == i, g.len() == i, forall|k: usize| k < i ==> #[trigger] f[k] == n,
+        {
+            f.push(n);
+            g.push(n);
+        }
+        let mut x: usize = n;
+        while x > 1
+            invariant 1 <= x, x <= n, n == d.entries.len(), linked(d.entries.as_slice(), f.as_slice(), g.as_slice(), x),
+            decreases x,
+        {
+            x = x - 1;
+            let up: usize = d.entries[x].up;
+            g[x] = f[up];
+            f[up] = x;
+        }
+        Links { first: f, after: g }
+    }
+
+    #[summary("Entry `r` is the first from `a` on that is in entry `i`; none is when `r` is the number of the entries")]
+    spec fn nearest(v: &[toml_names::Entry], i: usize, a: usize, r: usize) -> bool {
+        a <= r && r <= v.len() && (r < v.len() ==> v[r].up == i) && (forall|k: usize| a <= k && k < r ==> #[trigger] v[k].up != i)
+    }
+
+    #[summary("Entry `i` is a value of kind `k` (`toml_tape::Node`), and its bytes are in `t`")]
+    spec fn stands(t: &[u8], d: &toml::Doc, i: usize, k: u8) -> bool {
+        d.marks[i].how == 5 && d.marks[i].node < d.nodes.len() && d.nodes[d.marks[i].node].kind == k && starts(d, i) < ends(d, i) && ends(d, i) <= t.len()
+    }
+
+    spec fn starts(d: &toml::Doc, i: usize) -> usize {
+        d.nodes[d.marks[i].node].start
+    }
+
+    #[summary("`r` is what entry `i` is: an integer and a string have the value that `toml_scan::integer` and `toml_text::string` give")]
+    spec fn told(t: &[u8], d: &toml::Doc, i: usize, r: &Value) -> bool {
+        match r {
+            Value::Array => d.marks[i].how == 4 || stands(t, d, i, 5),
+            Value::Bool(b) => stands(t, d, i, 4) && *b == (t[starts(d, i)] == 116),
+            Value::Date(a, e) => stands(t, d, i, 3) && *a == starts(d, i) && *e == ends(d, i),
+            Value::Integer(n) => stands(t, d, i, 2) && toml_scan::is_whole(t, starts(d, i), ends(d, i), &Some(*n)),
+            Value::Number(a1, e1) => stands(t, d, i, 2) && *a1 == starts(d, i) && *e1 == ends(d, i) && toml_scan::is_whole(t, *a1, *e1, &None),
+            Value::Table => d.marks[i].how < 4 || stands(t, d, i, 6),
+            Value::Text(s) => stands(t, d, i, 1) && toml_text::string_told(t, starts(d, i), ends(d, i), &Some(*s)),
+        }
+    }
+
+    #[summary("What entry `i` of `d` is, which was read from the text `t`. Entry 0 is the table of the whole text")]
+    #[effects(alloc)]
+    #[uses(ends, stands, starts, told, toml::sound, toml_names::fine, valued)]
+    fn value(t: &[u8], d: &toml::Doc, i: usize) -> (r: Option<Value>)
+        requires i < d.entries.len(),
+        ensures valued(t, d, i, &r),
+    {
+        let how: u8 = d.marks[i].how;
+        if how < 4 {
+            return Some(Value::Table);
+        }
+        if how == 4 {
+            return Some(Value::Array);
+        }
+        let c: usize = d.marks[i].node;
+        if how > 5 || c >= d.nodes.len() {
+            return None;
+        }
+        let a: usize = d.nodes[c].start;
+        let e: usize = d.nodes[c].end;
+        if a >= e || e > t.len() {
+            return None;
+        }
+        let k: u8 = d.nodes[c].kind;
+        if k == 1 {
+            return match toml_text::string(t, a, e) { None => None, Some(s) => Some(Value::Text(s)), };
+        }
+        if k == 2 {
+            return match toml_scan::integer(t, a, e) { None => Some(Value::Number(a, e)), Some(n) => Some(Value::Integer(n)), };
+        }
+        if k == 3 {
+            return Some(Value::Date(a, e));
+        }
+        if k == 4 {
+            return Some(Value::Bool(t[a] == b't'));
+        }
+        if k == 5 {
+            return Some(Value::Array);
+        }
+        if k == 6 {
+            return Some(Value::Table);
+        }
+        None
+    }
+
+    #[summary("None: entry `i` is a value, and its bytes are not in `t`, or are not what its kind says. That is not so when `d` is what `toml::parse` gave for `t`, which is tested, not proved")]
+    spec fn valued(t: &[u8], d: &toml::Doc, i: usize, r: &Option<Value>) -> bool {
+        match r {
+            None => d.marks[i].how > 4 && !stands(t, d, i, 2) && !stands(t, d, i, 3) && !stands(t, d, i, 4) && !stands(t, d, i, 5) && !stands(t, d, i, 6),
+            Some(v) => told(t, d, i, v),
+        }
+    }
+}

@@ -1,0 +1,210 @@
+#[summary("A TOML text written as JSON, its tables in the order of the text")]
+mod toml2json {
+    #[summary("Why there is no JSON. `Encoding`, `Grammar`, `Name`: the text is not TOML; `Large`: an integer that 64 bits do not hold, `Number`: `inf` or `nan`, which JSON has no number for; each with the name of the entry")]
+    enum Fault { Encoding, Grammar, Large(String), Name, Number(String) }
+
+    #[summary("How to write. `compact`: no white space; `typed`: every value as `{\"type\":..,\"value\":\"..\"}`, as the decoders of toml-test do")]
+    struct Form { compact: bool, typed: bool }
+
+    #[effects(alloc)]
+    fn bracket(out: &mut String, d: &toml::Doc, i: usize, table: char, array: char) -> ()
+        requires i < d.entries.len(), d.marks.len() == d.entries.len(),
+    {
+        let how: u8 = d.marks[i].how;
+        let c: usize = d.marks[i].node;
+        out.push(if how == 4 || how == 5 && c < d.nodes.len() && d.nodes[c].kind == 5 { array } else { table });
+    }
+
+    #[effects(alloc)]
+    fn close(out: &mut String, d: &toml::Doc, i: usize) -> ()
+        requires i < d.entries.len(), d.marks.len() == d.entries.len(),
+    {
+        bracket(out, d, i, '}', ']');
+    }
+
+    #[summary("The text `t` as JSON, or why not (the origin's `examples/toml2json.rs`)")]
+    #[effects(alloc)]
+    #[uses(toml::sound, toml_names::fine, toml_names::once, toml_view::linked, toml_view::nearest)]
+    fn convert(t: &[u8], form: &Form) -> (r: Result<String, Fault>) {
+        if !std::utf8::is_valid(t) {
+            return Err(Fault::Encoding);
+        }
+        let d: toml::Doc = match toml::parse(t) {
+            Ok(x) => x,
+            Err(f) => { return match f { toml::Fault::Grammar => Err(Fault::Grammar), toml::Fault::Name => Err(Fault::Name), }; },
+        };
+        let l: toml_view::Links = toml_view::links(&d);
+        let n: usize = d.entries.len();
+        let mut out: String = String::new();
+        let mut i: usize = 0;
+        let mut deep: usize = 0;
+        for step in 0..n
+            invariant i < n, deep <= step, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
+        {
+            if d.entries[i].named {
+                name(&mut out, d.entries[i].name.as_slice(), form);
+            }
+            let inner: bool = match open(&mut out, t, &d, i, form) {
+                Ok(b) => b,
+                Err(e) => { return Err(e); },
+            };
+            if inner && l.first[i] < n {
+                deep = deep + 1;
+                line(&mut out, deep, form);
+                i = l.first[i];
+            } else {
+                if inner {
+                    close(&mut out, &d, i);
+                }
+                while i > 0 && l.after[i] >= n
+                    invariant i < n, deep <= step, n == d.entries.len(), toml_view::linked(d.entries.as_slice(), l.first.as_slice(), l.after.as_slice(), 1),
+                    decreases i,
+                {
+                    i = d.entries[i].up;
+                    if deep > 0 {
+                        deep = deep - 1;
+                    }
+                    line(&mut out, deep, form);
+                    close(&mut out, &d, i);
+                }
+                if i == 0 {
+                    break;
+                }
+                out.push(',');
+                line(&mut out, deep, form);
+                i = l.after[i];
+            }
+        }
+        out.push('\n');
+        Ok(out)
+    }
+
+    #[summary("The date as RFC 3339 writes it: a `T` between the day and the time, and `Z`")]
+    #[effects(alloc)]
+    fn date(s: &[u8]) -> String {
+        let mut u: Vec<u8> = Vec::new();
+        for i in 0..s.len() {
+            u.push(if s[i] == b' ' || s[i] == b't' { b'T' } else if s[i] == b'z' { b'Z' } else { s[i] });
+        }
+        std::utf8::from_utf8_lossy(u.as_slice())
+    }
+
+    #[effects(alloc)]
+    fn date_kind(s: &[u8]) -> String {
+        let n: usize = s.len();
+        if n < 3 || s[2] == b':' {
+            return String::from("time-local");
+        }
+        if n < 12 {
+            return String::from("date-local");
+        }
+        for i in 11..n {
+            if s[i] == b'z' || s[i] == b'Z' || s[i] == b'+' || s[i] == b'-' {
+                return String::from("datetime");
+            }
+        }
+        String::from("datetime-local")
+    }
+
+    #[effects(alloc)]
+    fn either(out: &mut String, c: bool, a: &str, b: &str) -> () {
+        if c {
+            out.push_str(a);
+        } else {
+            out.push_str(b);
+        }
+    }
+
+    #[summary("Writes a number that is no `i64` with the digits it has in the text, without `_` and a `+` at its front: no digit is rounded")]
+    #[effects(alloc)]
+    fn float(out: &mut String, s: &[u8], at: &[u8], form: &Form) -> (r: Result<bool, Fault>) {
+        let mut v: Vec<u8> = Vec::new();
+        let mut whole: bool = true;
+        let mut wild: bool = false;
+        for i in 0..s.len() {
+            let b: u8 = s[i];
+            if b != b'_' && !(i == 0 && b == b'+') {
+                v.push(b);
+            }
+            if b == b'.' || b == b'e' || b == b'E' {
+                whole = false;
+            }
+            if b == b'n' {
+                wild = true;
+            }
+        }
+        if wild && !form.typed {
+            return Err(Fault::Number(std::utf8::from_utf8_lossy(at)));
+        }
+        if !wild && (whole || s.len() > 1 && s[1] == b'x') {
+            return Err(Fault::Large(std::utf8::from_utf8_lossy(at)));
+        }
+        let u: String = std::utf8::from_utf8_lossy(v.as_slice());
+        plain(out, u.as_str(), "float", form);
+        Ok(false)
+    }
+
+    #[summary("A new line, with two spaces for each level")]
+    #[effects(alloc)]
+    fn line(out: &mut String, deep: usize, form: &Form) -> () {
+        if !form.compact {
+            out.push('\n');
+            for k in 0..deep {
+                out.push_str("  ");
+            }
+        }
+    }
+
+    #[summary("What to tell about a text that is not written as JSON")]
+    #[effects(alloc)]
+    fn message(f: &Fault) -> String {
+        let mut s: String = String::new();
+        match f {
+            Fault::Encoding => { s.push_str("the text is not UTF-8"); },
+            Fault::Grammar => { s.push_str("the text is not TOML"); },
+            Fault::Large(n) => { s.push_str("an integer that 64 bits do not hold: "); s.push_str(n.as_str()); },
+            Fault::Name => { s.push_str("a name stands twice in a table, or in a value that is whole"); },
+            Fault::Number(m) => { s.push_str("JSON has no number for `inf` and `nan`: "); s.push_str(m.as_str()); },
+        }
+        s
+    }
+
+    #[effects(alloc)]
+    fn name(out: &mut String, s: &[u8], form: &Form) -> () {
+        text(out, s);
+        either(out, form.compact, ":", ": ");
+    }
+
+    #[summary("Writes the value of entry `i`, or what begins a table or an array, and then gives true")]
+    #[effects(alloc)]
+    #[uses(toml::sound, toml_names::fine, toml_view::ends, toml_view::stands, toml_view::starts, toml_view::told, toml_view::valued)]
+    fn open(out: &mut String, t: &[u8], d: &toml::Doc, i: usize, form: &Form) -> (r: Result<bool, Fault>)
+        requires i < d.entries.len(), d.marks.len() == d.entries.len(),
+    {
+        match toml_view::value(t, d, i) {
+            None => Err(Fault::Grammar),
+            Some(v) => match v { toml_view::Value::Array => { out.push('['); Ok(true) }, toml_view::Value::Bool(b) => { if b { plain(out, "true", "bool", form); } else { plain(out, "false", "bool", form); } Ok(false) }, toml_view::Value::Date(a, e) => { let s: String = date(&t[a..e]); if form.typed { let k: String = date_kind(&t[a..e]); plain(out, s.as_str(), k.as_str(), form); } else { std::json::push_string(out, s.as_str()); } Ok(false) }, toml_view::Value::Integer(n) => { let mut s1: String = String::new(); std::num::push_i64(&mut s1, n); plain(out, s1.as_str(), "integer", form); Ok(false) }, toml_view::Value::Number(a1, e1) => float(out, &t[a1..e1], d.entries[i].name.as_slice(), form), toml_view::Value::Table => { out.push('{'); Ok(true) }, toml_view::Value::Text(s2) => { if form.typed { let u: String = std::utf8::from_utf8_lossy(s2.as_slice()); plain(out, u.as_str(), "string", form); } else { text(out, s2.as_slice()); } Ok(false) }, },
+        }
+    }
+
+    #[summary("Adds `s` as it is, or with its type")]
+    #[effects(alloc)]
+    fn plain(out: &mut String, s: &str, kind: &str, form: &Form) -> () {
+        if !form.typed {
+            out.push_str(s);
+            return;
+        }
+        either(out, form.compact, "{\"type\":\"", "{\"type\": \"");
+        out.push_str(kind);
+        either(out, form.compact, "\",\"value\":", "\", \"value\": ");
+        std::json::push_string(out, s);
+        out.push('}');
+    }
+
+    #[summary("Adds the bytes `s`, which are UTF-8, as a JSON string")]
+    #[effects(alloc)]
+    fn text(out: &mut String, s: &[u8]) -> () {
+        let u: String = std::utf8::from_utf8_lossy(s);
+        std::json::push_string(out, u.as_str());
+    }
+}

@@ -13,10 +13,12 @@
 | --- | --- |
 | `str::parse::<toml::Table>` | `toml::parse`: a `Doc` |
 | `Table::get`, `Value::get` | `Doc::get`: an entry by its name in another |
+| `Value` | `toml_view::value`: what an entry is, with the string, the integer or the truth value read |
+| `Table::iter`, `Value::as_array` | `toml_view::links`: the entries of every table and array one after another |
 | `Value::as_str` | `toml_text::string` |
 | `Value::as_integer` | `toml_scan::integer` |
 
-`toml_scan` has the words (keys, strings, numbers, dates), `toml_tape` the grammar and the nodes, `toml_names` the tables and their names.
+`toml_scan` has the words (keys, strings, numbers, dates), `toml_tape` the grammar and the nodes, `toml_names` the tables and their names, `toml_view` what a program reads from them.
 
 ## Contracts
 
@@ -26,12 +28,13 @@
 - **A name stands once** (`once`): no two entries of one table have the same name, and `get` gives the entry with the name or says that there is none (`found`).
 - **When a table may be opened again** (`went_through`, `went_table`, `went_array`, `went_leaf`): what each part of a key comes to, from what has its name already: a new table or value, the one that is there, the last of an array of tables, or nothing.
 - `string` gives the bytes that the text says, an escape as the UTF-8 of its character (`says`); `integer` gives the number that the digits write, and none only when something else stands there or it does not fit (`is_whole`).
+- **Walking a table** (`linked`, `nearest`): `first[i]` and then `after` of each are all the entries in entry `i`, in the order of the text, and none is passed over. `value` says what an entry is from its node (`told`), and never reads outside the text.
 
-Every function has a contract with an `ensures`. Not proved, and left to the tests: that the parts of a key are taken in their order from the right table, so that each pair and each head has its entry under the table that its key names, that a text refused with `Fault::Name` is one that TOML refuses, and that the strings of the nodes end where `string` looks for their end.
+Every function has a contract with an `ensures`. Not proved, and left to the tests: that the parts of a key are taken in their order from the right table, so that each pair and each head has its entry under the table that its key names, that a text refused with `Fault::Name` is one that TOML refuses, and that the strings of the nodes end where `string` looks for their end, so that `value` is never none for a text and what was read from it.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 102 definitions, 1,167 obligations, total rlimit 16,794,208, the largest single query 501,924.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 104 definitions, 1,215 obligations, total rlimit 17,576,485, the largest single query 501,924.
 
-**What the proof refuses.** 480 programs, drawn at random from the 1,456 that one wrong edit makes of the functions (a comparison or a condition changed, a number, an index or an operator changed). The proof refuses 462. Five of the others are the same program. Thirteen are not: they are in the four functions that take a key through its parts and the nodes one after another (`walk`, `fill`, `leave`, and what `parse` does with their answer), whose contracts do not say which table a key comes to; the tests refuse them all. Built without the proof and run on the cases, 280 give other answers, 138 stop with a trap or for lack of room, and 62 answer as before.
+**What the proof refuses.** 480 programs, drawn at random from the 1,456 that one wrong edit makes of the functions (a comparison or a condition changed, a number, an index or an operator changed). The proof refuses 462. Five of the others are the same program. Thirteen are not: they are in the four functions that take a key through its parts and the nodes one after another (`walk`, `fill`, `leave`, and what `parse` does with their answer), whose contracts do not say which table a key comes to; the tests refuse them all. Built without the proof and run on the cases, 280 give other answers, 138 stop with a trap or for lack of room, and 62 answer as before. Of the two functions of `toml_view`, which were written later, all 59 such programs are refused.
 
 ## Differences from the origin
 

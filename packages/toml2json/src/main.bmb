@@ -1,0 +1,36 @@
+#[summary("Writes a TOML file, or standard input, as JSON on standard output. It ends with 1 when the text is not read or has no JSON, with 2 when the command is wrong")]
+mod main {
+    #[effects(alloc, io, nondet)]
+    fn input(file: &Option<String>) -> Vec<u8> {
+        let mut s: Vec<u8> = Vec::new();
+        match file {
+            None => { match std::io::read_to_end(&mut s) { Ok(n) => {}, Err(e) => { tell("standard input is not read"); std::process::exit(1); }, } },
+            Some(f) => { match std::fs::read(f.as_str()) { Ok(b) => { return b; }, Err(e1) => { tell("the file is not read"); std::process::exit(1); }, } },
+        }
+        s
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let o: toml2json_args::Options = match toml2json_args::read(std::env::args()) {
+            Ok(x) => x,
+            Err(m) => { tell(m.as_str()); std::process::exit(2); },
+        };
+        if o.help {
+            print_str("usage: toml2json [-c] [-t] [FILE]\n  -c, --compact  no white space\n  -t, --typed    every value with its type, as toml-test asks for\n  -h, --help     this text\nFILE: the TOML text, standard input when there is none or for -\n");
+            return;
+        }
+        let t: Vec<u8> = input(&o.file);
+        match toml2json::convert(t.as_slice(), &o.form) {
+            Ok(s) => { print_bytes(s.as_bytes()); },
+            Err(f) => { let m1: String = toml2json::message(&f); tell(m1.as_str()); std::process::exit(1); },
+        }
+    }
+
+    #[effects(io)]
+    fn tell(s: &str) -> () {
+        eprint_str("toml2json: ");
+        eprint_str(s);
+        eprint_str("\n");
+    }
+}

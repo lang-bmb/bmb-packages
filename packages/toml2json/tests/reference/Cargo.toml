@@ -1,0 +1,10 @@
+[package]
+name = "toml2json-reference"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The example toml2json of the origin crate, for many texts, with the tables in the order of the text"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = { version = "=1.2.3", features = ["preserve_order"] }

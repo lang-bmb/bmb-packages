@@ -1,0 +1,27 @@
+{
+  "name": "toml2json",
+  "version": "0.1.0",
+  "summary": "A program that writes a TOML file as JSON, its tables in the order of the file and its numbers digit for digit",
+  "licence": "MIT",
+  "units": ["toml2json", "toml2json_args", "main"],
+  "deps": {
+    "std": ["bytes", "json", "num", "str", "utf8"],
+    "packages": {
+      "lexopt": { "path": "../lexopt", "version": "0.1.0" },
+      "toml": { "path": "../toml", "version": "0.1.0" }
+    }
+  },
+  "origin": {
+    "crate": "toml (examples/toml2json.rs)",
+    "version": "1.2.3+spec-1.1.0",
+    "repository": "https://github.com/toml-rs/toml",
+    "commit": "23bd8f1290ba88362568a322c21725986a67d37e",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "toml2json": "main"
+  }
+}
