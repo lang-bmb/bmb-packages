@@ -19,6 +19,6 @@
     "licence": "MIT"
   },
   "tests": [
-    { "units": ["driver"], "cases": ["reference.txt"], "format": "args|stdin|stdout" }
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
   ]
 }

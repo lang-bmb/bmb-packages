@@ -134,6 +134,19 @@ def either(r, deep):
     return out
 
 
+# What the drawn ones seldom ask: each way to compare two values, lengths past ASCII, and paths.
+SIDES = ["a", "b", "é", 1, 2, 1.5, True, None]
+NAMED = {c: [{c + c: 1}] for c in ['"', "/", "é", "\x7f", "", " ", "$"]}
+OWN = (
+    [(b"query", "$[?@.l%s@.r]" % o, [{"l": x, "r": y} for x in SIDES for y in SIDES]) for o in ("==", "!=", "<", "<=", ">", ">=")]
+    + [(b"query", "$[?length(@)==%d]" % n, ["", "a", "é", "é한", "😀", "a😀b", [], [0], {"é": 0}, 1, None]) for n in range(4)]
+    + [(b"query", q, [0, 1, [2]]) for q in ("$[?@=1]", "$[?@!1]", "$[?!@]", "$[", "$[0", "$[0,", "$[0,1", "$[0 1]")]
+    + [(b"query", "$['\\%s']" % c, {chr(c): c for c in [*range(8, 14), 34, 39, 47, 92]}) for c in ("b", "t", "n", "f", "r", "/", "\\", "'", '"', "u000B", "v")]
+    + [(b"paths", q, NAMED) for q in ("$.*", "$..*", "$.*[0].*")]
+    + [(b"paths", "$..[-1:]", [0, [1, [2, 3]], {"a": [4]}])]
+)
+
+
 def question(r, plain):
     q = "$" + segments(r, 2) + r.choice(["", "", segments(r, 2)])
     if r.random() < 0.05:
@@ -173,7 +186,8 @@ def main():
     r = random.Random(int(sys.argv[3]))
     count = int(sys.argv[4])
     qs = [question(r, port == "--store") for _ in range(count)]
-    asked = [[b"query", q.encode(), d.encode()] for q, d in qs]
+    asked = [[f, q.encode(), json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode()] for f, q, d in OWN]
+    asked += [[b"query", q.encode(), d.encode()] for q, d in qs]
     full = lambda a: a is not None and len(a) > 2
     if port == "--store":
         return compare.store(origin, asked, full)
