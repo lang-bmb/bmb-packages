@@ -29,7 +29,7 @@ mod ripgrep {
         requires ready(rs), s.len() < 4294967296,
         ensures right(rs, s, c.invert, v.as_slice()), v.len() <= c.limit, v.len() < c.limit ==> done(rs, s, c.invert, v.as_slice(), s.len()), v.len() > 0 ==> done(rs, s, c.invert, v.as_slice(), v[v.len() - 1].to),
     {
-        let w: ripgrep_sieve::Sieve = ripgrep_sieve::sieve(rs);
+        let w: ripgrep_many::Guide = ripgrep_many::guide(rs);
         sift(rs, s, c, &w)
     }
 
@@ -227,8 +227,8 @@ mod ripgrep {
     #[summary("What `choose` gives, with the sieve made before: it passes over what cannot match")]
     #[effects(alloc)]
     #[uses(right, row, start)]
-    fn sift(rs: &[regex_lite::Regex], s: &[u8], c: &Choice, w: &ripgrep_sieve::Sieve) -> (v: Vec<Line>)
-        requires ready(rs), s.len() < 4294967296, ripgrep_sieve::fits(rs, w),
+    fn sift(rs: &[regex_lite::Regex], s: &[u8], c: &Choice, w: &ripgrep_many::Guide) -> (v: Vec<Line>)
+        requires ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w),
         ensures right(rs, s, c.invert, v.as_slice()), v.len() <= c.limit, v.len() < c.limit ==> done(rs, s, c.invert, v.as_slice(), s.len()), v.len() > 0 ==> done(rs, s, c.invert, v.as_slice(), v[v.len() - 1].to),
     {
         let mut u: Vec<Line> = Vec::new();
@@ -238,11 +238,11 @@ mod ripgrep {
             none(rs, s, c.invert, u.as_slice());
         }
         while a < s.len() && u.len() < c.limit
-            invariant ready(rs), s.len() < 4294967296, ripgrep_sieve::fits(rs, w), a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && n == row(s, a), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
+            invariant ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w), a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && n == row(s, a), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
             decreases s.len() + 1 - a,
         {
-            if w.on && !c.invert {
-                let m: usize = ripgrep_sieve::pass(rs, s, a, w);
+            if (w.many || w.one.on) && !c.invert {
+                let m: usize = ripgrep_many::pass(rs, s, a, w);
                 proof {
                     passed(rs, s, u.as_slice(), a, m);
                 }

@@ -163,3 +163,20 @@ for _ in range(320):
     lit = re.escape(lit).replace('\\@', '@').replace('\\`', '`').replace('\\ ', ' ')
     p = Q.choice(['{}', '(?i){}', '(?i)x*{}', '({})+b?', '(?i)[ab]{}', 'a|{}', '{}.' + Q.choice('abx1'), '(?i:{})' + Q.choice('abx1'), '(?i)^{}', '(?i)(?:{}|ab)', '{}$']).replace('{}', lit)
     case(Q.sample(['-n', '-o', '-v', '-c'], Q.randrange(0, 3)) + ['-e', p], '\n'.join(lines) + Q.choice(['', '\n']))
+
+# Several texts looked for at once: what one of a few patterns, or one side of an alternation, must have
+Q = random.Random(123)
+A = ['a', 'b', 'c', 'd', 'x', ' ', '1', '한', '글']
+for _ in range(320):
+    lines = [word(Q.randrange(0, 12)) for _ in range(Q.randrange(1, 9))]
+    def lit():
+        line = Q.choice(lines); i = Q.randrange(len(line) + 1)
+        return line[i:i + Q.randrange(1, 6)] or 'a' if Q.random() < .5 else word(Q.randrange(1, 6))
+    def alt(): return '|'.join(lit() for _ in range(Q.randrange(2, 7)))
+    def pat():
+        p = Q.choice(['{}', '({})', '(?:{})+', 'x*({})', '({})?b', '({})[ab]', '[ab](?:{})c', '^(?:{})', '(?:{})$', '(({})|({}))c', '(?i){}', '({}).({})', lit()])
+        while '{}' in p: p = p.replace('{}', alt(), 1)
+        return p
+    plain = Q.random() < .25
+    a = ['-F'] * plain + [v for _ in range(Q.choice([1, 1, 2, 3, 5])) for v in ('-e', lit() if plain else pat())]
+    case(Q.sample(['-n', '-o', '-v', '-c', '-i'], Q.randrange(0, 3)) + a, '\n'.join(lines) + Q.choice(['', '\n']))

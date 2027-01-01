@@ -1,17 +1,18 @@
 {
   "name": "ripgrep",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "summary": "A program that looks for the lines a pattern matches, in files and directories, proved to write no other line and to leave none out",
   "licence": "MIT",
-  "units": ["ripgrep", "ripgrep_args", "ripgrep_find", "ripgrep_fold", "ripgrep_show", "ripgrep_sieve", "ripgrep_skip", "ripgrep_swap", "ripgrep_text", "main"],
+  "units": ["ripgrep", "ripgrep_args", "ripgrep_find", "ripgrep_fold", "ripgrep_many", "ripgrep_show", "ripgrep_sieve", "ripgrep_skip", "ripgrep_swap", "ripgrep_text", "main"],
   "deps": {
     "std": ["bytes", "num", "str", "utf8"],
     "packages": {
+      "aho_corasick": { "path": "../aho_corasick", "version": "0.1.0" },
       "glob": { "path": "../glob", "version": "0.2.0" },
       "ignore": { "path": "../ignore", "version": "0.1.0" },
       "lexopt": { "path": "../lexopt", "version": "0.1.0" },
       "memchr": { "path": "../memchr", "version": "0.1.0" },
-      "regex_lite": { "path": "../regex_lite", "version": "0.3.0" }
+      "regex_lite": { "path": "../regex_lite", "version": "0.4.0" }
     }
   },
   "origin": {

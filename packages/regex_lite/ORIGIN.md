@@ -18,7 +18,7 @@
 | `Regex::replace_all`, `replacen`, a text as `Replacer` | `replace_all`, `replacen` |
 | `escape` | `escape` |
 
-`regex_lite_parse` reads the text of a pattern into the tree `regex_lite_re::Re`, `regex_lite_build` lays the tree out as instructions, `regex_lite_vm` runs them over a text, all attempts side by side, `regex_lite_char` has the characters of UTF-8, `regex_lite_mark` goes through a match once more to see where its groups began and ended, `regex_lite_need` finds letters that every match has, and `regex_lite_swap` writes what stands for a match.
+`regex_lite_parse` reads the text of a pattern into the tree `regex_lite_re::Re`, `regex_lite_build` lays the tree out as instructions, `regex_lite_vm` runs them over a text, all attempts side by side, `regex_lite_char` has the characters of UTF-8, `regex_lite_mark` goes through a match once more to see where its groups began and ended, `regex_lite_need` finds letters that every match has, `regex_lite_any` a few texts of which every match has one, and `regex_lite_swap` writes what stands for a match.
 
 ## Contracts
 
@@ -28,6 +28,7 @@
 - **The walk** (`follows`): each `next` gives the first match from where the last one ended; after a match, an empty one at that very place is passed over and the first from the next character on is given.
 - **The groups** (`caught`, `part_at`): what is given for a group lies in the match, and the group's own pattern matches it, by the same meaning `m`. Entry 0 is the match.
 - **Letters that every match has** (`regex_lite_need::has`): `needle` gives a text that every match of the pattern has in it, so a text without it need not be searched. Its characters may be any, not ASCII only. When more is known that way, small letters stand in it for the capitals too (`fold`), as with `(?i)`. (`size`, by which the longest is chosen, is without a contract: any choice is right.)
+- **A few texts of which every match has one** (`regex_lite_any::some`): for a pattern such as `USER|get`, in all of whose matches no one text is. `texts` gives what it takes for such a list and is without a contract, as are `both`, `copy`, `join` and `least`, which it is made with. `sure` looks at a list, whoever made it, and when it says yes, every match of the pattern has one of the texts (`kept`), so a text without all of them need not be searched (`nothing`).
 - **The pattern without its groups** (`regex_lite_bare`): a pattern with the marks of its groups taken out matches the same parts of a text (`same`). Both are laid out as instructions; a search goes through the ones without marks, and only `groups` through the others.
 - **A pattern tied to the start of the text** (`pinned`) is looked for there only, which is proved to miss nothing (`nowhere`).
 
@@ -40,7 +41,7 @@ How it is proved. The instructions have a meaning of their own, `acc`: within so
 - What is written for a match, the names of groups, and how the text put in is read: `replacen`, `replace_all`, `group_named`, `named`, `seen`, `same`, and in `regex_lite_swap` `expand`, `group`, `named`, `number`, `word` are without a contract on what they give. What they put in for a group is what `groups` gives.
 - That the tree is what the text of the pattern says. The functions that read it promise only that they stay inside the text and go on, or, where they have no contract at all, nothing: `message`, `escape`, `marked`, `meta`, `again`, `copy`, `all_but`, `tidy`, `fold`, `join`, `joined`, `spelled`, `level`, `is_letter`, `pair`, `maybe`, `plus`, `star`, `repeat`, `empty`, `letter`, `dot`, `edge`, `perl`, `posix`, `plain`, `single`, `name_is`, `same_text`, `peek`, `peek_blanks`, `in_name`, `in_edge_name`, `is_char`, `is_space`, `wider` are without a contract for that reason. Nothing is taken from them on trust: `new` looks at the finished tree once more, whether its ranges are there and how many instructions it takes (`in_table`, `weigh`), and a wrong tree could only make a pattern mean something else.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 322 definitions, 4,981 obligations, total rlimit 96,531,974, the largest single query 2,464,962.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 344 definitions, 5,185 obligations, total rlimit 97,599,183, the largest single query 2,464,962.
 
 **What the proof refuses.** Programs made by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed), drawn at random.
 

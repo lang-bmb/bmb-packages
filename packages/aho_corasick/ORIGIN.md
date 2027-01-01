@@ -37,6 +37,10 @@ The origin makes another table for the two leftmost kinds, one with an end after
 
 As in the origin, letters that no text has share a column, a step between two nodes reads one place of one table, and when the texts begin with three letters or fewer, the next of these is looked for with `memchr` while nothing stands in part. That stops when the letters turn out to stand close together.
 
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 136 definitions, 1,692 obligations, total rlimit 45,844,396, the largest single query 504,233.
+
+**What the proof refuses.** Of 60 programs, drawn at random from the 401 that one wrong edit makes, the proof refuses 52. One that it accepts makes `new` always answer `None`, which its contract allows, and the tests refuse it. The other 7 change no answer.
+
 ## Where it differs
 
 With an empty text among others and a leftmost kind, the origin passes over some places where the empty text stands:
