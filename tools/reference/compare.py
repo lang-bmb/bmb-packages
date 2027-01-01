@@ -99,45 +99,94 @@ def line(q, a):
     print("|%s|%s" % (escaped(form(q)), escaped(b"%d\n" % len(a) + a)))
 
 
+def equal(a, b):
+    """Whether two values that `json` read are one: numbers by their value, and a number is not a `bool`."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, list):
+        return len(a) == len(b) and all(map(equal, a, b))
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(equal(a[k], b[k]) for k in a)
+    return a == b
+
+
+def same_json(a, b):
+    """Two answers are the same when they are equal, or JSON texts of one value."""
+    try:
+        return same(a, b) or None not in (a, b) and equal(json.loads(a), json.loads(b))
+    except ValueError:
+        return False
+
+
+def value(a):
+    """Whether an answer is more than that there is none."""
+    return a is not None and a[:1] not in (b"N", b"E", b"P", b"!")
+
+
+def compare(origin, port, qs, one=same, full=value, fine=lambda q: True):
+    """Asks both, shows four of the questions that they answer differently, each made smaller as far as it is `fine`,
+    and ends the program with 1 when there is one. `one` says whether two answers are the same, `full` which count."""
+    want = ask(origin, qs)
+    if None in want:
+        sys.exit("the origin stopped at %r" % qs[want.index(None)])
+    got = []
+    while len(got) < len(qs):  # a question that the port stops at is counted, and the rest asked again
+        a = ask(port, qs[len(got):])
+        k = a.index(None) + 1 if None in a else len(a)
+        got += a[:k]
+    bad = {}
+    for q, a, b in zip(qs, want, got):
+        if not one(a, b):
+            bad.setdefault(q[0].decode(), []).append(q)
+    for n, l in bad.items():
+        print("%s: %d different" % (n, len(l)))
+        for q in sorted(l, key=lambda q: sum(map(len, q)))[:4]:
+            q = smaller(q, lambda t: fine(t) and not one(ask(origin, [t])[0], ask(port, [t])[0]))
+            print("  ", q[1:], "origin", ask(origin, [q])[0], "port", ask(port, [q])[0])
+    print("%d questions of %d functions, %d answered with a value, %d different"
+          % (len(qs), len({q[0] for q in qs}), sum(map(full, want)), sum(map(len, bad.values()))))
+    if bad:
+        sys.exit(1)
+
+
+def store(origin, qs, full=value, form=lambda q, a: (q, a)):
+    """Writes what the origin answers as cases: all with a value, and no more of the others than of those. `form` makes
+    the question and the answer that are stored."""
+    more = 0
+    for q, a in zip(qs, ask(origin, qs)):
+        if a is None or not full(a) and not more:
+            continue
+        more += 1 if full(a) else -1
+        line(*form(q, a))
+
+
 def main():
     with open(sys.argv[1], encoding="utf-8") as f:
         spec = json.load(f)
-    store = sys.argv[3] == "--store"
+    keep = sys.argv[3] == "--store"
     seed = int(sys.argv[4]) if len(sys.argv) > 4 else 1
-    count = int(sys.argv[5]) if len(sys.argv) > 5 else 400 if store else 20000
+    count = int(sys.argv[5]) if len(sys.argv) > 5 else 400 if keep else 20000
     r, seeds, limit = random.Random(seed), [s for s in spec["seeds"] if s and not {"\x1e", "\x1f"} & set(s)], spec.get("limit", 200)
     kinds = dict(spec["functions"])
-    qs = [[n.encode(), *(s.encode() for _ in k)] for n, k in kinds.items() if set(k) <= {"text", "bytes"} for s in seeds] if store else []
+    qs = [[n.encode(), *(s.encode() for _ in k)] for n, k in kinds.items() if set(k) <= {"text", "bytes"} for s in seeds] if keep else []
     while len(qs) < count:
         n = r.choice(list(kinds))
         qs.append([n.encode()] + [drawn(r, k, seeds, limit) for k in kinds[n]])
-    want = ask(sys.argv[2], qs)
-    if None in want:
-        sys.exit("the origin stopped at %r" % qs[want.index(None)])
-    if store:
+    if keep:
+        want = ask(sys.argv[2], qs)
+        if None in want:
+            sys.exit("the origin stopped at %r" % qs[want.index(None)])
         print("# Written by tools/reference/compare.py from tests/reference/functions.json: a question | what the origin answers")
         for q, a in zip(qs, want):
             if a != b"P":
                 line(q, a)
         return
-    got, at = [], 0
-    while len(got) < len(qs):  # a question that the port stops at is counted, and the rest asked again
-        a = ask(sys.argv[3], qs[len(got):])
-        k = a.index(None) + 1 if None in a else len(a)
-        got += a[:k]
-    bad, shown = {}, 0
-    for q, a, b in zip(qs, want, got):
-        at += a[:1] not in (b"N", b"E", b"P", b"!")
-        if not same(a, b):
-            bad.setdefault(q[0].decode(), []).append(q)
-    for n, l in bad.items():
-        print("%s: %d different" % (n, len(l)))
-        for q in sorted(l, key=lambda q: sum(map(len, q)))[:4]:
-            fine = lambda t: not (kinds[n] and any(k == "text" and not valid(x) or k not in ("text", "bytes") and not x for k, x in zip(kinds[n], t[1:])))
-            q = smaller(q, lambda t: fine(t) and not same(ask(sys.argv[2], [t])[0], ask(sys.argv[3], [t])[0]))
-            print("  ", q[1:], "origin", ask(sys.argv[2], [q])[0], "port", ask(sys.argv[3], [q])[0])
-    print("%d questions of %d functions, %d answered with a value, %d different" % (len(qs), len(kinds), at, sum(map(len, bad.values()))))
-    sys.exit(1 if bad else 0)
+    fine = lambda t: not (kinds[t[0].decode()] and any(k == "text" and not valid(x) or k not in ("text", "bytes") and not x for k, x in zip(kinds[t[0].decode()], t[1:])))
+    compare(sys.argv[2], sys.argv[3], qs, fine=fine)
 
 
 def valid(x):

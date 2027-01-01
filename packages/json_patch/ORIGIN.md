@@ -45,7 +45,7 @@ The origin reads the whole document into a tree, changes the tree and writes it 
 
 ## Tests
 
-`tests/reference.txt` holds what the origin answers to 530 patches, half of which apply (`tests/reference/cases.py --store`). The documents have escaped names, members of one name, blanks and numbers in several forms; the pointers are made from the document, a part of them off by one token.
+`tests/reference.txt` holds what the origin answers to 529 patches, half of which apply (`tests/reference/cases.py --store`). The documents have escaped names, members of one name, blanks and numbers in several forms; the pointers are made from the document, a part of them off by one token.
 
 Beyond these:
 

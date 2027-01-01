@@ -84,21 +84,6 @@ def question(r):
     return doc, "[" + ",".join(operation(r, at) for _ in range(r.choice([1, 1, 1, 2, 3, 5]))) + "]"
 
 
-def same(a, b):
-    """Whether two values that `json` read are one: a number is not a `bool`."""
-    if isinstance(a, bool) or isinstance(b, bool):
-        return a is b
-    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        return a == b
-    if type(a) is not type(b):
-        return False
-    if isinstance(a, list):
-        return len(a) == len(b) and all(map(same, a, b))
-    if isinstance(a, dict):
-        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
-    return a == b
-
-
 def patches(r, origin, port, count):
     """Of pairs of documents, half of them alike: whether the patch of each program leads the other to the second."""
     pairs = []
@@ -113,7 +98,7 @@ def patches(r, origin, port, count):
         made = compare.ask(maker, [[b"diff", a, b] for a, b in pairs])
         ends = compare.ask(other, [[b"apply", a, p] for (a, _), p in zip(pairs, made)])
         bad = [(a, b, p, e) for (a, b), p, e in zip(pairs, made, ends)
-               if p in (None, b"E") or e in (None, b"E") or not same(json.loads(e), json.loads(b))]
+               if p in (None, b"E") or e in (None, b"E") or not compare.same_json(e, b)]
         for x in sorted(bad, key=lambda x: len(x[0]) + len(x[1]))[:6]:
             print(*x, sep="\n   ")
         print("%d patches of %s, %d bytes, %d do not lead to the second document"
@@ -127,24 +112,10 @@ def main():
     r = random.Random(seed)
     qs = [question(r) for _ in range(count)]
     asked = [[b"apply", d.encode(), p.encode()] for d, p in qs]
-    first = compare.ask(origin, asked)
     if port == "--store":
-        kept = sum(a != b"E" for a in first)
-        for (d, p), a in zip(qs, first):
-            kept -= a == b"E"
-            if a == b"E" and kept < 0:
-                continue
-            q = [b"gives", d.encode(), p.encode(), b"" if a == b"E" else a]
-            print("|%s|%s" % (compare.escaped(compare.form(q)), compare.escaped(b"1\nE" if a == b"E" else b"1\nT")))
-        return
-    second = compare.ask(port, asked)
-    bad = [(d, p, a, b) for (d, p), a, b in zip(qs, first, second)
-           if a != b and (b"E" in (a, b) or a is None or b is None or not same(json.loads(a), json.loads(b)))]
-    for d, p, a, b in sorted(bad, key=lambda x: len(x[0]) + len(x[1]))[:12]:
-        print(repr(d), p, "\n   origin", a, "\n   port  ", b)
-    print("%d patches, %d applied, %d different" % (count, sum(a != b"E" for a in first), len(bad)))
-    if bad:
-        sys.exit(1)
+        gives = lambda q, a: ([b"gives", *q[1:], b"" if a == b"E" else a], b"E" if a == b"E" else b"T")
+        return compare.store(origin, asked, form=gives)
+    compare.compare(origin, port, asked, compare.same_json)
     patches(r, origin, port, count // 20)
 
 

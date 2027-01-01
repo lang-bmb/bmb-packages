@@ -11,6 +11,8 @@ The first form prints for each function how many answers differ, and the shortes
 
 Texts are made from the seeds of `FUNCTIONS.json` (the string literals of the origin's tests), cut, joined and changed in a few places, so that questions are near what the functions take. Numbers are near the bounds of their type and near powers of two.
 
+A package whose questions have to be drawn in a way of its own (a grammar, documents that fit a query) keeps that in `tests/reference/cases.py` and takes the rest from here: `compare.compare(origin, port, questions)` asks both, makes what differs smaller and shows it; `compare.store(origin, questions)` writes the cases; `compare.same_json` says whether two answers are one JSON value. [`json_path`](../../packages/json_path/tests/reference/cases.py) is an example.
+
 ## The form of questions and answers
 
 A question is the name of a function and its arguments, each ended by a byte 31, and a byte 30 at the end. Numbers are decimal, a character is its number, a `bool` is `1` or `0`.

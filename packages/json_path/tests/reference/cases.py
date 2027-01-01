@@ -147,26 +147,6 @@ def question(r, plain):
     return q, json.dumps(d, ensure_ascii=r.random() < 0.5, indent=r.choice([None, 1]))
 
 
-def same(a, b):
-    """Whether two values that `json` read are one: a number is not a `bool`."""
-    if isinstance(a, bool) or isinstance(b, bool):
-        return a is b
-    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        return a == b
-    if type(a) is not type(b):
-        return False
-    if isinstance(a, list):
-        return len(a) == len(b) and all(map(same, a, b))
-    if isinstance(a, dict):
-        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
-    return a == b
-
-
-def one(a, b):
-    """Whether two answers are one."""
-    return a == b or None not in (a, b) and a[:1] == b[:1] == b"[" and same(json.loads(a), json.loads(b))
-
-
 def suite(program, file):
     """Each case of the suite. Two have a byte in the query that parts the questions."""
     with open(file, encoding="utf-8") as f:
@@ -179,7 +159,7 @@ def suite(program, file):
         else:
             want = t.get("results") or [t["result"]]
             at = t.get("results_paths") or [t["result_paths"]]
-            right = a[:1] == b"[" and any(same(json.loads(a), w) for w in want) and p.decode().split("\n")[:-1] in at
+            right = a[:1] == b"[" and any(compare.equal(json.loads(a), w) for w in want) and p.decode().split("\n")[:-1] in at
         if not right:
             bad += 1
             print(t["name"], t["selector"], a, p)
@@ -194,25 +174,10 @@ def main():
     count = int(sys.argv[4])
     qs = [question(r, port == "--store") for _ in range(count)]
     asked = [[b"query", q.encode(), d.encode()] for q, d in qs]
-    first = compare.ask(origin, asked)
     full = lambda a: a is not None and len(a) > 2
     if port == "--store":
-        seen = 0
-        for q, a in zip(asked, first):
-            seen += 1 if full(a) else -1
-            if a is None or seen < 0 and not full(a):
-                seen = max(seen, 0)
-                continue
-            print("|%s|%s" % (compare.escaped(compare.form(q)), compare.escaped(b"%d\n" % len(a) + a)))
-        return
-    second = compare.ask(port, asked)
-    bad = [(q, d, a, b) for (q, d), a, b in zip(qs, first, second) if not one(a, b)]
-    for q, d, a, b in sorted(bad, key=lambda x: len(x[0]) + len(x[1]))[:int(os.environ.get("SHOW", 12))]:
-        print(repr(q), d, "\n   origin", a, "\n   port  ", b)
-    print("%d queries, %d refused, %d with values, %d different"
-          % (count, sum(a == b"E" for a in first), sum(map(full, first)), len(bad)))
-    if bad:
-        sys.exit(1)
+        return compare.store(origin, asked, full)
+    compare.compare(origin, port, asked, compare.same_json, full)
 
 
 main()
