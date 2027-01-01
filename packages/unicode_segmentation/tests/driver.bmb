@@ -1,0 +1,49 @@
+#[summary("Reads a letter and texts, each ended by a byte 30, and writes a line for each: for `g` where its grapheme clusters end, for `b` where its words and what is between them end, and for `w` the same with a `*` behind each that is a word")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        if s.len() == 0 {
+            return;
+        }
+        let what: u8 = s[0];
+        let mut o: String = String::new();
+        let mut a: usize = 1;
+        for i in 1..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 {
+                say(&mut o, &s[a..i], what);
+                a = i + 1;
+            }
+        }
+        print_str(o.as_str());
+    }
+
+    #[effects(alloc)]
+    fn say(o: &mut String, t: &[u8], what: u8) -> () {
+        let v: Vec<usize> = if what != b'g' {
+            unicode_segmentation::words(t)
+        } else {
+            unicode_segmentation::graphemes(t)
+        };
+        let mut a: usize = 0;
+        for i in 0..v.len()
+            invariant a <= t.len(),
+        {
+            std::num::push_u64(o, v[i] as u64);
+            if what == b'w' && a <= v[i] && v[i] <= t.len() {
+                if unicode_segmentation::is_word(t, a, v[i]) {
+                    o.push_str("*");
+                }
+                a = v[i];
+            }
+            o.push_str(" ");
+        }
+        o.push_str("\n");
+    }
+}

@@ -1,0 +1,36 @@
+#[summary("The letters of a text, one after the other")]
+mod unicode_segmentation_read {
+    #[summary("A code point and how many bytes it takes")]
+    struct Letter { code: u32, width: usize }
+
+    #[summary("The code point that starts at i; U+FFFD where no character of UTF-8 does")]
+    spec fn at(s: &[u8], i: usize) -> u32 {
+        if std::utf8::seq_len(s, i) == 0 {
+            65533
+        } else {
+            std::utf8::scalar(s, i, std::utf8::seq_len(s, i))
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(at, std::utf8::at, std::utf8::seq_len, std::utf8::width_result, step)]
+    fn read(s: &[u8], i: usize) -> (r: Letter)
+        requires i < s.len(),
+        ensures r.code == at(s, i), r.width == step(s, i), 0 < r.width && i + r.width <= s.len(),
+    {
+        let w: usize = std::utf8::width(s, i);
+        if w == 0 {
+            return Letter { code: 65533, width: 1 };
+        }
+        Letter { code: u32::from(std::utf8::code(s, i, w)), width: w }
+    }
+
+    #[summary("How many bytes the letter at i takes: those of its character, or one where no character starts")]
+    spec fn step(s: &[u8], i: usize) -> usize {
+        if std::utf8::seq_len(s, i) == 0 {
+            1
+        } else {
+            std::utf8::seq_len(s, i)
+        }
+    }
+}

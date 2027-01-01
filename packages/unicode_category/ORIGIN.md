@@ -23,7 +23,7 @@
 
 That the rows are those of Unicode is not a thing to prove but to compare, see below. These functions have a contract without an `ensures`: `unicode_category::abbreviation`, `unicode_category::named`.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 9 definitions, 73 obligations, total rlimit 7,247,021, the largest single query 746,116.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 11 definitions, 79 obligations, total rlimit 12,697,471, the largest single query 746,116.
 
 **What the proof refuses.** Of 40 programs made by one wrong edit each in the two units (`tools/mutants`), drawn at random, most of them in the table, the proof refuses 38 and the stored cases find the other 2.
 
@@ -42,4 +42,4 @@ The category of all 1,114,112 code points, written out: 0.06 seconds.
 
 `gotgan test` builds `tests/driver.bmb` with the package and asks for the categories around 60 borders of the table, for the ranges of every name, and for the SHA-256 of all categories one after the other (`tests/cases.txt`).
 
-`echo all | driver` writes the category of every code point. It is byte for byte what `tests/reference` writes, which asks the origin. `tests/reference/table.py` makes the table and the cases of that; `gotgan fmt` then writes the unit in its normal form.
+`echo all | driver` writes the category of every code point. It is byte for byte what `tests/reference` writes, which asks the origin. `tests/reference/table.py` makes the cases of that, and the table as Rust source, from which `rust2bmb --tables` writes the unit (`tools/rust2bmb/README.md`).

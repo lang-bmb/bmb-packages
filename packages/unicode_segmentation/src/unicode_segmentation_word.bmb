@@ -1,0 +1,231 @@
+#[summary("Where a word ends: the rules WB3 to WB999 of Unicode Standard Annex 29 (Unicode 18)")]
+mod unicode_segmentation_word {
+    #[summary("The kind of the first letter from i on that WB4 does not pass over; ANY at the end of the text")]
+    spec fn ahead(s: &[u8], i: usize) -> u8
+        decreases s.len() - i,
+    {
+        if i >= s.len() || unicode_segmentation_read::step(s, i) <= 0 {
+            unicode_segmentation_word_table::ANY
+        } else if is_ignored(kind_of(unicode_segmentation_read::at(s, i))) {
+            ahead(s, i + unicode_segmentation_read::step(s, i))
+        } else {
+            kind_of(unicode_segmentation_read::at(s, i))
+        }
+    }
+
+    #[summary("Whether the letter m holds a and the next letter from i on together")]
+    #[effects(pure)]
+    #[uses(is_held)]
+    fn awaits(s: &[u8], i: usize, a: u8, m: u8) -> (r: bool)
+        requires i <= s.len(),
+        ensures r == is_held(s, i, a, m),
+    {
+        if !inner(m) {
+            return false;
+        }
+        bridges(a, m, next(s, i))
+    }
+
+    #[summary("WB6, WB7, WB7b, WB7c, WB11, WB12: m keeps a and b together, as in `can't` and `3.2`")]
+    spec fn bridged(a: u8, m: u8, b: u8) -> bool {
+        is_letter(a) && (m == unicode_segmentation_word_table::MID_LETTER || m == unicode_segmentation_word_table::MID_NUM_LET || m == unicode_segmentation_word_table::SINGLE_QUOTE) && is_letter(b) || a == unicode_segmentation_word_table::HEBREW_LETTER && m == unicode_segmentation_word_table::DOUBLE_QUOTE && b == unicode_segmentation_word_table::HEBREW_LETTER || a == unicode_segmentation_word_table::NUMERIC && (m == unicode_segmentation_word_table::MID_NUM || m == unicode_segmentation_word_table::MID_NUM_LET || m == unicode_segmentation_word_table::SINGLE_QUOTE) && b == unicode_segmentation_word_table::NUMERIC
+    }
+
+    #[effects(pure)]
+    #[uses(bridged)]
+    fn bridges(a: u8, m: u8, b: u8) -> (r: bool)
+        ensures r == bridged(a, m, b),
+    {
+        letter(a) && (m == unicode_segmentation_word_table::MID_LETTER || m == unicode_segmentation_word_table::MID_NUM_LET || m == unicode_segmentation_word_table::SINGLE_QUOTE) && letter(b) || a == unicode_segmentation_word_table::HEBREW_LETTER && m == unicode_segmentation_word_table::DOUBLE_QUOTE && b == unicode_segmentation_word_table::HEBREW_LETTER || a == unicode_segmentation_word_table::NUMERIC && (m == unicode_segmentation_word_table::MID_NUM || m == unicode_segmentation_word_table::MID_NUM_LET || m == unicode_segmentation_word_table::SINGLE_QUOTE) && b == unicode_segmentation_word_table::NUMERIC
+    }
+
+    #[summary("Where the word that starts at i ends")]
+    #[effects(pure)]
+    #[uses(ends, from)]
+    fn end(s: &[u8], i: usize) -> (r: usize)
+        requires i < s.len(),
+        ensures r == ends(s, i), i < r && r <= s.len(),
+    {
+        let first: unicode_segmentation_read::Letter = unicode_segmentation_read::read(s, i);
+        let mut last: u8 = kind(first.code);
+        let mut p: u8 = last;
+        let mut q: u8 = unicode_segmentation_word_table::ANY;
+        let mut odd: bool = last == unicode_segmentation_word_table::REGIONAL_INDICATOR;
+        let mut j: usize = i + first.width;
+        while j < s.len()
+            invariant i < j, j <= s.len(), from(s, j, last, p, q, odd) == ends(s, i),
+            decreases s.len() - j,
+        {
+            let x: unicode_segmentation_read::Letter = unicode_segmentation_read::read(s, j);
+            let k: u8 = kind(x.code);
+            if !goes(x.code, k, last, p, q, odd) && !awaits(s, j + x.width, p, k) {
+                return j;
+            }
+            if !ignored(k) {
+                odd = k == unicode_segmentation_word_table::REGIONAL_INDICATOR && !odd;
+                q = p;
+                p = k;
+            }
+            last = k;
+            j = j + x.width;
+        }
+        j
+    }
+
+    #[summary("Where the word that starts at i ends")]
+    spec fn ends(s: &[u8], i: usize) -> usize {
+        from(s, i + unicode_segmentation_read::step(s, i), kind_of(unicode_segmentation_read::at(s, i)), kind_of(unicode_segmentation_read::at(s, i)), unicode_segmentation_word_table::ANY, kind_of(unicode_segmentation_read::at(s, i)) == unicode_segmentation_word_table::REGIONAL_INDICATOR)
+    }
+
+    #[summary("The end of the word that holds the letter before i. last is the kind of that letter, p and q those of the last two that WB4 does not pass over, odd what WB15 asks of what stands before i")]
+    spec fn from(s: &[u8], i: usize, last: u8, p: u8, q: u8, odd: bool) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() || unicode_segmentation_read::step(s, i) <= 0 {
+            i
+        } else if !goes_on(unicode_segmentation_read::at(s, i), kind_of(unicode_segmentation_read::at(s, i)), last, p, q, odd) && !is_held(s, i + unicode_segmentation_read::step(s, i), p, kind_of(unicode_segmentation_read::at(s, i))) {
+            i
+        } else if is_ignored(kind_of(unicode_segmentation_read::at(s, i))) {
+            from(s, i + unicode_segmentation_read::step(s, i), kind_of(unicode_segmentation_read::at(s, i)), p, q, odd)
+        } else {
+            from(s, i + unicode_segmentation_read::step(s, i), kind_of(unicode_segmentation_read::at(s, i)), kind_of(unicode_segmentation_read::at(s, i)), p, kind_of(unicode_segmentation_read::at(s, i)) == unicode_segmentation_word_table::REGIONAL_INDICATOR && !odd)
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(goes_on)]
+    fn goes(c: u32, k: u8, last: u8, p: u8, q: u8, odd: bool) -> (r: bool)
+        ensures r == goes_on(c, k, last, p, q, odd),
+    {
+        if newline(last) || newline(k) {
+            last == unicode_segmentation_word_table::CR && k == unicode_segmentation_word_table::LF
+        } else {
+            ignored(k) || last == unicode_segmentation_word_table::WSEG_SPACE && k == unicode_segmentation_word_table::WSEG_SPACE || last == unicode_segmentation_word_table::ZWJ && pictured(c) || joins(p, k) || bridges(q, p, k) || odd && k == unicode_segmentation_word_table::REGIONAL_INDICATOR
+        }
+    }
+
+    #[summary("No word ends before the letter c of kind k, whatever follows it")]
+    spec fn goes_on(c: u32, k: u8, last: u8, p: u8, q: u8, odd: bool) -> bool {
+        if is_newline(last) || is_newline(k) {
+            last == unicode_segmentation_word_table::CR && k == unicode_segmentation_word_table::LF
+        } else {
+            is_ignored(k) || last == unicode_segmentation_word_table::WSEG_SPACE && k == unicode_segmentation_word_table::WSEG_SPACE || last == unicode_segmentation_word_table::ZWJ && is_picture(c) || joined(p, k) || bridged(q, p, k) || odd && k == unicode_segmentation_word_table::REGIONAL_INDICATOR
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_ignored)]
+    fn ignored(k: u8) -> (r: bool)
+        ensures r == is_ignored(k),
+    {
+        k == unicode_segmentation_word_table::EXTEND || k == unicode_segmentation_word_table::FORMAT || k == unicode_segmentation_word_table::ZWJ
+    }
+
+    #[effects(pure)]
+    #[uses(is_inner)]
+    fn inner(m: u8) -> (r: bool)
+        ensures r == is_inner(m),
+    {
+        m == unicode_segmentation_word_table::MID_LETTER || m == unicode_segmentation_word_table::MID_NUM_LET || m == unicode_segmentation_word_table::SINGLE_QUOTE || m == unicode_segmentation_word_table::DOUBLE_QUOTE || m == unicode_segmentation_word_table::MID_NUM
+    }
+
+    #[summary("WB6, WB7b, WB12: the letter m holds a and the next letter from i on together")]
+    spec fn is_held(s: &[u8], i: usize, a: u8, m: u8) -> bool {
+        is_inner(m) && bridged(a, m, ahead(s, i))
+    }
+
+    #[summary("WB4: a letter that belongs to the one before it")]
+    spec fn is_ignored(k: u8) -> bool {
+        k == unicode_segmentation_word_table::EXTEND || k == unicode_segmentation_word_table::FORMAT || k == unicode_segmentation_word_table::ZWJ
+    }
+
+    #[summary("A letter that can keep two others together")]
+    spec fn is_inner(m: u8) -> bool {
+        m == unicode_segmentation_word_table::MID_LETTER || m == unicode_segmentation_word_table::MID_NUM_LET || m == unicode_segmentation_word_table::SINGLE_QUOTE || m == unicode_segmentation_word_table::DOUBLE_QUOTE || m == unicode_segmentation_word_table::MID_NUM
+    }
+
+    #[summary("AHLetter")]
+    spec fn is_letter(k: u8) -> bool {
+        k == unicode_segmentation_word_table::ALETTER || k == unicode_segmentation_word_table::HEBREW_LETTER
+    }
+
+    #[summary("WB3a and WB3b: a word ends after a letter of this kind, and before it")]
+    spec fn is_newline(k: u8) -> bool {
+        k == unicode_segmentation_word_table::CR || k == unicode_segmentation_word_table::LF || k == unicode_segmentation_word_table::NEWLINE
+    }
+
+    #[summary("WB3c: an emoji")]
+    spec fn is_picture(c: u32) -> bool {
+        unicode_segmentation_grapheme_table::kind_of(c) == unicode_segmentation_grapheme_table::EXTENDED_PICTOGRAPHIC
+    }
+
+    #[summary("WB5, WB8 to WB10, WB7a, WB13 to WB13b: no word ends between a letter of kind p and one of kind k")]
+    spec fn joined(p: u8, k: u8) -> bool {
+        (is_letter(p) || p == unicode_segmentation_word_table::NUMERIC) && (is_letter(k) || k == unicode_segmentation_word_table::NUMERIC) || p == unicode_segmentation_word_table::HEBREW_LETTER && k == unicode_segmentation_word_table::SINGLE_QUOTE || p == unicode_segmentation_word_table::KATAKANA && k == unicode_segmentation_word_table::KATAKANA || (is_letter(p) || p == unicode_segmentation_word_table::NUMERIC || p == unicode_segmentation_word_table::KATAKANA || p == unicode_segmentation_word_table::EXTEND_NUM_LET) && k == unicode_segmentation_word_table::EXTEND_NUM_LET || p == unicode_segmentation_word_table::EXTEND_NUM_LET && (is_letter(k) || k == unicode_segmentation_word_table::NUMERIC || k == unicode_segmentation_word_table::KATAKANA)
+    }
+
+    #[effects(pure)]
+    #[uses(joined)]
+    fn joins(p: u8, k: u8) -> (r: bool)
+        ensures r == joined(p, k),
+    {
+        (letter(p) || p == unicode_segmentation_word_table::NUMERIC) && (letter(k) || k == unicode_segmentation_word_table::NUMERIC) || p == unicode_segmentation_word_table::HEBREW_LETTER && k == unicode_segmentation_word_table::SINGLE_QUOTE || p == unicode_segmentation_word_table::KATAKANA && k == unicode_segmentation_word_table::KATAKANA || (letter(p) || p == unicode_segmentation_word_table::NUMERIC || p == unicode_segmentation_word_table::KATAKANA || p == unicode_segmentation_word_table::EXTEND_NUM_LET) && k == unicode_segmentation_word_table::EXTEND_NUM_LET || p == unicode_segmentation_word_table::EXTEND_NUM_LET && (letter(k) || k == unicode_segmentation_word_table::NUMERIC || k == unicode_segmentation_word_table::KATAKANA)
+    }
+
+    #[effects(pure)]
+    #[uses(kind_of, unicode_segmentation_word_table::is_of)]
+    fn kind(c: u32) -> (r: u8)
+        ensures r == kind_of(c),
+    {
+        unicode_segmentation_word_table::of(c)
+    }
+
+    spec fn kind_of(c: u32) -> u8 {
+        unicode_segmentation_word_table::kind_of(c)
+    }
+
+    #[effects(pure)]
+    #[uses(is_letter)]
+    fn letter(k: u8) -> (r: bool)
+        ensures r == is_letter(k),
+    {
+        k == unicode_segmentation_word_table::ALETTER || k == unicode_segmentation_word_table::HEBREW_LETTER
+    }
+
+    #[effects(pure)]
+    #[uses(is_newline)]
+    fn newline(k: u8) -> (r: bool)
+        ensures r == is_newline(k),
+    {
+        k == unicode_segmentation_word_table::CR || k == unicode_segmentation_word_table::LF || k == unicode_segmentation_word_table::NEWLINE
+    }
+
+    #[effects(pure)]
+    #[uses(ahead)]
+    fn next(s: &[u8], i: usize) -> (r: u8)
+        requires i <= s.len(),
+        ensures r == ahead(s, i),
+    {
+        let mut j: usize = i;
+        while j < s.len()
+            invariant j <= s.len(), ahead(s, j) == ahead(s, i),
+            decreases s.len() - j,
+        {
+            let x: unicode_segmentation_read::Letter = unicode_segmentation_read::read(s, j);
+            let k: u8 = kind(x.code);
+            if !ignored(k) {
+                return k;
+            }
+            j = j + x.width;
+        }
+        unicode_segmentation_word_table::ANY
+    }
+
+    #[effects(pure)]
+    #[uses(is_picture, unicode_segmentation_grapheme_table::is_of)]
+    fn pictured(c: u32) -> (r: bool)
+        ensures r == is_picture(c),
+    {
+        unicode_segmentation_grapheme_table::of(c) == unicode_segmentation_grapheme_table::EXTENDED_PICTOGRAPHIC
+    }
+}

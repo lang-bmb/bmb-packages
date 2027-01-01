@@ -14,7 +14,7 @@
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: rust2bmb [--checkable] [-o DIR] FILE.rs[=UNIT]..\n       rust2bmb --extract [--cases] FILE.rs..\n       rust2bmb --reference DIR CRATE=VERSION UNIT FILE.rs..";
+const USAGE: &str = "usage: rust2bmb [--checkable] [-o DIR] FILE.rs[=UNIT]..\n       rust2bmb --extract [--cases] FILE.rs..\n       rust2bmb --reference DIR CRATE=VERSION UNIT FILE.rs..\n       rust2bmb --tables [-o DIR] FILE.rs [TABLE | UNIT=TABLE[+TABLE..][:DEFAULT]..]";
 
 fn main() -> ExitCode {
     if std::env::args().nth(1).as_deref() == Some("--extract") {
@@ -22,6 +22,15 @@ fn main() -> ExitCode {
     }
     if std::env::args().nth(1).as_deref() == Some("--reference") {
         return reference(std::env::args().skip(2).collect());
+    }
+    if std::env::args().nth(1).as_deref() == Some("--tables") {
+        return match tables(std::env::args().skip(2).collect()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("rust2bmb: {e}");
+                ExitCode::from(2)
+            }
+        };
     }
     let mut args = std::env::args().skip(1);
     let mut out_dir: Option<String> = None;
@@ -201,6 +210,48 @@ fn read(paths: &[&String]) -> Result<rust2bmb::extract::Extract, ExitCode> {
             Err(ExitCode::from(1))
         }
     }
+}
+
+/// `rust2bmb --tables [-o DIR] FILE.rs ..`. Without a table it lists them; a
+/// name gives the rows as JSON, `UNIT=TABLE[:DEFAULT]` a unit of BMB (`UNIT=A+B` for sets).
+fn tables(mut args: Vec<String>) -> Result<(), String> {
+    let mut dir = None;
+    if args.first().is_some_and(|a| a == "-o") && args.len() > 1 {
+        dir = Some(args.remove(1));
+        args.remove(0);
+    }
+    let path = args.first().ok_or(USAGE)?;
+    let src = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let found = rust2bmb::tables::read(&src).map_err(|e| format!("{path}: {e}"))?;
+    for l in &found.left {
+        eprintln!("not read: {l}");
+    }
+    if args.len() == 1 {
+        for t in &found.tables {
+            println!("{path}:{}: {}: {}", t.line, t.name, t.shape());
+        }
+    }
+    for a in &args[1..] {
+        let Some((unit, table)) = a.split_once('=') else {
+            println!("{}", found.find(a)?.json());
+            continue;
+        };
+        let (table, default) = match table.rsplit_once(':') {
+            Some((t, d)) if !t.ends_with(':') => (t, Some(d)),
+            _ => (table, None),
+        };
+        let text = if table.contains('+') {
+            found.unit(&found.union(table)?, unit, default)?
+        } else {
+            found.unit(found.find(table)?, unit, default)?
+        };
+        match &dir {
+            Some(d) => std::fs::write(format!("{d}/{unit}.bmb"), text)
+                .map_err(|e| format!("{d}/{unit}.bmb: {e}"))?,
+            None => print!("{text}"),
+        }
+    }
+    Ok(())
 }
 
 /// `rust2bmb --reference DIR CRATE=VERSION UNIT FILE.rs..`. A file that is

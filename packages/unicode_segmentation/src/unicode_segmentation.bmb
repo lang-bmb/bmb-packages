@@ -1,0 +1,76 @@
+#[summary("Takes a text apart into what a reader calls letters (grapheme clusters) and into words, by the rules of Unicode Standard Annex 29")]
+mod unicode_segmentation {
+    #[summary("Each of the first n ends is that of the piece that starts where the one before it ends, and comes after that")]
+    spec fn are_graphemes(v: &[usize], s: &[u8], n: usize) -> bool {
+        forall|k: usize| k < n ==> #[trigger] v[k] == unicode_segmentation_grapheme::ends(s, if k == 0 { 0 } else { v[k - 1] }) && (if k == 0 { 0 } else { v[k - 1] }) < v[k] && v[k] <= s.len()
+    }
+
+    #[summary("Each of the first n ends is that of the piece that starts where the one before it ends, and comes after that")]
+    spec fn are_words(v: &[usize], s: &[u8], n: usize) -> bool {
+        forall|k: usize| k < n ==> #[trigger] v[k] == unicode_segmentation_word::ends(s, if k == 0 { 0 } else { v[k - 1] }) && (if k == 0 { 0 } else { v[k - 1] }) < v[k] && v[k] <= s.len()
+    }
+
+    #[summary("Where the grapheme clusters of s end, in order")]
+    #[effects(alloc)]
+    #[uses(are_graphemes)]
+    fn graphemes(s: &[u8]) -> (v: Vec<usize>)
+        ensures are_graphemes(v.as_slice(), s, v.len()), s.len() == 0 ==> v.len() == 0, 0 < s.len() ==> 0 < v.len() && v[v.len() - 1] == s.len(),
+    {
+        let mut w: Vec<usize> = Vec::new();
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant i <= s.len(), are_graphemes(w.as_slice(), s, w.len()), s.len() == 0 ==> w.len() == 0, i == (if w.len() == 0 { 0 } else { w[w.len() - 1] }),
+            decreases s.len() - i,
+        {
+            i = unicode_segmentation_grapheme::end(s, i);
+            w.push(i);
+        }
+        w
+    }
+
+    #[summary("One of the letters that start in a..b is alphabetic or a number")]
+    spec fn holds_letter(s: &[u8], a: usize, b: usize) -> bool
+        decreases s.len() - a,
+    {
+        a < b && b <= s.len() && 0 < unicode_segmentation_read::step(s, a) && (unicode_segmentation_letter_table::kind_of(unicode_segmentation_read::at(s, a)) == 1 || holds_letter(s, a + unicode_segmentation_read::step(s, a), b))
+    }
+
+    #[summary("The piece a..b holds a letter or a digit: it is a word, not what stands between two")]
+    #[effects(pure)]
+    #[uses(holds_letter, unicode_segmentation_letter_table::is_of)]
+    fn is_word(s: &[u8], a: usize, b: usize) -> (r: bool)
+        requires a <= b && b <= s.len(),
+        ensures r == holds_letter(s, a, b),
+    {
+        let mut i: usize = a;
+        while i < b
+            invariant a <= i, holds_letter(s, i, b) == holds_letter(s, a, b),
+            decreases s.len() - i,
+        {
+            let x: unicode_segmentation_read::Letter = unicode_segmentation_read::read(s, i);
+            if unicode_segmentation_letter_table::of(x.code) == 1 {
+                return true;
+            }
+            i = i + x.width;
+        }
+        false
+    }
+
+    #[summary("Where the words, and what stands between them, of s end, in order")]
+    #[effects(alloc)]
+    #[uses(are_words)]
+    fn words(s: &[u8]) -> (v: Vec<usize>)
+        ensures are_words(v.as_slice(), s, v.len()), s.len() == 0 ==> v.len() == 0, 0 < s.len() ==> 0 < v.len() && v[v.len() - 1] == s.len(),
+    {
+        let mut w: Vec<usize> = Vec::new();
+        let mut i: usize = 0;
+        while i < s.len()
+            invariant i <= s.len(), are_words(w.as_slice(), s, w.len()), s.len() == 0 ==> w.len() == 0, i == (if w.len() == 0 { 0 } else { w[w.len() - 1] }),
+            decreases s.len() - i,
+        {
+            i = unicode_segmentation_word::end(s, i);
+            w.push(i);
+        }
+        w
+    }
+}

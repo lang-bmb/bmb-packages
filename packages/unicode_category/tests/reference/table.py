@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes the table of the unit from what the origin says of every code point (`tests/reference`, 2 bytes each).
+"""Writes the table of the unit from what the origin says of every code point (`tests/reference`, 2 bytes each), as Rust source for `tools/rust2bmb`.
 
-usage: table.py ALL > ../../src/unicode_category_rows.bmb
+usage: table.py ALL > ROWS.rs; rust2bmb --tables -o ../../src ROWS.rs unicode_category_rows=CATEGORIES:Cn
        table.py ALL --cases > ../cases.txt"""
 import hashlib
 import sys
@@ -44,105 +44,9 @@ def main():
         for name in ["", "l", "LU", "Lx", "Luu", "A", "LC"]:
             print("|%s\\n|none\\n" % name)
         return
-    n = len(table)
-    print('''#[summary("Which general category each code point has (Unicode 16.0): the rows of the table, each from its number up to the next one's. `tests/reference/table.py` writes this unit. A contract names a row by `is_kind`, `is_last` or `is_start`, whose bodies name the table, so that the proof of a caller does not have to read it")]
-mod unicode_category_rows {
-    const KINDS: [u8; %d] = [%s];
-    const STARTS: [u32; %d] = [%s];
-
-    #[summary("The last code point of row i")]
-    #[effects(pure)]
-    #[uses(is_last, last)]
-    fn end(i: usize) -> (r: u32)
-        requires i < %d,
-        ensures is_last(r, i),
-    {
-        if i == %d {
-            return 1114111;
-        }
-        let n: u32 = STARTS[i + 1];
-        if n == 0 {
-            0
-        } else {
-            n - 1
-        }
-    }
-
-    #[summary("The row that holds the code point c")]
-    #[effects(pure)]
-    #[uses(holds)]
-    fn find(c: u32) -> (r: usize)
-        requires c <= 1114111,
-        ensures holds(r, c),
-    {
-        let mut a: usize = 0;
-        let mut b: usize = %d;
-        while b - a > 1
-            invariant a < b, b <= %d, STARTS[a] <= c, b < %d ==> c < STARTS[b],
-            decreases b - a,
-        {
-            let m: usize = a + (b - a) / 2;
-            if STARTS[m] <= c {
-                a = m;
-            } else {
-                b = m;
-            }
-        }
-        a
-    }
-
-    spec fn holds(i: usize, c: u32) -> bool {
-        i < %d && STARTS[i] <= c && (i < %d ==> c < STARTS[i + 1])
-    }
-
-    spec fn is_kind(r: u8, i: usize) -> bool {
-        r == kind_at(i)
-    }
-
-    spec fn is_last(r: u32, i: usize) -> bool {
-        r == last(i)
-    }
-
-    spec fn is_start(r: u32, i: usize) -> bool {
-        r == start_at(i)
-    }
-
-    #[effects(pure)]
-    #[uses(is_kind, kind_at)]
-    fn kind(i: usize) -> (r: u8)
-        requires i < %d,
-        ensures is_kind(r, i),
-    {
-        KINDS[i]
-    }
-
-    #[effects(pure)]
-    #[uses(is_start, start_at)]
-    fn start(i: usize) -> (r: u32)
-        requires i < %d,
-        ensures is_start(r, i),
-    {
-        STARTS[i]
-    }
-
-    spec fn kind_at(i: usize) -> u8 {
-        KINDS[i]
-    }
-
-    spec fn last(i: usize) -> u32 {
-        if i == %d {
-            1114111
-        } else if STARTS[i + 1] == 0 {
-            0
-        } else {
-            STARTS[i + 1] - 1
-        }
-    }
-
-    spec fn start_at(i: usize) -> u32 {
-        STARTS[i]
-    }
-}''' % (n, ", ".join(str(NAMES.index(k)) for _, k in table), n, ", ".join(str(c) for c, _ in table), n, n - 1, n, n, n, n, n - 1, n, n, n - 1))
+    print("enum Category { %s }" % ", ".join(NAMES))
+    ends = [c - 1 for c, _ in table[1:]] + [0x10FFFF]
+    print("const CATEGORIES: &[(char, char, Category)] = &[%s];" % ", ".join("(%d, %d, %s)" % (c, e, k) for (c, k), e in zip(table, ends)))
 
 
 main()

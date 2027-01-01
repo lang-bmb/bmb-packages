@@ -1,0 +1,153 @@
+#[summary("Where a grapheme cluster ends: the rules GB3 to GB999 of Unicode Standard Annex 29 (Unicode 18), extended clusters")]
+mod unicode_segmentation_grapheme {
+    #[summary("Where the cluster that starts at i ends")]
+    #[effects(pure)]
+    #[uses(ends, from, kind_of, unicode_segmentation_grapheme_table::is_of)]
+    fn end(s: &[u8], i: usize) -> (r: usize)
+        requires i < s.len(),
+        ensures r == ends(s, i), i < r && r <= s.len(),
+    {
+        let first: unicode_segmentation_read::Letter = unicode_segmentation_read::read(s, i);
+        let mut p: u8 = kind(first.code);
+        let mut linked: bool = is_linker(first.code);
+        let mut picture: u8 = pictures(p, 0);
+        let mut odd: bool = p == unicode_segmentation_grapheme_table::REGIONAL_INDICATOR;
+        let mut j: usize = i + first.width;
+        while j < s.len()
+            invariant i < j, j <= s.len(), from(s, j, p, linked, picture, odd) == ends(s, i),
+            decreases s.len() - j,
+        {
+            let x: unicode_segmentation_read::Letter = unicode_segmentation_read::read(s, j);
+            let k: u8 = kind(x.code);
+            if !joins(p, k, linked, picture, odd) {
+                return j;
+            }
+            linked = links(x.code, k, linked);
+            picture = pictures(k, picture);
+            odd = k == unicode_segmentation_grapheme_table::REGIONAL_INDICATOR && !odd;
+            p = k;
+            j = j + x.width;
+        }
+        j
+    }
+
+    #[summary("Where the cluster that starts at i ends")]
+    spec fn ends(s: &[u8], i: usize) -> usize {
+        from(s, i + unicode_segmentation_read::step(s, i), kind_of(unicode_segmentation_read::at(s, i)), links_on(unicode_segmentation_read::at(s, i), 0, false), picture_on(kind_of(unicode_segmentation_read::at(s, i)), 0), kind_of(unicode_segmentation_read::at(s, i)) == unicode_segmentation_grapheme_table::REGIONAL_INDICATOR)
+    }
+
+    #[effects(pure)]
+    #[uses(is_end)]
+    fn ends_all(k: u8) -> (r: bool)
+        ensures r == is_end(k),
+    {
+        k == unicode_segmentation_grapheme_table::CONTROL || k == unicode_segmentation_grapheme_table::CR || k == unicode_segmentation_grapheme_table::LF
+    }
+
+    #[summary("The end of the cluster that holds the letter before i. p is the kind of that letter; linked, picture and odd are what GB9c, GB11 and GB12 ask of what stands before i")]
+    spec fn from(s: &[u8], i: usize, p: u8, linked: bool, picture: u8, odd: bool) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() || unicode_segmentation_read::step(s, i) <= 0 {
+            i
+        } else if !joined(p, kind_of(unicode_segmentation_read::at(s, i)), linked, picture, odd) {
+            i
+        } else {
+            from(s, i + unicode_segmentation_read::step(s, i), kind_of(unicode_segmentation_read::at(s, i)), links_on(unicode_segmentation_read::at(s, i), kind_of(unicode_segmentation_read::at(s, i)), linked), picture_on(kind_of(unicode_segmentation_read::at(s, i)), picture), kind_of(unicode_segmentation_read::at(s, i)) == unicode_segmentation_grapheme_table::REGIONAL_INDICATOR && !odd)
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(of_syllable)]
+    fn in_syllable(p: u8, k: u8) -> (r: bool)
+        ensures r == of_syllable(p, k),
+    {
+        p == unicode_segmentation_grapheme_table::L && (k == unicode_segmentation_grapheme_table::L || k == unicode_segmentation_grapheme_table::V || k == unicode_segmentation_grapheme_table::LV || k == unicode_segmentation_grapheme_table::LVT) || (p == unicode_segmentation_grapheme_table::LV || p == unicode_segmentation_grapheme_table::V) && (k == unicode_segmentation_grapheme_table::V || k == unicode_segmentation_grapheme_table::T) || (p == unicode_segmentation_grapheme_table::LVT || p == unicode_segmentation_grapheme_table::T) && k == unicode_segmentation_grapheme_table::T
+    }
+
+    #[summary("GB4 and GB5: a cluster ends after a letter of this kind, and before it")]
+    spec fn is_end(k: u8) -> bool {
+        k == unicode_segmentation_grapheme_table::CONTROL || k == unicode_segmentation_grapheme_table::CR || k == unicode_segmentation_grapheme_table::LF
+    }
+
+    #[effects(pure)]
+    #[uses(of_linker)]
+    fn is_linker(c: u32) -> (r: bool)
+        ensures r == of_linker(c),
+    {
+        c == 2381 || c == 2509 || c == 2765 || c == 2893 || c == 3149 || c == 3405 || c == 4153 || c == 6098 || c == 6752 || c == 6980 || c == 7083 || c == 7413 || c == 7414 || c == 43456 || c == 43766 || c == 68159 || c == 69939 || c == 70608 || c == 71998 || c == 72250 || c == 72263 || c == 72345 || c == 73538
+    }
+
+    #[summary("GB3 to GB13: no cluster ends between a letter of kind p and one of kind k that follows it")]
+    spec fn joined(p: u8, k: u8, linked: bool, picture: u8, odd: bool) -> bool {
+        p == unicode_segmentation_grapheme_table::CR && k == unicode_segmentation_grapheme_table::LF || !is_end(p) && !is_end(k) && (k == unicode_segmentation_grapheme_table::EXTEND || k == unicode_segmentation_grapheme_table::ZWJ || k == unicode_segmentation_grapheme_table::SPACING_MARK || p == unicode_segmentation_grapheme_table::PREPEND || of_syllable(p, k) || linked && k == unicode_segmentation_grapheme_table::INCB_CONSONANT || picture == 2 && k == unicode_segmentation_grapheme_table::EXTENDED_PICTOGRAPHIC || odd && k == unicode_segmentation_grapheme_table::REGIONAL_INDICATOR)
+    }
+
+    #[effects(pure)]
+    #[uses(joined)]
+    fn joins(p: u8, k: u8, linked: bool, picture: u8, odd: bool) -> (r: bool)
+        ensures r == joined(p, k, linked, picture, odd),
+    {
+        p == unicode_segmentation_grapheme_table::CR && k == unicode_segmentation_grapheme_table::LF || !ends_all(p) && !ends_all(k) && (k == unicode_segmentation_grapheme_table::EXTEND || k == unicode_segmentation_grapheme_table::ZWJ || k == unicode_segmentation_grapheme_table::SPACING_MARK || p == unicode_segmentation_grapheme_table::PREPEND || in_syllable(p, k) || linked && k == unicode_segmentation_grapheme_table::INCB_CONSONANT || picture == 2 && k == unicode_segmentation_grapheme_table::EXTENDED_PICTOGRAPHIC || odd && k == unicode_segmentation_grapheme_table::REGIONAL_INDICATOR)
+    }
+
+    #[effects(pure)]
+    #[uses(kind_of, unicode_segmentation_grapheme_table::is_of)]
+    fn kind(c: u32) -> (r: u8)
+        ensures r == kind_of(c),
+    {
+        unicode_segmentation_grapheme_table::of(c)
+    }
+
+    spec fn kind_of(c: u32) -> u8 {
+        unicode_segmentation_grapheme_table::kind_of(c)
+    }
+
+    #[effects(pure)]
+    #[uses(links_on)]
+    fn links(c: u32, k: u8, linked: bool) -> (r: bool)
+        ensures r == links_on(c, k, linked),
+    {
+        is_linker(c) || linked && (k == unicode_segmentation_grapheme_table::EXTEND || k == unicode_segmentation_grapheme_table::ZWJ) && c != 8204
+    }
+
+    #[summary("GB9c: a linker, and behind it nothing but letters whose Indic_Conjunct_Break is Extend")]
+    spec fn links_on(c: u32, k: u8, linked: bool) -> bool {
+        of_linker(c) || linked && (k == unicode_segmentation_grapheme_table::EXTEND || k == unicode_segmentation_grapheme_table::ZWJ) && c != 8204
+    }
+
+    #[summary("Indic_Conjunct_Break is Linker")]
+    spec fn of_linker(c: u32) -> bool {
+        c == 2381 || c == 2509 || c == 2765 || c == 2893 || c == 3149 || c == 3405 || c == 4153 || c == 6098 || c == 6752 || c == 6980 || c == 7083 || c == 7413 || c == 7414 || c == 43456 || c == 43766 || c == 68159 || c == 69939 || c == 70608 || c == 71998 || c == 72250 || c == 72263 || c == 72345 || c == 73538
+    }
+
+    #[summary("GB6 to GB8: the parts of a Hangul syllable")]
+    spec fn of_syllable(p: u8, k: u8) -> bool {
+        p == unicode_segmentation_grapheme_table::L && (k == unicode_segmentation_grapheme_table::L || k == unicode_segmentation_grapheme_table::V || k == unicode_segmentation_grapheme_table::LV || k == unicode_segmentation_grapheme_table::LVT) || (p == unicode_segmentation_grapheme_table::LV || p == unicode_segmentation_grapheme_table::V) && (k == unicode_segmentation_grapheme_table::V || k == unicode_segmentation_grapheme_table::T) || (p == unicode_segmentation_grapheme_table::LVT || p == unicode_segmentation_grapheme_table::T) && k == unicode_segmentation_grapheme_table::T
+    }
+
+    #[summary("GB11: 1 for a picture and extending letters behind it, 2 when a joiner follows those, else 0")]
+    spec fn picture_on(k: u8, before: u8) -> u8 {
+        if k == unicode_segmentation_grapheme_table::EXTENDED_PICTOGRAPHIC || before == 1 && k == unicode_segmentation_grapheme_table::EXTEND {
+            1
+        } else if before == 1 && k == unicode_segmentation_grapheme_table::ZWJ {
+            2
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(picture_on)]
+    fn pictures(k: u8, before: u8) -> (r: u8)
+        ensures r == picture_on(k, before),
+    {
+        if k == unicode_segmentation_grapheme_table::EXTENDED_PICTOGRAPHIC || before == 1 && k == unicode_segmentation_grapheme_table::EXTEND {
+            1
+        } else if before == 1 && k == unicode_segmentation_grapheme_table::ZWJ {
+            2
+        } else {
+            0
+        }
+    }
+}

@@ -68,6 +68,25 @@ What blocks, largest first. In the default output it is the parser: 8 of hex's 1
 
 So syntax-level rewriting moves few functions through the check: hex 0 → 0, semver 0 → 1. The constructs that hold the rest (iterators, tuples, `if let`, stored references, standard-library traits and their impls) need a rewrite that changes the code's shape, not its spelling.
 
+## Constant tables (`--tables`)
+
+The tables of a crate (the ranges of Unicode, the widths of characters) are the part of a port that is all mechanical.
+
+```
+target/release/rust2bmb --tables FILE.rs                                  the tables of the file, each with its line and shape
+target/release/rust2bmb --tables FILE.rs TABLE                            the rows of one as JSON (test data, for a script)
+target/release/rust2bmb --tables -o DIR FILE.rs UNIT=TABLE[:DEFAULT]..    a unit of BMB for each
+```
+
+It reads `const` and `static` arrays of literals, tuples, arrays and enum variants, in modules of the file and under references and one-field structs (`Align64([..])`). Other expressions are reported and not read.
+
+- **Ranges**, `(from, to)` or `(from, to, value)` in rising order, become rows that leave nothing out: where each begins, and its value, with `DEFAULT` between the ranges (for a set 1 and 0). The unit has `of(c)`, the value of c, and for walking over the rows `find`, `kind`, `start`, `end`. The variants of an enum become constants. `UNIT=A+B` is the numbers of two sets.
+- **Anything else** becomes one array for each column, with a function that reads it; arrays in arrays are laid end to end.
+
+A proof opens the definitions that the contracts of its callees name. So that a table of thousands of rows is not in the question of every caller, the contracts say `is_of(r, c)`, whose body says `r == kind_of(c)`, and only that one names the arrays.
+
+The units pass `bmb fmt --check` and `bmb verify` as they are written. `unicode_segmentation` has three (4,500 rows), and `unicode_category` has its table from here.
+
 ## What a port starts from (`--extract`)
 
 The counts above say that rewriting syntax does not carry a crate through the check. The body of a port is written by a person or an agent, together with its contracts. What the origin can hand over mechanically is the list of what to write and the cases it already states:

@@ -1,0 +1,37 @@
+{
+  "name": "unicode_segmentation",
+  "version": "0.1.0",
+  "summary": "Takes a text apart into grapheme clusters and words, proved to follow the rules of Unicode Standard Annex 29 (Unicode 18)",
+  "licence": "MIT",
+  "units": [
+    "unicode_segmentation",
+    "unicode_segmentation_grapheme",
+    "unicode_segmentation_grapheme_table",
+    "unicode_segmentation_letter_table",
+    "unicode_segmentation_read",
+    "unicode_segmentation_word",
+    "unicode_segmentation_word_table"
+  ],
+  "deps": {
+    "std": [
+      "utf8"
+    ]
+  },
+  "origin": {
+    "crate": "unicode-segmentation",
+    "version": "1.14.0",
+    "repository": "https://github.com/unicode-rs/unicode-segmentation",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    {
+      "units": [
+        "driver"
+      ],
+      "cases": [
+        "cases.txt"
+      ],
+      "format": "args|stdin|stdout"
+    }
+  ]
+}
