@@ -1,0 +1,332 @@
+#[summary("How the letters of a text run together on the screen: what one letter adds to the width of the text behind it")]
+mod unicode_width_step {
+    const BUGINESE_LETTER_YA: u16 = 14337;
+    const BUGINESE_VOWEL_SIGN_I_ZWJ_LETTER_YA: u16 = 15362;
+    const COMBINING_LONG_SOLIDUS_OVERLAY: u16 = 15615;
+    const DEFAULT: u16 = 0;
+    const EMOJI_MODIFIER: u16 = 2;
+    const EMOJI_PRESENTATION: u16 = 5;
+    const EVEN_REGIONAL_INDICATOR_ZWJ_PRESENTATION: u16 = 10;
+    const HEBREW_LETTER_LAMED: u16 = 14336;
+    const JOINING_GROUP_ALEF: u16 = 12543;
+    const KEYCAP_ZWJ_EMOJI_PRESENTATION: u16 = 4103;
+    const KHMER_COENG_ELIGIBLE_LETTER: u16 = 15367;
+    const KIRAT_RAI_VOWEL_SIGN_AI: u16 = 33;
+    const KIRAT_RAI_VOWEL_SIGN_E: u16 = 32;
+    const LINE_FEED: u16 = 1;
+    const LISU_TONE_LETTER_MYA_NA_JEU: u16 = 15365;
+    const ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION: u16 = 11;
+    const OLD_TURKIC_LETTER_ORKHON_I: u16 = 14342;
+    const REGIONAL_INDICATOR: u16 = 3;
+    const REGIONAL_INDICATOR_ZWJ_PRESENTATION: u16 = 9;
+    const SEVERAL_REGIONAL_INDICATOR: u16 = 4;
+    const SOLIDUS_OVERLAY_ALEF: u16 = 14591;
+    const TAG_A1_END_ZWJ_EMOJI_PRESENTATION: u16 = 25;
+    const TAG_A2_END_ZWJ_EMOJI_PRESENTATION: u16 = 26;
+    const TAG_A3_END_ZWJ_EMOJI_PRESENTATION: u16 = 27;
+    const TAG_A4_END_ZWJ_EMOJI_PRESENTATION: u16 = 28;
+    const TAG_A5_END_ZWJ_EMOJI_PRESENTATION: u16 = 29;
+    const TAG_A6_END_ZWJ_EMOJI_PRESENTATION: u16 = 30;
+    const TAG_D1_END_ZWJ_EMOJI_PRESENTATION: u16 = 17;
+    const TAG_D2_END_ZWJ_EMOJI_PRESENTATION: u16 = 18;
+    const TAG_D3_END_ZWJ_EMOJI_PRESENTATION: u16 = 19;
+    const TAG_END_ZWJ_EMOJI_PRESENTATION: u16 = 16;
+    const TIFINAGH_CONSONANT: u16 = 14339;
+    const TIFINAGH_JOINER_CONSONANT: u16 = 15364;
+    const ZWJ_BUGINESE_LETTER_YA: u16 = 15361;
+    const ZWJ_EMOJI_PRESENTATION: u16 = 4102;
+    const ZWJ_HEBREW_LETTER_LAMED: u16 = 15360;
+    const ZWJ_OLD_TURKIC_LETTER_ORKHON_I: u16 = 15366;
+    const ZWJ_TIFINAGH_CONSONANT: u16 = 15363;
+
+    #[summary("What a letter is by itself: its width, the state it begins, and its properties")]
+    struct Facts { width: u8, info: u16, flags: u8 }
+
+    #[summary("How a text begins, as far as it changes what the letter before it takes: the letters of a ligature, by the origin's numbers, and the selectors before them that no letter has used: U+FE0F (emoji), U+FE0E (text), or one of U+FE00 to U+FE02 (quote)")]
+    struct State { info: u16, emoji: bool, text: bool, quote: bool }
+
+    #[summary("What a letter adds, and the state of the text from it on")]
+    struct Step { add: i64, state: State }
+
+    #[summary("A state without selectors")]
+    #[effects(pure)]
+    fn bare(add: i64, info: u16) -> (r: Step)
+        ensures r.add == add, r.state.info == info,
+    {
+        Step { add: add, state: State { info: info, emoji: false, text: false, quote: false } }
+    }
+
+    #[summary("A letter that runs together with nothing behind it")]
+    #[effects(pure)]
+    #[uses(owed)]
+    fn begun(width: u8, info: u16) -> (r: Step)
+        requires width <= 3,
+        ensures r.add == width, owed(r.state.info) <= owed(info),
+    {
+        if info == 32768 || info == 16384 || info == 512 {
+            return Step { add: width as i64, state: State { info: DEFAULT, emoji: info == 32768, text: info == 16384, quote: info == 512 } };
+        }
+        bare(width as i64, info)
+    }
+
+    #[summary("The facts of the code point c, by the tables")]
+    #[effects(pure)]
+    #[uses(owed, unicode_width_facts::is_value_0, unicode_width_facts::is_value_1, unicode_width_facts::is_value_2, unicode_width_facts::is_value_3, unicode_width_facts::value_0_at, unicode_width_facts::value_1_at, unicode_width_facts::value_2_at, unicode_width_facts::value_3_at)]
+    fn facts(c: u32, east: bool) -> (r: Facts)
+        ensures r.width <= 3, owed(r.info) <= r.width,
+    {
+        let k: usize = unicode_width_classes::of(c) as usize;
+        if k >= 39 {
+            return Facts { width: 1, info: DEFAULT, flags: 0 };
+        }
+        let width: u8 = if east {
+            unicode_width_facts::value_2(k)
+        } else {
+            unicode_width_facts::value_0(k)
+        };
+        let info: u16 = if east {
+            unicode_width_facts::value_3(k)
+        } else {
+            unicode_width_facts::value_1(k)
+        };
+        Facts { width: width, info: info, flags: unicode_width_facts::value_4(k) }
+    }
+
+    #[effects(pure)]
+    fn has(flags: u8, bit: u8) -> bool {
+        flags & bit != 0
+    }
+
+    #[summary("The ligatures: what the letter c, with these facts, adds before a text in the state n, where no selector stands between")]
+    #[effects(pure)]
+    #[uses(owed)]
+    fn joined(c: u32, n: u16, width: u8, info: u16, flags: u8, east: bool) -> (r: Step)
+        requires width <= 3, owed(info) <= width,
+        ensures -1 <= r.add && r.add <= 3, owed(r.state.info) <= owed(n) + r.add,
+    {
+        if n == COMBINING_LONG_SOLIDUS_OVERLAY && east && has(flags, 8) {
+            return bare(width as i64, COMBINING_LONG_SOLIDUS_OVERLAY);
+        }
+        if n == JOINING_GROUP_ALEF && east && c == 824 {
+            return bare(0, SOLIDUS_OVERLAY_ALEF);
+        }
+        if n == JOINING_GROUP_ALEF && has(flags, 64) {
+            return bare(0, DEFAULT);
+        }
+        if n == SOLIDUS_OVERLAY_ALEF && east && has(flags, 64) {
+            return bare(0, DEFAULT);
+        }
+        if n == JOINING_GROUP_ALEF && has(flags, 16) {
+            return bare(0, JOINING_GROUP_ALEF);
+        }
+        if n == ZWJ_HEBREW_LETTER_LAMED && c == 1488 {
+            return bare(0, DEFAULT);
+        }
+        if n == KHMER_COENG_ELIGIBLE_LETTER && c == 6098 {
+            return bare(-1, DEFAULT);
+        }
+        if n == ZWJ_BUGINESE_LETTER_YA && c == 6679 {
+            return bare(0, BUGINESE_VOWEL_SIGN_I_ZWJ_LETTER_YA);
+        }
+        if n == BUGINESE_VOWEL_SIGN_I_ZWJ_LETTER_YA && c == 6677 {
+            return bare(0, DEFAULT);
+        }
+        if (n == TIFINAGH_CONSONANT || n == ZWJ_TIFINAGH_CONSONANT) && c == 11647 {
+            return bare(1, TIFINAGH_JOINER_CONSONANT);
+        }
+        if n == ZWJ_TIFINAGH_CONSONANT && (11569 <= c && c <= 11621 || c == 11631) {
+            return bare(0, DEFAULT);
+        }
+        if n == TIFINAGH_JOINER_CONSONANT && (11569 <= c && c <= 11621 || c == 11631) {
+            return bare(-1, DEFAULT);
+        }
+        if n == LISU_TONE_LETTER_MYA_NA_JEU && 42232 <= c && c <= 42235 {
+            return bare(0, DEFAULT);
+        }
+        if n == ZWJ_OLD_TURKIC_LETTER_ORKHON_I && c == 68658 {
+            return bare(0, DEFAULT);
+        }
+        if n == EMOJI_MODIFIER && has(flags, 4) {
+            return bare(0, EMOJI_PRESENTATION);
+        }
+        if (n == REGIONAL_INDICATOR || n == SEVERAL_REGIONAL_INDICATOR) && 127462 <= c && c <= 127487 {
+            return bare(1, SEVERAL_REGIONAL_INDICATOR);
+        }
+        if (n == EMOJI_PRESENTATION || n == SEVERAL_REGIONAL_INDICATOR || n == EVEN_REGIONAL_INDICATOR_ZWJ_PRESENTATION || n == ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION || n == EMOJI_MODIFIER) && c == 8205 {
+            return bare(0, ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == ZWJ_EMOJI_PRESENTATION && c == 8419 {
+            return bare(0, KEYCAP_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == ZWJ_EMOJI_PRESENTATION && 127462 <= c && c <= 127487 {
+            return bare(1, REGIONAL_INDICATOR_ZWJ_PRESENTATION);
+        }
+        if (n == REGIONAL_INDICATOR_ZWJ_PRESENTATION || n == ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION) && 127462 <= c && c <= 127487 {
+            return bare(-1, EVEN_REGIONAL_INDICATOR_ZWJ_PRESENTATION);
+        }
+        if n == EVEN_REGIONAL_INDICATOR_ZWJ_PRESENTATION && 127462 <= c && c <= 127487 {
+            return bare(3, ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION);
+        }
+        if n == ZWJ_EMOJI_PRESENTATION && 127995 <= c && c <= 127999 {
+            return bare(0, EMOJI_MODIFIER);
+        }
+        if n == ZWJ_EMOJI_PRESENTATION && c == 917631 {
+            return bare(0, TAG_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == TAG_END_ZWJ_EMOJI_PRESENTATION && 917601 <= c && c <= 917626 {
+            return bare(0, TAG_A1_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == TAG_A1_END_ZWJ_EMOJI_PRESENTATION && 917601 <= c && c <= 917626 {
+            return bare(0, TAG_A2_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == TAG_A2_END_ZWJ_EMOJI_PRESENTATION && 917601 <= c && c <= 917626 {
+            return bare(0, TAG_A3_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == TAG_A3_END_ZWJ_EMOJI_PRESENTATION && 917601 <= c && c <= 917626 {
+            return bare(0, TAG_A4_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == TAG_A4_END_ZWJ_EMOJI_PRESENTATION && 917601 <= c && c <= 917626 {
+            return bare(0, TAG_A5_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == TAG_A5_END_ZWJ_EMOJI_PRESENTATION && 917601 <= c && c <= 917626 {
+            return bare(0, TAG_A6_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if (n == TAG_END_ZWJ_EMOJI_PRESENTATION || n == TAG_A1_END_ZWJ_EMOJI_PRESENTATION || n == TAG_A2_END_ZWJ_EMOJI_PRESENTATION || n == TAG_A3_END_ZWJ_EMOJI_PRESENTATION || n == TAG_A4_END_ZWJ_EMOJI_PRESENTATION) && 917552 <= c && c <= 917561 {
+            return bare(0, TAG_D1_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == TAG_D1_END_ZWJ_EMOJI_PRESENTATION && 917552 <= c && c <= 917561 {
+            return bare(0, TAG_D2_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if n == TAG_D2_END_ZWJ_EMOJI_PRESENTATION && 917552 <= c && c <= 917561 {
+            return bare(0, TAG_D3_END_ZWJ_EMOJI_PRESENTATION);
+        }
+        if (n == TAG_A3_END_ZWJ_EMOJI_PRESENTATION || n == TAG_A4_END_ZWJ_EMOJI_PRESENTATION || n == TAG_A5_END_ZWJ_EMOJI_PRESENTATION || n == TAG_A6_END_ZWJ_EMOJI_PRESENTATION || n == TAG_D3_END_ZWJ_EMOJI_PRESENTATION) && c == 127988 {
+            return bare(0, EMOJI_PRESENTATION);
+        }
+        if n == ZWJ_EMOJI_PRESENTATION && info == EMOJI_PRESENTATION {
+            return bare(0, EMOJI_PRESENTATION);
+        }
+        if n == KIRAT_RAI_VOWEL_SIGN_E && c == 93539 {
+            return bare(0, DEFAULT);
+        }
+        if n == KIRAT_RAI_VOWEL_SIGN_E && c == 93543 {
+            return bare(0, KIRAT_RAI_VOWEL_SIGN_AI);
+        }
+        if n == KIRAT_RAI_VOWEL_SIGN_E && c == 93544 {
+            return bare(1, KIRAT_RAI_VOWEL_SIGN_E);
+        }
+        if n == KIRAT_RAI_VOWEL_SIGN_E && c == 93545 {
+            return bare(0, DEFAULT);
+        }
+        if n == KIRAT_RAI_VOWEL_SIGN_AI && c == 93539 {
+            return bare(0, DEFAULT);
+        }
+        begun(width, info)
+    }
+
+    #[summary("The state that stays when a selector comes before it: a ligature, and for an emoji (`joiner`) a joiner before one")]
+    #[effects(pure)]
+    #[uses(owed)]
+    fn kept(info: u16, joiner: bool) -> (r: u16)
+        ensures owed(r) <= owed(info),
+    {
+        if info >= JOINING_GROUP_ALEF || joiner && (info == ZWJ_EMOJI_PRESENTATION || info == KEYCAP_ZWJ_EMOJI_PRESENTATION) {
+            info
+        } else {
+            DEFAULT
+        }
+    }
+
+    #[summary("The columns that a letter before this state may take back")]
+    spec fn owed(info: u16) -> u8 {
+        if info == KHMER_COENG_ELIGIBLE_LETTER || info == TIFINAGH_JOINER_CONSONANT || info == REGIONAL_INDICATOR_ZWJ_PRESENTATION || info == ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION {
+            1
+        } else {
+            0
+        }
+    }
+
+    #[summary("What the letter c adds before a text in the state next")]
+    #[effects(pure)]
+    #[uses(owed)]
+    fn step(c: u32, next: State, east: bool) -> (r: Step)
+        ensures -1 <= r.add && r.add <= 3, owed(r.state.info) <= owed(next.info) + r.add,
+    {
+        let mut n: u16 = next.info;
+        let mut text: bool = next.text;
+        let mut quote: bool = next.quote;
+        if next.emoji {
+            let g: Facts = facts(c, east);
+            if has(g.flags, 1) {
+                return bare(if n == ZWJ_EMOJI_PRESENTATION || n == KEYCAP_ZWJ_EMOJI_PRESENTATION { 0 } else { 2 }, EMOJI_PRESENTATION);
+            }
+            n = kept(n, false);
+            text = text && n != DEFAULT;
+            quote = quote && n != DEFAULT;
+        }
+        if east && !text && !quote && (n == COMBINING_LONG_SOLIDUS_OVERLAY || n == SOLIDUS_OVERLAY_ALEF) && 60 <= c && c <= 62 {
+            return bare(2, DEFAULT);
+        }
+        if c <= 160 {
+            if c == 10 {
+                return bare(1, LINE_FEED);
+            }
+            return bare(if c == 13 && n == LINE_FEED && !text && !quote { 0 } else { 1 }, DEFAULT);
+        }
+        let f: Facts = facts(c, east);
+        if n == DEFAULT && !text && !quote {
+            return begun(f.width, f.info);
+        }
+        if c == 65039 {
+            let k: u16 = kept(n, true);
+            return Step { add: 0, state: State { info: k, emoji: true, text: text && k != DEFAULT, quote: quote && k != DEFAULT } };
+        }
+        if if east { c == 65024 || c == 65026 } else { c == 65025 } {
+            let k: u16 = kept(n, false);
+            return Step { add: 0, state: State { info: k, emoji: false, text: text && k != DEFAULT, quote: true } };
+        }
+        if !east {
+            if c == 65038 {
+                let k: u16 = kept(n, false);
+                return Step { add: 0, state: State { info: k, emoji: false, text: true, quote: quote && k != DEFAULT } };
+            }
+            if text && has(f.flags, 2) {
+                return bare(1, DEFAULT);
+            }
+            text = false;
+        }
+        if quote && (c == 8216 || c == 8217 || c == 8220 || c == 8221) {
+            return bare(if east { 1 } else { 2 }, DEFAULT);
+        }
+        if n >= HEBREW_LETTER_LAMED {
+            if c == 8205 {
+                return Step { add: 0, state: State { info: with_joiner(n), emoji: false, text: text, quote: false } };
+            }
+            if has(f.flags, 32) {
+                return Step { add: 0, state: State { info: n, emoji: false, text: text, quote: false } };
+            }
+        }
+        joined(c, n, f.width, f.info, f.flags, east)
+    }
+
+    #[summary("The ligature with a joiner before its letters")]
+    #[effects(pure)]
+    #[uses(owed)]
+    fn with_joiner(info: u16) -> (r: u16)
+        ensures owed(r) <= owed(info),
+    {
+        if info == HEBREW_LETTER_LAMED {
+            ZWJ_HEBREW_LETTER_LAMED
+        } else if info == BUGINESE_LETTER_YA {
+            ZWJ_BUGINESE_LETTER_YA
+        } else if info == TIFINAGH_CONSONANT {
+            ZWJ_TIFINAGH_CONSONANT
+        } else if info == OLD_TURKIC_LETTER_ORKHON_I {
+            ZWJ_OLD_TURKIC_LETTER_ORKHON_I
+        } else if info == SOLIDUS_OVERLAY_ALEF {
+            COMBINING_LONG_SOLIDUS_OVERLAY
+        } else {
+            info
+        }
+    }
+}

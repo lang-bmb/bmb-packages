@@ -1,0 +1,34 @@
+{
+  "name": "unicode_width",
+  "version": "0.1.0",
+  "summary": "How many columns of a terminal a letter or a text takes, with the emoji and the ligatures that run together (Unicode 18)",
+  "licence": "MIT",
+  "units": [
+    "unicode_width",
+    "unicode_width_classes",
+    "unicode_width_facts",
+    "unicode_width_step"
+  ],
+  "deps": {
+    "std": [
+      "utf8"
+    ]
+  },
+  "origin": {
+    "crate": "unicode-width",
+    "version": "0.2.3",
+    "repository": "https://github.com/unicode-rs/unicode-width",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [
+    {
+      "units": [
+        "driver"
+      ],
+      "cases": [
+        "cases.txt"
+      ],
+      "format": "args|stdin|stdout"
+    }
+  ]
+}

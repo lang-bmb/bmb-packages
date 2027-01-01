@@ -1,0 +1,65 @@
+#[summary("How many columns of a terminal a letter or a text takes")]
+mod unicode_width {
+    struct Letter { at: usize, code: u32 }
+
+    #[summary("Where the letter that ends before i starts: a character of UTF-8, or one byte where none ends there")]
+    #[effects(pure)]
+    fn before(s: &[u8], i: usize) -> (r: Letter)
+        requires 0 < i && i <= s.len(),
+        ensures r.at < i,
+    {
+        let mut a: usize = i - 1;
+        if s[a] < 128 {
+            return Letter { at: a, code: s[a] as u32 };
+        }
+        while a > 0 && i - a < 4 && s[a] >= 128 && s[a] < 192
+            invariant a < i,
+            decreases a,
+        {
+            a = a - 1;
+        }
+        let w: usize = std::utf8::width(s, a);
+        if w > 0 && a + w == i {
+            return Letter { at: a, code: u32::from(std::utf8::code(s, a, w)) };
+        }
+        Letter { at: i - 1, code: 65533 }
+    }
+
+    #[summary("The columns of the code point c by itself; None for a control character. east: where the letters that are wide in East Asian text and narrow elsewhere count two")]
+    #[effects(pure)]
+    fn of(c: u32, east: bool) -> (r: Option<usize>)
+        ensures match r { None => c < 32 || 127 <= c && c < 160, Some(w) => w <= 3 && 32 <= c && (c < 127 || 160 <= c), },
+    {
+        if c < 32 || c >= 127 && c < 160 {
+            return None;
+        }
+        if c < 127 {
+            return Some(1);
+        }
+        let f: unicode_width_step::Facts = unicode_width_step::facts(c, east);
+        Some(f.width as usize)
+    }
+
+    #[summary("The columns of a text, where letters that run together count as one")]
+    #[effects(pure)]
+    #[uses(unicode_width_step::owed)]
+    fn width(s: &[u8], east: bool) -> (r: usize)
+        requires s.len() <= 1152921504606846976,
+        ensures r <= 3 * s.len(),
+    {
+        let mut i: usize = s.len();
+        let mut sum: i64 = 0;
+        let mut state: unicode_width_step::State = unicode_width_step::State { info: 0, emoji: false, text: false, quote: false };
+        while i > 0
+            invariant i <= s.len(), s.len() <= 1152921504606846976, unicode_width_step::owed(state.info) <= sum, sum <= 3 * (s.len() - i),
+            decreases i,
+        {
+            let x: Letter = before(s, i);
+            let t: unicode_width_step::Step = unicode_width_step::step(x.code, state, east);
+            sum = sum + t.add;
+            state = t.state;
+            i = x.at;
+        }
+        sum as usize
+    }
+}

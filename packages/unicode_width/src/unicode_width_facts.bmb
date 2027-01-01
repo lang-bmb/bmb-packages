@@ -1,0 +1,93 @@
+#[summary("The table `FACTS` of the origin. `rust2bmb --tables` writes this unit. A contract names a value by `is_value`, whose body does not name the array, so that the proof of a caller does not have to read it")]
+mod unicode_width_facts {
+    const VALUES_0: [u8; 39] = [1, 2, 1, 0, 0, 0, 2, 0, 1, 2, 2, 1, 0, 1, 1, 1, 1, 2, 1, 1, 1, 2, 2, 0, 1, 2, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 3];
+    const VALUES_1: [u16; 39] = [0, 0, 0, 0, 0, 0, 5, 0, 0, 5, 5, 14339, 0, 0, 15367, 12543, 3, 5, 0, 0, 0, 0, 2, 0, 15365, 5, 0, 0, 16384, 32768, 512, 0, 1, 14336, 14337, 14342, 32, 33, 0];
+    const VALUES_2: [u8; 39] = [1, 2, 2, 0, 0, 0, 2, 0, 1, 2, 2, 1, 0, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2, 0, 1, 2, 0, 0, 0, 0, 0, 2, 1, 1, 1, 1, 1, 1, 3];
+    const VALUES_3: [u16; 39] = [0, 0, 0, 0, 0, 0, 5, 0, 0, 5, 5, 14339, 0, 0, 15367, 12543, 3, 5, 0, 0, 0, 0, 2, 512, 15365, 5, 0, 15615, 0, 32768, 0, 0, 1, 14336, 14337, 14342, 32, 33, 0];
+    const VALUES_4: [u8; 39] = [0, 0, 0, 0, 16, 24, 0, 56, 1, 3, 4, 0, 8, 1, 0, 0, 0, 7, 5, 64, 8, 1, 0, 56, 0, 1, 40, 16, 56, 56, 56, 5, 0, 0, 0, 0, 0, 0, 0];
+
+    spec fn is_value_0(r: u8, i: usize) -> bool {
+        r == value_0_at(i)
+    }
+
+    spec fn is_value_1(r: u16, i: usize) -> bool {
+        r == value_1_at(i)
+    }
+
+    spec fn is_value_2(r: u8, i: usize) -> bool {
+        r == value_2_at(i)
+    }
+
+    spec fn is_value_3(r: u16, i: usize) -> bool {
+        r == value_3_at(i)
+    }
+
+    spec fn is_value_4(r: u8, i: usize) -> bool {
+        r == value_4_at(i)
+    }
+
+    #[effects(pure)]
+    #[uses(is_value_0, value_0_at)]
+    fn value_0(i: usize) -> (r: u8)
+        requires i < 39,
+        ensures is_value_0(r, i),
+    {
+        VALUES_0[i]
+    }
+
+    spec fn value_0_at(i: usize) -> u8 {
+        VALUES_0[i]
+    }
+
+    #[effects(pure)]
+    #[uses(is_value_1, value_1_at)]
+    fn value_1(i: usize) -> (r: u16)
+        requires i < 39,
+        ensures is_value_1(r, i),
+    {
+        VALUES_1[i]
+    }
+
+    spec fn value_1_at(i: usize) -> u16 {
+        VALUES_1[i]
+    }
+
+    #[effects(pure)]
+    #[uses(is_value_2, value_2_at)]
+    fn value_2(i: usize) -> (r: u8)
+        requires i < 39,
+        ensures is_value_2(r, i),
+    {
+        VALUES_2[i]
+    }
+
+    spec fn value_2_at(i: usize) -> u8 {
+        VALUES_2[i]
+    }
+
+    #[effects(pure)]
+    #[uses(is_value_3, value_3_at)]
+    fn value_3(i: usize) -> (r: u16)
+        requires i < 39,
+        ensures is_value_3(r, i),
+    {
+        VALUES_3[i]
+    }
+
+    spec fn value_3_at(i: usize) -> u16 {
+        VALUES_3[i]
+    }
+
+    #[effects(pure)]
+    #[uses(is_value_4, value_4_at)]
+    fn value_4(i: usize) -> (r: u8)
+        requires i < 39,
+        ensures is_value_4(r, i),
+    {
+        VALUES_4[i]
+    }
+
+    spec fn value_4_at(i: usize) -> u8 {
+        VALUES_4[i]
+    }
+}

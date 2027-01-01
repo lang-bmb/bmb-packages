@@ -1,0 +1,62 @@
+#[summary("Reads texts, each ended by a byte 30, and writes for each its width and its width in East Asian text, a line each. `all` alone: the two widths of every code point, `-` where it has none; `sum` the SHA-256 of that")]
+mod driver {
+    #[effects(alloc)]
+    fn letter(o: &mut String, c: u32, east: bool) -> () {
+        match unicode_width::of(c, east) {
+            None => o.push_str("-"),
+            Some(w) => std::num::push_u64(o, w as u64),
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut o: String = String::new();
+        if s.len() == 3 && (s[0] == 97 || s[0] == 115) {
+            let mut c: u32 = 0;
+            while c < 1114112
+                decreases 1114112 - c,
+            {
+                letter(&mut o, c, false);
+                letter(&mut o, c, true);
+                c = c + 1;
+            }
+            if s[0] == 115 {
+                o = sum(o.as_bytes());
+            }
+        }
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 && i < 1152921504606846976 {
+                std::num::push_u64(&mut o, unicode_width::width(&s[a..i], false) as u64);
+                o.push_str(" ");
+                std::num::push_u64(&mut o, unicode_width::width(&s[a..i], true) as u64);
+                o.push_str("\n");
+                a = i + 1;
+            }
+        }
+        print_str(o.as_str());
+    }
+
+    #[effects(alloc)]
+    #[uses(std::sha256::msg_ok)]
+    fn sum(s: &[u8]) -> String {
+        let mut t: String = String::new();
+        if s.len() > 2305843009213693000 {
+            return t;
+        }
+        let h: [u8; 32] = std::sha256::digest(s);
+        for i in 0..h.len() {
+            std::num::push_u64(&mut t, h[i] as u64);
+            t.push(' ');
+        }
+        t.push('\n');
+        t
+    }
+}
