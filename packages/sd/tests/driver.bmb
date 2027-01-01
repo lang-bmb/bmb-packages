@@ -1,0 +1,53 @@
+#[summary("Reads arguments, each up to a byte 31, then a byte 30 and a text, and writes what the program makes of the text. A `!` stands for a refusal")]
+mod driver {
+    #[effects(alloc)]
+    #[uses(regex_lite::usable)]
+    fn made(a: Vec<String>, t: &[u8]) -> Option<Vec<u8>> {
+        let o: sd_args::Options = match sd_args::read(a) {
+            Ok(x) => x,
+            Err(m) => { return None; },
+        };
+        if o.rest.len() != 2 {
+            return None;
+        }
+        let w: sd_swap::With = match sd_args::with(o.rest[1].as_str(), o.fixed) {
+            Ok(y) => y,
+            Err(m1) => { return None; },
+        };
+        let p: Vec<u8> = sd_args::pattern(o.rest[0].as_str(), o.fixed, o.flags.as_str());
+        if 4294967296 <= p.len() || 4294967296 <= t.len() {
+            return None;
+        }
+        match regex_lite::new(p.as_slice()) {
+            Ok(r) => match sd_swap::swap(&r, t, &w, o.limit) { None => None, Some(s) => Some(s.text), },
+            Err(e) => None,
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut args: Vec<String> = Vec::new();
+        args.push(String::from("sd"));
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 31 {
+                let x: String = std::utf8::from_utf8_lossy(&s[a..i]);
+                args.push(x);
+                a = i + 1;
+            } else if s[i] == 30 {
+                match made(args, &s[i + 1..s.len()]) {
+                    None => { print_str("!"); },
+                    Some(b) => { print_bytes(b.as_slice()); },
+                }
+                return;
+            }
+        }
+    }
+}

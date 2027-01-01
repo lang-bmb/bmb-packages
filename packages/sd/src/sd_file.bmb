@@ -1,0 +1,83 @@
+#[summary("Changes what a file holds so that at each step the old bytes stand whole in the file or in a copy beside it")]
+mod sd_file {
+    #[summary("Puts the old bytes back, and takes the copy away only when they are there")]
+    #[effects(alloc, io, nondet)]
+    fn back(path: &str, copy: &str, old_bytes: &[u8], m: String) -> String {
+        let put: bool = match std::fs::write(path, old_bytes) {
+            Ok(u) => holds(path, old_bytes),
+            Err(e) => false,
+        };
+        if put {
+            return undone(copy, m);
+        }
+        let mut s: String = m;
+        s.push_str("; the file may be damaged, and the old one stands whole in ");
+        s.push_str(copy);
+        s
+    }
+
+    #[effects(alloc)]
+    fn beside(path: &str) -> String {
+        let mut s: String = String::from(path);
+        s.push_str(".sd-old");
+        s
+    }
+
+    #[summary("Puts the new bytes in the file, which holds the old ones. The file is written in place, so that its mode and the links to it stay. On a refusal the file holds the old bytes, or the message names the copy that does")]
+    #[effects(alloc, io, nondet)]
+    fn change(path: &str, old_bytes: &[u8], new_bytes: &[u8]) -> Result<(), String> {
+        let copy: String = beside(path);
+        match std::fs::write_new(copy.as_str(), old_bytes) {
+            Ok(u) => {},
+            Err(e1) => { if e1.code == 17 { return Err(named("there is a copy already, which a run that was cut off may have left: ", copy.as_str())); } return Err(undone(copy.as_str(), said("no copy could be made: ", &e1))); },
+        }
+        if !holds(copy.as_str(), old_bytes) {
+            return Err(undone(copy.as_str(), String::from("the copy does not hold what was written")));
+        }
+        match std::fs::write(path, new_bytes) {
+            Ok(u1) => {},
+            Err(e2) => { return Err(back(path, copy.as_str(), old_bytes, said("", &e2))); },
+        }
+        if !holds(path, new_bytes) {
+            return Err(back(path, copy.as_str(), old_bytes, String::from("the file does not hold what was written")));
+        }
+        match std::fs::remove_file(copy.as_str()) {
+            Ok(u2) => Ok(u2),
+            Err(e3) => Err(named("the file is changed, but this copy of the old one could not be removed: ", copy.as_str())),
+        }
+    }
+
+    #[summary("Whether the file holds these bytes")]
+    #[effects(alloc, io, nondet)]
+    fn holds(path: &str, t: &[u8]) -> bool {
+        match std::fs::read(path) {
+            Ok(x) => std::bytes::eq(x.as_slice(), t),
+            Err(e) => false,
+        }
+    }
+
+    #[effects(alloc)]
+    fn named(m: &str, path: &str) -> String {
+        let mut s: String = String::from(m);
+        s.push_str(path);
+        s
+    }
+
+    #[effects(alloc)]
+    fn said(m: &str, e: &std::io::Error) -> String {
+        let mut s: String = String::from(m);
+        s.push_str(e.message.as_str());
+        s
+    }
+
+    #[summary("Takes the copy away again and gives the message, with a word on it when that failed")]
+    #[effects(alloc, io)]
+    fn undone(copy: &str, m: String) -> String {
+        let mut s: String = m;
+        match std::fs::remove_file(copy) {
+            Ok(u) => {},
+            Err(e) => { s.push_str("; what was written of it may stand in "); s.push_str(copy); },
+        }
+        s
+    }
+}

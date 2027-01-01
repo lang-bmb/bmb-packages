@@ -1,0 +1,124 @@
+#[summary("Replaces what a pattern matches in files, or from standard input to standard output. It ends with 0, with 1 when a file could not be changed, and with 2 when the command line is none")]
+mod main {
+    #[effects(alloc, io)]
+    fn about(path: &str, m: &str) -> () {
+        let mut s: String = String::from(path);
+        s.push_str(": ");
+        s.push_str(m);
+        tell(s.as_str());
+    }
+
+    #[summary("Replaces in one file, or shows what would be in it. Whether it went well")]
+    #[effects(alloc, io, nondet)]
+    fn file(r: &regex_lite::Regex, t: &sd_swap::With, o: &sd_args::Options, path: &str) -> bool
+        requires regex_lite::ready(r),
+    {
+        let s: Vec<u8> = match std::fs::read(path) {
+            Ok(x) => x,
+            Err(e) => { about(path, e.message.as_str()); return false; },
+        };
+        if s.len() >= 4294967296 {
+            about(path, "the file is too long");
+            return false;
+        }
+        let w: sd_swap::Swapped = match sd_swap::swap(r, s.as_slice(), t, o.limit) {
+            None => { about(path, "the new text did not pass its check"); return false; },
+            Some(y) => y,
+        };
+        if w.spans.len() == 0 {
+            return true;
+        }
+        if o.preview {
+            if o.rest.len() > 3 {
+                print_str("----- FILE ");
+                print_str(path);
+                print_str(" -----\n");
+            }
+            print_bytes(w.text.as_slice());
+            print_str("\n");
+            return true;
+        }
+        if std::bytes::eq(w.text.as_slice(), s.as_slice()) {
+            return true;
+        }
+        match sd_file::change(path, s.as_slice(), w.text.as_slice()) {
+            Ok(u) => true,
+            Err(m) => { about(path, m.as_str()); false },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn input(r: &regex_lite::Regex, t: &sd_swap::With, o: &sd_args::Options) -> bool
+        requires regex_lite::ready(r),
+    {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { tell(e.message.as_str()); return false; },
+        }
+        if s.len() >= 4294967296 {
+            tell("the input is too long");
+            return false;
+        }
+        match sd_swap::swap(r, s.as_slice(), t, o.limit) {
+            None => { tell("the new text did not pass its check"); false },
+            Some(w) => { print_bytes(w.text.as_slice()); true },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        match sd_args::read(std::env::args()) {
+            Ok(o) => { if o.help { print_str("usage: sd [-p] [-F] [-n LIMIT] [-f FLAGS] FIND REPLACE_WITH [FILE]..\n"); } else if o.rest.len() < 2 { refuse("usage: sd [-p] [-F] [-n LIMIT] [-f FLAGS] FIND REPLACE_WITH [FILE].."); } else if !run(&o) { std::process::exit(1); } },
+            Err(m) => { refuse(m.as_str()); },
+        }
+    }
+
+    #[effects(io, nondet)]
+    fn refuse(m: &str) -> () {
+        tell(m);
+        std::process::exit(2);
+    }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(regex_lite::usable)]
+    fn run(o: &sd_args::Options) -> bool
+        requires 2 <= o.rest.len(),
+    {
+        let t: sd_swap::With = match sd_args::with(o.rest[1].as_str(), o.fixed) {
+            Ok(x) => x,
+            Err(m) => { tell(m.as_str()); return false; },
+        };
+        let p: Vec<u8> = sd_args::pattern(o.rest[0].as_str(), o.fixed, o.flags.as_str());
+        if p.len() >= 4294967296 {
+            tell("the pattern is too long");
+            return false;
+        }
+        let r: regex_lite::Regex = match regex_lite::new(p.as_slice()) {
+            Ok(y) => y,
+            Err(e) => { let m1: String = regex_lite::message(&e); tell(m1.as_str()); return false; },
+        };
+        if o.rest.len() == 2 {
+            return input(&r, &t, o);
+        }
+        let mut well: bool = true;
+        let mut k: usize = 2;
+        while k < o.rest.len()
+            invariant regex_lite::ready(&r),
+            decreases o.rest.len() - k,
+        {
+            if !file(&r, &t, o, o.rest[k].as_str()) {
+                well = false;
+            }
+            k = k + 1;
+        }
+        well
+    }
+
+    #[effects(io)]
+    fn tell(m: &str) -> () {
+        eprint_str("error: ");
+        eprint_str(m);
+        eprint_str("\n");
+    }
+}

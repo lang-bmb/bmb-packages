@@ -1,0 +1,315 @@
+#[summary("The command line, the pattern made of it, and the text to put in place of a match")]
+mod sd_args {
+    #[summary("What the command line asks for: to show only (`preview`), to take the pattern as a text (`fixed`), to replace at most `limit` matches or all when it is 0, the letters of `flags`, and `rest`: the pattern, the text and the files")]
+    struct Options { preview: bool, fixed: bool, help: bool, limit: usize, flags: String, rest: Vec<String> }
+
+    #[effects(alloc)]
+    fn bytes(t: &[u8]) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(t);
+        v
+    }
+
+    #[effects(pure)]
+    fn digit(c: u8, base: u32) -> Option<u32> {
+        let d: u32 = if 48 <= c && c <= 57 {
+            (c - 48) as u32
+        } else if 97 <= c && c <= 102 {
+            (c - 87) as u32
+        } else if 65 <= c && c <= 70 {
+            (c - 55) as u32
+        } else {
+            99
+        };
+        if d < base {
+            Some(d)
+        } else {
+            None
+        }
+    }
+
+    #[effects(pure)]
+    fn has(t: &[u8], c: u8) -> bool {
+        for k in 0..t.len() {
+            if t[k] == c {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[effects(pure)]
+    fn is_none(c: &Option<u32>) -> bool {
+        match c {
+            None => true,
+            Some(x) => false,
+        }
+    }
+
+    #[effects(pure)]
+    fn long(s: &str) -> u8 {
+        if s == "preview" {
+            b'p'
+        } else if s == "fixed-strings" || s == "string-mode" {
+            b'F'
+        } else if s == "max-replacements" {
+            b'n'
+        } else if s == "flags" {
+            b'f'
+        } else if s == "help" {
+            b'h'
+        } else {
+            b'?'
+        }
+    }
+
+    #[summary("The n digits from i on as a number, none when there are not so many")]
+    #[effects(pure)]
+    fn number(s: &[u8], i: usize, n: usize, base: u32) -> Option<u32>
+        requires n <= 4, base <= 16,
+    {
+        let mut x: u32 = 0;
+        for k in 0..n
+            invariant n <= 4, base <= 16, k == 0 ==> x == 0, k == 1 ==> x < 16, k == 2 ==> x < 256, k == 3 ==> x < 4096, k == 4 ==> x < 65536,
+        {
+            if i >= s.len() || k >= s.len() - i {
+                return None;
+            }
+            match digit(s[i + k], base) {
+                None => { return None; },
+                Some(d) => { if d >= 16 { return None; } x = x * base + d; },
+            }
+        }
+        Some(x)
+    }
+
+    #[summary("The pattern with what the flags say in front. Lines are told apart from the start: `^` and `$` match at each. `w` begins anew with whole words, as in the origin")]
+    #[effects(alloc)]
+    fn pattern(find: &str, fixed: bool, flags: &str) -> Vec<u8> {
+        let mut lines: bool = true;
+        let mut any: bool = false;
+        let mut fold: bool = false;
+        let mut words: bool = false;
+        for k in 0..flags.len() {
+            let c: u8 = flags.as_bytes()[k];
+            if c == b'c' {
+                fold = false;
+            } else if c == b'i' {
+                fold = true;
+            } else if c == b'e' {
+                lines = false;
+            } else if c == b's' {
+                any = true;
+                if !has(flags.as_bytes(), b'm') {
+                    lines = false;
+                }
+            } else if c == b'w' {
+                words = true;
+                lines = false;
+                any = false;
+                fold = false;
+            }
+        }
+        let mut p: Vec<u8> = Vec::new();
+        if lines {
+            p.extend_from_slice(b"(?m)");
+        }
+        if any {
+            p.extend_from_slice(b"(?s)");
+        }
+        if fold {
+            p.extend_from_slice(b"(?i)");
+        }
+        if words {
+            p.extend_from_slice(b"\\b");
+        }
+        if fixed {
+            p.extend_from_slice(regex_lite::escape(find.as_bytes()).as_slice());
+        } else {
+            p.extend_from_slice(find.as_bytes());
+        }
+        if words {
+            p.extend_from_slice(b"\\b");
+        }
+        p
+    }
+
+    #[effects(alloc)]
+    fn read(args: Vec<String>) -> Result<Options, String> {
+        let mut o: Options = Options { preview: false, fixed: false, help: false, limit: 0, flags: String::new(), rest: Vec::new() };
+        let mut p: lexopt::Parser = lexopt::from_iter(args);
+        let mut n: usize = 0;
+        while n <= 16777216
+            decreases 16777217 - n,
+        {
+            n = n + 1;
+            let c: u8 = match lexopt::next(&mut p) {
+                Ok(a) => { match a { None => { return Ok(o); }, Some(x) => { match x { lexopt::Arg::Short(s) => short(s), lexopt::Arg::Long(l) => long(l.as_str()), lexopt::Arg::Value(v) => { o.rest.push(v); b' ' }, } }, } },
+                Err(e) => { return Err(lexopt::message(&e)); },
+            };
+            if c == b'n' || c == b'f' {
+                let v1: String = match lexopt::value(&mut p) {
+                    Ok(y) => y,
+                    Err(e1) => { return Err(lexopt::message(&e1)); },
+                };
+                if c == b'f' {
+                    o.flags = v1;
+                } else {
+                    match std::num::parse_u64(v1.as_str()) {
+                        None => { return Err(String::from("the limit is no number")); },
+                        Some(k) => { o.limit = k as usize; },
+                    }
+                }
+            } else if c == b'p' {
+                o.preview = true;
+            } else if c == b'F' {
+                o.fixed = true;
+            } else if c == b'h' {
+                o.help = true;
+            } else if c != b' ' {
+                return Err(String::from("there is an option that is not known"));
+            }
+        }
+        Ok(o)
+    }
+
+    #[effects(pure)]
+    fn short(c: char) -> u8 {
+        if c == 'p' {
+            b'p'
+        } else if c == 'F' {
+            b'F'
+        } else if c == 's' {
+            b'F'
+        } else if c == 'n' {
+            b'n'
+        } else if c == 'f' {
+            b'f'
+        } else if c == 'h' {
+            b'h'
+        } else {
+            b'?'
+        }
+    }
+
+    #[summary("Where a `$` stands before a number that runs on into letters, as in `$1a`: it is not clear which group is meant. None when there is no such place")]
+    #[effects(pure)]
+    fn unclear(t: &[u8]) -> Option<usize> {
+        let mut i: usize = 0;
+        while i < t.len()
+            decreases t.len() - i,
+        {
+            if t[i] != b'$' {
+                i = i + 1;
+            } else if i + 1 < t.len() && t[i + 1] == b'$' {
+                i = i + 2;
+            } else {
+                match regex_lite_swap::reference(t, i) {
+                    None => { i = i + 1; },
+                    Some(x) => { if x.from == i + 1 && x.from < x.to && x.to <= t.len() && 48 <= t[x.from] && t[x.from] <= 57 { for k in x.from..x.to { if k < t.len() && (t[k] < 48 || t[k] > 57) { return Some(i); } } } i = if x.to > i { x.to } else { i + 1 }; },
+                }
+            }
+        }
+        None
+    }
+
+    #[summary("The text with what its backslashes stand for, none when one stands for nothing: then the text is taken as it is")]
+    #[effects(alloc)]
+    fn unescaped(s: &[u8]) -> Option<String> {
+        let mut out: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        while i < s.len()
+            decreases s.len() - i,
+        {
+            if s[i] != b'\\' {
+                out.push(s[i]);
+                i = i + 1;
+            } else {
+                if i + 1 >= s.len() {
+                    return None;
+                }
+                let c: u8 = s[i + 1];
+                i = i + 2;
+                let plain: u8 = if c == b'b' {
+                    8
+                } else if c == b'f' {
+                    12
+                } else if c == b'n' {
+                    10
+                } else if c == b'r' {
+                    13
+                } else if c == b't' {
+                    9
+                } else if c == b'\'' {
+                    c
+                } else if c == b'"' {
+                    c
+                } else if c == b'\\' {
+                    c
+                } else {
+                    0
+                };
+                if plain != 0 {
+                    out.push(plain);
+                } else {
+                    let mut code: Option<u32> = None;
+                    if c == b'u' {
+                        code = number(s, i, 4, 16);
+                        i = if s.len() - i >= 4 {
+                            i + 4
+                        } else {
+                            s.len()
+                        };
+                    } else if c == b'x' {
+                        code = number(s, i, 2, 16);
+                        i = if s.len() - i >= 2 {
+                            i + 2
+                        } else {
+                            s.len()
+                        };
+                    } else if 48 <= c && c <= 55 {
+                        if c <= 51 {
+                            code = number(s, i - 1, 3, 8);
+                        }
+                        let most: usize = if is_none(&code) {
+                            1
+                        } else {
+                            2
+                        };
+                        if most == 1 {
+                            code = number(s, i - 1, 2, 8);
+                        }
+                        i = if s.len() - i >= most {
+                            i + most
+                        } else {
+                            s.len()
+                        };
+                    }
+                    match code {
+                        None => { return None; },
+                        Some(x) => { match char::from_u32(x) { None => { return None; }, Some(h) => { let mut t: String = String::new(); t.push(h); out.extend_from_slice(t.as_bytes()); }, } },
+                    }
+                }
+            }
+        }
+        Some(std::utf8::from_utf8_lossy(out.as_slice()))
+    }
+
+    #[summary("What to put in place of a match, or why it can not be told")]
+    #[effects(alloc)]
+    fn with(t: &str, fixed: bool) -> Result<sd_swap::With, String> {
+        if fixed {
+            return Ok(sd_swap::With { text: bytes(t.as_bytes()), plain: true });
+        }
+        match unclear(t.as_bytes()) {
+            None => {},
+            Some(i) => { return Err(String::from("a numbered group in the replacement runs on into letters: write ${1}a for $1 and then a")); },
+        }
+        let u: Vec<u8> = match unescaped(t.as_bytes()) {
+            None => bytes(t.as_bytes()),
+            Some(s) => bytes(s.as_bytes()),
+        };
+        let p: bool = regex_lite_swap::plain(u.as_slice());
+        Ok(sd_swap::With { text: u, plain: p })
+    }
+}

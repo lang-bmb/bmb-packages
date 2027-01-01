@@ -1,0 +1,197 @@
+#[summary("A text with the matches of a pattern replaced, which is checked against the text before it is given")]
+mod sd_swap {
+    #[summary("The new text. `spans` are the matches that were replaced, in their order; the part of the old text before match k ends in the new one at `ends[k]`, and what stands for the match at `goes[k]`")]
+    struct Swapped { text: Vec<u8>, spans: Vec<regex_lite::Span>, ends: Vec<usize>, goes: Vec<usize> }
+
+    #[summary("What is put in place of a match: `text`, in which `$1` and its kind stand for groups unless it is `plain`")]
+    struct With { text: Vec<u8>, plain: bool }
+
+    #[effects(alloc)]
+    #[uses(behind, listed)]
+    fn add(v: &mut Vec<regex_lite::Span>, r: &regex_lite::Regex, s: &[u8], m: regex_lite::Span) -> ()
+        requires listed(v.as_slice(), r, s), m.to <= s.len(), behind(v.as_slice(), v.len()) <= m.to, regex_lite::follows(r, s, behind(v.as_slice(), v.len()), v.len() > 0, Some(m)),
+        ensures listed(v.as_slice(), r, s), v.len() == old(v).len() + 1, v[v.len() - 1] == m,
+    {
+        v.push(m);
+    }
+
+    #[summary("Where the part of the new text behind what stands for the first k matches begins")]
+    spec fn after(goes: &[usize], k: usize) -> usize {
+        if k == 0 {
+            0
+        } else {
+            goes[k - 1]
+        }
+    }
+
+    #[summary("Where the part of the old text behind the first k matches begins")]
+    spec fn behind(v: &[regex_lite::Span], k: usize) -> usize {
+        if k == 0 {
+            0
+        } else {
+            v[k - 1].to
+        }
+    }
+
+    #[effects(alloc)]
+    fn copy(out: &mut Vec<u8>, s: &[u8], a: usize, b: usize) -> () {
+        if a <= b && b <= s.len() {
+            out.extend_from_slice(&s[a..b]);
+        }
+    }
+
+    #[summary("The matches of v are all that there are, or they are n")]
+    spec fn enough(v: &[regex_lite::Span], r: &regex_lite::Regex, s: &[u8], n: usize) -> bool {
+        0 < n && v.len() == n || regex_lite::follows(r, s, behind(v, v.len()), v.len() > 0, None)
+    }
+
+    #[effects(pure)]
+    #[uses(after, behind, piece)]
+    fn is_piece(w: &Swapped, s: &[u8], t: &With, k: usize) -> (r: bool)
+        requires k < w.spans.len(), w.ends.len() == w.spans.len(), w.goes.len() == w.spans.len(),
+        ensures r ==> piece(w, s, t, k),
+    {
+        let b: usize = if k == 0 {
+            0
+        } else {
+            w.spans[k - 1].to
+        };
+        let a: usize = if k == 0 {
+            0
+        } else {
+            w.goes[k - 1]
+        };
+        let e: usize = w.ends[k];
+        let g: usize = w.goes[k];
+        if b > w.spans[k].from || a > e || e > g || e - a != w.spans[k].from - b {
+            return false;
+        }
+        is_stay(w.text.as_slice(), a, e, s, b) && (!t.plain || g - e == t.text.len() && is_stay(w.text.as_slice(), e, g, t.text.as_slice(), 0))
+    }
+
+    #[effects(pure)]
+    #[uses(stays)]
+    fn is_stay(o: &[u8], i: usize, j: usize, s: &[u8], c: usize) -> (r: bool)
+        ensures r ==> stays(o, i, j, s, c),
+    {
+        if i > j || j > o.len() || c > s.len() || j - i > s.len() - c {
+            return false;
+        }
+        std::bytes::eq(&o[i..j], &s[c..c + (j - i)])
+    }
+
+    #[effects(pure)]
+    #[uses(after, behind, pieces, swapped)]
+    fn is_swapped(w: &Swapped, r: &regex_lite::Regex, s: &[u8], t: &With, n: usize) -> (y: bool)
+        requires listed(w.spans.as_slice(), r, s), enough(w.spans.as_slice(), r, s, n),
+        ensures y ==> swapped(w, r, s, t, n),
+    {
+        let m: usize = w.spans.len();
+        if w.ends.len() != m || w.goes.len() != m {
+            return false;
+        }
+        let mut k: usize = 0;
+        while k < m
+            invariant k <= m, m == w.spans.len(), w.ends.len() == m, w.goes.len() == m, pieces(w, s, t, k),
+            decreases m - k,
+        {
+            if !is_piece(w, s, t, k) {
+                return false;
+            }
+            k = k + 1;
+        }
+        let b: usize = if m == 0 {
+            0
+        } else {
+            w.spans[m - 1].to
+        };
+        let a: usize = if m == 0 {
+            0
+        } else {
+            w.goes[m - 1]
+        };
+        b <= s.len() && a <= w.text.len() && w.text.len() - a == s.len() - b && is_stay(w.text.as_slice(), a, w.text.len(), s, b)
+    }
+
+    #[summary("Each of v is the next match of the pattern behind the one before it, the first the first of all")]
+    spec fn listed(v: &[regex_lite::Span], r: &regex_lite::Regex, s: &[u8]) -> bool {
+        forall|k: usize| k < v.len() ==> #[trigger] v[k].to <= s.len() && behind(v, k) <= v[k].to && regex_lite::follows(r, s, behind(v, k), k > 0, Some(v[k]))
+    }
+
+    #[summary("What stands before match k is as it was, and a plain text stands for the match")]
+    spec fn piece(w: &Swapped, s: &[u8], t: &With, k: usize) -> bool {
+        behind(w.spans.as_slice(), k) <= w.spans[k].from && w.ends[k] - after(w.goes.as_slice(), k) == w.spans[k].from - behind(w.spans.as_slice(), k) && stays(w.text.as_slice(), after(w.goes.as_slice(), k), w.ends[k], s, behind(w.spans.as_slice(), k)) && w.ends[k] <= w.goes[k] && (t.plain ==> w.goes[k] - w.ends[k] == t.text.len() && stays(w.text.as_slice(), w.ends[k], w.goes[k], t.text.as_slice(), 0))
+    }
+
+    spec fn pieces(w: &Swapped, s: &[u8], t: &With, n: usize) -> bool {
+        forall|k: usize| k < n ==> #[trigger] piece(w, s, t, k)
+    }
+
+    #[summary("The first n matches, or all when n is 0")]
+    #[effects(alloc)]
+    #[uses(behind, enough, listed, regex_lite::ends_at, regex_lite::gains, regex_lite::lies)]
+    fn spans(r: &regex_lite::Regex, s: &[u8], n: usize) -> (v: Vec<regex_lite::Span>)
+        requires regex_lite::ready(r), s.len() < 4294967296,
+        ensures listed(v.as_slice(), r, s), enough(v.as_slice(), r, s, n),
+    {
+        let mut l: Vec<regex_lite::Span> = Vec::new();
+        let mut w: regex_lite::Walk = regex_lite::walk();
+        loop
+            invariant regex_lite::ready(r), s.len() < 4294967296, w.at <= s.len(), listed(l.as_slice(), r, s), w.at == behind(l.as_slice(), l.len()), w.behind == (l.len() > 0),
+            decreases 2 * (s.len() - w.at) + (if w.behind { 0 } else { 1 }),
+        {
+            if 0 < n && l.len() == n {
+                return l;
+            }
+            match regex_lite::next(r, s, &mut w) {
+                None => { return l; },
+                Some(m) => { add(&mut l, r, s, m); },
+            }
+        }
+    }
+
+    #[summary("o from i to j is what stands in s from c on")]
+    spec fn stays(o: &[u8], i: usize, j: usize, s: &[u8], c: usize) -> bool {
+        i <= j && j <= o.len() && c + (j - i) <= s.len() && std::bytes::same(&o[i..j], &s[c..c + (j - i)])
+    }
+
+    #[summary("The text s with the first n matches replaced, or all when n is 0; none when the new text did not pass the check")]
+    #[effects(alloc)]
+    fn swap(r: &regex_lite::Regex, s: &[u8], t: &With, n: usize) -> (o: Option<Swapped>)
+        requires regex_lite::ready(r), s.len() < 4294967296,
+        ensures match o { None => true, Some(w) => swapped(&w, r, s, t, n), },
+    {
+        let v: Vec<regex_lite::Span> = spans(r, s, n);
+        let mut out: Vec<u8> = Vec::with_capacity(s.len());
+        let mut ends: Vec<usize> = Vec::new();
+        let mut goes: Vec<usize> = Vec::new();
+        let mut from: usize = 0;
+        let mut k: usize = 0;
+        while k < v.len()
+            decreases v.len() - k,
+        {
+            copy(&mut out, s, from, v[k].from);
+            ends.push(out.len());
+            if t.plain {
+                out.extend_from_slice(t.text.as_slice());
+            } else if v[k].from <= v[k].to && v[k].to <= s.len() {
+                let g: Vec<Option<regex_lite::Span>> = regex_lite::groups(r, s, v[k]);
+                regex_lite_swap::expand(r, s, &g, t.text.as_slice(), &mut out);
+            }
+            goes.push(out.len());
+            from = v[k].to;
+            k = k + 1;
+        }
+        copy(&mut out, s, from, s.len());
+        let w: Swapped = Swapped { text: out, spans: v, ends: ends, goes: goes };
+        if !is_swapped(&w, r, s, t, n) {
+            return None;
+        }
+        Some(w)
+    }
+
+    #[summary("The new text is the old one but for the first n matches, or all when n is 0, each with its text in its place")]
+    spec fn swapped(w: &Swapped, r: &regex_lite::Regex, s: &[u8], t: &With, n: usize) -> bool {
+        listed(w.spans.as_slice(), r, s) && enough(w.spans.as_slice(), r, s, n) && w.ends.len() == w.spans.len() && w.goes.len() == w.spans.len() && pieces(w, s, t, w.spans.len()) && behind(w.spans.as_slice(), w.spans.len()) <= s.len() && w.text.len() - after(w.goes.as_slice(), w.spans.len()) == s.len() - behind(w.spans.as_slice(), w.spans.len()) && stays(w.text.as_slice(), after(w.goes.as_slice(), w.spans.len()), w.text.len(), s, behind(w.spans.as_slice(), w.spans.len()))
+    }
+}

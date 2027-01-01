@@ -1,0 +1,10 @@
+# Where this package does otherwise than the origin on purpose (ORIGIN.md): the arguments, a byte 31 behind each, a byte 30 and a text | the answer
+# A match of nothing does not stand inside a character
+|\x1f-\x1f\x1e\xc3\xa9\xed\x95\x9c|-\xc3\xa9-\xed\x95\x9c-
+|a*\x1f-\x1f\x1ea\xc3\xa9a|-\xc3\xa9-
+# Only ASCII letters, digits and `_` make a word
+|-f\x1fw\x1ffoo\x1fx\x1f\x1e\xc3\xa9foo foo_ foo|\xc3\xa9x foo_ x
+|\\bfoo\\b\x1fx\x1f\x1efoo\xed\x95\x9c|x\xed\x95\x9c
+# What is given more than once
+|-f\x1fci\x1fFOO\x1fx\x1f\x1efoo|x
+|--\x1f-a\x1fb\x1f\x1e-a|b

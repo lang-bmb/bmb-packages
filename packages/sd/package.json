@@ -1,0 +1,27 @@
+{
+  "name": "sd",
+  "version": "0.1.0",
+  "summary": "A program that replaces what a pattern matches in files, proved to change nothing outside the matches and to pass over none",
+  "licence": "MIT",
+  "units": ["main", "sd_args", "sd_file", "sd_swap"],
+  "deps": {
+    "std": ["bytes", "num", "str", "utf8"],
+    "packages": {
+      "lexopt": { "path": "../lexopt", "version": "0.1.0" },
+      "regex_lite": { "path": "../regex_lite", "version": "0.5.0" }
+    }
+  },
+  "origin": {
+    "crate": "sd",
+    "version": "1.0.0",
+    "repository": "https://github.com/chmln/sd",
+    "commit": "eb51bdf11e8bde87e9d983730209c7a147e39fb0",
+    "licence": "MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt", "reference.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "sd": "main"
+  }
+}
