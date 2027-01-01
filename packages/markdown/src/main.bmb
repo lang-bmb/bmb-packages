@@ -1,0 +1,45 @@
+#[summary("Writes the HTML of a Markdown text. It ends with 0, and with 2 when the command line or the text can not be read or the HTML not be written")]
+mod main {
+    #[effects(alloc, io, nondet)]
+    fn input(name: &str) -> Option<Vec<u8>> {
+        let mut s: Vec<u8> = Vec::new();
+        if name == "-" {
+            match std::io::read_to_end(&mut s) {
+                Ok(n) => {},
+                Err(e) => { tell("standard input", e.message.as_str()); return None; },
+            }
+            return Some(s);
+        }
+        match std::fs::read(name) {
+            Ok(x) => Some(x),
+            Err(e1) => { tell(name, e1.message.as_str()); None },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let o: markdown_args::Options = match markdown_args::read(std::env::args()) {
+            Ok(x) => x,
+            Err(m) => { tell("the command line", m.as_str()); std::process::exit(2); },
+        };
+        if o.help {
+            print_str("usage: markdown [--unsafe] [--plain] [FILE]\nWrites the HTML of the Markdown text in the file, or of standard input.\n  --unsafe     keep the HTML in the text, and addresses that run a program\n  -p, --plain  no tables, ~~strikes~~ and tasks: CommonMark alone\n  -h, --help   this text\n");
+            return;
+        }
+        let t: Vec<u8> = match input(o.file.as_str()) {
+            None => { std::process::exit(2); },
+            Some(y) => y,
+        };
+        let s: String = markdown_page::page(t.as_slice(), &o);
+        print_str(s.as_str());
+    }
+
+    #[effects(io)]
+    fn tell(what: &str, m: &str) -> () {
+        eprint_str("markdown: ");
+        eprint_str(what);
+        eprint_str(": ");
+        eprint_str(m);
+        eprint_str("\n");
+    }
+}

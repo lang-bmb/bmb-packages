@@ -1,0 +1,33 @@
+#[summary("Reads arguments, each with a byte 31 behind it, then a byte 30 and a text, and writes what the program `markdown` would write for that text on its standard input, or why it takes the arguments not behind a `!`")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut v: Vec<String> = Vec::new();
+        v.push(String::from("markdown"));
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 31 {
+                v.push(std::utf8::from_utf8_lossy(&s[a..i]));
+                a = i + 1;
+            } else if s[i] == 30 {
+                work(v, &s[i + 1..s.len()]);
+                return;
+            }
+        }
+    }
+
+    #[effects(alloc, io)]
+    fn work(v: Vec<String>, t: &[u8]) -> () {
+        match markdown_args::read(v) {
+            Ok(o) => { let p: String = markdown_page::page(t, &o); print_str(p.as_str()); },
+            Err(m) => { print_str("!"); print_str(m.as_str()); },
+        }
+    }
+}

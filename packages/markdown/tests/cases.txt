@@ -1,0 +1,15 @@
+# The program `markdown` without its disk: arguments, each with \x1f behind it, \x1e and the text | the page, or `!` and why the arguments are refused. Read by hand
+|\x1e# A \xe2\x82\xac\n\n\x7c a \x7c b \x7c\n\x7c:-:\x7c---\x7c\n\x7c 1 \x7c <b>~~2~~</b> \x7c\n\n- [x] [l](javascript:x)\n- [ ] <div>\n|<h1>A \xe2\x82\xac</h1>\n<table>\n<thead>\n<tr>\n<th align="center">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align="center">1</td>\n<td><!-- raw HTML omitted --><del>2</del><!-- raw HTML omitted --></td>\n</tr>\n</tbody>\n</table>\n<ul>\n<li><input type="checkbox" checked="" disabled="" /> <a href="">l</a></li>\n<li><input type="checkbox" disabled="" /> <!-- raw HTML omitted --></li>\n</ul>\n
+|--unsafe\x1f\x1e# A \xe2\x82\xac\n\n\x7c a \x7c b \x7c\n\x7c:-:\x7c---\x7c\n\x7c 1 \x7c <b>~~2~~</b> \x7c\n\n- [x] [l](javascript:x)\n- [ ] <div>\n|<h1>A \xe2\x82\xac</h1>\n<table>\n<thead>\n<tr>\n<th align="center">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align="center">1</td>\n<td><b><del>2</del></b></td>\n</tr>\n</tbody>\n</table>\n<ul>\n<li><input type="checkbox" checked="" disabled="" /> <a href="javascript:x">l</a></li>\n<li><input type="checkbox" disabled="" /> <div></li>\n</ul>\n
+|--plain\x1f\x1e# A \xe2\x82\xac\n\n\x7c a \x7c b \x7c\n\x7c:-:\x7c---\x7c\n\x7c 1 \x7c <b>~~2~~</b> \x7c\n\n- [x] [l](javascript:x)\n- [ ] <div>\n|<h1>A \xe2\x82\xac</h1>\n<p>\x7c a \x7c b \x7c\n\x7c:-:\x7c---\x7c\n\x7c 1 \x7c <!-- raw HTML omitted -->~~2~~<!-- raw HTML omitted --> \x7c</p>\n<ul>\n<li>[x] <a href="">l</a></li>\n<li>[ ] <!-- raw HTML omitted --></li>\n</ul>\n
+|-p\x1f--unsafe\x1f\x1e# A \xe2\x82\xac\n\n\x7c a \x7c b \x7c\n\x7c:-:\x7c---\x7c\n\x7c 1 \x7c <b>~~2~~</b> \x7c\n\n- [x] [l](javascript:x)\n- [ ] <div>\n|<h1>A \xe2\x82\xac</h1>\n<p>\x7c a \x7c b \x7c\n\x7c:-:\x7c---\x7c\n\x7c 1 \x7c <b>~~2~~</b> \x7c</p>\n<ul>\n<li>[x] <a href="javascript:x">l</a></li>\n<li>[ ] <div></li>\n</ul>\n
+|\x1e\xef\xbb\xbf# a\xff\n|<h1>a\xef\xbf\xbd</h1>\n
+|\x1e|
+|\x1e\xef\xbb|<p>\xef\xbf\xbd</p>\n
+|a.md\x1f\x1e*a*\n|<p><em>a</em></p>\n
+|--\x1f-p\x1f\x1e~~a~~\n|<p><del>a</del></p>\n
+|a\x1fb\x1f\x1ex|!only one file can be given
+|-x\x1f\x1ex|!there is an option that is not known
+|--safe\x1f\x1ex|!there is an option that is not known
+|--plain=1\x1f\x1ex|!unexpected argument for option '--plain': "1"
+|--unsafe\x1f--unsafe\x1f-\x1f\x1e<i>\n|<i>\n

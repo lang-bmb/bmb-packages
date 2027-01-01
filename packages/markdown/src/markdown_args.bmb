@@ -1,0 +1,57 @@
+#[summary("The command line")]
+mod markdown_args {
+    #[summary("`trust`: to keep HTML and every address; `plain`: no tables, strikes and tasks; `file`: the text, `-` for standard input")]
+    struct Options { trust: bool, plain: bool, help: bool, file: String }
+
+    #[effects(pure)]
+    fn long(s: &str) -> u8 {
+        if s == "unsafe" {
+            b'u'
+        } else if s == "plain" {
+            b'p'
+        } else if s == "help" {
+            b'h'
+        } else {
+            b'?'
+        }
+    }
+
+    #[summary("What the program is asked to do. The HTML of the text is trusted only when an argument says so")]
+    #[effects(alloc)]
+    fn read(args: Vec<String>) -> (r: Result<Options, String>) {
+        let mut o: Options = Options { trust: false, plain: false, help: false, file: String::from("-") };
+        let mut p: lexopt::Parser = lexopt::from_iter(args);
+        let mut named: bool = false;
+        let mut left: usize = 1024;
+        while left > 0
+            decreases left,
+        {
+            left = left - 1;
+            let c: u8 = match lexopt::next(&mut p) {
+                Ok(a) => { match a { None => { return Ok(o); }, Some(x) => { match x { lexopt::Arg::Short(s) => short(s), lexopt::Arg::Long(l) => long(l.as_str()), lexopt::Arg::Value(v) => { if named { return Err(String::from("only one file can be given")); } named = true; o.file = v; b' ' }, } }, } },
+                Err(e) => { return Err(lexopt::message(&e)); },
+            };
+            if c == b'u' {
+                o.trust = true;
+            } else if c == b'p' {
+                o.plain = true;
+            } else if c == b'h' {
+                o.help = true;
+            } else if c != b' ' {
+                return Err(String::from("there is an option that is not known"));
+            }
+        }
+        Err(String::from("there are too many arguments"))
+    }
+
+    #[effects(pure)]
+    fn short(c: char) -> u8 {
+        if c == 'h' {
+            b'h'
+        } else if c == 'p' {
+            b'p'
+        } else {
+            b'?'
+        }
+    }
+}

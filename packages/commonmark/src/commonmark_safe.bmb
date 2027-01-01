@@ -112,13 +112,22 @@ mod commonmark_safe {
         is_at(o, i, p) || is_at(o, i, b"\" title=\"") && is_at(o, past(o, i + 9), p)
     }
 
+    spec fn is_side(o: &[u8], i: usize) -> bool {
+        is_at(o, i, b">") || is_at(o, i, b" align=\"left\">") || is_at(o, i, b" align=\"center\">") || is_at(o, i, b" align=\"right\">")
+    }
+
+    #[summary("A table, its parts, and cells, which may name the side their text is at")]
+    spec fn is_table(o: &[u8], i: usize) -> bool {
+        is_at(o, i, b"table>") || is_at(o, i, b"/table>") || is_at(o, i, b"thead>") || is_at(o, i, b"/thead>") || is_at(o, i, b"tbody>") || is_at(o, i, b"/tbody>") || is_at(o, i, b"tr>") || is_at(o, i, b"/tr>") || is_at(o, i, b"/th>") || is_at(o, i, b"/td>") || (is_at(o, i, b"th") || is_at(o, i, b"td")) && is_side(o, i + 2)
+    }
+
     #[summary("Behind a `<`: a tag without attributes, a link, a picture, a list that begins at a number, or code in a language")]
     spec fn is_tag(o: &[u8], i: usize) -> bool {
-        is_word(o, i) || is_block(o, i) || is_heading(o, i) || is_link(o, i) || is_image(o, i) || is_at(o, i, b"ol start=\"") && is_at(o, past(o, i + 10), b"\">") || is_at(o, i, b"code class=\"") && is_at(o, past(o, i + 12), b"\">")
+        is_word(o, i) || is_block(o, i) || is_table(o, i) || is_heading(o, i) || is_link(o, i) || is_image(o, i) || is_at(o, i, b"ol start=\"") && is_at(o, past(o, i + 10), b"\">") || is_at(o, i, b"code class=\"") && is_at(o, past(o, i + 12), b"\">")
     }
 
     spec fn is_word(o: &[u8], i: usize) -> bool {
-        is_at(o, i, b"em>") || is_at(o, i, b"/em>") || is_at(o, i, b"strong>") || is_at(o, i, b"/strong>") || is_at(o, i, b"code>") || is_at(o, i, b"/code>") || is_at(o, i, b"/a>") || is_at(o, i, b"br />") || is_at(o, i, b"!-- raw HTML omitted -->")
+        is_at(o, i, b"em>") || is_at(o, i, b"/em>") || is_at(o, i, b"strong>") || is_at(o, i, b"/strong>") || is_at(o, i, b"code>") || is_at(o, i, b"/code>") || is_at(o, i, b"/a>") || is_at(o, i, b"br />") || is_at(o, i, b"!-- raw HTML omitted -->") || is_at(o, i, b"del>") || is_at(o, i, b"/del>") || is_at(o, i, b"input type=\"checkbox\" disabled=\"\" />") || is_at(o, i, b"input type=\"checkbox\" checked=\"\" disabled=\"\" />")
     }
 
     #[effects(pure)]
@@ -193,6 +202,15 @@ mod commonmark_safe {
     }
 
     #[effects(pure)]
+    #[uses(is_side)]
+    fn side(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_side(o, i),
+    {
+        at(o, i, b">") || at(o, i, b" align=\"left\">") || at(o, i, b" align=\"center\">") || at(o, i, b" align=\"right\">")
+    }
+
+    #[effects(pure)]
     #[uses(past)]
     fn skip(o: &[u8], i: usize) -> (r: usize)
         requires i <= o.len(),
@@ -209,12 +227,21 @@ mod commonmark_safe {
     }
 
     #[effects(pure)]
+    #[uses(is_table)]
+    fn table(o: &[u8], i: usize) -> (r: bool)
+        requires i <= o.len(),
+        ensures r == is_table(o, i),
+    {
+        at(o, i, b"table>") || at(o, i, b"/table>") || at(o, i, b"thead>") || at(o, i, b"/thead>") || at(o, i, b"tbody>") || at(o, i, b"/tbody>") || at(o, i, b"tr>") || at(o, i, b"/tr>") || at(o, i, b"/th>") || at(o, i, b"/td>") || (at(o, i, b"th") || at(o, i, b"td")) && side(o, i + 2)
+    }
+
+    #[effects(pure)]
     #[uses(is_tag)]
     fn tag(o: &[u8], i: usize) -> (r: bool)
         requires i <= o.len(),
         ensures r == is_tag(o, i),
     {
-        word(o, i) || block(o, i) || heading(o, i) || link(o, i) || image(o, i) || at(o, i, b"ol start=\"") && at(o, skip(o, i + 10), b"\">") || at(o, i, b"code class=\"") && at(o, skip(o, i + 12), b"\">")
+        word(o, i) || block(o, i) || table(o, i) || heading(o, i) || link(o, i) || image(o, i) || at(o, i, b"ol start=\"") && at(o, skip(o, i + 10), b"\">") || at(o, i, b"code class=\"") && at(o, skip(o, i + 12), b"\">")
     }
 
     #[effects(pure)]
@@ -223,6 +250,6 @@ mod commonmark_safe {
         requires i <= o.len(),
         ensures r == is_word(o, i),
     {
-        at(o, i, b"em>") || at(o, i, b"/em>") || at(o, i, b"strong>") || at(o, i, b"/strong>") || at(o, i, b"code>") || at(o, i, b"/code>") || at(o, i, b"/a>") || at(o, i, b"br />") || at(o, i, b"!-- raw HTML omitted -->")
+        at(o, i, b"em>") || at(o, i, b"/em>") || at(o, i, b"strong>") || at(o, i, b"/strong>") || at(o, i, b"code>") || at(o, i, b"/code>") || at(o, i, b"/a>") || at(o, i, b"br />") || at(o, i, b"!-- raw HTML omitted -->") || at(o, i, b"del>") || at(o, i, b"/del>") || at(o, i, b"input type=\"checkbox\" disabled=\"\" />") || at(o, i, b"input type=\"checkbox\" checked=\"\" disabled=\"\" />")
     }
 }

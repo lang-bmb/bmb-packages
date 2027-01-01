@@ -3,12 +3,12 @@ mod commonmark_inlines {
     #[summary("A `[` that may begin a link: its piece, how many runs were before it, where its text begins. Live: not inside a link. Full: another `[` is behind it")]
     struct Bracket { piece: usize, runs: usize, from: usize, image: bool, live: bool, full: bool }
 
-    #[summary("Where twelve kinds of closing runs need not look for an opening one any more")]
-    struct Floor { at: [usize; 12] }
+    #[summary("Where sixteen kinds of closing runs need not look for an opening one any more")]
+    struct Floor { at: [usize; 16] }
 
     struct Lost { at: [bool; 5] }
 
-    #[summary("A piece and its text. Of a run: the emphasis that ends at it, how many of its signs are left as they are, and the emphasis that begins behind those, last first; 1 is emphasis, 2 is strong. To and title are those of a link")]
+    #[summary("A piece and its text. Of a run: the emphasis that ends at it, how many of its signs are left as they are, and the emphasis that begins behind those, last first; 1 is emphasis, 2 is strong, 3 is struck out. To and title are those of a link")]
     struct Piece { sort: Sort, text: String, shut: Vec<u8>, left: usize, mark: u8, open: Vec<u8>, title: String }
 
     #[summary("A run that may begin or end emphasis: its piece, its sign, how many there were and how many are left")]
@@ -18,7 +18,7 @@ mod commonmark_inlines {
     enum Sort { Text, Code, Html, Soft, Hard, Link, Image, End, Run }
 
     #[summary("The pieces so far, the runs and brackets that are open. Lost: the HTML whose end was looked for and is not there, by its number")]
-    struct State { v: Vec<Piece>, runs: Vec<Run>, brackets: Vec<Bracket>, lost: Lost }
+    struct State { v: Vec<Piece>, runs: Vec<Run>, brackets: Vec<Bracket>, lost: Lost, strikes: bool }
 
     #[summary("What `<` begins at i: an address, HTML, or a sign as it is; where it ends")]
     #[effects(alloc)]
@@ -164,7 +164,7 @@ mod commonmark_inlines {
         };
         k.truncate(m);
         let zero: usize = 0;
-        for i in zero..12 {
+        for i in zero..16 {
             if f.at[i] > m {
                 f.at[i] = m;
             }
@@ -251,7 +251,7 @@ mod commonmark_inlines {
     #[summary("Whether c may begin something else than text")]
     #[effects(pure)]
     fn is_special(c: u8) -> bool {
-        c == 10 || c == 33 || c == 38 || c == 42 || c == 60 || c >= 91 && c <= 93 || c == 95 || c == 96
+        c == 10 || c == 33 || c == 38 || c == 42 || c == 60 || c >= 91 && c <= 93 || c == 95 || c == 96 || c == 126
     }
 
     #[effects(pure)]
@@ -269,11 +269,39 @@ mod commonmark_inlines {
         }
     }
 
-    #[summary("Which of the twelve kinds of closing runs r is")]
+    #[summary("Ends at r what the run j of k begins: strong emphasis when both have two signs, emphasis, or what is struck out. Two runs of `~` of different length make nothing and are open no more. How many signs of r are left to end something")]
+    #[effects(alloc)]
+    #[uses(are_brackets, are_runs, is_sound)]
+    fn join(s: &mut State, k: &mut Vec<Run>, f: &mut Floor, r: &mut Run, j: usize) -> (n: usize)
+        requires is_sound(s), are_runs(k.as_slice(), s.v.len()), j < k.len(), r.piece < s.v.len(), 0 < r.left, r.left <= r.count,
+        ensures is_sound(s), s.v.len() == old(s).v.len(), s.runs.len() == old(s).runs.len(), s.brackets.len() == old(s).brackets.len(), are_runs(k.as_slice(), s.v.len()), r.piece == old(r).piece, r.left <= r.count, n < old(r).left, n == 0 || n == r.left,
+    {
+        let w: usize = s.v.len();
+        let l: usize = k[j].count;
+        if r.mark == 126 && l != r.count {
+            r.opens = false;
+            cut(k, f, j, l, w);
+            return 0;
+        }
+        let u: usize = if r.left > 1 && k[j].left > 1 {
+            2
+        } else {
+            1
+        };
+        tie(s, k[j].piece, r.piece, u, r.mark == 126);
+        r.left = r.left - u;
+        cut(k, f, j, u, w);
+        r.left
+    }
+
+    #[summary("Which of the sixteen kinds of closing runs r is")]
     #[effects(pure)]
     fn kind(r: &Run) -> (k: usize)
-        ensures k < 12,
+        ensures k < 16,
     {
+        if r.mark == 126 {
+            return 12 + (if r.count > 1 { 1 } else { 0 }) + (if r.opens { 2 } else { 0 });
+        }
         r.count % 3 + (if r.opens { 3 } else { 0 }) + (if r.mark == 42 { 6 } else { 0 })
     }
 
@@ -342,8 +370,12 @@ mod commonmark_inlines {
         if c == 96 {
             return code(s, t, i);
         }
-        if c == 42 || c == 95 {
+        if c == 42 || c == 95 || c == 126 && s.strikes {
             let e: usize = commonmark_lines::run(t, i + 1, n, c);
+            if c == 126 && e - i > 2 {
+                say(s, t, i, e);
+                return e;
+            }
             run(s, t, i, e);
             return e;
         }
@@ -402,7 +434,7 @@ mod commonmark_inlines {
         ensures is_sound(s), s.v.len() == old(s).v.len(), s.brackets.len() == old(s).brackets.len(),
     {
         let mut k: Vec<Run> = Vec::new();
-        let mut f: Floor = Floor { at: [0; 12] };
+        let mut f: Floor = Floor { at: [0; 16] };
         let n: usize = s.runs.len();
         for i in first..n
             invariant is_sound(s), n == s.runs.len(), s.v.len() == old(s).v.len(), s.brackets.len() == old(s).brackets.len(), are_runs(k.as_slice(), s.v.len()),
@@ -415,12 +447,12 @@ mod commonmark_inlines {
                 0
             };
             while go > 0
-                invariant is_sound(s), n == s.runs.len(), s.v.len() == old(s).v.len(), s.brackets.len() == old(s).brackets.len(), are_runs(k.as_slice(), s.v.len()), go == 0 || go == r.left, r.left <= r.count, r.piece < s.v.len(), c < 12,
+                invariant is_sound(s), n == s.runs.len(), s.v.len() == old(s).v.len(), s.brackets.len() == old(s).brackets.len(), are_runs(k.as_slice(), s.v.len()), go == 0 || go == r.left, r.left <= r.count, r.piece < s.v.len(), c < 16,
                 decreases go,
             {
                 match opener(k.as_slice(), f.at[c], &r) {
                     None => { f.at[c] = k.len(); go = 0; },
-                    Some(j) => { let u: usize = if r.left > 1 && k[j].left > 1 { 2 } else { 1 }; let q: usize = k[j].piece; tie(s, q, r.piece, u); r.left = r.left - u; go = r.left; let w: usize = s.v.len(); cut(&mut k, &mut f, j, u, w); },
+                    Some(j) => { go = join(s, &mut k, &mut f, &mut r, j); },
                 }
             }
             s.v[r.piece].left = r.left;
@@ -434,8 +466,8 @@ mod commonmark_inlines {
     #[summary("The pieces of the text t, whose links the definitions of d name")]
     #[effects(alloc)]
     #[uses(are_brackets, are_runs, is_sound)]
-    fn parse(d: &commonmark_blocks::Document, t: &[u8]) -> Vec<Piece> {
-        let mut s: State = State { v: Vec::new(), runs: Vec::new(), brackets: Vec::new(), lost: Lost { at: [false; 5] } };
+    fn parse(d: &commonmark_blocks::Document, t: &[u8], strikes: bool) -> Vec<Piece> {
+        let mut s: State = State { v: Vec::new(), runs: Vec::new(), brackets: Vec::new(), lost: Lost { at: [false; 5] }, strikes: strikes };
         let n: usize = t.len();
         let mut i: usize = 0;
         while i < n
@@ -463,24 +495,35 @@ mod commonmark_inlines {
         s.v.push(p);
     }
 
-    #[summary("The run of `*` or `_` from i to e, whose sides say what it may do")]
+    #[summary("The run of `*` or `_` from i to e, whose sides say what it may do; where `~` strikes out, those beside it are not looked at")]
     #[effects(alloc)]
     #[uses(are_brackets, are_runs, is_sound)]
     fn run(s: &mut State, t: &[u8], i: usize, e: usize) -> ()
         requires is_sound(s), i < e, e <= t.len(),
         ensures is_sound(s), s.v.len() > 0,
     {
-        let x: u32 = before(t, i);
+        let mut a: usize = i;
+        let mut z: usize = e;
+        if s.strikes && t[i] != 126 {
+            while a > 0 && t[a - 1] == 126
+                invariant a <= i, i < e, e <= t.len(),
+                decreases a,
+            {
+                a = a - 1;
+            }
+            z = commonmark_lines::run(t, e, t.len(), 126);
+        }
+        let x: u32 = before(t, a);
         let mut y: u32 = 32;
-        if e < t.len() {
-            let l: commonmark_links::Letter = commonmark_links::letter(t, e, t.len());
+        if z < t.len() {
+            let l: commonmark_links::Letter = commonmark_links::letter(t, z, t.len());
             y = l.code;
         }
         let x_sign: bool = is_sign(x);
         let y_sign: bool = is_sign(y);
         let left: bool = !is_space(y) && (!y_sign || is_space(x) || x_sign);
         let right: bool = !is_space(x) && (!x_sign || is_space(y) || y_sign);
-        let star: bool = t[i] == 42;
+        let star: bool = t[i] != 95;
         let opens: bool = left && (star || !right || x_sign);
         let shuts: bool = right && (star || !left || y_sign);
         if !opens && !shuts {
@@ -569,17 +612,22 @@ mod commonmark_inlines {
     #[summary("Emphasis of u signs from the run q to the run e")]
     #[effects(alloc)]
     #[uses(are_brackets, are_runs, is_sound)]
-    fn tie(s: &mut State, q: usize, e: usize, u: usize) -> ()
+    fn tie(s: &mut State, q: usize, e: usize, u: usize, struck: bool) -> ()
         requires is_sound(s), q < s.v.len(), e < s.v.len(), u < 3,
         ensures is_sound(s), s.v.len() == old(s).v.len(), s.runs.len() == old(s).runs.len(), s.brackets.len() == old(s).brackets.len(),
     {
-        s.v[q].open.push(u as u8);
+        let w: u8 = if struck {
+            3
+        } else {
+            u as u8
+        };
+        s.v[q].open.push(w);
         s.v[q].left = if s.v[q].left > u {
             s.v[q].left - u
         } else {
             0
         };
-        s.v[e].shut.push(u as u8);
+        s.v[e].shut.push(w);
     }
 
     #[effects(alloc)]

@@ -1,6 +1,6 @@
 #[summary("The blocks of a text in CommonMark: quotes, lists, headings, code, HTML and paragraphs, line by line")]
 mod commonmark_blocks {
-    #[summary("A block inside the block up, its first and last line. Last is the last block in it, 0 for none. Level: of a heading, how many signs fence the code (0: it is indented), the kind of HTML. Indent: how far the text of an item or a fence is. Mark and start: of a list and its items, mark also of a fence. Loose: a list with a line between its items. Text: what it holds, each line with its end")]
+    #[summary("A block inside the block up, its first and last line. Last is the last block in it, 0 for none. Level: of a heading, how many signs fence the code (0: it is indented), the kind of HTML. Indent: how far the text of an item or a fence is. Mark and start: of a list and its items, mark also of a fence. Loose: a list with a line between its items. Text: what it holds, each line with its end; of a table the letters of its columns are the first line")]
     struct Block { kind: Kind, up: usize, last: usize, from: usize, to: usize, level: usize, indent: usize, mark: u8, start: u32, loose: bool, text: Vec<u8> }
 
     #[summary("The blocks of a text, each before those in it, the first one the whole, and the links by the names that definitions give them")]
@@ -10,13 +10,13 @@ mod commonmark_blocks {
     struct Filled { end: usize, lines: usize }
 
     #[summary("Nothing is a paragraph that held definitions of links alone")]
-    enum Kind { Document, Quote, List, Item, Heading, Break, Code, Html, Paragraph, Nothing }
+    enum Kind { Document, Quote, List, Item, Heading, Break, Code, Html, Paragraph, Table, Nothing }
 
     #[summary("What begins at a place of a line: nothing, a block that holds blocks, or one that holds text")]
     enum Start { None, Holder, Leaf }
 
     #[summary("What is read so far: the blocks that are open, each in the one before, and the number of the line")]
-    struct State { doc: Document, open: Vec<usize>, line: usize }
+    struct State { doc: Document, open: Vec<usize>, line: usize, tables: bool }
 
     #[summary("What a line does to an open block: goes on inside it, leaves it, or closes it")]
     enum Step { Go(commonmark_lines::Spot), Leave, Close }
@@ -122,27 +122,7 @@ mod commonmark_blocks {
                 return Start::Leaf;
             }
         }
-        let u: usize = commonmark_lines::underline(t, h.at, b);
-        if within && u > 0 {
-            close_to(s, m);
-            define(s, q);
-            if s.doc.blocks[q].text.len() > 0 {
-                s.doc.blocks[q].kind = Kind::Heading;
-                s.doc.blocks[q].level = u;
-                *p = commonmark_lines::Spot { at: b, col: 0, cut: false };
-                return Start::Leaf;
-            }
-        }
-        if commonmark_lines::is_break(t, h.at, b) {
-            close_to(s, m);
-            let k: usize = open(s, Kind::Break);
-            *p = commonmark_lines::Spot { at: b, col: 0, cut: false };
-            return Start::Leaf;
-        }
-        match commonmark_lines::mark(t, b, &h, within) {
-            None => Start::None,
-            Some(a) => { item(s, m, &a); *p = a.spot; Start::Holder },
-        }
+        late(s, m, t, b, p, &h)
     }
 
     #[effects(alloc)]
@@ -197,7 +177,7 @@ mod commonmark_blocks {
         }
     }
 
-    #[summary("The letter of a kind: D Q L I H B C X P N")]
+    #[summary("The letter of a kind: D Q L I H B C X P T N")]
     #[effects(pure)]
     fn code(k: &Kind) -> u8 {
         match k {
@@ -210,6 +190,7 @@ mod commonmark_blocks {
             Kind::Code => 67,
             Kind::Html => 88,
             Kind::Paragraph => 80,
+            Kind::Table => 84,
             Kind::Nothing => 78,
         }
     }
@@ -275,6 +256,23 @@ mod commonmark_blocks {
         r
     }
 
+    #[summary("Begins a table when the line at h is the one under its head")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_begun, is_sound)]
+    fn headed(s: &mut State, m: usize, t: &[u8], b: usize, p: &mut commonmark_lines::Spot, h: &commonmark_lines::Ahead) -> (r: Start)
+        requires is_sound(s), 0 < m, m <= s.open.len(), p.at <= h.at, h.at < b, h.col < 4, p.col < 4, b <= t.len(),
+        ensures is_sound(s), is_begun(&r, old(p).at, p.at, m, s.open.len()), p.at <= b, p.col < 4,
+    {
+        if !s.tables || !is_kind(&s.doc.blocks[s.open[m - 1]].kind, 80) {
+            return Start::None;
+        }
+        if table(s, m, t, h.at, b) {
+            *p = commonmark_lines::Spot { at: b, col: 0, cut: false };
+            return Start::Leaf;
+        }
+        Start::None
+    }
+
     spec fn is_begun(r: &Start, was: usize, at: usize, m: usize, n: usize) -> bool {
         match r {
             Start::None => m <= n && at == was,
@@ -317,6 +315,45 @@ mod commonmark_blocks {
         let k: usize = open(s, Kind::Item);
         s.doc.blocks[k].mark = a.mark;
         s.doc.blocks[k].indent = a.width;
+    }
+
+    #[summary("Where the last line of t begins, which ends with its `\\n`")]
+    #[effects(pure)]
+    fn last_line(t: &[u8]) -> (r: usize)
+        ensures r <= t.len(),
+    {
+        let mut k: usize = t.len();
+        while k > 1 && t[k - 2] != 10
+            invariant k <= t.len(),
+            decreases k,
+        {
+            k = k - 1;
+        }
+        if k > 0 {
+            k - 1
+        } else {
+            0
+        }
+    }
+
+    #[summary("What begins at h when it is no quote, heading, code or HTML: the line under a heading, or what `ruled` finds")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_begun, is_sound)]
+    fn late(s: &mut State, m: usize, t: &[u8], b: usize, p: &mut commonmark_lines::Spot, h: &commonmark_lines::Ahead) -> (r: Start)
+        requires is_sound(s), 0 < m, m <= s.open.len(), p.at <= h.at, h.at < b, h.col < 4, p.col < 4, b <= t.len(),
+        ensures is_sound(s), is_begun(&r, old(p).at, p.at, m, s.open.len()), p.at <= b, p.col < 4,
+    {
+        let q: usize = s.open[m - 1];
+        let within: bool = is_kind(&s.doc.blocks[q].kind, 80);
+        let u: usize = commonmark_lines::underline(t, h.at, b);
+        if !within || u == 0 {
+            return ruled(s, m, t, b, p, h);
+        }
+        if under(s, m, u) {
+            *p = commonmark_lines::Spot { at: b, col: 0, cut: false };
+            return Start::Leaf;
+        }
+        ruled(s, m, t, b, p, h)
     }
 
     #[summary("Keeps the definition at i, unless its name has one; where it ends, i when there is none")]
@@ -389,14 +426,14 @@ mod commonmark_blocks {
 `")]
     #[effects(alloc)]
     #[uses(are_inside, are_open, is_sound)]
-    fn parse(t: &[u8]) -> (r: Document)
+    fn parse(t: &[u8], tables: bool) -> (r: Document)
         ensures r.blocks.len() > 0, are_inside(r.blocks.as_slice()),
     {
         let mut v: Vec<Block> = Vec::new();
         v.push(block(Kind::Document, 0, 1));
         let mut o: Vec<usize> = Vec::new();
         o.push(0);
-        let mut s: State = State { doc: Document { blocks: v, names: std::collections::BTreeMap::<String, usize>::new(), links: Vec::new() }, open: o, line: 0 };
+        let mut s: State = State { doc: Document { blocks: v, names: std::collections::BTreeMap::<String, usize>::new(), links: Vec::new() }, open: o, line: 0, tables: tables };
         let mut a: usize = 0;
         for i in 0..t.len()
             invariant a <= i, is_sound(&s),
@@ -492,6 +529,8 @@ mod commonmark_blocks {
                 let line: usize = s.line;
                 close(s, line);
             }
+        } else if c == 84 && h.at < b && commonmark_lines::width(t, h.at, b) > 0 {
+            add(s, l, t, b, &x);
         } else if h.at < b {
             let n: usize = open(s, Kind::Paragraph);
             add(s, n, t, b, &x);
@@ -506,6 +545,27 @@ mod commonmark_blocks {
         let mut o: Vec<u8> = Vec::with_capacity(t.len() - i);
         o.extend_from_slice(&t[i..t.len()]);
         o
+    }
+
+    #[summary("What begins at h when it is not the line under a heading: a break, an item, or the head of a table")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_begun, is_sound)]
+    fn ruled(s: &mut State, m: usize, t: &[u8], b: usize, p: &mut commonmark_lines::Spot, h: &commonmark_lines::Ahead) -> (r: Start)
+        requires is_sound(s), 0 < m, m <= s.open.len(), p.at <= h.at, h.at < b, h.col < 4, p.col < 4, b <= t.len(),
+        ensures is_sound(s), is_begun(&r, old(p).at, p.at, m, s.open.len()), p.at <= b, p.col < 4,
+    {
+        if commonmark_lines::is_break(t, h.at, b) {
+            close_to(s, m);
+            let k: usize = open(s, Kind::Break);
+            *p = commonmark_lines::Spot { at: b, col: 0, cut: false };
+            return Start::Leaf;
+        }
+        let a: Option<commonmark_lines::Mark> = commonmark_lines::mark(t, b, h, is_kind(&s.doc.blocks[s.open[m - 1]].kind, 80));
+        match a {
+            None => {},
+            Some(w) => { item(s, m, &w); *p = w.spot; return Start::Holder; },
+        }
+        headed(s, m, t, b, p, h)
     }
 
     spec fn same_blocks(a: &[Block], b: &[Block]) -> bool {
@@ -554,7 +614,7 @@ mod commonmark_blocks {
         if c == 88 {
             return if blank && s.doc.blocks[k].level >= 6 { Step::Leave } else { Step::Go(commonmark_lines::Spot { at: p.at, col: p.col, cut: p.cut }) };
         }
-        if c == 80 && !blank {
+        if (c == 80 || c == 84) && !blank {
             Step::Go(commonmark_lines::Spot { at: p.at, col: p.col, cut: p.cut })
         } else {
             Step::Leave
@@ -570,6 +630,40 @@ mod commonmark_blocks {
         }
     }
 
+    #[summary("Makes a table of the last line of the paragraph that is open, when the line t[i..b] gives as many columns; whether it does. A paragraph is asked once: its level is 1 when it is none")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound)]
+    fn table(s: &mut State, m: usize, t: &[u8], i: usize, b: usize) -> (r: bool)
+        requires is_sound(s), 0 < m, m <= s.open.len(), i <= b, b <= t.len(),
+        ensures is_sound(s), !r ==> s.open.len() == old(s).open.len(), !r ==> s.doc.blocks.len() == old(s).doc.blocks.len(),
+    {
+        let g: Vec<u8> = commonmark_lines::columns(t, i, b);
+        let q: usize = s.open[m - 1];
+        let l: usize = last_line(s.doc.blocks[q].text.as_slice());
+        let e: usize = s.doc.blocks[q].text.len();
+        if g.len() == 0 || l >= e || s.doc.blocks[q].level > 0 {
+            return false;
+        }
+        if commonmark_lines::width(s.doc.blocks[q].text.as_slice(), l, e - 1) != g.len() {
+            s.doc.blocks[q].level = 1;
+            return false;
+        }
+        let v: Vec<u8> = std::mem::replace(&mut s.doc.blocks[q].text, Vec::new());
+        close_to(s, m);
+        let mut w: Vec<u8> = g;
+        w.push(10);
+        w.extend_from_slice(rest(v.as_slice(), l).as_slice());
+        if l == 0 {
+            s.doc.blocks[q].kind = Kind::Table;
+            s.doc.blocks[q].text = w;
+        } else {
+            s.doc.blocks[q].text = piece(v.as_slice(), 0, l);
+            let k: usize = open(s, Kind::Table);
+            s.doc.blocks[k].text = w;
+        }
+        true
+    }
+
     #[summary("The letter of the last block that is open")]
     #[effects(pure)]
     #[uses(are_open, is_sound)]
@@ -577,5 +671,23 @@ mod commonmark_blocks {
         requires is_sound(s),
     {
         code(&s.doc.blocks[s.open[s.open.len() - 1]].kind)
+    }
+
+    #[summary("Makes a heading of level u of the paragraph that is open, unless it is definitions alone; whether it does")]
+    #[effects(alloc)]
+    #[uses(are_inside, are_open, is_sound)]
+    fn under(s: &mut State, m: usize, u: usize) -> (r: bool)
+        requires is_sound(s), 0 < m, m <= s.open.len(),
+        ensures is_sound(s), s.open.len() == m,
+    {
+        let q: usize = s.open[m - 1];
+        close_to(s, m);
+        define(s, q);
+        if s.doc.blocks[q].text.len() == 0 {
+            return false;
+        }
+        s.doc.blocks[q].kind = Kind::Heading;
+        s.doc.blocks[q].level = u;
+        true
     }
 }

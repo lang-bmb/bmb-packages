@@ -14,6 +14,7 @@
 | --- | --- |
 | `new HtmlRenderer().render(new Parser().parse(t))`, `pulldown_cmark::html::push_html(&mut o, Parser::new(t))` | `commonmark::html(t)` |
 | `new HtmlRenderer({ safe: true })..` | `commonmark::safe_html(t)` |
+| `comrak::markdown_to_html(t, &o)` with the extensions `table`, `strikethrough`, `tasklist` | `commonmark::page(t, &commonmark::Options { safe, tables, strikes, tasks })` |
 | the tree of a text | `commonmark_blocks::parse(t)`, whose blocks stand each before those in it, and `commonmark_inlines::parse(d, t)`, the text of one block as one row of pieces |
 
 | Unit | What |
@@ -29,7 +30,9 @@
 
 There is no tree that is rewritten. Blocks are a row in the order of the text, each with the number of the one it stands in. Emphasis does not move pieces either: a run of `*` keeps how many of its signs are left and what begins and ends at it.
 
-Left out: tables, strikethrough, footnotes and the other extensions of `pulldown-cmark`, the places of the source, and quotes and dashes of print (`smart`).
+The tables, strikes and tasks are those of [GitHub's specification](https://github.github.com/gfm/) 0.29. `html` and `safe_html` are `page` without them.
+
+Left out: addresses that stand bare in the text, footnotes and the other extensions of `pulldown-cmark` and `comrak`, the places of the source, and quotes and dashes of print (`smart`).
 
 Where the references differ from the specification or each other:
 
@@ -40,18 +43,25 @@ Where the references differ from the specification or each other:
 - Inside a destination `(` stand in each other at most 32 deep, as in the implementation in C, so that no text takes time that grows with the square of its length.
 - `safe_html` writes an empty address for one that runs a program, as the implementation in C does; commonmark.js leaves out the attribute.
 
+With the extensions:
+
+- The box of a task stands at the start of its item, before the paragraph when the item has one, as `comrak` writes it.
+- White space behind the box is one space. `comrak` keeps an end of a line there.
+- A paragraph is asked once whether its last line is the head of a table, as in the implementation in C, so that no text takes time that grows with the square of its length.
+- `<strong>` in `<strong>` is written as often as it stands there. GitHub's program writes it once.
+
 ## Contracts
 
-- **`safe_html(t)`**: whatever t is, the page is `commonmark_safe::is_clean`. Each `<` in it begins one of the tags that this package writes. A link has `href` and perhaps `title`, a picture `src`, `alt` and perhaps `title`, code the class of its language, a list its first number, and no tag has any other attribute. Every value ends at its own quote. No address begins with `javascript:`, `vbscript:` or `file:`, or with `data:` unless it is a picture, in letters of either case. So a page made this way from the text of a stranger brings no script.
+- **`safe_html(t)`**, and `page(t, z)` when `z.safe`: whatever t is, the page is `commonmark_safe::is_clean`. Each `<` in it begins one of the tags that this package writes. A link has `href` and perhaps `title`, a picture `src`, `alt` and perhaps `title`, code the class of its language, a list its first number, a box of a task that it is one and whether it is ticked, a cell of a table its side, and no tag has any other attribute. Every value ends at its own quote. No address begins with `javascript:`, `vbscript:` or `file:`, or with `data:` unless it is a picture, in letters of either case. So a page made this way from the text of a stranger brings no script.
 
-  The proof is of a check, not of the writing: `commonmark_safe::clean` is proved to say yes only to such pages, and `safe_html` gives an empty page where it says no. That has not been seen; `tests/reference/compare.py` counts it.
+  The proof is of a check, not of the writing: `commonmark_safe::clean` is proved to say yes only to such pages, and `page` gives an empty page where it says no. That has not been seen; `tests/reference/compare.py` counts it.
 - Every function is proved to end, and never to read outside of a text or a row, for every input.
 
-Without a contract, beyond that they end and stay inside, are the functions that say what the specification means, for which only the examples and the references stand: in `commonmark` `begin`, `blocks`, `code`, `finish`, `fresh`, `html`, `image`, `inside`, `is_image`, `is_safe`, `is_tight`, `leave`, `lines`, `link`, `mark`, `part`, `program`, `raw`, `run`, `text`, `titled`, `write`; in `commonmark_blocks` `before`, `code`, `is_kind`, `piece`, `rest`, `sum`, `tip`; in `commonmark_inlines` `before`, `category`, `is_sign`, `is_space`, `is_special`, `is_text`, `parse`, `piece`, `spaced`, `words`; in `commonmark_lines` `closes`, `is_blank`, `is_break`, `is_gap`; in `commonmark_links` `address`, `folded`, `is_hex`, `is_sign`, `link`, `plain`; in `commonmark_tags` `ends`, `is_alnum`, `is_letter`, `is_mail`, `is_one_of`, `is_same`, `is_space`, `small`.
+Without a contract, beyond that they end and stay inside, are the functions that say what the specification means, for which only the examples and the references stand: in `commonmark` `begin`, `blocks`, `code`, `finish`, `fresh`, `html`, `image`, `inside`, `is_image`, `is_tight`, `leave`, `lines`, `link`, `mark`, `opened`, `paragraph`, `part`, `program`, `raw`, `row`, `run`, `stretch`, `table`, `text`, `titled`; in `commonmark_blocks` `before`, `code`, `is_kind`, `piece`, `rest`, `sum`, `tip`; in `commonmark_inlines` `before`, `category`, `is_sign`, `is_space`, `is_special`, `is_text`, `parse`, `piece`, `spaced`, `words`; in `commonmark_lines` `closes`, `columns`, `is_blank`, `is_break`, `is_gap`, `width`; in `commonmark_links` `address`, `folded`, `is_hex`, `is_sign`, `link`, `plain`; in `commonmark_tags` `ends`, `is_alnum`, `is_letter`, `is_mail`, `is_one_of`, `is_same`, `is_space`, `small`.
 
-**What the proof costs.** 144 definitions, 2,131 obligations, rlimit 21,857,011 (the largest query 547,739), all proved.
+**What the proof costs.** 163 definitions, 2,487 obligations, rlimit 22,176,942 (the largest query 547,739), all proved.
 
-**What the proof refuses.** Of 20 programs made by one wrong edit each, the proof refuses 20 in `commonmark_safe`, which carries the contract above, and 7 in `commonmark_links`, where most steps have none; there the cases find 9 more, and 4 give the same answers. In `commonmark_inlines` the proof refuses 13, the cases find 6 more, and 1 gives the same answers.
+**What the proof refuses.** Of 20 programs made by one wrong edit each, the proof refuses 20 in `commonmark_safe`, which carries the contract above, and 7 in `commonmark_links`, where most steps have none; there the cases find 9 more, and 4 give the same answers. In `commonmark_inlines` the proof refuses 13, the cases find 6 more, and 1 gives the same answers; in `commonmark_lines` 11 and 9.
 
 ## Speed
 
@@ -62,3 +72,5 @@ The text of the specification 40 times (8 MB) to HTML, one machine, user seconds
 `gotgan test` asks for the 652 examples of the specification and for 600 texts that are not trusted.
 
 `tests/reference/compare.py` puts texts together from signs and from parts of the examples, and asks others the same. Of 25,000, commonmark.js gives another answer for 44, `comrak` for 101 and `pulldown-cmark` for 4,389; where commonmark.js and `comrak` agree, none differs here. The text of the specification itself gives the same page with all but `pulldown-cmark`.
+
+`tests/github.txt` holds the 12 examples of GitHub's specification for the three extensions and 300 drawn texts. `tests/reference/github.py` asks `comrak` the same for more: 26 of 20,000 differ beside the white space behind a box. Those seen have, nearly all, a line `<b>` alone behind the paragraph of an item, which goes on with the paragraph here and in commonmark.js. The package [`markdown`](../markdown) compares whole files.

@@ -1,0 +1,20 @@
+{
+  "name": "markdown",
+  "version": "0.1.0",
+  "summary": "A program that writes the HTML of a Markdown text, without what its writer may not be trusted with unless it is told to",
+  "licence": "MIT",
+  "units": ["main", "markdown_args", "markdown_page"],
+  "deps": {
+    "std": ["bytes", "str", "utf8"],
+    "packages": {
+      "commonmark": { "path": "../commonmark", "version": "0.1.0" },
+      "lexopt": { "path": "../lexopt", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "markdown": "main"
+  }
+}

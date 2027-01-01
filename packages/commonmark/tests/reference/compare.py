@@ -22,6 +22,8 @@ UNSAFE = [
     "(javascript:x)", "(DATA:image/png)", "<script>", "<a href=\"x\">", "<JavaScript:a>", "```js\"x\n", "(data:text)",
 ]
 
+HEAD = "# The examples of CommonMark 0.31.2, 100 in a line, as h, the text, \\xff | the HTML; then drawn texts as s, which are not trusted"
+
 
 def ask(command, letter, texts):
     data = b"".join(letter + t.encode() + b"\xff" for t in texts)
@@ -49,8 +51,8 @@ def plain(answer):
     return re.sub(r"\\(.)", lambda m: "\n" if m[1] == "n" else m[1], answer)
 
 
-def store(driver, texts):
-    print("# The examples of CommonMark 0.31.2, 100 in a line, as h, the text, \\xff | the HTML; then drawn texts as s, which are not trusted")
+def store(driver, head, texts):
+    print(head)
     for i in range(0, len(texts), 100):
         some = texts[i:i + 100]
         data = b"".join(t.encode() + b"\xff" for t in some)
@@ -71,7 +73,7 @@ def main():
     if sys.argv[3:] == ["--store"]:
         rng = random.Random(1)
         texts = [*("h" + t for t in examples), *("s" + drawn(examples, SIGNS + UNSAFE, rng) for _ in range(600))]
-        return store(driver, texts)
+        return store(driver, HEAD, texts)
     reference, module, seed, count = sys.argv[3:]
     rng = random.Random(int(seed))
     texts = [drawn(examples, SIGNS, rng) for _ in range(int(count))]
@@ -89,4 +91,5 @@ def main():
     sys.exit(bool(wrong or both or empty))
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -1,7 +1,7 @@
 {
   "name": "commonmark",
   "version": "0.1.0",
-  "summary": "Markdown as CommonMark 0.31.2 has it, to HTML; the HTML of a text that nobody trusts is proved to hold no tag, attribute or address but those that are allowed",
+  "summary": "Markdown as CommonMark 0.31.2 has it, with the tables, strikes and tasks of GitHub when asked, to HTML; the HTML of a text that nobody trusts is proved to hold no tag, attribute or address but those that are allowed",
   "licence": "MIT",
   "units": ["commonmark", "commonmark_blocks", "commonmark_fold", "commonmark_inlines", "commonmark_lines", "commonmark_links", "commonmark_safe", "commonmark_tags"],
   "deps": {
@@ -12,6 +12,6 @@
     }
   },
   "tests": [
-    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+    { "units": ["driver"], "cases": ["cases.txt", "github.txt"], "format": "args|stdin|stdout" }
   ]
 }

@@ -93,6 +93,40 @@ mod commonmark_lines {
         k
     }
 
+    #[summary("Where a cell of a table that begins at i ends: at a `|` that no `\\` is before, or at the end")]
+    #[effects(pure)]
+    fn cell(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        let mut k: usize = i;
+        while k < b && t[k] != 124
+            invariant i <= k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            k = if t[k] == 92 && b - k > 1 {
+                k + 2
+            } else {
+                k + 1
+            };
+        }
+        k
+    }
+
+    #[summary("Where the cells of the line from i on begin: behind a first `|`")]
+    #[effects(pure)]
+    fn cells(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+        ensures i <= r, r <= b,
+    {
+        let a: usize = blanks(t, i, b);
+        if a < b && t[a] == 124 {
+            a + 1
+        } else {
+            a
+        }
+    }
+
     #[summary("Whether the line from i on closes the code that n bytes c have opened")]
     #[effects(pure)]
     fn closes(t: &[u8], i: usize, b: usize, c: u8, n: usize) -> bool
@@ -100,6 +134,47 @@ mod commonmark_lines {
     {
         let e: usize = run(t, i, b, c);
         e > i && e - i >= n && is_blank(t, e, b)
+    }
+
+    #[summary("The columns of a table that the line from i on gives, as `| :-- | --: |`: a letter for each, l, c, r or - when it names no side. None when it is no such line")]
+    #[effects(alloc)]
+    fn columns(t: &[u8], i: usize, b: usize) -> Vec<u8>
+        requires i <= b, b <= t.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let mut k: usize = if i < b && t[i] == 124 {
+            i + 1
+        } else {
+            i
+        };
+        loop
+            invariant i <= k, k <= b, b <= t.len(),
+            decreases b - k,
+        {
+            let a: usize = blanks(t, k, b);
+            let left: bool = a < b && t[a] == 58;
+            let s: usize = if left {
+                a + 1
+            } else {
+                a
+            };
+            let e: usize = run(t, s, b, 45);
+            if e == s {
+                return Vec::new();
+            }
+            let right: bool = e < b && t[e] == 58;
+            k = blanks(t, if right { e + 1 } else { e }, b);
+            v.push(if left && right { 99 } else if left { 108 } else if right { 114 } else { 45 });
+            if k < b && t[k] != 124 {
+                return Vec::new();
+            }
+            if k < b {
+                k = k + 1;
+            }
+            if is_blank(t, k, b) {
+                return v;
+            }
+        }
     }
 
     #[summary("How many bytes begin fenced code at i, 0 when none do")]
@@ -321,5 +396,27 @@ mod commonmark_lines {
         } else {
             0
         }
+    }
+
+    #[summary("How many cells the line from i on has")]
+    #[effects(pure)]
+    fn width(t: &[u8], i: usize, b: usize) -> (r: usize)
+        requires i <= b, b <= t.len(),
+    {
+        let mut k: usize = cells(t, i, b);
+        let mut n: usize = 0;
+        while k < b && !is_blank(t, k, b)
+            invariant i <= k, k <= b, b <= t.len(), n <= k - i,
+            decreases b - k,
+        {
+            let e: usize = cell(t, k, b);
+            n = n + 1;
+            k = if e < b {
+                e + 1
+            } else {
+                e
+            };
+        }
+        n
     }
 }

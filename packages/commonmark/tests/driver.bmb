@@ -1,4 +1,4 @@
-#[summary("Reads texts, each with a letter before it and the byte 255 behind: `h` its HTML, `s` its HTML when it is not trusted. Writes each answer and a newline, a newline in it as `\\x5cn` and a `\\x5c` twice")]
+#[summary("Reads texts, each with a letter before it and the byte 255 behind: `h` its HTML, `s` its HTML when it is not trusted, `H` and `S` the same with tables, strikes and tasks. Writes each answer and a newline, a newline in it as `\\x5cn` and a `\\x5c` twice")]
 mod driver {
     #[effects(alloc)]
     fn answer(s: &[u8], t: &str) -> String
@@ -6,8 +6,10 @@ mod driver {
     {
         if s[0] == 115 {
             commonmark::safe_html(t)
-        } else {
+        } else if s[0] == 104 {
             commonmark::html(t)
+        } else {
+            commonmark::page(t, &commonmark::Options { safe: s[0] == 83, tables: true, strikes: true, tasks: true })
         }
     }
 

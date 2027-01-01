@@ -1,0 +1,16 @@
+#[summary("The page of a file")]
+mod markdown_page {
+    #[summary("The HTML of the bytes of a file: a mark of their order at the start is no text, and what is not UTF-8 is U+FFFD")]
+    #[effects(alloc)]
+    fn page(t: &[u8], o: &markdown_args::Options) -> (r: String)
+        ensures !o.trust ==> commonmark_safe::is_clean(r.as_bytes()),
+    {
+        let a: usize = if t.len() >= 3 && t[0] == 239 && t[1] == 187 && t[2] == 191 {
+            3
+        } else {
+            0
+        };
+        let s: String = std::utf8::from_utf8_lossy(&t[a..t.len()]);
+        commonmark::page(s.as_str(), &commonmark::Options { safe: !o.trust, tables: !o.plain, strikes: !o.plain, tasks: !o.plain })
+    }
+}
