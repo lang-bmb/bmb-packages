@@ -451,20 +451,20 @@ mod regex_lite_mark {
     #[summary("Follows the entries of t that take the character q at i into u, up to the first that matches")]
     #[effects(alloc)]
     #[uses(regex_lite_vm::edge, regex_lite_vm::ends, regex_lite_vm::names, row)]
-    fn pass(p: &regex_lite_vm::Prog, s: &[u8], i: usize, q: u32, h: usize, v: &mut Vec<Mark>, t: &regex_lite_vm::Set, n: &Vec<usize>, u: &mut regex_lite_vm::Set, w: &mut Vec<usize>, lo: usize, hi: usize, c: usize) -> (e: usize)
-        requires regex_lite_vm::formed(p), i < s.len(), q == regex_lite_char::code(s, i), h == regex_lite_char::hop(s, i), lo <= i, i < h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 2305843009213693952, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), u.ids.len() == 0, all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), row(p, s, v.as_slice(), u, w.as_slice(), h, c),
-        ensures e >= c, e - c <= 83886080, regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), u, w.as_slice(), h, e),
+    fn pass(p: &regex_lite_vm::Prog, s: &[u8], i: usize, q: u32, h: usize, v: &mut Vec<Mark>, t: &regex_lite_vm::Set, n: &Vec<usize>, u: &mut regex_lite_vm::Set, w: &mut Vec<usize>, lo: usize, hi: usize, c: usize, st: &mut Vec<Todo>) -> (e: usize)
+        requires st.len() == 0, regex_lite_vm::formed(p), i < s.len(), q == regex_lite_char::code(s, i), h == regex_lite_char::hop(s, i), lo <= i, i < h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 2305843009213693952, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), u.ids.len() == 0, all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), row(p, s, v.as_slice(), u, w.as_slice(), h, c),
+        ensures st.len() == 0, e >= c, e - c <= 83886080, regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), u, w.as_slice(), h, e),
     {
         let mut g: usize = c;
         for k in 0..t.ids.len()
-            invariant regex_lite_vm::formed(p), i < s.len(), q == regex_lite_char::code(s, i), h == regex_lite_char::hop(s, i), lo <= i, i < h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 2305843009213693952, g >= c, g - c <= 3 * u.ids.len() + 2 * k, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, g), row(p, s, v.as_slice(), t, n.as_slice(), i, g), row(p, s, v.as_slice(), u, w.as_slice(), h, g),
+            invariant st.len() == 0, regex_lite_vm::formed(p), i < s.len(), q == regex_lite_char::code(s, i), h == regex_lite_char::hop(s, i), lo <= i, i < h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 2305843009213693952, g >= c, g - c <= 3 * u.ids.len() + 2 * k, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, g), row(p, s, v.as_slice(), t, n.as_slice(), i, g), row(p, s, v.as_slice(), u, w.as_slice(), h, g),
         {
             proof {
                 regex_lite_vm::names_at(p, t.ids[k]);
                 small(p, t, u);
             }
             match p.insts[t.ids[k]] {
-                regex_lite_vm::Inst::Set(a, b, y) => { if regex_lite_vm::find_range(p.ranges.as_slice(), a, b, q) { g = take(p, s, i, h, v, t, n, k, u, w, y, lo, hi, g); } },
+                regex_lite_vm::Inst::Set(a, b, y) => { if regex_lite_vm::find_range(p.ranges.as_slice(), a, b, q) { g = take(p, s, i, h, v, t, n, k, u, w, y, lo, hi, g, st); } },
                 regex_lite_vm::Inst::Look(l, y2) => {},
                 regex_lite_vm::Inst::Split(y3, y4) => {},
                 regex_lite_vm::Inst::Fail => {},
@@ -620,9 +620,9 @@ mod regex_lite_mark {
     #[summary("Entry k of t takes the character at i and goes on to y at h")]
     #[effects(alloc)]
     #[uses(row)]
-    fn take(p: &regex_lite_vm::Prog, s: &[u8], i: usize, h: usize, v: &mut Vec<Mark>, t: &regex_lite_vm::Set, n: &Vec<usize>, k: usize, u: &mut regex_lite_vm::Set, w: &mut Vec<usize>, y: usize, lo: usize, hi: usize, c: usize) -> (e: usize)
-        requires regex_lite_vm::formed(p), lo <= h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 4611686018427387903, k < t.ids.len(), k < t.from.len(), y < p.insts.len(), regex_lite_vm::edge(p, s, p.insts.len() + 1, t.ids[k], i, y, h), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), row(p, s, v.as_slice(), u, w.as_slice(), h, c),
-        ensures e > c, e - c <= 3 * (u.ids.len() - old(u).ids.len()) + 2, regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), t, n.as_slice(), i, e), row(p, s, v.as_slice(), u, w.as_slice(), h, e),
+    fn take(p: &regex_lite_vm::Prog, s: &[u8], i: usize, h: usize, v: &mut Vec<Mark>, t: &regex_lite_vm::Set, n: &Vec<usize>, k: usize, u: &mut regex_lite_vm::Set, w: &mut Vec<usize>, y: usize, lo: usize, hi: usize, c: usize, st: &mut Vec<Todo>) -> (e: usize)
+        requires st.len() == 0, regex_lite_vm::formed(p), lo <= h, h <= hi, hi <= s.len(), s.len() < 4294967296, c < 4611686018427387903, k < t.ids.len(), k < t.from.len(), y < p.insts.len(), regex_lite_vm::edge(p, s, p.insts.len() + 1, t.ids[k], i, y, h), regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), row(p, s, v.as_slice(), u, w.as_slice(), h, c),
+        ensures st.len() == 0, e > c, e - c <= 3 * (u.ids.len() - old(u).ids.len()) + 2, regex_lite_vm::tidy(u, p.insts.len()), regex_lite_vm::count(u, u.at.len()) == u.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), t, n.as_slice(), i, e), row(p, s, v.as_slice(), u, w.as_slice(), h, e),
     {
         let m: usize = t.from[k];
         let d: usize = n[k];
@@ -631,7 +631,7 @@ mod regex_lite_mark {
             fine_on(p, s, v.as_slice(), v.as_slice(), lo, hi, c, c + 1);
             row_on(p, s, v.as_slice(), v.as_slice(), u, w.as_slice(), h, c, c + 1);
         }
-        let e1: usize = visit(p, s, h, v, u, w, y, m, d + 1, lo, hi, c + 1);
+        let e1: usize = visit(p, s, h, v, u, w, y, m, d + 1, lo, hi, c + 1, st);
         proof {
             row_on(p, s, old(v).as_slice(), v.as_slice(), t, n.as_slice(), i, c, e1);
         }
@@ -656,17 +656,18 @@ mod regex_lite_mark {
         let mut u: regex_lite_vm::Set = regex_lite_vm::empty(p.insts.len());
         let mut n: Vec<usize> = Vec::new();
         let mut w: Vec<usize> = Vec::new();
+        let mut st: Vec<Todo> = Vec::new();
         wipe(p, s, v, &mut t, &mut n, lo, 0);
         proof {
             regex_lite_vm::starts(p);
         }
-        let mut c: usize = visit(p, s, lo, v, &mut t, &mut n, from, 0, 0, lo, hi, 0);
+        let mut c: usize = visit(p, s, lo, v, &mut t, &mut n, from, 0, 0, lo, hi, 0, &mut st);
         proof {
             small(p, &t, &t);
         }
         let mut i: usize = lo;
         while i < hi
-            invariant regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c <= 83886080 * (i - lo) + 50331649, regex_lite_vm::tidy(&t, p.insts.len()), regex_lite_vm::count(&t, t.at.len()) == t.ids.len(), regex_lite_vm::tidy(&u, p.insts.len()), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), &t, n.as_slice(), i, c),
+            invariant st.len() == 0, regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c <= 83886080 * (i - lo) + 50331649, regex_lite_vm::tidy(&t, p.insts.len()), regex_lite_vm::count(&t, t.at.len()) == t.ids.len(), regex_lite_vm::tidy(&u, p.insts.len()), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), &t, n.as_slice(), i, c),
             decreases hi - i,
         {
             let h: usize = regex_lite_char::after(s, i);
@@ -674,7 +675,7 @@ mod regex_lite_mark {
             if h > hi {
                 break;
             }
-            c = pass(p, s, i, regex_lite_char::read(s, i), h, v, &t, &n, &mut u, &mut w, lo, hi, c);
+            c = pass(p, s, i, regex_lite_char::read(s, i), h, v, &t, &n, &mut u, &mut w, lo, hi, c, &mut st);
             std::mem::swap(&mut t, &mut u);
             std::mem::swap(&mut n, &mut w);
             i = h;
@@ -688,18 +689,17 @@ mod regex_lite_mark {
     #[summary("Visits what x leads to at i without taking a character")]
     #[effects(alloc)]
     #[uses(longer, wait, waits)]
-    fn visit(p: &regex_lite_vm::Prog, s: &[u8], i: usize, v: &mut Vec<Mark>, t: &mut regex_lite_vm::Set, n: &mut Vec<usize>, x: usize, m: usize, d: usize, lo: usize, hi: usize, c: usize) -> (e: usize)
-        requires regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c < 4611686018427387904, d <= c, x < p.insts.len(), regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), good(p, s, v.as_slice(), m, x, i, d),
-        ensures e >= c, e - c <= 3 * (t.ids.len() - old(t).ids.len()) + 1, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), longer(old(v).as_slice(), v.as_slice()), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), t, n.as_slice(), i, e),
+    fn visit(p: &regex_lite_vm::Prog, s: &[u8], i: usize, v: &mut Vec<Mark>, t: &mut regex_lite_vm::Set, n: &mut Vec<usize>, x: usize, m: usize, d: usize, lo: usize, hi: usize, c: usize, st: &mut Vec<Todo>) -> (e: usize)
+        requires st.len() == 0, regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c < 4611686018427387904, d <= c, x < p.insts.len(), regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), all_fine(p, s, v.as_slice(), lo, hi, c), row(p, s, v.as_slice(), t, n.as_slice(), i, c), good(p, s, v.as_slice(), m, x, i, d),
+        ensures st.len() == 0, e >= c, e - c <= 3 * (t.ids.len() - old(t).ids.len()) + 1, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), longer(old(v).as_slice(), v.as_slice()), all_fine(p, s, v.as_slice(), lo, hi, e), row(p, s, v.as_slice(), t, n.as_slice(), i, e),
     {
-        let mut st: Vec<Todo> = Vec::new();
         st.push(Todo { inst: x, mark: m, steps: d });
         let mut g: usize = c;
         while st.len() > 0
             invariant regex_lite_vm::formed(p), lo <= i, i <= hi, hi <= s.len(), s.len() < 4294967296, c < 4611686018427387904, g >= c, t.ids.len() >= old(t).ids.len(), g - c + st.len() <= 3 * (t.ids.len() - old(t).ids.len()) + 1, regex_lite_vm::tidy(t, p.insts.len()), regex_lite_vm::count(t, t.at.len()) == t.ids.len(), longer(old(v).as_slice(), v.as_slice()), all_fine(p, s, v.as_slice(), lo, hi, g), row(p, s, v.as_slice(), t, n.as_slice(), i, g), waits(p, s, v.as_slice(), st.as_slice(), i, g),
             decreases 3 * (p.insts.len() - t.ids.len()) + st.len(),
         {
-            step(p, s, i, v, t, n, &mut st, lo, hi, g);
+            step(p, s, i, v, t, n, st, lo, hi, g);
             g = g + 1;
         }
         g

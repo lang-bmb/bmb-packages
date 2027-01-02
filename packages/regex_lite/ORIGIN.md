@@ -18,7 +18,7 @@
 | `Regex::replace_all`, `replacen`, a text as `Replacer` | `replace_all`, `replacen` |
 | `escape` | `escape` |
 
-`regex_lite_parse` reads the text of a pattern into the tree `regex_lite_re::Re`, `regex_lite_build` lays the tree out as instructions, `regex_lite_vm` runs them over a text, all attempts side by side, `regex_lite_char` has the characters of UTF-8, `regex_lite_mark` goes through a match once more to see where its groups began and ended, `regex_lite_need` finds letters that every match has, `regex_lite_any` a few texts of which every match has one, `regex_lite_just` tells which texts the pattern matches wherever they stand, and `regex_lite_swap` writes what stands for a match.
+`regex_lite_parse` reads the text of a pattern into the tree `regex_lite_re::Re`, `regex_lite_build` lays the tree out as instructions, `regex_lite_vm` runs them over a text, all attempts side by side, `regex_lite_auto` makes a table of them that reads a character with one look, `regex_lite_char` has the characters of UTF-8, `regex_lite_mark` goes through a match once more to see where its groups began and ended, `regex_lite_need` finds letters that every match has, `regex_lite_any` a few texts of which every match has one, `regex_lite_just` tells which texts the pattern matches wherever they stand, and `regex_lite_swap` writes what stands for a match.
 
 ## Contracts
 
@@ -33,10 +33,13 @@
 - **The pattern without its groups** (`regex_lite_bare`): a pattern with the marks of its groups taken out matches the same parts of a text (`same`). Both are laid out as instructions; a search goes through the ones without marks, and only `groups` through the others.
 - **A pattern tied to the start of the text** (`pinned`) is looked for there only, which is proved to miss nothing (`nowhere`).
 
+- **The table is checked, not trusted** (`regex_lite_auto::good`): `made` lays it out without a contract on how, and `is_good` looks at every state and every step of it against the instructions; a table that did not pass would not be used. What is found through a table that passed is the first match by the same meaning (`search`).
+
 How it is proved. The instructions have a meaning of their own, `acc`: within so many steps, this instruction at this place goes on to a match. The search is proved to answer that (`first`), the layout to have the pattern's meaning in both directions (`sound` and `whole`), and a match of `n` characters to take at most twice the number of instructions times `n` steps (`cost`, `load`), so that the count of steps never decides.
 
 **Not proved, and left to the tests:**
 
+- That a table is made at all, and not refused by `is_good`: without one the search is slower and right. So `visit`, `place` and `alike`, with which `made` lays it out, are without a contract.
 - Which of the matches that begin at one place is given. It is the one that a search that goes back would find first, as in the origin. The contract says that it is one.
 - Which round of a repetition a group is given of, and that a group without a place took no part: they are the origin's answers, the last round, by the tests.
 - What is written for a match, the names of groups, and how the text put in is read: `replacen`, `replace_all`, `group_named`, `named`, `seen`, `same`, and in `regex_lite_swap` `expand`, `group`, `named`, `number`, `word` are without a contract on what they give. What they put in for a group is what `groups` gives.
@@ -91,6 +94,8 @@ Every match in a text of 393 kB in which words, dates and addresses are drawn at
 | `^$` | 0 | 2.2 | 2.2 | 1.00 |
 
 Version 0.2.0 took up to 1.3 times as long as 0.1.0 for patterns with groups, because a plain search went through the marks too, and up to 1.2 times for the others. Now one stack serves the whole search, and both are faster than 0.1.0 was.
+
+The table is older than version 0.6.0, which has two more ways. A search with no attempt under way goes on to the next byte with which a match can begin (`Heads`), rather than begin an attempt at every character. And for a pattern that looks at no place (no `^`, `\b`), takes at most 1,024 instructions and comes to at most 64 states, the instructions an attempt can be at are laid out as states, with the next one for each ASCII character (`regex_lite_auto`). Attempts are followed through that table one after the other, each from the first place that the one before it has not settled. Where a character is not ASCII, or attempts go over the same bytes too often, the search goes on with the instructions from there, so the time stays proportional to the text. The program `sd` takes, in processor time as a multiple of the origin's, 2.7 for `error` in place of 18 and 3.2 for `(\w+)_(\w+)` in place of 9.3, and `ripgrep` 1.0 for `\d\d\d\d` in place of 8.7. These origins are built on the crate `regex`, not on `regex-lite`, and its `\d` and `\w` know every script; told to know ASCII only it is faster, and the last two are 3.7 and 3.6.
 
 Every match with its groups, and the text with each replaced by `<$1>`, in a text of 390 kB:
 

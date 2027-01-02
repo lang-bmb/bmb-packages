@@ -3,8 +3,8 @@ mod regex_lite {
     #[summary("The name of a group of the pattern")]
     struct Name { text: Vec<u8>, group: usize }
 
-    #[summary("A pattern made ready: the table of ranges is prog.ranges, at_start says that it can match at the start of a text only, groups is how many ( ) groups it has, counted from 1 in the order in which they begin, and names are those of them that have one")]
-    struct Regex { re: regex_lite_re::Re, prog: regex_lite_vm::Prog, bare: usize, first: usize, at_start: bool, pairs: Vec<regex_lite_mark::Pair>, groups: usize, names: Vec<Name> }
+    #[summary("A pattern made ready: the table of ranges is prog.ranges, at_start says that it can match at the start of a text only, heads is what a match can begin with, auto the table for the search, groups is how many ( ) groups it has, counted from 1 in the order in which they begin, and names are those of them that have one")]
+    struct Regex { re: regex_lite_re::Re, prog: regex_lite_vm::Prog, heads: regex_lite_vm::Heads, auto: regex_lite_auto::Auto, bare: usize, first: usize, at_start: bool, pairs: Vec<regex_lite_mark::Pair>, groups: usize, names: Vec<Name> }
 
     #[summary("Where a match begins and ends")]
     struct Span { from: usize, to: usize }
@@ -118,7 +118,7 @@ mod regex_lite {
             let one: Option<regex_lite_vm::Found> = regex_lite_vm::search_here(&r.prog, s, 0, plenty());
             return match one { None => { proof { clear(r, s, 0, 1); nowhere(r, s, 0, s.len() + 1); } None }, Some(u) => { proof { clear_none(r, s, 0); regex_lite_build::no_match_off(&r.prog, &regex_lite_bare::strip(&r.re), r.bare, 0, u.at); regex_lite_build::sound(&r.prog, s, r.prog.insts.len(), &regex_lite_bare::strip(&r.re), r.bare, 0, u.from, u.at, u.to, u.steps); right(r, s, u.from, u.from, u.at, u.to, u.steps); } Some(Span { from: u.from, to: u.to }) }, };
         }
-        let h: Option<regex_lite_vm::Found> = regex_lite_vm::search(&r.prog, s, lo, plenty());
+        let h: Option<regex_lite_vm::Found> = regex_lite_auto::search(&r.prog, &r.heads, &r.auto, s, lo, plenty());
         match h {
             None => { proof { clear(r, s, lo, s.len() + 1); } None },
             Some(t) => { proof { clear(r, s, lo, t.from); regex_lite_build::no_match_off(&r.prog, &regex_lite_bare::strip(&r.re), r.bare, 0, t.at); regex_lite_build::sound(&r.prog, s, r.prog.insts.len(), &regex_lite_bare::strip(&r.re), r.bare, 0, t.from, t.at, t.to, t.steps); right(r, s, t.from, t.from, t.at, t.to, t.steps); } Some(Span { from: t.from, to: t.to }) },
@@ -358,7 +358,7 @@ mod regex_lite {
     }
 
     spec fn ready(r: &Regex) -> bool {
-        regex_lite_vm::formed(&r.prog) && r.prog.insts.len() <= 16777216 && r.prog.insts[0] == regex_lite_vm::Inst::Match && regex_lite_build::laid(r.prog.insts.as_slice(), &r.re, 1, 0) && r.first < r.prog.insts.len() && 0 < r.bare && regex_lite_build::laid(r.prog.insts.as_slice(), &regex_lite_bare::strip(&r.re), r.bare, 0) && r.prog.start == regex_lite_build::entry(&regex_lite_bare::strip(&r.re), r.bare, 0) && (r.at_start ==> regex_lite_re::pinned(&r.re)) && regex_lite_mark::paired(&r.re, 1, r.pairs.as_slice()) && r.pairs.len() == r.prog.insts.len() && r.groups < 1073741825
+        regex_lite_vm::formed(&r.prog) && regex_lite_vm::heads(&r.prog, &r.heads) && regex_lite_auto::good(&r.prog, &r.auto) && r.prog.insts.len() <= 16777216 && r.prog.insts[0] == regex_lite_vm::Inst::Match && regex_lite_build::laid(r.prog.insts.as_slice(), &r.re, 1, 0) && r.first < r.prog.insts.len() && 0 < r.bare && regex_lite_build::laid(r.prog.insts.as_slice(), &regex_lite_bare::strip(&r.re), r.bare, 0) && r.prog.start == regex_lite_build::entry(&regex_lite_bare::strip(&r.re), r.bare, 0) && (r.at_start ==> regex_lite_re::pinned(&r.re)) && regex_lite_mark::paired(&r.re, 1, r.pairs.as_slice()) && r.pairs.len() == r.prog.insts.len() && r.groups < 1073741825
     }
 
     #[summary("The program of a pattern whose ranges are in g")]
@@ -381,7 +381,10 @@ mod regex_lite {
         let w: Vec<regex_lite_mark::Pair> = regex_lite_mark::pairs(&re, q.len());
         let y2: Vec<bool> = seen(&w, k);
         let n: usize = last_seen(&y2, k);
-        Regex { re: re, prog: regex_lite_vm::Prog { insts: q, ranges: g, start: c }, bare: b, first: a, at_start: y, pairs: w, groups: n, names: named(t, names, &y2) }
+        let pr: regex_lite_vm::Prog = regex_lite_vm::Prog { insts: q, ranges: g, start: c };
+        let hs: regex_lite_vm::Heads = regex_lite_vm::heads_of(&pr);
+        let au: regex_lite_auto::Auto = regex_lite_auto::made(&pr);
+        Regex { re: re, prog: pr, heads: hs, auto: au, bare: b, first: a, at_start: y, pairs: w, groups: n, names: named(t, names, &y2) }
     }
 
     #[summary("The text with every match replaced by t, where $1, $name, ${1} and ${name} stand for what a group matched and $$ for $")]

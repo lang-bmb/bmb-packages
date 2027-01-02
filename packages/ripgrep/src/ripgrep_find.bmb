@@ -317,6 +317,20 @@ mod ripgrep_find {
         }
     }
 
+    #[summary("The pattern is ready: said by name, so that a proof over a list of them does not look into each")]
+    spec fn prepared_one(x: &regex_lite::Regex) -> bool {
+        regex_lite::ready(x)
+    }
+
+    #[effects(alloc)]
+    #[uses(prepared_one, ripgrep::ready)]
+    fn put(v: &mut Vec<regex_lite::Regex>, x: regex_lite::Regex) -> ()
+        requires ripgrep::ready(v.as_slice()), prepared_one(&x),
+        ensures ripgrep::ready(v.as_slice()),
+    {
+        v.push(x);
+    }
+
     #[summary("Every filter was read whole")]
     spec fn read_all(v: &[Filter]) -> bool {
         forall|k: usize| k < v.len() ==> #[trigger] glob::good(&v[k].pattern)
@@ -358,7 +372,7 @@ mod ripgrep_find {
             if twice(v.as_slice(), &x) {
                 return Err(String::from("duplicate capture group name"));
             }
-            v.push(x);
+            put(&mut v, x);
         }
         Ok(v)
     }

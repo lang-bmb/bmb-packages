@@ -189,14 +189,37 @@ mod ripgrep_sieve {
 
     #[summary("How many lines end in a..m")]
     #[effects(pure)]
-    #[uses(ripgrep::row)]
     fn rows(s: &[u8], a: usize, m: usize) -> (n: usize)
         requires a <= m, m <= s.len(),
         ensures ripgrep::row(s, m) == ripgrep::row(s, a) + n, n <= m - a,
     {
         let mut c: usize = 0;
+        let mut k: usize = a;
+        while k < m
+            invariant a <= k, k <= m, m <= s.len(), c <= k - a, ripgrep::row(s, k) == ripgrep::row(s, a) + c,
+            decreases m - k,
+        {
+            let b: usize = if m - k > 128 {
+                k + 128
+            } else {
+                m
+            };
+            c = c + rows_near(s, k, b) as usize;
+            k = b;
+        }
+        c
+    }
+
+    #[summary("How many lines end in a..m, which are few bytes: the count in one byte lets many be counted at once")]
+    #[effects(pure)]
+    #[uses(ripgrep::row)]
+    fn rows_near(s: &[u8], a: usize, m: usize) -> (n: u8)
+        requires a <= m, m <= s.len(), m - a <= 128,
+        ensures ripgrep::row(s, m) == ripgrep::row(s, a) + n, n <= m - a,
+    {
+        let mut c: u8 = 0;
         for k in a..m
-            invariant m <= s.len(), c <= k - a, ripgrep::row(s, k) == ripgrep::row(s, a) + c,
+            invariant m <= s.len(), m - a <= 128, c <= k - a, ripgrep::row(s, k) == ripgrep::row(s, a) + c,
         {
             c = c + (if s[k] == b'\n' { 1 } else { 0 });
         }
