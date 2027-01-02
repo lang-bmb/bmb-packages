@@ -17,6 +17,7 @@ Nothing was ported. The program stands on `qr_code`, which makes the squares, an
 
 - **`qr_picture::paint`**: each pixel has the shade of its square (`is_painted`), and there are as many as the code with its edge has.
 - With the contracts of the two packages: the squares say the text that was given, and the file is read as the picture that was painted.
+- Without an `ensures` in the contract are `dark`, `print` and `shade` of `qr_picture`, and `end`, `file`, `main` and `text` of `main`, which only hand on.
 - **Not proved**: what is printed in the terminal (`print`), and the shade of a single square, which is to be read in `dark` and `shade`. Both are compared with the tests.
 
 ## Tests

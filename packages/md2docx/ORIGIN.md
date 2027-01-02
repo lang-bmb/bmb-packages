@@ -19,6 +19,7 @@ Nothing was ported. The program stands on `commonmark`, which reads the Markdown
 - **What is written is read back** (`md2docx_write::document`): `document_text::text`, which the program `doctext` prints, gives for the XML that was made the text that was put in, byte for byte. `document` reads its XML before it gives it, and gives none when another text is read; no document is known for which this happens.
 - From `zip_write::archive`: the archive is read as the parts that were put in.
 - **Not proved**: that the text which was put in is the one of the Markdown, and everything that is not text: styles, lists, tables and where the links lead. These are tested.
+- **Without an `ensures` in the contract**: in `main`, `end`, `file`, `main` and `picture`, which speak to the system; in `md2docx_parts`, `file`, `item`, `leads`, `levels`, `lists` and `name`; in `md2docx_write`, `block`, `end`, `inside`, `is_counted`, `leave`, `less`, `letter`, `link`, `more`, `options`, `picture`, `program`, `raw`, `row`, `run`, `say`, `start`, `stretch`, `table`, `turn` and `words`. Each writes its piece of the XML; what they write together is read before it is given.
 
 ## Tests
 

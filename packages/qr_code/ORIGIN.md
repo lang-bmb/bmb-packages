@@ -26,9 +26,16 @@
 - The version is one of the 40, the squares are as many as it has, and the level is at least the one asked for (`qr_code::is_code`).
 - **No smaller version has room** (`qr_code::is_best`): the text has room in the version at the level, in no smaller one at the level asked for, and in this one at no higher level. Room is what `holds` counts: the bits of the text, its length and its kind against the words of the version.
 
-**Not proved.** That a text which has room gets a code, that the squares which every code has are where the standard puts them, and that the mask is the one which is easiest to read: these are compared with the origin. 24 functions, most of them about single squares, have a contract without an `ensures`.
+**Not proved.** That a text which has room gets a code, that the squares which every code has are where the standard puts them, and that the mask is the one which is easiest to read: these are compared with the origin.
 
-**Proof cost** (the compiler of 2027-01-02, Z3 4.15.4): 61 definitions, 886 obligations, total rlimit 3,327,711, the largest single query 416,109.
+**Without an `ensures` in the contract**, and why:
+
+- `qr_code::holds` and `qr_code_read::text`, `unwoven`, `words`: contracts of other functions name them, and they are what those mean.
+- `qr_code::written`, `qr_code_grid::places`, `qr_code_text::eight`, `pack`, `push`, `words` and `qr_code_words::woven`, steps of the writer: no contract is needed, because the code is read before it is given.
+- `qr_code_grid::at`, `bit`, `dark`, `lines`, `turns`, `qr_code_mend::times`, `qr_code_text::letter`, `text` and `qr_code_words::unwoven`, `word`, whose contract would say what the body says: single squares, the product in the field, single letters and words.
+- `qr_code_score::alike`, `line`, `score`: the contract of `mask` does not say that the best one was taken, so nothing rests on them. They are compared with the origin.
+
+**Proof cost** (the compiler of 2027-01-02, Z3 4.15.4): 61 definitions, 892 obligations, total rlimit 3,390,148, the largest single query 416,109.
 
 ## Comparison with the origin
 

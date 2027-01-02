@@ -5,7 +5,7 @@
   "licence": "MIT",
   "units": ["document_text"],
   "deps": {
-    "std": ["bytes"],
+    "std": [],
     "packages": {
       "quick_xml": { "path": "../quick_xml", "version": "0.1.2" }
     }

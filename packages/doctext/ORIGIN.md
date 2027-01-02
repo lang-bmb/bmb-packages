@@ -15,4 +15,4 @@ Nothing was ported. The program stands on `zip`, which reads the archive that a 
 
 ## Contracts and tests
 
-What is proved of the text, and the tests, are in `document_text`. The program finds the entry and prints.
+What is proved of the text, and the tests, are in `document_text`. The program finds the entry and prints. Without a contract are `end`, `form`, `main` and `show`, which speak to the system or name the two entries.

@@ -31,7 +31,9 @@ The compressed data is read by the package [`inflate`](../inflate) and made by [
 
 **Not proved.** That `open` and `picture` give a picture whenever the file has one: which error they give is tested. `png_write::part` has a contract without an `ensures`: what it writes is read back by `encode`.
 
-**Proof cost** (the compiler of 2027-01-02, Z3 4.15.4): 55 definitions, 605 obligations, total rlimit 6,052,378, the largest single query 501,889.
+**Without an `ensures` in the contract** are also `png_lace::byte`, `place`, `sample` and `whole`. They are the statement itself: `is_woven` says that each byte of the picture is what `whole` gives, and whoever wants to know what that is reads these four.
+
+**Proof cost** (the compiler of 2027-01-02, Z3 4.15.4): 78 definitions, 858 obligations, total rlimit 8,661,113, the largest single query 501,889.
 
 ## What was changed, and why
 
