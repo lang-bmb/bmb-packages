@@ -1,0 +1,198 @@
+#[summary("The characters beyond ASCII put into few classes, so that the ranges of a pattern take all of a class or none of it")]
+mod regex_lite_class {
+    const ONES: usize = 128;
+
+    #[summary("The place of the class of c: the last one that begins at c or before it")]
+    #[effects(pure)]
+    #[uses(cut, piece, top)]
+    fn class_of(r: &[regex_lite_vm::Range], v: &[usize], c: usize) -> (j: usize)
+        requires cut(r, v), v.len() > 0, 128 <= c, c < 4294967296,
+        ensures j < v.len(), twin(r, c, v[j]),
+    {
+        let mut a: usize = 0;
+        let mut b: usize = v.len();
+        proof {
+            assert(piece(r, v, 0));
+        }
+        while b - a > 1
+            invariant a < b, b <= v.len(), v[a] <= c, b == v.len() || c < v[b],
+            decreases b - a,
+        {
+            let m: usize = a + (b - a) / 2;
+            if v[m] <= c {
+                a = m;
+            } else {
+                b = m;
+            }
+        }
+        proof {
+            in_piece(r, v, a, c);
+        }
+        a
+    }
+
+    #[summary("v has where the classes begin, in order: none, or the first at 128; no range splits one")]
+    spec fn cut(r: &[regex_lite_vm::Range], v: &[usize]) -> bool {
+        v.len() <= 64 && (v.len() > 0 ==> v[0] == 128) && (forall|j: usize| j < v.len() ==> #[trigger] piece(r, v, j))
+    }
+
+    #[summary("Where the classes of the ranges begin; none when they are more than 64")]
+    #[effects(alloc)]
+    #[uses(cut)]
+    fn cuts(r: &[regex_lite_vm::Range]) -> (o: Vec<usize>)
+        ensures cut(r, o.as_slice()),
+    {
+        let mut v: Vec<usize> = Vec::new();
+        v.push(ONES);
+        for k in 0..r.len() {
+            put(&mut v, r[k].lo as usize);
+            put(&mut v, r[k].hi as usize + 1);
+            if v.len() > 64 {
+                return Vec::new();
+            }
+        }
+        if is_cut(r, v.as_slice()) {
+            v
+        } else {
+            Vec::new()
+        }
+    }
+
+    #[summary("Range k has the character c")]
+    spec fn has(r: &[regex_lite_vm::Range], k: usize, c: usize) -> bool {
+        r[k].lo <= c && c <= r[k].hi
+    }
+
+    #[uses(cut, has, piece, top, twin, whole)]
+    proof fn in_piece(r: &[regex_lite_vm::Range], v: &[usize], j: usize, c: usize)
+        requires cut(r, v), 0 <= j, j < v.len(), v[j] <= c, c < 4294967296, j + 1 >= v.len() || c < v[j + 1],
+        ensures twin(r, c, v[j]),
+    {
+        assert(piece(r, v, j));
+    }
+
+    #[summary("What one of two characters of a class is in, the other is in")]
+    #[uses(has, regex_lite_vm::in_set)]
+    proof fn in_twin(r: &[regex_lite_vm::Range], a: usize, b: usize, c: usize, q: usize)
+        requires twin(r, c, q), 0 <= a, 0 <= c, c < 4294967296, 0 <= q, q < 4294967296,
+        ensures regex_lite_vm::in_set(r, a, b, c) == regex_lite_vm::in_set(r, a, b, q),
+        decreases b - a,
+    {
+        if a < b && b <= r.len() {
+            in_twin(r, a + 1, b, c, q);
+            twin_at(r, c, q, a);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(cut, piece, top, whole)]
+    fn is_cut(r: &[regex_lite_vm::Range], v: &[usize]) -> (y: bool)
+        ensures y ==> cut(r, v),
+    {
+        if v.len() > 64 || v.len() > 0 && v[0] != 128 {
+            return false;
+        }
+        for j in 0..v.len()
+            invariant v.len() <= 64, forall|i: usize| i < j ==> #[trigger] piece(r, v, i),
+        {
+            let a: usize = v[j];
+            let b: usize = if j + 1 < v.len() {
+                v[j + 1]
+            } else {
+                4294967296
+            };
+            if a < 128 || a >= b || b > 4294967296 {
+                return false;
+            }
+            for k in 0..r.len()
+                invariant v.len() <= 64, j < v.len(), a == v[j], b == top(v, j), 128 <= a, a < b, b <= 4294967296, forall|i: usize| i < k ==> #[trigger] whole(r, i, a, b),
+            {
+                let x: usize = r[k].lo as usize;
+                let z: usize = r[k].hi as usize;
+                if !((x <= a || x >= b) && (z < a || z + 1 >= b)) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    #[summary("Class j is not empty, and no range splits it")]
+    spec fn piece(r: &[regex_lite_vm::Range], v: &[usize], j: usize) -> bool {
+        128 <= v[j] && v[j] < top(v, j) && top(v, j) <= 4294967296 && (forall|k: usize| k < r.len() ==> #[trigger] whole(r, k, v[j], top(v, j)))
+    }
+
+    #[effects(alloc)]
+    fn put(v: &mut Vec<usize>, x: usize) -> () {
+        if x < 128 || x >= 4294967296 {
+            return;
+        }
+        let mut k: usize = v.len();
+        while k > 0 && k <= v.len() && v[k - 1] > x
+            decreases k,
+        {
+            k = k - 1;
+        }
+        if k > 0 && k <= v.len() && v[k - 1] == x {
+            return;
+        }
+        v.push(x);
+        let mut j: usize = v.len() - 1;
+        while j > k && j < v.len()
+            decreases j,
+        {
+            v[j] = v[j - 1];
+            j = j - 1;
+        }
+        if k < v.len() {
+            v[k] = x;
+        }
+    }
+
+    #[summary("The character that stands for column w of the table: itself, when it is ASCII, or the first of its class; behind the last column what is no character")]
+    spec fn rep(v: &[usize], w: usize) -> usize {
+        if w < 128 {
+            w
+        } else if w - 128 < v.len() {
+            v[w - 128]
+        } else {
+            4294967296
+        }
+    }
+
+    #[summary("Every column stands for a character")]
+    #[uses(cut, piece, top)]
+    proof fn rep_is(r: &[regex_lite_vm::Range], v: &[usize], w: usize)
+        requires cut(r, v), 0 <= w, w < 128 + v.len(),
+        ensures 0 <= rep(v, w), rep(v, w) < 4294967296,
+    {
+        if w >= 128 {
+            assert(piece(r, v, w - 128));
+        }
+    }
+
+    spec fn top(v: &[usize], j: usize) -> usize {
+        if j + 1 < v.len() {
+            v[j + 1]
+        } else {
+            4294967296
+        }
+    }
+
+    #[summary("Every range has both of c and q or none")]
+    spec fn twin(r: &[regex_lite_vm::Range], c: usize, q: usize) -> bool {
+        forall|k: usize| k < r.len() ==> #[trigger] has(r, k, c) == has(r, k, q)
+    }
+
+    proof fn twin_at(r: &[regex_lite_vm::Range], c: usize, q: usize, k: usize)
+        requires twin(r, c, q), 0 <= k, k < r.len(),
+        ensures has(r, k, c) == has(r, k, q),
+    {
+        assert(has(r, k, c) == has(r, k, q));
+    }
+
+    #[summary("Range k has all from a up to b or none")]
+    spec fn whole(r: &[regex_lite_vm::Range], k: usize, a: usize, b: usize) -> bool {
+        (r[k].lo <= a || r[k].lo >= b) && (r[k].hi < a || r[k].hi + 1 >= b)
+    }
+}

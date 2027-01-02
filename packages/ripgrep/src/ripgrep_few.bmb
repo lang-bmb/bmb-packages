@@ -1,0 +1,229 @@
+#[summary("The first of a few texts in a text, each looked for by itself in a window that grows")]
+mod ripgrep_few {
+    #[summary("With more texts than this they are looked for all at once")]
+    const FEW: usize = 6;
+
+    #[summary("Where a text stands, and which; at is the end when none does")]
+    struct Near { at: usize, text: usize }
+
+    #[uses(memchr_text::at, memchr_text::here, regex_lite_need::alike, regex_lite_need::stands, std::bytes::same, std::bytes::same_upto)]
+    proof fn back(p: &[u8], t: &[u8], s: &[u8], z: usize, b: usize)
+        requires std::bytes::same(p, t), z <= s.len(), regex_lite_need::stands(s, b, t, false, 0, t.len()), b + t.len() <= z,
+        ensures memchr_text::at(&s[0..z], p, b),
+    {}
+
+    #[summary("None of the first h texts begins in a..z")]
+    spec fn clear(t: &[Vec<u8>], s: &[u8], a: usize, z: usize, h: usize) -> bool {
+        forall|n: usize| n < h ==> #[trigger] empty(t, s, a, z, n)
+    }
+
+    spec fn empty(t: &[Vec<u8>], s: &[u8], a: usize, z: usize, n: usize) -> bool {
+        ripgrep_fold::gone(s, t[n].as_slice(), false, a, z)
+    }
+
+    #[summary("Finders for the texts, one for each; none when they are many or one of them is short")]
+    #[effects(alloc)]
+    #[uses(fit, fit_at)]
+    fn finders(t: &[Vec<u8>]) -> (v: Vec<memchr_text::Finder>)
+        ensures v.len() > 0 ==> fit(v.as_slice(), t),
+    {
+        let mut o: Vec<memchr_text::Finder> = Vec::new();
+        if t.len() > FEW {
+            return o;
+        }
+        for n in 0..t.len()
+            invariant o.len() == n, forall|k: usize| k < n ==> #[trigger] fit_at(o.as_slice(), t, k),
+        {
+            if t[n].len() < 2 || t[n].len() > 1073741824 {
+                return Vec::new();
+            }
+            o.push(memchr_text::finder(t[n].as_slice()));
+        }
+        o
+    }
+
+    #[summary("The finders look for the texts")]
+    spec fn fit(v: &[memchr_text::Finder], t: &[Vec<u8>]) -> bool {
+        v.len() == t.len() && (forall|k: usize| k < t.len() ==> #[trigger] fit_at(v, t, k))
+    }
+
+    spec fn fit_at(v: &[memchr_text::Finder], t: &[Vec<u8>], k: usize) -> bool {
+        memchr_text::ready(&v[k]) && std::bytes::same(v[k].text.as_slice(), t[k].as_slice()) && 2 <= t[k].len() && t[k].len() <= 1073741824
+    }
+
+    #[summary("What is clear of up to y and from y on is clear of")]
+    #[uses(clear, empty, ripgrep_fold::gone)]
+    proof fn join(t: &[Vec<u8>], s: &[u8], a: usize, y: usize, z: usize, h: usize)
+        requires clear(t, s, a, y, h), clear(t, s, y, z, h), 0 <= h,
+        ensures clear(t, s, a, z, h),
+        decreases h,
+    {
+        if h > 0 {
+            less(t, s, a, y, y, h);
+            less(t, s, y, z, z, h);
+            join(t, s, a, y, z, h - 1);
+            assert(empty(t, s, a, y, h - 1));
+            assert(empty(t, s, y, z, h - 1));
+            assert(empty(t, s, a, z, h - 1));
+        }
+    }
+
+    #[uses(clear, empty, ripgrep_fold::gone)]
+    proof fn less(t: &[Vec<u8>], s: &[u8], a: usize, z: usize, y: usize, h: usize)
+        requires clear(t, s, a, z, h), y <= z, h > 0,
+        ensures clear(t, s, a, y, h - 1), empty(t, s, a, y, h - 1),
+    {
+        less_to(t, s, a, z, y, h, h);
+    }
+
+    #[uses(clear, empty, ripgrep_fold::gone)]
+    proof fn less_to(t: &[Vec<u8>], s: &[u8], a: usize, z: usize, y: usize, h: usize, g: usize)
+        requires clear(t, s, a, z, h), y <= z, 0 <= g, g <= h,
+        ensures clear(t, s, a, y, g),
+        decreases g,
+    {
+        if g > 0 {
+            less_to(t, s, a, z, y, h, g - 1);
+            assert(empty(t, s, a, z, g - 1));
+            assert(empty(t, s, a, y, g - 1));
+        }
+    }
+
+    #[summary("The first place from a on where one of the texts begins")]
+    #[effects(pure)]
+    #[uses(clear, empty, fit, fit_at, std::bytes::same)]
+    fn nearest(v: &[memchr_text::Finder], t: &[Vec<u8>], s: &[u8], a: usize) -> (r: Near)
+        requires fit(v, t), a <= s.len(), s.len() < 4294967296,
+        ensures a <= r.at, r.at <= s.len(), clear(t, s, a, r.at, t.len()), r.at < s.len() ==> r.text < t.len() && regex_lite_need::stands(s, r.at, t[r.text].as_slice(), false, 0, t[r.text].len()),
+    {
+        let mut i: usize = a;
+        let mut wide: usize = 256;
+        proof {
+            nothing(t, s, a, t.len());
+        }
+        while i < s.len()
+            invariant fit(v, t), a <= i, i <= s.len(), s.len() < 4294967296, 256 <= wide, wide <= 8589934592, clear(t, s, a, i, t.len()),
+            decreases s.len() - i,
+        {
+            let e: usize = if s.len() - i < wide {
+                s.len()
+            } else {
+                i + wide
+            };
+            let mut z: usize = e;
+            let mut w: usize = 0;
+            for n in 0..t.len()
+                invariant fit(v, t), i <= z, z <= e, e <= s.len(), clear(t, s, i, z, n), z < e ==> w < t.len() && regex_lite_need::stands(s, z, t[w].as_slice(), false, 0, t[w].len()),
+            {
+                proof {
+                    assert(fit_at(v, t, n));
+                }
+                let y: usize = one(&v[n], t[n].as_slice(), s, i, z);
+                proof {
+                    less_to(t, s, i, z, y, n, n);
+                    assert(empty(t, s, i, y, n));
+                }
+                if y < z {
+                    z = y;
+                    w = n;
+                }
+            }
+            proof {
+                join(t, s, a, i, z, t.len());
+            }
+            if z < e {
+                return Near { at: z, text: w };
+            }
+            i = e;
+            if wide < 4294967296 {
+                wide = wide * 2;
+            }
+        }
+        Near { at: i, text: 0 }
+    }
+
+    #[uses(clear, empty, ripgrep_fold::gone)]
+    proof fn nothing(t: &[Vec<u8>], s: &[u8], a: usize, h: usize)
+        requires 0 <= h,
+        ensures clear(t, s, a, a, h),
+        decreases h,
+    {
+        if h > 0 {
+            nothing(t, s, a, h - 1);
+            assert(empty(t, s, a, a, h - 1));
+        }
+    }
+
+    #[summary("The first place in i..e where the text begins, e when there is none")]
+    #[effects(pure)]
+    #[uses(memchr_text::found)]
+    fn one(f: &memchr_text::Finder, t: &[u8], s: &[u8], i: usize, e: usize) -> (r: usize)
+        requires memchr_text::ready(f), std::bytes::same(f.text.as_slice(), t), 2 <= t.len(), t.len() <= 1073741824, i <= e, e <= s.len(), f.text.len() == t.len(),
+        ensures i <= r, r <= e, ripgrep_fold::gone(s, t, false, i, r), r < e ==> regex_lite_need::stands(s, r, t, false, 0, t.len()),
+    {
+        let z: usize = if s.len() - e < t.len() - 1 {
+            s.len()
+        } else {
+            e + (t.len() - 1)
+        };
+        match memchr_text::next(f, &s[0..z], i) {
+            None => { proof { within(f.text.as_slice(), t, s, z, i, z + 1, e); } e },
+            Some(b) => { if b < e { proof { within(f.text.as_slice(), t, s, z, i, b, b); there(f.text.as_slice(), t, s, z, b); } b } else { proof { within(f.text.as_slice(), t, s, z, i, b, e); } e } },
+        }
+    }
+
+    spec fn solid(t: &[Vec<u8>], h: usize) -> bool {
+        forall|n: usize| n < h ==> #[trigger] t[n].len() > 0
+    }
+
+    #[uses(memchr_text::at, memchr_text::here, regex_lite_need::alike, regex_lite_need::stands, std::bytes::same, std::bytes::same_upto)]
+    proof fn there(p: &[u8], t: &[u8], s: &[u8], z: usize, b: usize)
+        requires std::bytes::same(p, t), z <= s.len(), memchr_text::at(&s[0..z], p, b), 0 <= b,
+        ensures regex_lite_need::stands(s, b, t, false, 0, t.len()),
+    {
+        there_to(p, t, s, z, b, t.len());
+    }
+
+    #[uses(memchr_text::at, memchr_text::here, regex_lite_need::alike, regex_lite_need::stands, std::bytes::same, std::bytes::same_upto)]
+    proof fn there_to(p: &[u8], t: &[u8], s: &[u8], z: usize, b: usize, n: usize)
+        requires std::bytes::same(p, t), z <= s.len(), memchr_text::at(&s[0..z], p, b), 0 <= b, 0 <= n, n <= t.len(),
+        ensures regex_lite_need::stands(s, b, t, false, 0, n),
+        decreases n,
+    {
+        if n > 0 {
+            there_to(p, t, s, z, b, n - 1);
+            assert(p[n - 1] == t[n - 1]);
+        }
+    }
+
+    #[summary("Where nothing begins up to the end, nothing begins at it")]
+    #[uses(clear, empty, regex_lite_need::stands, ripgrep_fold::gone, solid)]
+    proof fn to_end(t: &[Vec<u8>], s: &[u8], a: usize, h: usize)
+        requires clear(t, s, a, s.len(), h), 0 <= h, h <= t.len(), solid(t, h),
+        ensures clear(t, s, a, s.len() + 1, h),
+        decreases h,
+    {
+        if h > 0 {
+            less_to(t, s, a, s.len(), s.len(), h, h - 1);
+            to_end(t, s, a, h - 1);
+            assert(empty(t, s, a, s.len(), h - 1));
+            assert(t[h - 1].len() > 0);
+            assert(empty(t, s, a, s.len() + 1, h - 1));
+        }
+    }
+
+    #[summary("What does not begin in the part of s up to z does not in s, where it would end before z")]
+    #[uses(memchr_text::at, memchr_text::clear, memchr_text::here, regex_lite_need::alike, regex_lite_need::stands, ripgrep_fold::gone, std::bytes::same, std::bytes::same_upto)]
+    proof fn within(p: &[u8], t: &[u8], s: &[u8], z: usize, i: usize, b: usize, e: usize)
+        requires std::bytes::same(p, t), z <= s.len(), memchr_text::clear(&s[0..z], p, i, b), e <= b, 0 <= i, z == s.len() || e + t.len() <= z + 1,
+        ensures ripgrep_fold::gone(s, t, false, i, e),
+        decreases e - i,
+    {
+        if i < e {
+            within(p, t, s, z, i, b, e - 1);
+            if regex_lite_need::stands(s, e - 1, t, false, 0, t.len()) {
+                back(p, t, s, z, e - 1);
+            }
+        }
+    }
+}
