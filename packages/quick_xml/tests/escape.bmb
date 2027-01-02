@@ -1,0 +1,34 @@
+#[summary("Reads texts with a byte 0 between them; prints each as the text of an element and as the value of an attribute, and a dot behind them")]
+mod escape {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(w) => { std::process::exit(2); },
+        }
+        if x.len() > 1000000000000 {
+            std::process::exit(2);
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        while i <= x.len()
+            invariant i <= x.len() + 1, x.len() <= 1000000000000,
+            decreases x.len() + 1 - i,
+        {
+            let mut e: usize = i;
+            while e < x.len() && x[e] != 0
+                invariant i <= e, e <= x.len(),
+                decreases x.len() - e,
+            {
+                e = e + 1;
+            }
+            out.extend_from_slice(quick_xml_escape::escape(&x[i..e], false).as_slice());
+            out.push(10);
+            out.extend_from_slice(quick_xml_escape::escape(&x[i..e], true).as_slice());
+            out.extend_from_slice(b"\n.\n");
+            i = e + 1;
+        }
+        print_str(std::utf8::from_utf8_lossy(out.as_slice()).as_str());
+    }
+}

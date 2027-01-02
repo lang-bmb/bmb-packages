@@ -19,7 +19,7 @@ Nothing was ported. The program stands on `zip`, which reads the archive that a 
 - `add`, `copy`, `is_hider`, `is_holder`, `named`, `put`, `refer` and `stepped` are the steps to it. `opened` and `refer` are proved only to leave alone what is there; which white space a tag gives, and the bytes of a reference's character, are to be read there.
 - Without a contract are `end`, `form`, `is_paragraph`, `main` and `show`; `spaces` only says its limit.
 
-**What the proof costs.** 21 definitions, 300 obligations, rlimit 1,905,198 (the largest query 100,499), all proved.
+**What the proof costs.** 21 definitions, 258 obligations, rlimit 1,755,540 (the largest query 100,499), all proved.
 
 **Wrong versions.** Of the 200 one-place changes `bmb mutate` makes of `doctext_text`, 30 were drawn: the proof refuses 13 and the cases find 16 more. One gives the same answers: `text:s` at the very end of a tag, where nothing can stand behind it.
 

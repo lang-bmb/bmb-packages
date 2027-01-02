@@ -1,0 +1,184 @@
+#[summary("A table as the XML of a sheet")]
+mod xlsx_write {
+    #[summary("The XML of a book with one sheet of this name, which the relation rId1 leads to")]
+    #[effects(alloc)]
+    fn book(name: &[u8]) -> Vec<u8> {
+        let mut out: Vec<u8> = Vec::new();
+        out.extend_from_slice(b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"");
+        out.extend_from_slice(quick_xml_escape::escape(name, true).as_slice());
+        out.extend_from_slice(b"\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+        out
+    }
+
+    #[effects(alloc)]
+    fn cell(out: &mut Vec<u8>, row: usize, col: usize, v: &[u8]) -> ()
+        requires 0 < col, col <= 16384,
+    {
+        out.extend_from_slice(b"<c r=\"");
+        letters(out, col);
+        number(out, row);
+        if is_number(v) {
+            out.extend_from_slice(b"\"><v>");
+            out.extend_from_slice(v);
+            out.extend_from_slice(b"</v></c>");
+        } else {
+            out.extend_from_slice(b"\" t=\"inlineStr\"><is><t xml:space=\"preserve\">");
+            out.extend_from_slice(quick_xml_escape::escape(v, false).as_slice());
+            out.extend_from_slice(b"</t></is></c>");
+        }
+    }
+
+    #[summary("Whether XML holds these bytes: they are UTF-8, with no control character but a tab and the ends of lines, and neither U+FFFE nor U+FFFF")]
+    #[effects(pure)]
+    fn fits(v: &[u8]) -> bool {
+        for k in 0..v.len() {
+            if v[k] < 32 && v[k] != 9 && v[k] != 10 && v[k] != 13 {
+                return false;
+            }
+            if k >= 2 && v[k] >= 190 && v[k - 1] == 191 && v[k - 2] == 239 {
+                return false;
+            }
+        }
+        std::utf8::is_valid(v)
+    }
+
+    #[summary("Whether v is a number as it would be written again: at most 15 digits, no 0 before them or at the end of a fraction, and no -0")]
+    #[effects(pure)]
+    fn is_number(v: &[u8]) -> bool {
+        let n: usize = v.len();
+        let a: usize = if n > 0 && v[0] == 45 {
+            1
+        } else {
+            0
+        };
+        if n <= a || n > 17 {
+            return false;
+        }
+        let mut point: usize = n;
+        let mut digits: usize = 0;
+        for k in a..n
+            invariant n == v.len(), n <= 17, point <= n, digits <= k,
+        {
+            if v[k] == 46 && point == n {
+                point = k;
+            } else if 48 <= v[k] && v[k] <= 57 {
+                digits = digits + 1;
+            } else {
+                return false;
+            }
+        }
+        if digits > 15 || point == a || point == n - 1 || point < n && v[n - 1] == 48 {
+            return false;
+        }
+        if v[a] == 48 && point > a + 1 {
+            return false;
+        }
+        !(a == 1 && v[a] == 48 && point == n)
+    }
+
+    #[summary("The name of the column n, counted from 1: A to Z, then AA")]
+    #[effects(alloc)]
+    #[uses(xlsx_grid::all_in)]
+    fn letters(out: &mut Vec<u8>, n: usize) -> ()
+        requires 0 < n, n <= 16384,
+        ensures xlsx_grid::letters(out.as_slice(), old(out).len(), out.len()) == n, xlsx_grid::all_in(out.as_slice(), old(out).len(), out.len(), 65, 90),
+    {
+        if n > 702 {
+            out.push(65 + ((n - 703) / 676) as u8);
+        }
+        if n > 26 {
+            out.push(65 + ((n - 27) / 26 % 26) as u8);
+        }
+        out.push(65 + ((n - 1) % 26) as u8);
+        proof {
+            spelled(out.as_slice(), old(out).len(), out.len());
+        }
+    }
+
+    #[summary("Whether a sheet may have this name: 1 to 31 characters, none of them a control character or one of []:*?/\\, and no ' at its ends")]
+    #[effects(pure)]
+    fn may_name(v: &[u8]) -> bool {
+        for k in 0..v.len() {
+            let c: u8 = v[k];
+            if c < 32 || c == 91 || c == 93 || c == 58 || c == 42 || c == 63 || c == 47 || c == 92 {
+                return false;
+            }
+        }
+        0 < v.len() && v[0] != 39 && v[v.len() - 1] != 39 && fits(v) && units(v) <= 31
+    }
+
+    #[effects(alloc)]
+    fn number(out: &mut Vec<u8>, n: usize) -> () {
+        let mut t: String = String::new();
+        std::num::push_u64(&mut t, n as u64);
+        out.extend_from_slice(t.as_bytes());
+    }
+
+    #[summary("The XML of a sheet whose cells are the fields of the table that are not empty; a field that is a number as it would be written again is a number, and every other one is text. None when the table has more rows or columns than a sheet, a field of more than 32767 characters, or a byte that XML does not hold")]
+    #[effects(alloc)]
+    #[uses(csv::filled, csv::first, csv::partly, csv::sound)]
+    fn sheet(x: &csv::Table) -> Option<Vec<u8>>
+        requires csv::sound(x),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        if x.rows.len() > 1048576 || !fits(x.data.as_slice()) {
+            return None;
+        }
+        out.extend_from_slice(b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>");
+        let mut f: usize = 0;
+        for r in 0..x.rows.len()
+            invariant csv::sound(x), x.rows.len() <= 1048576, f == csv::first(x, r),
+        {
+            let e: usize = x.rows[r];
+            if e - f > 16384 {
+                return None;
+            }
+            out.extend_from_slice(b"<row r=\"");
+            number(&mut out, r + 1);
+            out.extend_from_slice(b"\">");
+            for g in f..e
+                invariant csv::sound(x), f <= g, e <= x.ends.len(), e - f <= 16384, r < 1048576,
+            {
+                let v: Vec<u8> = csv::field(x, g);
+                if v.len() > 32767 && units(v.as_slice()) > 32767 {
+                    return None;
+                }
+                if v.len() > 0 {
+                    cell(&mut out, r + 1, g - f + 1, v.as_slice());
+                }
+            }
+            out.extend_from_slice(b"</row>");
+            f = e;
+        }
+        out.extend_from_slice(b"</sheetData></worksheet>");
+        Some(out)
+    }
+
+    #[summary("What one, two or three letters count")]
+    #[uses(xlsx_grid::all_in, xlsx_grid::letters, xlsx_grid::with)]
+    proof fn spelled(s: &[u8], a: usize, e: usize)
+        requires a < e, e <= a + 3, e <= s.len(), xlsx_grid::all_in(s, a, e, 65, 90),
+        ensures xlsx_grid::letters(s, a, e) == s[e - 1] - 64 + (if e > a + 1 { (s[e - 2] - 64) * 26 } else { 0 }) + (if e > a + 2 { (s[a] - 64) * 676 } else { 0 }),
+    {
+        assert(xlsx_grid::letters(s, a, a) == 0);
+        assert(xlsx_grid::letters(s, a, a + 1) == s[a] - 64);
+        assert(e > a + 1 ==> xlsx_grid::letters(s, a, a + 2) == (s[a] - 64) * 26 + s[a + 1] - 64);
+    }
+
+    #[summary("How many characters the text has as Excel counts them, in units of UTF-16")]
+    #[effects(pure)]
+    fn units(v: &[u8]) -> usize {
+        let mut n: usize = 0;
+        for k in 0..v.len()
+            invariant n <= 2 * k,
+        {
+            if v[k] < 128 || v[k] >= 192 {
+                n = n + 1;
+            }
+            if v[k] >= 240 {
+                n = n + 1;
+            }
+        }
+        n
+    }
+}

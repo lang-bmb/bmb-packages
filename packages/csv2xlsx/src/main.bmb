@@ -1,0 +1,60 @@
+#[summary("Writes a CSV file as an .xlsx file with one sheet. It ends with 0, or with 2 when it can not")]
+mod main {
+    #[effects(alloc, io, nondet)]
+    fn end(what: &str, m: &str) -> () {
+        eprint_str("csv2xlsx: ");
+        eprint_str(what);
+        eprint_str(": ");
+        eprint_str(m);
+        eprint_str("\n");
+        std::process::exit(2);
+    }
+
+    #[effects(alloc)]
+    fn item(name: &[u8], data: &[u8]) -> zip_write::Item {
+        let mut n: Vec<u8> = Vec::new();
+        n.extend_from_slice(name);
+        let mut d: Vec<u8> = Vec::new();
+        d.extend_from_slice(data);
+        zip_write::Item { name: n, data: d }
+    }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(csv::delimits)]
+    fn main() -> () {
+        let a: Vec<String> = std::env::args();
+        if a.len() < 3 || a.len() > 4 || std::str::starts_with(a[1].as_str(), "-") {
+            print_str("usage: csv2xlsx CSV XLSX [SHEET]\nWrites a CSV file as a new .xlsx file with one sheet, which has the name SHEET or Sheet1.\n");
+            std::process::exit(2);
+            return;
+        }
+        let t: Vec<u8> = match std::fs::read(a[1].as_str()) {
+            Ok(y) => y,
+            Err(e) => { end(a[1].as_str(), e.message.as_str()); return; },
+        };
+        let name: String = if a.len() == 4 {
+            String::from(a[3].as_str())
+        } else {
+            String::from("Sheet1")
+        };
+        if !xlsx_write::may_name(name.as_bytes()) {
+            end(name.as_str(), "a sheet can not have this name");
+            return;
+        }
+        let x: csv::Table = csv::read(t.as_slice(), 44);
+        let s: Vec<u8> = match xlsx_write::sheet(&x) {
+            None => { end(a[1].as_str(), "a sheet does not hold this: more than 1048576 rows or 16384 columns, a field of more than 32767 characters, or bytes that are no text"); return; },
+            Some(u) => u,
+        };
+        let mut v: Vec<zip_write::Item> = Vec::new();
+        v.push(item(b"[Content_Types].xml", b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"));
+        v.push(item(b"_rels/.rels", b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"));
+        v.push(item(b"xl/workbook.xml", xlsx_write::book(name.as_bytes()).as_slice()));
+        v.push(item(b"xl/_rels/workbook.xml.rels", b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"));
+        v.push(item(b"xl/worksheets/sheet1.xml", s.as_slice()));
+        match zip_write::archive(v.as_slice()) {
+            None => end(a[2].as_str(), "the sheet is too large"),
+            Some(z) => match std::fs::write_new(a[2].as_str(), z.as_slice()) { Ok(w) => {}, Err(f) => end(a[2].as_str(), f.message.as_str()), },
+        }
+    }
+}

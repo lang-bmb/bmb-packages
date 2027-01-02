@@ -1,0 +1,164 @@
+#[summary("Text as it stands in XML: what would be read as something else is written as a reference")]
+mod quick_xml_escape {
+    #[summary("The bytes as the text of an element or, with `attribute`, as the value of an attribute, where tabs and the ends of lines are references too")]
+    #[effects(alloc)]
+    #[uses(gives)]
+    fn escape(s: &[u8], attribute: bool) -> (r: Vec<u8>)
+        ensures gives(s, s.len(), r.as_slice(), r.len(), attribute),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        for k in 0..s.len()
+            invariant gives(s, k, out.as_slice(), out.len(), attribute),
+        {
+            next(s, k, &mut out, attribute);
+        }
+        out
+    }
+
+    #[summary("The first e bytes of o stand for the first k bytes of s, one behind the other")]
+    spec fn gives(s: &[u8], k: usize, o: &[u8], e: usize, attribute: bool) -> bool
+        decreases k,
+    {
+        if k == 0 {
+            e == 0
+        } else {
+            width(s[k - 1], attribute) <= e && stands(o, e - width(s[k - 1], attribute), s[k - 1], attribute) && gives(s, k - 1, o, e - width(s[k - 1], attribute), attribute)
+        }
+    }
+
+    #[summary("w is v with more behind it")]
+    spec fn goes_on(v: &[u8], w: &[u8]) -> bool {
+        v.len() <= w.len() && (forall|i: usize| i < v.len() ==> #[trigger] w[i] == v[i])
+    }
+
+    spec fn is_read(o: &[u8], a: usize, b: usize, c: u8) -> bool {
+        if b == a + 1 {
+            o[a] == c && c != 38 && c != 60
+        } else {
+            a + 2 < b && o[a] == 38 && o[b - 1] == 59 && quick_xml_ref::code_of(o, a + 1, b - 1) == Some(of_byte(c))
+        }
+    }
+
+    spec fn is_six(o: &[u8], a: usize, b: u8, c: u8, d: u8, e: u8, f: u8, g: u8) -> bool {
+        o[a] == b && o[a + 1] == c && o[a + 2] == d && o[a + 3] == e && (e == 59 || o[a + 4] == f && (f == 59 || o[a + 5] == g))
+    }
+
+    #[uses(gives, goes_on, is_six, stands, width)]
+    proof fn kept(s: &[u8], k: usize, v: &[u8], w: &[u8], e: usize, attribute: bool)
+        requires k <= s.len(), e <= v.len(), goes_on(v, w), gives(s, k, v, e, attribute),
+        ensures gives(s, k, w, e, attribute),
+        decreases k,
+    {
+        if k > 0 {
+            kept(s, k - 1, v, w, e - width(s[k - 1], attribute), attribute);
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(gives)]
+    fn next(s: &[u8], k: usize, out: &mut Vec<u8>, attribute: bool) -> ()
+        requires k < s.len(), gives(s, k, out.as_slice(), out.len(), attribute),
+        ensures gives(s, k + 1, out.as_slice(), out.len(), attribute),
+    {
+        put(out, s[k], attribute);
+        proof {
+            kept(s, k, old(out).as_slice(), out.as_slice(), old(out).len(), attribute);
+        }
+    }
+
+    spec fn of_byte(c: u8) -> u32 {
+        c
+    }
+
+    #[uses(quick_xml_ref::digit, quick_xml_ref::value, quick_xml_ref::with)]
+    proof fn one(o: &[u8], i: usize)
+        requires i < o.len(), 48 <= o[i], o[i] <= 57,
+        ensures quick_xml_ref::value(o, i, i + 1, 10) == o[i] - 48,
+    {
+        assert(quick_xml_ref::value(o, i, i, 10) == 0);
+    }
+
+    #[effects(alloc)]
+    #[uses(goes_on, is_six, stands, width)]
+    fn put(out: &mut Vec<u8>, c: u8, attribute: bool) -> ()
+        ensures goes_on(old(out).as_slice(), out.as_slice()), out.len() == old(out).len() + width(c, attribute), stands(out.as_slice(), old(out).len(), c, attribute),
+    {
+        if c == 38 {
+            out.extend_from_slice(b"&amp;");
+        } else if c == 60 {
+            out.extend_from_slice(b"&lt;");
+        } else if c == 62 {
+            out.extend_from_slice(b"&gt;");
+        } else if c == 34 {
+            out.extend_from_slice(b"&quot;");
+        } else if c == 39 {
+            out.extend_from_slice(b"&apos;");
+        } else if c == 13 {
+            out.extend_from_slice(b"&#13;");
+        } else if attribute && c == 10 {
+            out.extend_from_slice(b"&#10;");
+        } else if attribute && c == 9 {
+            out.extend_from_slice(b"&#9;");
+        } else {
+            out.push(c);
+        }
+    }
+
+    #[summary("What stands for c is read as c: it is c and neither & nor <, or a reference whose character is c")]
+    #[uses(is_read, is_six, of_byte, quick_xml_ref::allowed, quick_xml_ref::code_of, quick_xml_ref::number, stands, width)]
+    proof fn read_back(o: &[u8], a: usize, c: u8, attribute: bool)
+        requires a + width(c, attribute) <= o.len(), stands(o, a, c, attribute),
+        ensures is_read(o, a, a + width(c, attribute), c),
+    {
+        if attribute && c == 9 {
+            one(o, a + 2);
+        }
+        if c == 13 || attribute && c == 10 {
+            two(o, a + 2);
+        }
+    }
+
+    #[summary("The bytes of o from a on that stand for c: &amp; &lt; &gt; &quot; &apos; &#13; &#10; &#9; or c itself")]
+    spec fn stands(o: &[u8], a: usize, c: u8, attribute: bool) -> bool {
+        if c == 38 {
+            is_six(o, a, 38, 97, 109, 112, 59, 0)
+        } else if c == 60 {
+            is_six(o, a, 38, 108, 116, 59, 0, 0)
+        } else if c == 62 {
+            is_six(o, a, 38, 103, 116, 59, 0, 0)
+        } else if c == 34 {
+            is_six(o, a, 38, 113, 117, 111, 116, 59)
+        } else if c == 39 {
+            is_six(o, a, 38, 97, 112, 111, 115, 59)
+        } else if c == 13 {
+            is_six(o, a, 38, 35, 49, 51, 59, 0)
+        } else if attribute && c == 10 {
+            is_six(o, a, 38, 35, 49, 48, 59, 0)
+        } else if attribute && c == 9 {
+            is_six(o, a, 38, 35, 57, 59, 0, 0)
+        } else {
+            o[a] == c
+        }
+    }
+
+    #[uses(quick_xml_ref::digit, quick_xml_ref::value, quick_xml_ref::with)]
+    proof fn two(o: &[u8], i: usize)
+        requires i + 1 < o.len(), 48 <= o[i], o[i] <= 57,
+        ensures 48 <= o[i + 1] && o[i + 1] <= 57 ==> quick_xml_ref::value(o, i, i + 2, 10) == (o[i] - 48) * 10 + o[i + 1] - 48,
+    {
+        one(o, i);
+    }
+
+    #[summary("How many bytes stand for the byte c: one when it stands for itself, or those of the reference that stands for it")]
+    spec fn width(c: u8, attribute: bool) -> usize {
+        if c == 38 || c == 13 || attribute && c == 10 {
+            5
+        } else if c == 60 || c == 62 || attribute && c == 9 {
+            4
+        } else if c == 34 || c == 39 {
+            6
+        } else {
+            1
+        }
+    }
+}

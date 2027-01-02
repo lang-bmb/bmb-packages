@@ -225,14 +225,14 @@ mod doctext_text {
 
     #[summary("The character that a reference stands for; the reference itself when it is none of XML's own")]
     #[effects(alloc)]
-    #[uses(longer, quick_xml_ref::allowed)]
+    #[uses(longer, quick_xml_ref::allowed, quick_xml_ref::put_as)]
     fn refer(s: &[u8], e: &quick_xml::Event, out: &mut Vec<u8>) -> ()
         requires s.len() < 4611686018427387904, e.at <= e.from, e.from <= e.end, e.end <= e.to, e.to <= s.len(),
         ensures longer(old(out).as_slice(), out.as_slice()),
     {
         match quick_xml_ref::character(s, e) {
             None => { copy(s, e.at, e.to, out); },
-            Some(c) => { if c < 128 { out.push(c as u8); } else if c < 2048 { out.push((192 + c / 64) as u8); out.push((128 + c % 64) as u8); } else if c < 65536 { out.push((224 + c / 4096) as u8); out.push((128 + c / 64 % 64) as u8); out.push((128 + c % 64) as u8); } else { out.push((240 + c / 262144) as u8); out.push((128 + c / 4096 % 64) as u8); out.push((128 + c / 64 % 64) as u8); out.push((128 + c % 64) as u8); } },
+            Some(c) => quick_xml_ref::put(out, c),
         }
     }
 

@@ -346,23 +346,59 @@ fn kind(t: &Type, own: &Names) -> Option<Kind> {
     }
 }
 
-/// The kind of a parameter: a plain value, text or bytes, or a type bounded
-/// by `AsRef<str>` or `AsRef<[u8]>`.
+/// The bounds that a `&str` meets, and those that a `&[u8]` meets, without lifetimes.
+const OF_TEXT: [&str; 6] = [
+    "AsRef<str>",
+    "Into<Cow<str>>",
+    "Into<String>",
+    "Into<&str>",
+    "ToString",
+    "Display",
+];
+const OF_BYTES: [&str; 4] = [
+    "AsRef<[u8]>",
+    "Into<Cow<[u8]>>",
+    "Into<Vec<u8>>",
+    "Into<&[u8]>",
+];
+
+/// The text without blanks and lifetimes: `Into<Cow<'a, str>>` is `Into<Cow<str>>`.
+fn flat(s: &str) -> String {
+    let mut out = String::new();
+    let mut left = s;
+    while let Some((before, behind)) = left.split_once('\'') {
+        out.push_str(before);
+        let behind = behind.trim_start_matches(|c: char| c.is_alphanumeric() || c == '_');
+        left = behind.trim_start().trim_start_matches(',');
+    }
+    out.push_str(left);
+    out.replace(' ', "")
+}
+
+/// The kind of a parameter: a plain value, text or bytes, or a type with one
+/// bound that text or bytes meet.
 fn param(f: &PubFn, text: &str, own: &Names) -> Option<Param> {
-    let flat = |s: &str| s.replace(' ', "");
     let (t, sig) = (flat(text), flat(&f.signature));
-    let bound = |what: &str| {
-        t == format!("implAsRef<{what}>")
-            || sig.contains(&format!("{t}:AsRef<{what}>"))
-            || sig.contains(&format!("{t}:?Sized+AsRef<{what}>"))
+    let bound = |what: &&str| {
+        let ends = |head: String| {
+            let mut found = sig.match_indices(&head);
+            found.any(|(i, _)| {
+                let behind = &sig[i + head.len()..];
+                behind.is_empty() || behind.starts_with([',', '>'])
+            })
+        };
+        t == format!("impl{what}")
+            || [",", "<", "where"]
+                .iter()
+                .any(|b| ends(format!("{b}{t}:{what}")) || ends(format!("{b}{t}:?Sized+{what}")))
     };
-    if bound("str") {
+    if OF_TEXT.iter().any(bound) {
         return Some(Param {
             kind: Kind::Text,
             by_ref: true,
         });
     }
-    if bound("[u8]") {
+    if OF_BYTES.iter().any(bound) {
         return Some(Param {
             kind: Kind::Bytes,
             by_ref: true,

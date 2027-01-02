@@ -1,9 +1,9 @@
 {
   "name": "quick_xml",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "summary": "Reading XML as events in memory: each tag, text, reference and comment as a place in the text, proved to be what a specification of the format gives, and the closing tags paired with the tags they close; and the attributes of a tag",
   "licence": "MIT",
-  "units": ["quick_xml", "quick_xml_attr", "quick_xml_ref"],
+  "units": ["quick_xml", "quick_xml_attr", "quick_xml_escape", "quick_xml_ref"],
   "deps": { "std": [], "packages": {} },
   "origin": {
     "crate": "quick-xml",
@@ -13,6 +13,7 @@
     "licence": "MIT"
   },
   "tests": [
-    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" },
+    { "units": ["escape"], "cases": ["escape.txt"], "format": "args|stdin|stdout" }
   ]
 }

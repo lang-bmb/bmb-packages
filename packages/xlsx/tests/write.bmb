@@ -1,0 +1,60 @@
+#[summary("Reads a CSV text; prints the XML of its sheet, a line `back`, and the CSV that is read back from this XML, or `none`. With `name` prints for a text whether a sheet may have this name, and the XML of the book; with `long` whether a sheet holds a field of this many characters")]
+mod write {
+    #[effects(alloc, io)]
+    #[uses(csv::delimits, xlsx_sheet::good)]
+    fn back(s: &[u8]) -> ()
+        requires s.len() <= 1000000000000,
+    {
+        let t: xlsx_sheet::Strings = xlsx_sheet::Strings { data: Vec::new(), ends: Vec::new() };
+        match quick_xml::document(s) {
+            Ok(d) => match xlsx_sheet::sheet(s, &d, &t) { Ok(x) => { if x.cols > 0 && x.rows * x.cols <= 2000000 { let c: csv::Table = xlsx_grid::table(x.data.as_slice(), x.cells.as_slice(), x.rows, x.cols); print_str(std::utf8::from_utf8_lossy(csv::write(&c, 44).as_slice()).as_str()); } }, Err(w) => print_str("wrong\n"), },
+            Err(f) => print_str("no XML\n"),
+        }
+    }
+
+    #[effects(alloc, io)]
+    #[uses(csv::delimits)]
+    fn long(n: &[u8]) -> () {
+        let m: usize = match std::num::parse_u64(std::utf8::from_utf8_lossy(n).as_str()) {
+            None => 0,
+            Some(y) => if y < 100000 { y as usize } else { 0 },
+        };
+        let mut v: Vec<u8> = Vec::new();
+        for k in 0..m {
+            v.push(97);
+        }
+        match xlsx_write::sheet(&csv::read(v.as_slice(), 44)) {
+            None => print_str("none\n"),
+            Some(s) => print_str("a sheet\n"),
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(csv::delimits)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(w) => { std::process::exit(2); },
+        }
+        let a: Vec<String> = std::env::args();
+        if a.len() == 2 && std::str::starts_with(a[1].as_str(), "n") {
+            if xlsx_write::may_name(x.as_slice()) {
+                print_str("yes\n");
+            } else {
+                print_str("no\n");
+            }
+            print_str(std::utf8::from_utf8_lossy(xlsx_write::book(x.as_slice()).as_slice()).as_str());
+            return;
+        }
+        if a.len() == 2 {
+            long(x.as_slice());
+            return;
+        }
+        let t: csv::Table = csv::read(x.as_slice(), 44);
+        match xlsx_write::sheet(&t) {
+            None => print_str("none\n"),
+            Some(s) => { print_str(std::utf8::from_utf8_lossy(s.as_slice()).as_str()); print_str("\nback\n"); if s.len() <= 1000000000000 { back(s.as_slice()); } },
+        }
+    }
+}

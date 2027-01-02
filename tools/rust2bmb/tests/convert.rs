@@ -550,6 +550,31 @@ fn reference_serves_what_it_can_read_and_write() {
 }
 
 #[test]
+fn reference_gives_text_where_a_bound_takes_it() {
+    let src = "pub fn cow<'a>(raw: impl Into<Cow<'a, str>>) -> Cow<'a, str> { raw.into() }\n\
+               pub fn owned<S: Into<String>>(s: S) -> String { s.into() }\n\
+               pub fn bytes<B>(b: B) -> bool where B: Into<Vec<u8>> { true }\n\
+               pub fn shown(s: impl ToString) -> String { s.to_string() }\n\
+               pub fn more<T: AsRef<str> + Clone>(t: T) -> bool { true }\n\
+               pub fn other<TT: AsRef<str>, T: Iterator>(a: TT, t: T) -> bool { true }\n\
+               pub fn path(p: impl AsRef<Path>) -> bool { true }\n";
+    let found = rust2bmb::extract::extract(&[("c/src/a.rs", src)]).unwrap();
+    let files = [("x/src/lib.rs", "pub mod a;"), ("x/src/a.rs", src)];
+    let r = rust2bmb::reference::reference(&found, &files, "c", "1.0.0", "p", "");
+    assert_eq!(r.served, 4);
+    let left: Vec<_> = r
+        .left
+        .iter()
+        .map(|x| x.split(':').nth(2).unwrap())
+        .collect();
+    assert_eq!(left, ["more", "other", "path"]);
+    for call in ["c::a::cow(text(a[1]))", "c::a::bytes(a[1])"] {
+        assert!(r.main_rs.contains(call), "{call}");
+    }
+    assert!(r.driver_bmb.contains("p::owned(a1.as_str())"));
+}
+
+#[test]
 fn reference_calls_the_port_as_it_is_declared() {
     let src = "pub fn decode(s: &str) -> Option<Vec<char>> { None }\n\
                pub fn text(s: &str) -> Option<String> { None }\n\

@@ -5,7 +5,8 @@ usage: mutants.py PACKAGE COUNT [--seed N] [--jobs N] [--unit UNIT].. [--out FIL
 
 Draws COUNT programs from those that one wrong edit (`bmb mutate`) makes of the
 functions of the package's units, and judges each twice: by the proof of the
-function that was edited, and by running the package's cases (`tests/*.txt`).
+function that was edited, and by running the package's cases (the suites of its
+`package.json` whose lines are `args|stdin|stdout`).
 Prints every program that the proof lets pass, and the counts. FILE gets one
 line of JSON for each program. BMB names the compiler (default: `bmb`).
 """
@@ -48,15 +49,20 @@ def unescaped(t):
     return re.sub(rb"\\(x..|[nrt\\])", one, t.encode())
 
 
-def cases(package):
-    """The arguments, the input and the output of each `ARGS|INPUT|OUTPUT` line."""
+def suites(package):
+    """For each suite the files of its units, and the arguments, the input and the output of each case."""
+    with open(f"{package}/package.json") as f:
+        declared = json.load(f).get("tests", [])
     found = []
-    for path in sorted(glob.glob(f"{package}/tests/*.txt")):
-        with open(path) as f:
-            for line in f:
-                if "|" in line and line[0] != "#":
-                    args, given, wanted = line.rstrip("\n").split("|", 2)
-                    found.append((args.split(), unescaped(given), unescaped(wanted)))
+    for suite in declared:
+        if suite["format"] != "args|stdin|stdout":
+            continue
+        lines = []
+        for path in suite["cases"]:
+            with open(f"{package}/tests/{path}") as f:
+                lines += [x.rstrip("\n").split("|", 2) for x in f if "|" in x and x[0] != "#"]
+        rows = [(args.split(), unescaped(given), unescaped(wanted)) for args, given, wanted in lines]
+        found.append(([f"{package}/tests/{u}.bmb" for u in suite["units"]], rows))
     return found
 
 
@@ -89,9 +95,15 @@ def proof(edit, files):
     return proved, sorted(codes)
 
 
-def run(files, driver, wanted, out):
-    """`same`, `wrong` or `died`: what the cases say of the program."""
-    cmd = ["nice", BMB, "emit-llvm", "--all-checks", *files, driver, "-o", out + ".ll"]
+def run(files, tests, out):
+    """`same`, `wrong` or `died`: what the cases of all suites say of the program."""
+    told = [suite(files, drivers, wanted, out) for drivers, wanted in tests]
+    return next((x for x in told if x != "same"), "same")
+
+
+def suite(files, drivers, wanted, out):
+    """What the cases of one suite say of the program."""
+    cmd = ["nice", BMB, "emit-llvm", "--all-checks", *files, *drivers, "-o", out + ".ll"]
     if subprocess.run(cmd, capture_output=True).returncode:
         return "no build"
     cmd = ["nice", "clang", "-O1", "-w", out + ".ll", "-o", out, "-lm"]
@@ -111,7 +123,7 @@ def run(files, driver, wanted, out):
     return "same"
 
 
-def judged(edit, k, files, driver, wanted, work):
+def judged(edit, k, files, tests, work):
     base = f"{work}/{k}"
     os.mkdir(base)
     path = f"{base}/{edit['unit']}.bmb"
@@ -120,7 +132,7 @@ def judged(edit, k, files, driver, wanted, work):
     given = [path if os.path.basename(x) == os.path.basename(path) else x for x in files]
     proved, codes = proof(edit, given)
     row = {k: v for k, v in edit.items() if k != "text"}
-    return {**row, "proved": proved, "codes": codes, "run": run(given, driver, wanted, f"{base}/a")}
+    return {**row, "proved": proved, "codes": codes, "run": run(given, tests, f"{base}/a")}
 
 
 def main():
@@ -137,10 +149,10 @@ def main():
     made = edits(a.package, a.unit or own, files)
     drawn = random.Random(a.seed).sample(made, min(a.count, len(made)))
     print(f"{len(made)} programs, {len(drawn)} drawn", flush=True)
-    driver, wanted = f"{a.package}/tests/driver.bmb", cases(a.package)
+    tests = suites(a.package)
     with tempfile.TemporaryDirectory() as work:
         with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
-            ask = lambda x: judged(x[1], x[0], files, driver, wanted, work)
+            ask = lambda x: judged(x[1], x[0], files, tests, work)
             rows = list(pool.map(ask, enumerate(drawn)))
     for r in rows:
         if r["proved"]:

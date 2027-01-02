@@ -1,0 +1,20 @@
+{
+  "name": "csv2xlsx",
+  "version": "0.1.0",
+  "summary": "A program that writes a CSV file as an .xlsx file with one sheet, the same table always as the same bytes",
+  "licence": "MIT",
+  "units": ["main"],
+  "deps": {
+    "std": ["bytes", "str", "utf8"],
+    "packages": {
+      "csv": { "path": "../csv", "version": "0.2.1" },
+      "inflate": { "path": "../inflate", "version": "0.1.1" },
+      "xlsx": { "path": "../xlsx", "version": "0.1.1" },
+      "zip": { "path": "../zip", "version": "0.1.0" }
+    }
+  },
+  "tests": [],
+  "bin": {
+    "csv2xlsx": "main"
+  }
+}
