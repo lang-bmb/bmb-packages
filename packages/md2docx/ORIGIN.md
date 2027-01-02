@@ -1,0 +1,27 @@
+# Origin of the `md2docx` package
+
+Nothing was ported. The program stands on `commonmark`, which reads the Markdown text, on `zip`, which writes the archive, and on `document_text` and `quick_xml`, with which it reads what it wrote. What the tags mean is from ECMA-376 (WordprocessingML).
+
+## The program
+
+`md2docx MARKDOWN DOCX` writes the text, with the tables, strikes and tasks of GitHub, as the new file DOCX.
+
+- Headings have the styles `heading 1` to `heading 6`, so that a word processor can make a table of contents of them. Quotes, code and rules have styles of their own.
+- Lists are lists of the word processor, nine levels deep; a list with numbers begins with its own number. An item that begins with something else than text has its point on a line of its own.
+- A task has `☐` or `☒` before its text.
+- A link leads where it does in the Markdown. One inside of the document (`#name`), and an address that runs a program (`javascript:`), is only its text.
+- An image is its description, as a link to the picture: the program reads no other file.
+- HTML stands as it is written, in the letters of code.
+- A file that is there already is not written over. It ends with 0, or with 2 and a message.
+
+## Contracts
+
+- **What is written is read back** (`md2docx_write::document`): `document_text::text`, which the program `doctext` prints, gives for the XML that was made the text that was put in, byte for byte. `document` reads its XML before it gives it, and gives none when another text is read; no document is known for which this happens.
+- From `zip_write::archive`: the archive is read as the parts that were put in.
+- **Not proved**: that the text which was put in is the one of the Markdown, and everything that is not text: styles, lists, tables and where the links lead. These are tested.
+
+## Tests
+
+- `tests/cases.txt`: 717 texts, the examples of CommonMark 0.31.2 and drawn texts with GitHub's tables, strikes and tasks, and the text of the HTML that belongs to each. They are the cases of `commonmark` but for those with HTML of their own. `tests/reference/cases.py` makes them.
+- The same script runs the program on them and reads the files with Python: all parts are XML, and the 717 texts are the same.
+- LibreOffice and pandoc open what the program writes; a page with each kind of block was looked at in LibreOffice, and pandoc reads the lists, the numbers they begin with, the links and the tables of it. 150 documents of this project are written, the largest of 0.5 MB in 0.06 s.

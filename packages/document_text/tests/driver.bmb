@@ -12,13 +12,13 @@ mod driver {
             std::process::exit(2);
             return;
         }
-        let f: doctext_text::Form = if args.len() > 1 {
-            doctext_text::Form::Word
+        let f: document_text::Form = if args.len() > 1 {
+            document_text::Form::Word
         } else {
-            doctext_text::Form::Open
+            document_text::Form::Open
         };
         match quick_xml::document(x.as_slice()) {
-            Ok(d) => { let t: doctext_text::Text = doctext_text::text(x.as_slice(), &d, &f); print_str(std::utf8::from_utf8_lossy(t.out.as_slice()).as_str()); },
+            Ok(d) => { let t: document_text::Text = document_text::text(x.as_slice(), &d, &f); print_str(std::utf8::from_utf8_lossy(t.out.as_slice()).as_str()); },
             Err(e) => print_str("none"),
         }
     }

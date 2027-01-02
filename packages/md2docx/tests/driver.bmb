@@ -1,0 +1,32 @@
+#[summary("Prints the text of the document that the Markdown text at the input becomes, without white space, or none")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let u: String = std::utf8::from_utf8_lossy(x.as_slice());
+        let s: Vec<u8> = commonmark::lines(u.as_bytes());
+        let d: commonmark_blocks::Document = commonmark_blocks::parse(s.as_slice(), true);
+        let mut o: Vec<u8> = Vec::new();
+        match md2docx_write::document(&d) {
+            None => o.extend_from_slice(b"none"),
+            Some(w) => squeeze(&mut o, w.text.as_slice()),
+        }
+        print_str(std::utf8::from_utf8_lossy(o.as_slice()).as_str());
+    }
+
+    #[summary("The bytes of t but for white space, that of U+00A0 too")]
+    #[effects(alloc)]
+    fn squeeze(o: &mut Vec<u8>, t: &[u8]) -> () {
+        for i in 0..t.len() {
+            let c: u8 = t[i];
+            let wide: bool = c == 194 && t.len() - i > 1 && t[i + 1] == 160 || c == 160 && i > 0 && t[i - 1] == 194;
+            if c != 32 && c != 9 && c != 10 && !wide {
+                o.push(c);
+            }
+        }
+    }
+}

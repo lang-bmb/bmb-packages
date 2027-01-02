@@ -1,20 +1,19 @@
 {
   "name": "doctext",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "A program that prints the text of .docx and .odt files, a line for each paragraph; the text between the tags of a paragraph is proved to stand in the output byte for byte and in order",
   "licence": "MIT",
-  "units": ["doctext_text", "main"],
+  "units": ["main"],
   "deps": {
     "std": ["bytes", "str", "utf8"],
     "packages": {
+      "document_text": { "path": "../document_text", "version": "0.1.0" },
       "inflate": { "path": "../inflate", "version": "0.1.1" },
       "quick_xml": { "path": "../quick_xml", "version": "0.1.2" },
       "zip": { "path": "../zip", "version": "0.1.0" }
     }
   },
-  "tests": [
-    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
-  ],
+  "tests": [],
   "bin": {
     "doctext": "main"
   }

@@ -12,11 +12,11 @@ mod main {
 
     #[summary("What the entry of this name holds, when it is the text of a document")]
     #[effects(alloc)]
-    fn form(n: &[u8]) -> Option<doctext_text::Form> {
+    fn form(n: &[u8]) -> Option<document_text::Form> {
         if std::bytes::eq(n, b"word/document.xml") {
-            Some(doctext_text::Form::Word)
+            Some(document_text::Form::Word)
         } else if std::bytes::eq(n, b"content.xml") {
-            Some(doctext_text::Form::Open)
+            Some(document_text::Form::Open)
         } else {
             None
         }
@@ -60,13 +60,13 @@ mod main {
     }
 
     #[effects(alloc, io, nondet)]
-    fn show(file: &str, x: &[u8], f: &doctext_text::Form) -> () {
+    fn show(file: &str, x: &[u8], f: &document_text::Form) -> () {
         if x.len() > 576460752303423488 {
             end(file, "the document is too large");
             return;
         }
         match quick_xml::document(x) {
-            Ok(d) => { let t: doctext_text::Text = doctext_text::text(x, &d, f); print_str(std::utf8::from_utf8_lossy(t.out.as_slice()).as_str()); },
+            Ok(d) => { let t: document_text::Text = document_text::text(x, &d, f); print_str(std::utf8::from_utf8_lossy(t.out.as_slice()).as_str()); },
             Err(w) => end(file, "the document is no XML"),
         }
     }

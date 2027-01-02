@@ -1,0 +1,23 @@
+{
+  "name": "md2docx",
+  "version": "0.1.0",
+  "summary": "A program that writes a Markdown text as a .docx file; the text of its paragraphs is proved to be read back as it was put in",
+  "licence": "MIT",
+  "units": ["main", "md2docx_parts", "md2docx_write"],
+  "deps": {
+    "std": ["bytes", "str", "utf8"],
+    "packages": {
+      "commonmark": { "path": "../commonmark", "version": "0.1.0" },
+      "document_text": { "path": "../document_text", "version": "0.1.0" },
+      "inflate": { "path": "../inflate", "version": "0.1.1" },
+      "quick_xml": { "path": "../quick_xml", "version": "0.1.2" },
+      "zip": { "path": "../zip", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "md2docx": "main"
+  }
+}

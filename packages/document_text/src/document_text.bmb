@@ -1,5 +1,5 @@
 #[summary("The text of a document of a word processor: what its paragraphs hold, a line for each")]
-mod doctext_text {
+mod document_text {
     #[summary("What is read: the document.xml of a .docx file, or the content.xml of an .odt file")]
     enum Form { Word, Open }
 

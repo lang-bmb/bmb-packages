@@ -1,0 +1,90 @@
+#[summary("The parts of a .docx file beside its text: what they are, the styles, the lists, and where the links lead")]
+mod md2docx_parts {
+    #[summary("The file of these parts, or none when it is too large")]
+    #[effects(alloc)]
+    fn file(d: &commonmark_blocks::Document, x: &[u8], links: &[String]) -> (r: Option<Vec<u8>>) {
+        let mut v: Vec<zip_write::Item> = Vec::new();
+        v.push(item(b"[Content_Types].xml", b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/></Types>"));
+        v.push(item(b"_rels/.rels", b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>"));
+        v.push(item(b"word/document.xml", x));
+        v.push(item(b"word/_rels/document.xml.rels", leads(links).as_slice()));
+        v.push(item(b"word/styles.xml", b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"120\"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"36\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"1\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"30\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"2\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"26\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading4\"><w:name w:val=\"heading 4\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"3\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"24\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading5\"><w:name w:val=\"heading 5\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"4\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"22\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading6\"><w:name w:val=\"heading 6\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"5\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"22\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Quote\"><w:name w:val=\"Quote\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:pBdr><w:left w:val=\"single\" w:sz=\"12\" w:space=\"8\" w:color=\"BBBBBB\"/></w:pBdr></w:pPr><w:rPr><w:color w:val=\"555555\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Code\"><w:name w:val=\"Code\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F2F2F2\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\" w:cs=\"Courier New\"/><w:sz w:val=\"20\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Rule\"><w:name w:val=\"Rule\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"999999\"/></w:pBdr></w:pPr></w:style><w:style w:type=\"character\" w:styleId=\"CodeWord\"><w:name w:val=\"Code Word\"/><w:rPr><w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\" w:cs=\"Courier New\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F2F2F2\"/></w:rPr></w:style><w:style w:type=\"character\" w:styleId=\"Hyperlink\"><w:name w:val=\"Hyperlink\"/><w:rPr><w:color w:val=\"0563C1\"/><w:u w:val=\"single\"/></w:rPr></w:style></w:styles>"));
+        v.push(item(b"word/numbering.xml", lists(d).as_slice()));
+        zip_write::archive(v.as_slice())
+    }
+
+    #[effects(alloc)]
+    fn item(name: &[u8], data: &[u8]) -> zip_write::Item {
+        let mut n: Vec<u8> = Vec::new();
+        n.extend_from_slice(name);
+        let mut d: Vec<u8> = Vec::new();
+        d.extend_from_slice(data);
+        zip_write::Item { name: n, data: d }
+    }
+
+    #[summary("Where the links lead: the link i has the name L and i")]
+    #[effects(alloc)]
+    fn leads(links: &[String]) -> Vec<u8> {
+        let mut o: Vec<u8> = Vec::new();
+        o.extend_from_slice(b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>");
+        for i in 0..links.len() {
+            o.extend_from_slice(b"<Relationship Id=\"L");
+            std::bytes::push_u64(&mut o, i as u64);
+            o.extend_from_slice(b"\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"");
+            for j in 0..links[i].len() {
+                md2docx_write::letter(&mut o, links[i].as_bytes(), j);
+            }
+            o.extend_from_slice(b"\" TargetMode=\"External\"/>");
+        }
+        o.extend_from_slice(b"</Relationships>");
+        o
+    }
+
+    #[summary("The levels of the lists: points when point, else numbers")]
+    #[effects(alloc)]
+    fn levels(o: &mut Vec<u8>, point: bool) -> () {
+        for i in 0..9 {
+            let n: u64 = i as u64;
+            o.extend_from_slice(b"<w:lvl w:ilvl=\"");
+            std::bytes::push_u64(o, n);
+            if point {
+                o.extend_from_slice(b"\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"");
+                o.push(226);
+                o.push(128);
+                o.push(162);
+            } else {
+                o.extend_from_slice(b"\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%");
+                std::bytes::push_u64(o, n + 1);
+                o.push(46);
+            }
+            o.extend_from_slice(b"\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"");
+            std::bytes::push_u64(o, 720 * (n + 1));
+            o.extend_from_slice(b"\" w:hanging=\"360\"/></w:pPr></w:lvl>");
+        }
+    }
+
+    #[summary("The lists: 1 is every list with points, k + 1 the list with numbers that is the block k")]
+    #[effects(alloc)]
+    fn lists(d: &commonmark_blocks::Document) -> Vec<u8> {
+        let mut o: Vec<u8> = Vec::new();
+        o.extend_from_slice(b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"hybridMultilevel\"/>");
+        levels(&mut o, true);
+        o.extend_from_slice(b"</w:abstractNum><w:abstractNum w:abstractNumId=\"1\"><w:multiLevelType w:val=\"hybridMultilevel\"/>");
+        levels(&mut o, false);
+        o.extend_from_slice(b"</w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>");
+        for k in 1..d.blocks.len() {
+            if md2docx_write::is_counted(d, k) {
+                let p: md2docx_write::Place = md2docx_write::place(d, k);
+                o.extend_from_slice(b"<w:num w:numId=\"");
+                std::bytes::push_u64(&mut o, k as u64 + 1);
+                o.extend_from_slice(b"\"><w:abstractNumId w:val=\"1\"/><w:lvlOverride w:ilvl=\"");
+                std::bytes::push_u64(&mut o, if p.lists < 8 { p.lists as u64 } else { 8 });
+                o.extend_from_slice(b"\"><w:startOverride w:val=\"");
+                std::bytes::push_u64(&mut o, d.blocks[k].start as u64);
+                o.extend_from_slice(b"\"/></w:lvlOverride></w:num>");
+            }
+        }
+        o.extend_from_slice(b"</w:numbering>");
+        o
+    }
+}

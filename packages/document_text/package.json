@@ -1,0 +1,16 @@
+{
+  "name": "document_text",
+  "version": "0.1.0",
+  "summary": "The text of a document of a word processor (.docx, .odt), a line for each paragraph, from its XML; what stands between the tags of a paragraph is proved to stand in it byte for byte and in order",
+  "licence": "MIT",
+  "units": ["document_text"],
+  "deps": {
+    "std": ["bytes"],
+    "packages": {
+      "quick_xml": { "path": "../quick_xml", "version": "0.1.2" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ]
+}

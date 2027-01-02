@@ -1,0 +1,479 @@
+#[summary("The text of a Markdown document as the document.xml of a .docx file")]
+mod md2docx_write {
+    #[summary("What is written: the XML, the text that it has to be read as, and where the links lead. Then what the next words are: bold, slanted and struck out when more than 0, and in how many links; the link at `linked` has a tag")]
+    struct Out { xml: Vec<u8>, text: Vec<u8>, links: Vec<String>, bold: usize, slant: usize, struck: usize, deep: usize, linked: usize }
+
+    #[summary("How many lists and quotes a block is inside of")]
+    struct Place { lists: usize, quotes: usize }
+
+    #[summary("The XML of the document and where its links lead, or none when it would be read as another text; no document is known for which it is")]
+    struct Written { xml: Vec<u8>, text: Vec<u8>, links: Vec<String> }
+
+    #[effects(alloc)]
+    fn block(o: &mut Out, d: &commonmark_blocks::Document, k: usize) -> ()
+        requires k < d.blocks.len(),
+    {
+        let c: u8 = commonmark::code(d, k);
+        if c == 73 {
+            let n: u8 = if d.blocks.len() - k > 1 && d.blocks[k + 1].up == k {
+                commonmark::code(d, k + 1)
+            } else {
+                0
+            };
+            if n != 72 && n != 80 {
+                start(o, d, k, 0, 0);
+                end(o);
+            }
+        } else if c == 80 {
+            start(o, d, k, 0, 0);
+            let b: u8 = commonmark::box(d, k, &options());
+            if b == 32 {
+                say(o, "☐ ");
+            } else if b > 0 {
+                say(o, "☒ ");
+            }
+            stretch(o, d, d.blocks[k].text.as_slice(), if b > 0 { 3 } else { 0 }, d.blocks[k].text.len());
+            end(o);
+        } else if c == 72 {
+            start(o, d, k, if d.blocks[k].level < 7 && d.blocks[k].level > 0 { 48 + d.blocks[k].level as u8 } else { 54 }, 0);
+            stretch(o, d, d.blocks[k].text.as_slice(), 0, d.blocks[k].text.len());
+            end(o);
+        } else if c == 84 {
+            table(o, d, d.blocks[k].text.as_slice());
+        } else if c == 66 {
+            start(o, d, k, 82, 0);
+            end(o);
+        } else if c == 67 || c != 81 && c != 76 && c != 78 {
+            start(o, d, k, 67, 0);
+            program(o, d.blocks[k].text.as_slice(), c == 67 && d.blocks[k].level > 0);
+            end(o);
+        }
+    }
+
+    #[summary("The Markdown text t, read with the tables, strikes and tasks of GitHub")]
+    #[effects(alloc)]
+    fn document(d: &commonmark_blocks::Document) -> (r: Option<Written>)
+        ensures match r { None => true, Some(w) => is_read(w.xml.as_slice(), w.text.as_slice()), },
+    {
+        let mut o: Out = Out { xml: Vec::new(), text: Vec::new(), links: Vec::new(), bold: 0, slant: 0, struck: 0, deep: 0, linked: 0 };
+        raw(&mut o, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>");
+        for k in 1..d.blocks.len() {
+            block(&mut o, d, k);
+        }
+        raw(&mut o, "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>");
+        if !read(o.xml.as_slice(), o.text.as_slice()) {
+            return None;
+        }
+        Some(Written { xml: o.xml, text: o.text, links: o.links })
+    }
+
+    #[effects(alloc)]
+    fn end(o: &mut Out) -> () {
+        raw(o, "</w:p>");
+        o.text.push(10);
+    }
+
+    #[summary("The inside of the text t")]
+    #[effects(alloc)]
+    fn inside(o: &mut Out, d: &commonmark_blocks::Document, t: &[u8]) -> () {
+        let a: usize = commonmark_tags::spaces(t, 0, t.len());
+        let mut b: usize = t.len();
+        while b > a && commonmark_tags::is_space(t[b - 1])
+            invariant a <= b, b <= t.len(),
+            decreases b,
+        {
+            b = b - 1;
+        }
+        let v: Vec<commonmark_inlines::Piece> = commonmark_inlines::parse(d, &t[a..b], true);
+        for i in 0..v.len() {
+            match v[i].sort {
+                commonmark_inlines::Sort::Text => { words(o, v[i].text.as_bytes(), false); },
+                commonmark_inlines::Sort::Code => { words(o, v[i].text.as_bytes(), true); },
+                commonmark_inlines::Sort::Html => { words(o, v[i].text.as_bytes(), true); },
+                commonmark_inlines::Sort::Soft => { words(o, b" ", false); },
+                commonmark_inlines::Sort::Hard => { turn(o); },
+                commonmark_inlines::Sort::Link => { link(o, &v[i]); },
+                commonmark_inlines::Sort::Image => { link(o, &v[i]); },
+                commonmark_inlines::Sort::End => { leave(o); },
+                commonmark_inlines::Sort::Run => { run(o, &v[i]); },
+            }
+        }
+    }
+
+    #[summary("The block k is a list with numbers")]
+    #[effects(pure)]
+    fn is_counted(d: &commonmark_blocks::Document, k: usize) -> bool
+        requires k < d.blocks.len(),
+    {
+        commonmark::code(d, k) == 76 && (d.blocks[k].mark == 46 || d.blocks[k].mark == 41)
+    }
+
+    #[summary("The XML is read as the text")]
+    spec fn is_read(x: &[u8], t: &[u8]) -> bool {
+        match quick_xml::document(x) {
+            Ok(d) => is_same(document_text::text(x, &d, &document_text::Form::Word).out.as_slice(), t),
+            Err(w) => false,
+        }
+    }
+
+    spec fn is_same(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && std::bytes::prefix(a, b)
+    }
+
+    #[effects(alloc)]
+    fn leave(o: &mut Out) -> () {
+        if o.deep > 0 {
+            if o.deep == o.linked {
+                raw(o, "</w:hyperlink>");
+                o.linked = 0;
+            }
+            o.deep = less(o.deep);
+        }
+    }
+
+    #[effects(pure)]
+    fn less(n: usize) -> usize {
+        if n > 0 {
+            n - 1
+        } else {
+            n
+        }
+    }
+
+    #[summary("Writes the byte at i of t as XML has it, and gives what it is read as: a control that XML does not allow is `?`")]
+    #[effects(alloc)]
+    fn letter(o: &mut Vec<u8>, t: &[u8], i: usize) -> (r: u8)
+        requires i < t.len(),
+    {
+        let c: u8 = t[i];
+        if c == 38 {
+            o.extend_from_slice(b"&amp;");
+        } else if c == 60 {
+            o.extend_from_slice(b"&lt;");
+        } else if c == 62 {
+            o.extend_from_slice(b"&gt;");
+        } else if c == 34 {
+            o.extend_from_slice(b"&quot;");
+        } else if c < 32 && c != 9 && c != 10 {
+            o.push(63);
+            return 63;
+        } else if c >= 190 && i > 1 && t[i - 1] == 191 && t[i - 2] == 239 {
+            o.push(189);
+            return 189;
+        } else {
+            o.push(c);
+        }
+        c
+    }
+
+    #[summary("Begins a link, when none is open and the address is one to follow")]
+    #[effects(alloc)]
+    fn link(o: &mut Out, p: &commonmark_inlines::Piece) -> () {
+        if o.deep == 18446744073709551615 {
+            return;
+        }
+        o.deep = o.deep + 1;
+        if o.linked > 0 || p.text.len() == 0 || p.text.as_bytes()[0] == 35 || commonmark_safe::program(p.text.as_bytes(), 0) {
+            return;
+        }
+        o.linked = o.deep;
+        let n: u64 = o.links.len() as u64;
+        raw(o, "<w:hyperlink r:id=\"L");
+        std::bytes::push_u64(&mut o.xml, n);
+        raw(o, "\">");
+        o.links.push(String::from(p.text.as_str()));
+    }
+
+    #[effects(pure)]
+    fn more(n: usize) -> usize {
+        if n < 18446744073709551615 {
+            n + 1
+        } else {
+            n
+        }
+    }
+
+    #[effects(pure)]
+    fn options() -> commonmark::Options {
+        commonmark::Options { safe: false, tables: true, strikes: true, tasks: true }
+    }
+
+    #[effects(pure)]
+    fn place(d: &commonmark_blocks::Document, k: usize) -> (r: Place)
+        requires k < d.blocks.len(),
+        ensures r.lists + r.quotes <= k,
+    {
+        let mut p: Place = Place { lists: 0, quotes: 0 };
+        let mut j: usize = k;
+        while j > 0 && d.blocks[j].up < j
+            invariant j <= k, k < d.blocks.len(), p.lists + p.quotes + j <= k,
+            decreases j,
+        {
+            j = d.blocks[j].up;
+            let c: u8 = commonmark::code(d, j);
+            if c == 76 {
+                p.lists = p.lists + 1;
+            } else if c == 81 {
+                p.quotes = p.quotes + 1;
+            }
+        }
+        p
+    }
+
+    #[summary("The lines of a block of code; the first line of fenced code names the language")]
+    #[effects(alloc)]
+    fn program(o: &mut Out, t: &[u8], fenced: bool) -> () {
+        let mut a: usize = 0;
+        if fenced {
+            a = commonmark::line(t, 0);
+            if a < t.len() {
+                a = a + 1;
+            }
+        }
+        let s: usize = a;
+        while a < t.len()
+            invariant a <= t.len(), s <= a,
+            decreases t.len() - a,
+        {
+            if a > s {
+                turn(o);
+            }
+            let b: usize = commonmark::line(t, a);
+            words(o, &t[a..b], false);
+            a = if b < t.len() {
+                b + 1
+            } else {
+                b
+            };
+        }
+    }
+
+    #[effects(alloc)]
+    fn raw(o: &mut Out, w: &str) -> () {
+        o.xml.extend_from_slice(w.as_bytes());
+    }
+
+    #[effects(alloc)]
+    #[uses(is_read, is_same, std::bytes::eq_result, std::bytes::prefix, std::bytes::same, std::bytes::same_upto)]
+    fn read(x: &[u8], t: &[u8]) -> (r: bool)
+        ensures r ==> is_read(x, t),
+    {
+        if x.len() > 576460752303423488 {
+            return false;
+        }
+        match quick_xml::document(x) {
+            Ok(d) => { let s: document_text::Text = document_text::text(x, &d, &document_text::Form::Word); std::bytes::eq(s.out.as_slice(), t) },
+            Err(w) => false,
+        }
+    }
+
+    #[summary("The line t[a..b] as a row with a cell for each of the n letters that t begins with")]
+    #[effects(alloc)]
+    fn row(o: &mut Out, d: &commonmark_blocks::Document, t: &[u8], n: usize, a: usize, b: usize, head: bool) -> ()
+        requires n <= t.len(), a <= b, b <= t.len(), d.blocks.len() > 0,
+    {
+        raw(o, "<w:tr>");
+        if head {
+            raw(o, "<w:trPr><w:tblHeader/></w:trPr>");
+        }
+        let mut k: usize = commonmark_lines::cells(t, a, b);
+        for i in 0..n
+            invariant a <= k, k <= b, b <= t.len(), n <= t.len(), d.blocks.len() > 0,
+        {
+            raw(o, "<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/></w:tcPr>");
+            start(o, d, 0, 0, t[i]);
+            let e: usize = commonmark_lines::cell(t, k, b);
+            let v: Vec<u8> = commonmark::opened(t, k, e);
+            o.bold = if head {
+                1
+            } else {
+                0
+            };
+            inside(o, d, v.as_slice());
+            o.bold = 0;
+            end(o);
+            raw(o, "</w:tc>");
+            k = if e < b {
+                e + 1
+            } else {
+                e
+            };
+        }
+        raw(o, "</w:tr>");
+    }
+
+    #[effects(alloc)]
+    fn run(o: &mut Out, p: &commonmark_inlines::Piece) -> () {
+        for i in 0..p.shut.len() {
+            if p.shut[i] == 1 {
+                o.slant = less(o.slant);
+            } else if p.shut[i] == 2 {
+                o.bold = less(o.bold);
+            } else {
+                o.struck = less(o.struck);
+            }
+        }
+        let mut v: Vec<u8> = Vec::new();
+        for i in 0..p.left {
+            v.push(p.mark);
+        }
+        words(o, v.as_slice(), false);
+        for i in 0..p.open.len() {
+            if p.open[i] == 1 {
+                o.slant = more(o.slant);
+            } else if p.open[i] == 2 {
+                o.bold = more(o.bold);
+            } else {
+                o.struck = more(o.struck);
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn say(o: &mut Out, w: &str) -> () {
+        words(o, w.as_bytes(), false);
+    }
+
+    #[summary("Begins the paragraph of the block k. Style: 0 none of its own, a digit a heading, `C` code, `R` a rule. Side: `c` and `r` are the middle and the right")]
+    #[effects(alloc)]
+    fn start(o: &mut Out, d: &commonmark_blocks::Document, k: usize, style: u8, side: u8) -> ()
+        requires k < d.blocks.len(),
+    {
+        let p: Place = place(d, k);
+        raw(o, "<w:p><w:pPr>");
+        if 48 <= style && style <= 54 {
+            raw(o, "<w:pStyle w:val=\"Heading");
+            o.xml.push(style);
+            raw(o, "\"/>");
+        } else if style == 67 {
+            raw(o, "<w:pStyle w:val=\"Code\"/>");
+        } else if style == 82 {
+            raw(o, "<w:pStyle w:val=\"Rule\"/>");
+        } else if p.quotes > 0 {
+            raw(o, "<w:pStyle w:val=\"Quote\"/>");
+        }
+        let i: usize = if commonmark::code(d, k) == 73 {
+            k
+        } else {
+            d.blocks[k].up
+        };
+        let first: bool = i < d.blocks.len() && commonmark::code(d, i) == 73 && p.lists > 0 && (i == k || i < k && k - i == 1 && style < 55);
+        if first {
+            let l: usize = d.blocks[i].up;
+            raw(o, "<w:numPr><w:ilvl w:val=\"");
+            std::bytes::push_u64(&mut o.xml, if p.lists < 9 { p.lists as u64 - 1 } else { 8 });
+            raw(o, "\"/><w:numId w:val=\"");
+            std::bytes::push_u64(&mut o.xml, if l < d.blocks.len() && is_counted(d, l) { l as u64 + 1 } else { 1 });
+            raw(o, "\"/></w:numPr>");
+        }
+        let deep: usize = if p.lists + p.quotes < 16 {
+            p.lists + p.quotes
+        } else {
+            16
+        };
+        if deep > 0 {
+            raw(o, "<w:ind w:left=\"");
+            std::bytes::push_u64(&mut o.xml, 720 * deep as u64);
+            if first {
+                raw(o, "\" w:hanging=\"360");
+            }
+            raw(o, "\"/>");
+        }
+        if side == 99 {
+            raw(o, "<w:jc w:val=\"center\"/>");
+        } else if side == 114 {
+            raw(o, "<w:jc w:val=\"right\"/>");
+        }
+        raw(o, "</w:pPr>");
+        o.bold = 0;
+        o.slant = 0;
+        o.struck = 0;
+    }
+
+    #[effects(alloc)]
+    fn stretch(o: &mut Out, d: &commonmark_blocks::Document, t: &[u8], a: usize, b: usize) -> () {
+        if a <= b && b <= t.len() {
+            inside(o, d, &t[a..b]);
+        }
+    }
+
+    #[summary("A table: the letters of its columns are the first line of t, then its head, then its rows; and a paragraph behind it, without which two tables would be one")]
+    #[effects(alloc)]
+    fn table(o: &mut Out, d: &commonmark_blocks::Document, t: &[u8]) -> ()
+        requires d.blocks.len() > 0,
+    {
+        raw(o, "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"999999\"/><w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"999999\"/><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"999999\"/><w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"999999\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"999999\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"999999\"/></w:tblBorders></w:tblPr><w:tblGrid>");
+        let n: usize = commonmark::line(t, 0);
+        for i in 0..n {
+            raw(o, "<w:gridCol w:w=\"");
+            std::bytes::push_u64(&mut o.xml, 9026 / n as u64);
+            raw(o, "\"/>");
+        }
+        raw(o, "</w:tblGrid>");
+        let mut a: usize = if n < t.len() {
+            n + 1
+        } else {
+            n
+        };
+        let s: usize = a;
+        while a < t.len()
+            invariant a <= t.len(), n <= t.len(), d.blocks.len() > 0,
+            decreases t.len() - a,
+        {
+            let b: usize = commonmark::line(t, a);
+            row(o, d, t, n, a, b, a == s);
+            a = if b < t.len() {
+                b + 1
+            } else {
+                b
+            };
+        }
+        raw(o, "</w:tbl><w:p>");
+        end(o);
+    }
+
+    #[summary("Ends a line inside of a paragraph")]
+    #[effects(alloc)]
+    fn turn(o: &mut Out) -> () {
+        raw(o, "<w:r><w:br/></w:r>");
+        o.text.push(10);
+    }
+
+    #[summary("The words t as they are, in the letters of code when code")]
+    #[effects(alloc)]
+    fn words(o: &mut Out, t: &[u8], code: bool) -> () {
+        if t.len() == 0 {
+            return;
+        }
+        raw(o, "<w:r>");
+        if code || o.linked > 0 || o.bold > 0 || o.slant > 0 || o.struck > 0 {
+            raw(o, "<w:rPr>");
+            if code {
+                raw(o, "<w:rStyle w:val=\"CodeWord\"/>");
+            } else if o.linked > 0 {
+                raw(o, "<w:rStyle w:val=\"Hyperlink\"/>");
+            }
+            if o.bold > 0 {
+                raw(o, "<w:b/>");
+            }
+            if o.slant > 0 {
+                raw(o, "<w:i/>");
+            }
+            if o.struck > 0 {
+                raw(o, "<w:strike/>");
+            }
+            raw(o, "</w:rPr>");
+        }
+        raw(o, "<w:t xml:space=\"preserve\">");
+        for i in 0..t.len() {
+            if t[i] == 9 {
+                raw(o, "</w:t><w:tab/><w:t xml:space=\"preserve\">");
+                o.text.push(9);
+            } else {
+                let c: u8 = letter(&mut o.xml, t, i);
+                o.text.push(c);
+            }
+        }
+        raw(o, "</w:t></w:r>");
+    }
+}

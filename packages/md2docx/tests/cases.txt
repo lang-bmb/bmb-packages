@@ -1,0 +1,717 @@
+|\x09foo\x09baz\x09\x09bim\x0a|foobazbim
+|  \x09foo\x09baz\x09\x09bim\x0a|foobazbim
+|    a\x09a\x0a    \xe1\xbd\x90\x09a\x0a|aa\xe1\xbd\x90a
+|  - foo\x0a\x0a\x09bar\x0a|foobar
+|- foo\x0a\x0a\x09\x09bar\x0a|foobar
+|>\x09\x09foo\x0a|foo
+|-\x09\x09foo\x0a|foo
+|    foo\x0a\x09bar\x0a|foobar
+| - foo\x0a   - bar\x0a\x09 - baz\x0a|foobarbaz
+|#\x09Foo\x0a|Foo
+|*\x09*\x09*\x09\x0a|
+|\x5c!\x5c"\x5c#\x5c$\x5c%\x5c&\x5c'\x5c(\x5c)\x5c*\x5c+\x5c,\x5c-\x5c.\x5c/\x5c:\x5c;\x5c<\x5c=\x5c>\x5c?\x5c@\x5c[\x5c\x5c\x5c]\x5c^\x5c_\x5c`\x5c{\x5c\x7c\x5c}\x5c~\x0a|!"#$%&'()*+,-./:;<=>?@[\x5c]^_`{\x7c}~
+|\x5c\x09\x5cA\x5ca\x5c \x5c3\x5c\xcf\x86\x5c\xc2\xab\x0a|\x5c\x5cA\x5ca\x5c\x5c3\x5c\xcf\x86\x5c\xc2\xab
+|\x5c\x5c*emphasis*\x0a|\x5cemphasis
+|foo\x5c\x0abar\x0a|foobar
+|`` \x5c[\x5c` ``\x0a|\x5c[\x5c`
+|    \x5c[\x5c]\x0a|\x5c[\x5c]
+|~~~\x0a\x5c[\x5c]\x0a~~~\x0a|\x5c[\x5c]
+|<https://example.com?find=\x5c*>\x0a|https://example.com?find=\x5c*
+|[foo](/bar\x5c* "ti\x5c*tle")\x0a|foo
+|[foo]\x0a\x0a[foo]: /bar\x5c* "ti\x5c*tle"\x0a|foo
+|``` foo\x5c+bar\x0afoo\x0a```\x0a|foo
+|&nbsp; &amp; &copy; &AElig; &Dcaron;\x0a&frac34; &HilbertSpace; &DifferentialD;\x0a&ClockwiseContourIntegral; &ngE;\x0a|&\xc2\xa9\xc3\x86\xc4\x8e\xc2\xbe\xe2\x84\x8b\xe2\x85\x86\xe2\x88\xb2\xe2\x89\xa7\xcc\xb8
+|&#35; &#1234; &#992; &#0;\x0a|#\xd3\x92\xcf\xa0\xef\xbf\xbd
+|&#X22; &#XD06; &#xcab;\x0a|"\xe0\xb4\x86\xe0\xb2\xab
+|&nbsp &x; &#; &#x;\x0a&#87654321;\x0a&#abcdef0;\x0a&ThisIsNotDefined; &hi?;\x0a|&nbsp&x;&#;&#x;&#87654321;&#abcdef0;&ThisIsNotDefined;&hi?;
+|&copy\x0a|&copy
+|&MadeUpEntity;\x0a|&MadeUpEntity;
+|[foo](/f&ouml;&ouml; "f&ouml;&ouml;")\x0a|foo
+|[foo]\x0a\x0a[foo]: /f&ouml;&ouml; "f&ouml;&ouml;"\x0a|foo
+|``` f&ouml;&ouml;\x0afoo\x0a```\x0a|foo
+|`f&ouml;&ouml;`\x0a|f&ouml;&ouml;
+|    f&ouml;f&ouml;\x0a|f&ouml;f&ouml;
+|&#42;foo&#42;\x0a*foo*\x0a|*foo*foo
+|&#42; foo\x0a\x0a* foo\x0a|*foofoo
+|foo&#10;&#10;bar\x0a|foobar
+|&#9;foo\x0a|foo
+|[a](url &quot;tit&quot;)\x0a|[a](url"tit")
+|- `one\x0a- two`\x0a|`onetwo`
+|***\x0a---\x0a___\x0a|
+|+++\x0a|+++
+|===\x0a|===
+|--\x0a**\x0a__\x0a|--**__
+| ***\x0a  ***\x0a   ***\x0a|
+|    ***\x0a|***
+|Foo\x0a    ***\x0a|Foo***
+|_____________________________________\x0a|
+| - - -\x0a|
+| **  * ** * ** * **\x0a|
+|-     -      -      -\x0a|
+|- - - -    \x0a|
+|_ _ _ _ a\x0a\x0aa------\x0a\x0a---a---\x0a|____aa---------a---
+| *-*\x0a|-
+|- foo\x0a***\x0a- bar\x0a|foobar
+|Foo\x0a***\x0abar\x0a|Foobar
+|Foo\x0a---\x0abar\x0a|Foobar
+|* Foo\x0a* * *\x0a* Bar\x0a|FooBar
+|- Foo\x0a- * * *\x0a|Foo
+|# foo\x0a## foo\x0a### foo\x0a#### foo\x0a##### foo\x0a###### foo\x0a|foofoofoofoofoofoo
+|####### foo\x0a|#######foo
+|#5 bolt\x0a\x0a#hashtag\x0a|#5bolt#hashtag
+|\x5c## foo\x0a|##foo
+|# foo *bar* \x5c*baz\x5c*\x0a|foobar*baz*
+|#                  foo                     \x0a|foo
+| ### foo\x0a  ## foo\x0a   # foo\x0a|foofoofoo
+|    # foo\x0a|#foo
+|foo\x0a    # bar\x0a|foo#bar
+|## foo ##\x0a  ###   bar    ###\x0a|foobar
+|# foo ##################################\x0a##### foo ##\x0a|foofoo
+|### foo ###     \x0a|foo
+|### foo ### b\x0a|foo###b
+|# foo#\x0a|foo#
+|### foo \x5c###\x0a## foo #\x5c##\x0a# foo \x5c#\x0a|foo###foo###foo#
+|****\x0a## foo\x0a****\x0a|foo
+|Foo bar\x0a# baz\x0aBar foo\x0a|FoobarbazBarfoo
+|## \x0a#\x0a### ###\x0a|
+|Foo *bar*\x0a=========\x0a\x0aFoo *bar*\x0a---------\x0a|FoobarFoobar
+|Foo *bar\x0abaz*\x0a====\x0a|Foobarbaz
+|  Foo *bar\x0abaz*\x09\x0a====\x0a|Foobarbaz
+|Foo\x0a-------------------------\x0a\x0aFoo\x0a=\x0a|FooFoo
+|   Foo\x0a---\x0a\x0a  Foo\x0a-----\x0a\x0a  Foo\x0a  ===\x0a|FooFooFoo
+|    Foo\x0a    ---\x0a\x0a    Foo\x0a---\x0a|Foo---Foo
+|Foo\x0a   ----      \x0a|Foo
+|Foo\x0a    ---\x0a|Foo---
+|Foo\x0a= =\x0a\x0aFoo\x0a--- -\x0a|Foo==Foo
+|Foo  \x0a-----\x0a|Foo
+|Foo\x5c\x0a----\x0a|Foo\x5c
+|> Foo\x0a---\x0a|Foo
+|> foo\x0abar\x0a===\x0a|foobar===
+|- Foo\x0a---\x0a|Foo
+|Foo\x0aBar\x0a---\x0a|FooBar
+|---\x0aFoo\x0a---\x0aBar\x0a---\x0aBaz\x0a|FooBarBaz
+|\x0a====\x0a|====
+|---\x0a---\x0a|
+|- foo\x0a-----\x0a|foo
+|    foo\x0a---\x0a|foo
+||
+|> foo\x0a-----\x0a|foo
+|\x5c> foo\x0a------\x0a|>foo
+|Foo\x0a\x0abar\x0a---\x0abaz\x0a|Foobarbaz
+|Foo\x0abar\x0a\x0a---\x0a\x0abaz\x0a|Foobarbaz
+|Foo\x0abar\x0a* * *\x0abaz\x0a|Foobarbaz
+|Foo\x0abar\x0a\x5c---\x0abaz\x0a|Foobar---baz
+|    a simple\x0a      indented code block\x0a|asimpleindentedcodeblock
+|  - foo\x0a\x0a    bar\x0a|foobar
+|1.  foo\x0a\x0a    - bar\x0a|foobar
+|    chunk1\x0a\x0a    chunk2\x0a  \x0a \x0a \x0a    chunk3\x0a|chunk1chunk2chunk3
+|    chunk1\x0a      \x0a      chunk2\x0a|chunk1chunk2
+|Foo\x0a    bar\x0a\x0a|Foobar
+|    foo\x0abar\x0a|foobar
+|# Heading\x0a    foo\x0aHeading\x0a------\x0a    foo\x0a----\x0a|HeadingfooHeadingfoo
+|        foo\x0a    bar\x0a|foobar
+|\x0a    \x0a    foo\x0a    \x0a\x0a|foo
+|    foo  \x0a|foo
+|```\x0a<\x0a >\x0a```\x0a|<>
+|~~~\x0a<\x0a >\x0a~~~\x0a|<>
+|``\x0afoo\x0a``\x0a|foo
+|```\x0aaaa\x0a~~~\x0a```\x0a|aaa~~~
+|~~~\x0aaaa\x0a```\x0a~~~\x0a|aaa```
+|````\x0aaaa\x0a```\x0a``````\x0a|aaa```
+|~~~~\x0aaaa\x0a~~~\x0a~~~~\x0a|aaa~~~
+|```\x0a|
+|`````\x0a\x0a```\x0aaaa\x0a|```aaa
+|> ```\x0a> aaa\x0a\x0abbb\x0a|aaabbb
+|```\x0a\x0a  \x0a```\x0a|
+|```\x0a```\x0a|
+| ```\x0a aaa\x0aaaa\x0a```\x0a|aaaaaa
+|  ```\x0aaaa\x0a  aaa\x0aaaa\x0a  ```\x0a|aaaaaaaaa
+|   ```\x0a   aaa\x0a    aaa\x0a  aaa\x0a   ```\x0a|aaaaaaaaa
+|    ```\x0a    aaa\x0a    ```\x0a|```aaa```
+|```\x0aaaa\x0a  ```\x0a|aaa
+|   ```\x0aaaa\x0a  ```\x0a|aaa
+|```\x0aaaa\x0a    ```\x0a|aaa```
+|``` ```\x0aaaa\x0a|aaa
+|~~~~~~\x0aaaa\x0a~~~ ~~\x0a|aaa~~~~~
+|foo\x0a```\x0abar\x0a```\x0abaz\x0a|foobarbaz
+|foo\x0a---\x0a~~~\x0abar\x0a~~~\x0a# baz\x0a|foobarbaz
+|```ruby\x0adef foo(x)\x0a  return 3\x0aend\x0a```\x0a|deffoo(x)return3end
+|~~~~    ruby startline=3 $%@#$\x0adef foo(x)\x0a  return 3\x0aend\x0a~~~~~~~\x0a|deffoo(x)return3end
+|````;\x0a````\x0a|
+|``` aa ```\x0afoo\x0a|aafoo
+|~~~ aa ``` ~~~\x0afoo\x0a~~~\x0a|foo
+|```\x0a``` aaa\x0a```\x0a|```aaa
+|[foo]: /url "title"\x0a\x0a[foo]\x0a|foo
+|   [foo]: \x0a      /url  \x0a           'the title'  \x0a\x0a[foo]\x0a|foo
+|[Foo*bar\x5c]]:my_(url) 'title (with parens)'\x0a\x0a[Foo*bar\x5c]]\x0a|Foo*bar]
+|[foo]: /url '\x0atitle\x0aline1\x0aline2\x0a'\x0a\x0a[foo]\x0a|foo
+|[foo]: /url 'title\x0a\x0awith blank line'\x0a\x0a[foo]\x0a|[foo]:/url'titlewithblankline'[foo]
+|[foo]:\x0a/url\x0a\x0a[foo]\x0a|foo
+|[foo]:\x0a\x0a[foo]\x0a|[foo]:[foo]
+|[foo]: <>\x0a\x0a[foo]\x0a|foo
+||
+|[foo]: /url\x5cbar\x5c*baz "foo\x5c"bar\x5cbaz"\x0a\x0a[foo]\x0a|foo
+|[foo]\x0a\x0a[foo]: url\x0a|foo
+|[foo]\x0a\x0a[foo]: first\x0a[foo]: second\x0a|foo
+|[FOO]: /url\x0a\x0a[Foo]\x0a|Foo
+|[\xce\x91\xce\x93\xce\xa9]: /\xcf\x86\xce\xbf\xcf\x85\x0a\x0a[\xce\xb1\xce\xb3\xcf\x89]\x0a|\xce\xb1\xce\xb3\xcf\x89
+|[foo]: /url\x0a|
+|[\x0afoo\x0a]: /url\x0abar\x0a|bar
+|[foo]: /url "title" ok\x0a|[foo]:/url"title"ok
+|[foo]: /url\x0a"title" ok\x0a|"title"ok
+|    [foo]: /url "title"\x0a\x0a[foo]\x0a|[foo]:/url"title"[foo]
+|```\x0a[foo]: /url\x0a```\x0a\x0a[foo]\x0a|[foo]:/url[foo]
+|Foo\x0a[bar]: /baz\x0a\x0a[bar]\x0a|Foo[bar]:/baz[bar]
+|# [Foo]\x0a[foo]: /url\x0a> bar\x0a|Foobar
+|[foo]: /url\x0abar\x0a===\x0a[foo]\x0a|barfoo
+|[foo]: /url\x0a===\x0a[foo]\x0a|===foo
+|[foo]: /foo-url "foo"\x0a[bar]: /bar-url\x0a  "bar"\x0a[baz]: /baz-url\x0a\x0a[foo],\x0a[bar],\x0a[baz]\x0a|foo,bar,baz
+|[foo]\x0a\x0a> [foo]: /url\x0a|foo
+|aaa\x0a\x0abbb\x0a|aaabbb
+|aaa\x0abbb\x0a\x0accc\x0addd\x0a|aaabbbcccddd
+|aaa\x0a\x0a\x0abbb\x0a|aaabbb
+|  aaa\x0a bbb\x0a|aaabbb
+|aaa\x0a             bbb\x0a                                       ccc\x0a|aaabbbccc
+|   aaa\x0abbb\x0a|aaabbb
+|    aaa\x0abbb\x0a|aaabbb
+|aaa     \x0abbb     \x0a|aaabbb
+|  \x0a\x0aaaa\x0a  \x0a\x0a# aaa\x0a\x0a  \x0a|aaaaaa
+|> # Foo\x0a> bar\x0a> baz\x0a|Foobarbaz
+|># Foo\x0a>bar\x0a> baz\x0a|Foobarbaz
+|   > # Foo\x0a   > bar\x0a > baz\x0a|Foobarbaz
+|    > # Foo\x0a    > bar\x0a    > baz\x0a|>#Foo>bar>baz
+|> # Foo\x0a> bar\x0abaz\x0a|Foobarbaz
+|> bar\x0abaz\x0a> foo\x0a|barbazfoo
+|> foo\x0a---\x0a|foo
+|> - foo\x0a- bar\x0a|foobar
+|>     foo\x0a    bar\x0a|foobar
+|> ```\x0afoo\x0a```\x0a|foo
+|> foo\x0a    - bar\x0a|foo-bar
+|>\x0a|
+|>\x0a>  \x0a> \x0a|
+|>\x0a> foo\x0a>  \x0a|foo
+|> foo\x0a\x0a> bar\x0a|foobar
+|> foo\x0a> bar\x0a|foobar
+|> foo\x0a>\x0a> bar\x0a|foobar
+|foo\x0a> bar\x0a|foobar
+|> aaa\x0a***\x0a> bbb\x0a|aaabbb
+|> bar\x0abaz\x0a|barbaz
+|> bar\x0a\x0abaz\x0a|barbaz
+|> bar\x0a>\x0abaz\x0a|barbaz
+|> > > foo\x0abar\x0a|foobar
+|>>> foo\x0a> bar\x0a>>baz\x0a|foobarbaz
+|>     code\x0a\x0a>    not code\x0a|codenotcode
+|A paragraph\x0awith two lines.\x0a\x0a    indented code\x0a\x0a> A block quote.\x0a|Aparagraphwithtwolines.indentedcodeAblockquote.
+|1.  A paragraph\x0a    with two lines.\x0a\x0a        indented code\x0a\x0a    > A block quote.\x0a|Aparagraphwithtwolines.indentedcodeAblockquote.
+|- one\x0a\x0a two\x0a|onetwo
+|- one\x0a\x0a  two\x0a|onetwo
+| -    one\x0a\x0a     two\x0a|onetwo
+| -    one\x0a\x0a      two\x0a|onetwo
+|   > > 1.  one\x0a>>\x0a>>     two\x0a|onetwo
+|>>- one\x0a>>\x0a  >  > two\x0a|onetwo
+|-one\x0a\x0a2.two\x0a|-one2.two
+|- foo\x0a\x0a\x0a  bar\x0a|foobar
+|1.  foo\x0a\x0a    ```\x0a    bar\x0a    ```\x0a\x0a    baz\x0a\x0a    > bam\x0a|foobarbazbam
+|- Foo\x0a\x0a      bar\x0a\x0a\x0a      baz\x0a|Foobarbaz
+|123456789. ok\x0a|ok
+|1234567890. not ok\x0a|1234567890.notok
+|0. ok\x0a|ok
+|003. ok\x0a|ok
+|-1. not ok\x0a|-1.notok
+|- foo\x0a\x0a      bar\x0a|foobar
+|  10.  foo\x0a\x0a           bar\x0a|foobar
+|    indented code\x0a\x0aparagraph\x0a\x0a    more code\x0a|indentedcodeparagraphmorecode
+|1.     indented code\x0a\x0a   paragraph\x0a\x0a       more code\x0a|indentedcodeparagraphmorecode
+|1.      indented code\x0a\x0a   paragraph\x0a\x0a       more code\x0a|indentedcodeparagraphmorecode
+|   foo\x0a\x0abar\x0a|foobar
+|-    foo\x0a\x0a  bar\x0a|foobar
+|-  foo\x0a\x0a   bar\x0a|foobar
+|-\x0a  foo\x0a-\x0a  ```\x0a  bar\x0a  ```\x0a-\x0a      baz\x0a|foobarbaz
+|-   \x0a  foo\x0a|foo
+|-\x0a\x0a  foo\x0a|foo
+|- foo\x0a-\x0a- bar\x0a|foobar
+|- foo\x0a-   \x0a- bar\x0a|foobar
+|1. foo\x0a2.\x0a3. bar\x0a|foobar
+|*\x0a|
+|foo\x0a*\x0a\x0afoo\x0a1.\x0a|foo*foo1.
+| 1.  A paragraph\x0a     with two lines.\x0a\x0a         indented code\x0a\x0a     > A block quote.\x0a|Aparagraphwithtwolines.indentedcodeAblockquote.
+|  1.  A paragraph\x0a      with two lines.\x0a\x0a          indented code\x0a\x0a      > A block quote.\x0a|Aparagraphwithtwolines.indentedcodeAblockquote.
+|   1.  A paragraph\x0a       with two lines.\x0a\x0a           indented code\x0a\x0a       > A block quote.\x0a|Aparagraphwithtwolines.indentedcodeAblockquote.
+|    1.  A paragraph\x0a        with two lines.\x0a\x0a            indented code\x0a\x0a        > A block quote.\x0a|1.Aparagraphwithtwolines.indentedcode>Ablockquote.
+|  1.  A paragraph\x0awith two lines.\x0a\x0a          indented code\x0a\x0a      > A block quote.\x0a|Aparagraphwithtwolines.indentedcodeAblockquote.
+|  1.  A paragraph\x0a    with two lines.\x0a|Aparagraphwithtwolines.
+|> 1. > Blockquote\x0acontinued here.\x0a|Blockquotecontinuedhere.
+|> 1. > Blockquote\x0a> continued here.\x0a|Blockquotecontinuedhere.
+|- foo\x0a  - bar\x0a    - baz\x0a      - boo\x0a|foobarbazboo
+|- foo\x0a - bar\x0a  - baz\x0a   - boo\x0a|foobarbazboo
+|10) foo\x0a    - bar\x0a|foobar
+|10) foo\x0a   - bar\x0a|foobar
+|- - foo\x0a|foo
+|1. - 2. foo\x0a|foo
+|- # Foo\x0a- Bar\x0a  ---\x0a  baz\x0a|FooBarbaz
+||
+|- foo\x0a- bar\x0a+ baz\x0a|foobarbaz
+|1. foo\x0a2. bar\x0a3) baz\x0a|foobarbaz
+|Foo\x0a- bar\x0a- baz\x0a|Foobarbaz
+|The number of windows in my house is\x0a14.  The number of doors is 6.\x0a|Thenumberofwindowsinmyhouseis14.Thenumberofdoorsis6.
+|The number of windows in my house is\x0a1.  The number of doors is 6.\x0a|ThenumberofwindowsinmyhouseisThenumberofdoorsis6.
+|- foo\x0a\x0a- bar\x0a\x0a\x0a- baz\x0a|foobarbaz
+|- foo\x0a  - bar\x0a    - baz\x0a\x0a\x0a      bim\x0a|foobarbazbim
+|- a\x0a - b\x0a  - c\x0a   - d\x0a  - e\x0a - f\x0a- g\x0a|abcdefg
+|1. a\x0a\x0a  2. b\x0a\x0a   3. c\x0a|abc
+|- a\x0a - b\x0a  - c\x0a   - d\x0a    - e\x0a|abcd-e
+|1. a\x0a\x0a  2. b\x0a\x0a    3. c\x0a|ab3.c
+|- a\x0a- b\x0a\x0a- c\x0a|abc
+|* a\x0a*\x0a\x0a* c\x0a|ac
+|- a\x0a- b\x0a\x0a  c\x0a- d\x0a|abcd
+|- a\x0a- b\x0a\x0a  [ref]: /url\x0a- d\x0a|abd
+|- a\x0a- ```\x0a  b\x0a\x0a\x0a  ```\x0a- c\x0a|abc
+|- a\x0a  - b\x0a\x0a    c\x0a- d\x0a|abcd
+|* a\x0a  > b\x0a  >\x0a* c\x0a|abc
+|- a\x0a  > b\x0a  ```\x0a  c\x0a  ```\x0a- d\x0a|abcd
+|- a\x0a|a
+|- a\x0a  - b\x0a|ab
+|1. ```\x0a   foo\x0a   ```\x0a\x0a   bar\x0a|foobar
+|* foo\x0a  * bar\x0a\x0a  baz\x0a|foobarbaz
+|- a\x0a  - b\x0a  - c\x0a\x0a- d\x0a  - e\x0a  - f\x0a|abcdef
+|`hi`lo`\x0a|hilo`
+|`foo`\x0a|foo
+|`` foo ` bar ``\x0a|foo`bar
+|` `` `\x0a|``
+|`  ``  `\x0a|``
+|` a`\x0a|a
+|`\xc2\xa0b\xc2\xa0`\x0a|b
+|`\xc2\xa0`\x0a`  `\x0a|
+|``\x0afoo\x0abar  \x0abaz\x0a``\x0a|foobarbaz
+|``\x0afoo \x0a``\x0a|foo
+|`foo   bar \x0abaz`\x0a|foobarbaz
+|`foo\x5c`bar`\x0a|foo\x5cbar`
+|``foo`bar``\x0a|foo`bar
+|` foo `` bar `\x0a|foo``bar
+|*foo`*`\x0a|*foo*
+|[not a `link](/foo`)\x0a|[notalink](/foo)
+|`<https://foo.bar.`baz>`\x0a|<https://foo.bar.baz>`
+|<https://foo.bar.`baz>`\x0a|https://foo.bar.`baz`
+|```foo``\x0a|```foo``
+|`foo\x0a|`foo
+|`foo``bar``\x0a|`foobar
+|*foo bar*\x0a|foobar
+|a * foo bar*\x0a|a*foobar*
+|a*"foo"*\x0a|a*"foo"*
+|*\xc2\xa0a\xc2\xa0*\x0a|*a*
+|*$*alpha.\x0a\x0a*\xc2\xa3*bravo.\x0a\x0a*\xe2\x82\xac*charlie.\x0a|*$*alpha.*\xc2\xa3*bravo.*\xe2\x82\xac*charlie.
+|foo*bar*\x0a|foobar
+|5*6*78\x0a|5678
+|_foo bar_\x0a|foobar
+|_ foo bar_\x0a|_foobar_
+|a_"foo"_\x0a|a_"foo"_
+|foo_bar_\x0a|foo_bar_
+|5_6_78\x0a|5_6_78
+|\xd0\xbf\xd1\x80\xd0\xb8\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd1\x8f\xd0\xbc_\xd1\x81\xd1\x82\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f\xd1\x82\xd1\x81\xd1\x8f_\x0a|\xd0\xbf\xd1\x80\xd0\xb8\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd1\x8f\xd0\xbc_\xd1\x81\xd1\x82\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f\xd1\x82\xd1\x81\xd1\x8f_
+|aa_"bb"_cc\x0a|aa_"bb"_cc
+|foo-_(bar)_\x0a|foo-(bar)
+|_foo*\x0a|_foo*
+|*foo bar *\x0a|*foobar*
+|*foo bar\x0a*\x0a|*foobar*
+|*(*foo)\x0a|*(*foo)
+|*(*foo*)*\x0a|(foo)
+|*foo*bar\x0a|foobar
+|_foo bar _\x0a|_foobar_
+|_(_foo)\x0a|_(_foo)
+|_(_foo_)_\x0a|(foo)
+|_foo_bar\x0a|_foo_bar
+|_\xd0\xbf\xd1\x80\xd0\xb8\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd1\x8f\xd0\xbc_\xd1\x81\xd1\x82\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f\xd1\x82\xd1\x81\xd1\x8f\x0a|_\xd0\xbf\xd1\x80\xd0\xb8\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd1\x8f\xd0\xbc_\xd1\x81\xd1\x82\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f\xd1\x82\xd1\x81\xd1\x8f
+|_foo_bar_baz_\x0a|foo_bar_baz
+|_(bar)_.\x0a|(bar).
+|**foo bar**\x0a|foobar
+|** foo bar**\x0a|**foobar**
+|a**"foo"**\x0a|a**"foo"**
+|foo**bar**\x0a|foobar
+|__foo bar__\x0a|foobar
+|__ foo bar__\x0a|__foobar__
+|__\x0afoo bar__\x0a|__foobar__
+|a__"foo"__\x0a|a__"foo"__
+|foo__bar__\x0a|foo__bar__
+|5__6__78\x0a|5__6__78
+|\xd0\xbf\xd1\x80\xd0\xb8\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd1\x8f\xd0\xbc__\xd1\x81\xd1\x82\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f\xd1\x82\xd1\x81\xd1\x8f__\x0a|\xd0\xbf\xd1\x80\xd0\xb8\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd1\x8f\xd0\xbc__\xd1\x81\xd1\x82\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f\xd1\x82\xd1\x81\xd1\x8f__
+|__foo, __bar__, baz__\x0a|foo,bar,baz
+|foo-__(bar)__\x0a|foo-(bar)
+|**foo bar **\x0a|**foobar**
+|**(**foo)\x0a|**(**foo)
+|*(**foo**)*\x0a|(foo)
+|**Gomphocarpus (*Gomphocarpus physocarpus*, syn.\x0a*Asclepias physocarpa*)**\x0a|Gomphocarpus(Gomphocarpusphysocarpus,syn.Asclepiasphysocarpa)
+|**foo "*bar*" foo**\x0a|foo"bar"foo
+|**foo**bar\x0a|foobar
+|__foo bar __\x0a|__foobar__
+|__(__foo)\x0a|__(__foo)
+|_(__foo__)_\x0a|(foo)
+|__foo__bar\x0a|__foo__bar
+||
+|__\xd0\xbf\xd1\x80\xd0\xb8\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd1\x8f\xd0\xbc__\xd1\x81\xd1\x82\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f\xd1\x82\xd1\x81\xd1\x8f\x0a|__\xd0\xbf\xd1\x80\xd0\xb8\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd1\x8f\xd0\xbc__\xd1\x81\xd1\x82\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f\xd1\x82\xd1\x81\xd1\x8f
+|__foo__bar__baz__\x0a|foo__bar__baz
+|__(bar)__.\x0a|(bar).
+|*foo [bar](/url)*\x0a|foobar
+|*foo\x0abar*\x0a|foobar
+|_foo __bar__ baz_\x0a|foobarbaz
+|_foo _bar_ baz_\x0a|foobarbaz
+|__foo_ bar_\x0a|foobar
+|*foo *bar**\x0a|foobar
+|*foo **bar** baz*\x0a|foobarbaz
+|*foo**bar**baz*\x0a|foobarbaz
+|*foo**bar*\x0a|foo**bar
+|***foo** bar*\x0a|foobar
+|*foo **bar***\x0a|foobar
+|*foo**bar***\x0a|foobar
+|foo***bar***baz\x0a|foobarbaz
+|foo******bar*********baz\x0a|foobar***baz
+|*foo **bar *baz* bim** bop*\x0a|foobarbazbimbop
+|*foo [*bar*](/url)*\x0a|foobar
+|** is not an empty emphasis\x0a|**isnotanemptyemphasis
+|**** is not an empty strong emphasis\x0a|****isnotanemptystrongemphasis
+|**foo [bar](/url)**\x0a|foobar
+|**foo\x0abar**\x0a|foobar
+|__foo _bar_ baz__\x0a|foobarbaz
+|__foo __bar__ baz__\x0a|foobarbaz
+|____foo__ bar__\x0a|foobar
+|**foo **bar****\x0a|foobar
+|**foo *bar* baz**\x0a|foobarbaz
+|**foo*bar*baz**\x0a|foobarbaz
+|***foo* bar**\x0a|foobar
+|**foo *bar***\x0a|foobar
+|**foo *bar **baz**\x0abim* bop**\x0a|foobarbazbimbop
+|**foo [*bar*](/url)**\x0a|foobar
+|__ is not an empty emphasis\x0a|__isnotanemptyemphasis
+|____ is not an empty strong emphasis\x0a|____isnotanemptystrongemphasis
+|foo ***\x0a|foo***
+|foo *\x5c**\x0a|foo*
+|foo *_*\x0a|foo_
+|foo *****\x0a|foo*****
+|foo **\x5c***\x0a|foo*
+|foo **_**\x0a|foo_
+|**foo*\x0a|*foo
+|*foo**\x0a|foo*
+|***foo**\x0a|*foo
+|****foo*\x0a|***foo
+|**foo***\x0a|foo*
+|*foo****\x0a|foo***
+|foo ___\x0a|foo___
+|foo _\x5c__\x0a|foo_
+|foo _*_\x0a|foo*
+|foo _____\x0a|foo_____
+|foo __\x5c___\x0a|foo_
+|foo __*__\x0a|foo*
+|__foo_\x0a|_foo
+|_foo__\x0a|foo_
+|___foo__\x0a|_foo
+|____foo_\x0a|___foo
+|__foo___\x0a|foo_
+|_foo____\x0a|foo___
+|**foo**\x0a|foo
+|*_foo_*\x0a|foo
+|__foo__\x0a|foo
+|_*foo*_\x0a|foo
+|****foo****\x0a|foo
+|____foo____\x0a|foo
+|******foo******\x0a|foo
+|***foo***\x0a|foo
+|_____foo_____\x0a|foo
+|*foo _bar* baz_\x0a|foo_barbaz_
+|*foo __bar *baz bim__ bam*\x0a|foobar*bazbimbam
+|**foo **bar baz**\x0a|**foobarbaz
+|*foo *bar baz*\x0a|*foobarbaz
+|*[bar*](/url)\x0a|*bar*
+|_foo [bar_](/url)\x0a|_foobar_
+|*a `*`*\x0a|a*
+|_a `_`_\x0a|a_
+|**a<https://foo.bar/?q=**>\x0a|**ahttps://foo.bar/?q=**
+|__a<https://foo.bar/?q=__>\x0a|__ahttps://foo.bar/?q=__
+|[link](/uri "title")\x0a|link
+|[link](/uri)\x0a|link
+|[](./target.md)\x0a|
+|[link]()\x0a|link
+|[link](<>)\x0a|link
+|[]()\x0a|
+|[link](/my uri)\x0a|[link](/myuri)
+|[link](foo\x0abar)\x0a|[link](foobar)
+|[link](\x5c(foo\x5c))\x0a|link
+|[link](foo(and(bar)))\x0a|link
+|[link](foo(and(bar))\x0a|[link](foo(and(bar))
+|[link](foo\x5c(and\x5c(bar\x5c))\x0a|link
+|[link](foo\x5c)\x5c:)\x0a|link
+||
+|[link](#fragment)\x0a\x0a[link](https://example.com#fragment)\x0a\x0a[link](https://example.com?foo=3#frag)\x0a|linklinklink
+|[link](foo\x5cbar)\x0a|link
+|[link](foo%20b&auml;)\x0a|link
+|[link]("title")\x0a|link
+|[link](/url "title")\x0a[link](/url 'title')\x0a[link](/url (title))\x0a|linklinklink
+|[link](/url "title \x5c"&quot;")\x0a|link
+|[link](/url\xc2\xa0"title")\x0a|link
+|[link](/url "title "and" title")\x0a|[link](/url"title"and"title")
+|[link](/url 'title "and" title')\x0a|link
+|[link](   /uri\x0a  "title"  )\x0a|link
+|[link] (/uri)\x0a|[link](/uri)
+|[link [foo [bar]]](/uri)\x0a|link[foo[bar]]
+|[link] bar](/uri)\x0a|[link]bar](/uri)
+|[link [bar](/uri)\x0a|[linkbar
+|[link \x5c[bar](/uri)\x0a|link[bar
+|[link *foo **bar** `#`*](/uri)\x0a|linkfoobar#
+|[![moon](moon.jpg)](/uri)\x0a|moon
+|[foo [bar](/uri)](/uri)\x0a|[foobar](/uri)
+|[foo *[bar [baz](/uri)](/uri)*](/uri)\x0a|[foo[barbaz](/uri)](/uri)
+|![[[foo](uri1)](uri2)](uri3)\x0a|[foo](uri2)
+|*[foo*](/uri)\x0a|*foo*
+|[foo *bar](baz*)\x0a|foo*bar
+|*foo [bar* baz]\x0a|foo[barbaz]
+|[foo`](/uri)`\x0a|[foo](/uri)
+|[foo<https://example.com/?search=](uri)>\x0a|[foohttps://example.com/?search=](uri)
+|[foo][bar]\x0a\x0a[bar]: /url "title"\x0a|foo
+|[link [foo [bar]]][ref]\x0a\x0a[ref]: /uri\x0a|link[foo[bar]]
+|[link \x5c[bar][ref]\x0a\x0a[ref]: /uri\x0a|link[bar
+|[link *foo **bar** `#`*][ref]\x0a\x0a[ref]: /uri\x0a|linkfoobar#
+|[![moon](moon.jpg)][ref]\x0a\x0a[ref]: /uri\x0a|moon
+|[foo [bar](/uri)][ref]\x0a\x0a[ref]: /uri\x0a|[foobar]ref
+|[foo *bar [baz][ref]*][ref]\x0a\x0a[ref]: /uri\x0a|[foobarbaz]ref
+|*[foo*][ref]\x0a\x0a[ref]: /uri\x0a|*foo*
+|[foo *bar][ref]*\x0a\x0a[ref]: /uri\x0a|foo*bar*
+|[foo`][ref]`\x0a\x0a[ref]: /uri\x0a|[foo][ref]
+|[foo<https://example.com/?search=][ref]>\x0a\x0a[ref]: /uri\x0a|[foohttps://example.com/?search=][ref]
+|[foo][BaR]\x0a\x0a[bar]: /url "title"\x0a|foo
+|[\xe1\xba\x9e]\x0a\x0a[SS]: /url\x0a|\xe1\xba\x9e
+|[Foo\x0a  bar]: /url\x0a\x0a[Baz][Foo bar]\x0a|Baz
+|[foo] [bar]\x0a\x0a[bar]: /url "title"\x0a|[foo]bar
+|[foo]\x0a[bar]\x0a\x0a[bar]: /url "title"\x0a|[foo]bar
+|[foo]: /url1\x0a\x0a[foo]: /url2\x0a\x0a[bar][foo]\x0a|bar
+|[bar][foo\x5c!]\x0a\x0a[foo!]: /url\x0a|[bar][foo!]
+|[foo][ref[]\x0a\x0a[ref[]: /uri\x0a|[foo][ref[][ref[]:/uri
+|[foo][ref[bar]]\x0a\x0a[ref[bar]]: /uri\x0a|[foo][ref[bar]][ref[bar]]:/uri
+|[[[foo]]]\x0a\x0a[[[foo]]]: /url\x0a|[[[foo]]][[[foo]]]:/url
+|[foo][ref\x5c[]\x0a\x0a[ref\x5c[]: /uri\x0a|foo
+|[bar\x5c\x5c]: /uri\x0a\x0a[bar\x5c\x5c]\x0a|bar\x5c
+|[]\x0a\x0a[]: /uri\x0a|[][]:/uri
+|[\x0a ]\x0a\x0a[\x0a ]: /uri\x0a|[][]:/uri
+|[foo][]\x0a\x0a[foo]: /url "title"\x0a|foo
+|[*foo* bar][]\x0a\x0a[*foo* bar]: /url "title"\x0a|foobar
+|[Foo][]\x0a\x0a[foo]: /url "title"\x0a|Foo
+|[foo] \x0a[]\x0a\x0a[foo]: /url "title"\x0a|foo[]
+|[foo]\x0a\x0a[foo]: /url "title"\x0a|foo
+|[*foo* bar]\x0a\x0a[*foo* bar]: /url "title"\x0a|foobar
+|[[*foo* bar]]\x0a\x0a[*foo* bar]: /url "title"\x0a|[foobar]
+|[[bar [foo]\x0a\x0a[foo]: /url\x0a|[[barfoo
+|[Foo]\x0a\x0a[foo]: /url "title"\x0a|Foo
+|[foo] bar\x0a\x0a[foo]: /url\x0a|foobar
+|\x5c[foo]\x0a\x0a[foo]: /url "title"\x0a|[foo]
+|[foo*]: /url\x0a\x0a*[foo*]\x0a|*foo*
+|[foo][bar]\x0a\x0a[foo]: /url1\x0a[bar]: /url2\x0a|foo
+|[foo][]\x0a\x0a[foo]: /url1\x0a|foo
+|[foo]()\x0a\x0a[foo]: /url1\x0a|foo
+|[foo](not a link)\x0a\x0a[foo]: /url1\x0a|foo(notalink)
+|[foo][bar][baz]\x0a\x0a[baz]: /url\x0a|[foo]bar
+|[foo][bar][baz]\x0a\x0a[baz]: /url1\x0a[bar]: /url2\x0a|foobaz
+|[foo][bar][baz]\x0a\x0a[baz]: /url1\x0a[foo]: /url2\x0a|[foo]bar
+|![foo](/url "title")\x0a|foo
+|![foo *bar*]\x0a\x0a[foo *bar*]: train.jpg "train & tracks"\x0a|foobar
+|![foo ![bar](/url)](/url2)\x0a|foobar
+|![foo [bar](/url)](/url2)\x0a|foobar
+|![foo *bar*][]\x0a\x0a[foo *bar*]: train.jpg "train & tracks"\x0a|foobar
+|![foo *bar*][foobar]\x0a\x0a[FOOBAR]: train.jpg "train & tracks"\x0a|foobar
+|![foo](train.jpg)\x0a|foo
+|My ![foo bar](/path/to/train.jpg  "title"   )\x0a|Myfoobar
+|![](/url)\x0a|
+|![foo][bar]\x0a\x0a[bar]: /url\x0a|foo
+|![foo][bar]\x0a\x0a[BAR]: /url\x0a|foo
+|![foo][]\x0a\x0a[foo]: /url "title"\x0a|foo
+|![*foo* bar][]\x0a\x0a[*foo* bar]: /url "title"\x0a|foobar
+|![Foo][]\x0a\x0a[foo]: /url "title"\x0a|Foo
+|![foo] \x0a[]\x0a\x0a[foo]: /url "title"\x0a|foo[]
+|![foo]\x0a\x0a[foo]: /url "title"\x0a|foo
+|![*foo* bar]\x0a\x0a[*foo* bar]: /url "title"\x0a|foobar
+|![[foo]]\x0a\x0a[[foo]]: /url "title"\x0a|![[foo]][[foo]]:/url"title"
+|![Foo]\x0a\x0a[foo]: /url "title"\x0a|Foo
+|!\x5c[foo]\x0a\x0a[foo]: /url "title"\x0a|![foo]
+|\x5c![foo]\x0a\x0a[foo]: /url "title"\x0a|!foo
+|<http://foo.bar.baz>\x0a|http://foo.bar.baz
+|<https://foo.bar.baz/test?q=hello&id=22&boolean>\x0a|https://foo.bar.baz/test?q=hello&id=22&boolean
+|<irc://foo.bar:2233/baz>\x0a|irc://foo.bar:2233/baz
+|<MAILTO:FOO@BAR.BAZ>\x0a|MAILTO:FOO@BAR.BAZ
+|<a+b+c:d>\x0a|a+b+c:d
+|<made-up-scheme://foo,bar>\x0a|made-up-scheme://foo,bar
+|<https://../>\x0a|https://../
+||
+|<localhost:5001/foo>\x0a|localhost:5001/foo
+|<https://foo.bar/baz bim>\x0a|<https://foo.bar/bazbim>
+|<https://example.com/\x5c[\x5c>\x0a|https://example.com/\x5c[\x5c
+|<foo@bar.example.com>\x0a|foo@bar.example.com
+|<foo+special@Bar.baz-bar0.com>\x0a|foo+special@Bar.baz-bar0.com
+|<foo\x5c+@bar.example.com>\x0a|<foo+@bar.example.com>
+|<>\x0a|<>
+|< https://foo.bar >\x0a|<https://foo.bar>
+|<m:abc>\x0a|<m:abc>
+|https://example.com\x0a|https://example.com
+|foo@bar.example.com\x0a|foo@bar.example.com
+|<33> <__>\x0a|<33><__>
+|foo  \x0abaz\x0a|foobaz
+|foo\x5c\x0abaz\x0a|foobaz
+|foo       \x0abaz\x0a|foobaz
+|foo  \x0a     bar\x0a|foobar
+|foo\x5c\x0a     bar\x0a|foobar
+|*foo  \x0abar*\x0a|foobar
+|*foo\x5c\x0abar*\x0a|foobar
+|`code  \x0aspan`\x0a|codespan
+|`code\x5c\x0aspan`\x0a|code\x5cspan
+|foo\x5c\x0a|foo\x5c
+|foo  \x0a|foo
+|### foo\x5c\x0a|foo\x5c
+|### foo  \x0a|foo
+|foo\x0abaz\x0a|foobaz
+|foo \x0a baz\x0a|foobaz
+|hello $.;'there\x0a|hello$.;'there
+|Foo \xcf\x87\xcf\x81\xe1\xbf\x86\xce\xbd\x0a|Foo\xcf\x87\xcf\x81\xe1\xbf\x86\xce\xbd
+|Multiple     spaces\x0a|Multiplespaces
+||
+||
+||
+||
+||
+||
+||
+|\x7c foo \x7c bar \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c baz \x7c bim \x7c\x0a|foobarbazbim
+|\x7c abc \x7c defghi \x7c\x0a:-: \x7c -----------:\x0abar \x7c baz\x0a|abcdefghibarbaz
+|\x7c f\x5c\x7coo  \x7c\x0a\x7c ------ \x7c\x0a\x7c b `\x5c\x7c` az \x7c\x0a\x7c b **\x5c\x7c** im \x7c\x0a|f\x7coob\x7cazb\x7cim
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c baz \x7c\x0a> bar\x0a|abcdefbarbazbar
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c baz \x7c\x0abar\x0a\x0abar\x0a|abcdefbarbazbarbar
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c\x0a\x7c bar \x7c\x0a|\x7cabc\x7cdef\x7c\x7c---\x7c\x7cbar\x7c
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c\x0a\x7c bar \x7c baz \x7c boo \x7c\x0a|abcdefbarbarbaz
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a|abcdef
+|- [ ] foo\x0a- [x] bar\x0a|\xe2\x98\x90foo\xe2\x98\x92bar
+|- [x] foo\x0a  - [ ] bar\x0a  - [x] baz\x0a- [ ] bim\x0a|\xe2\x98\x92foo\xe2\x98\x90bar\xe2\x98\x92baz\xe2\x98\x90bim
+|~~Hi~~ Hello, world!\x0a|HiHello,world!
+|This ~~has a\x0a\x0anew paragraph~~.\x0a|This~~hasanewparagraph~~.
+|\x7c abc \x7c\xc3\xa9efghi \x7c\x0a:-: \x7c --------> ---:\x0abar \x7c baz\x0a|\x7cabc\x7c\xc3\xa9efghi\x7c:-:\x7c-------->---:bar\x7cbaz
+|\x7c abc \x7c def \x7c\x0a\x7c -*-- \x7c --- \x7c\x0a\x7c bar \x7c\x0a\x7c \x7cr \x7c baz \x7c boo \x7c\x0a|\x7cabc\x7cdef\x7c\x7c-*--\x7c---\x7c\x7cbar\x7c\x7c\x7cr\x7cbaz\x7cboo\x7c
+|\x7c abc \x7c def \x7c    \x0a\x7c --- \x7c --- \x7c*\x7c*ar \x7c\x0a\x7c bar \x7c baz \x7c boo \x7c\x0a|\x7cabc\x7cdef\x7c\x7c---\x7c---\x7c*\x7c*ar\x7c\x7cbar\x7cbaz\x7cboo\x7c
+|\x0a\x0a\x7c afoo bc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a|afoobcdef
+|- [ ] foo\x0a-\xc3\xa9 [x\x7c a \x7c b \x7c\x0a bar\x0a|\xe2\x98\x90foo-\xc3\xa9[x\x7ca\x7cb\x7cbar
+|\x7c abc \x7c def \x7c\x0a\x7c ---\x7c--\x0a-- \x7c --- \x7c\x0a\x7c bar \x7c baz \x7c\x0abar\x0a\x0abar\x0a|abcdef-----barbazbarbar
+|\x7c a \x7c b \x7c\x0a`[a](/u\x7cv)|\x7ca\x7cb\x7c`a
+|\x7c f[x] \x5c\x7coo  \x7c\x0a\x7c ------ \x7c\x0a\x7c b `\x5c\x7c` az \x7c\x0a\x7c b **\x5c\x7c** im \x7c\x0a|f[x]\x7coob\x7cazb\x7cim
+|`\x0a\x0a_:--\x0a\x7c|`_:--\x7c
+|\x7c abc ~~~def \x7c\x0a\x7c --- \x7c --~~ \x7c\x0a\x7c` bar \x7c baz \x7c\x0a> bar\x0a|\x7cabc~~~def\x7c\x7c---\x7c--~~\x7c\x7c`bar\x7cbaz\x7cbar
+|[ ] Hi~~ He:o, world!\x0a|[]Hi~~He:o,world!
+|> - [x] |\xe2\x98\x92
+|~~~a- [ ] :_- - [ ] - [ ] --\x7c--\x0a|
+|\x7c foo \x7c bar \x7c\x0a\x7c --- \x7c --- --\x7c--\x0a\x7c\x0a\x7c baz \x7c bim \x7c\x0a|\x7cfoo\x7cbar\x7c\x7c---\x7c-----\x7c--\x7c\x7cbaz\x7cbim\x7c
+|\x0a\x0a`--\x7c--\x0a[a](/u\x7cv)`**`- \x7c -\x0a    > |--\x7c--[a](/u\x7cv)**`-\x7c->
+|\x7c ab\x7c:-:\x7c--:\x7c\x0a \x7c def \x7c\x0a\x7c --- \x7c ---[ ] \x0a\x7c bar \x7c ba[ ] \x7c\x0abar\x0a\x0abar\x0a|\x7cab\x7c:-:\x7c--:\x7c\x7cdef\x7c\x7c---\x7c---[]\x7cbar\x7cba[]\x7cbarbar
+|\x7c abc \x7c def \x7c\x0a\x7c-  --- \x7c --- \x7c\x0a\x7c bar \x7c baz \x7c\x0abar\x0a\x0abar\x0a|\x7cabc\x7cdef\x7c\x7c----\x7c---\x7c\x7cbar\x7cbaz\x7cbarbar
+|\x0a\x7c:-:\x7c--:\x7c\x0aa\x7c:-:\x7c--:\x7c\x0a|\x7c:-:\x7c--:\x7ca\x7c:-:\x7c--:\x7c
+|foo |foo
+|\x5c\x7c[ ] [x] |\x7c[][x]
+|- [x] fo~~~o\x0a  - [ ] bar\x0a  - [x] b\x7c a \x7c b \x7c\x0az\x0a- [ ] bim\x0a|\xe2\x98\x92fo~~~o\xe2\x98\x90bar\xe2\x98\x92b\x7ca\x7cb\x7cz\xe2\x98\x90bim
+| `\x7c - \x7c - \x7c\x0a**_\x7c:-:\x7c--:\x7c\x0a[a](/u\x7cv)|`\x7c-\x7c-\x7c**_\x7c:-:\x7c--:\x7ca
+|\x0a\x0a~a \x7c b\x0a*|~a\x7cb*
+|~~~\x7c - \x7c - \x7c\x0a\xc3\xa9\x0a- [x] > :|\xc3\xa9-[x]>:
+|\x7c foo_ \x7c bar \x7c\x0a\x7c a \x7c b\x0a--- \x7c --- \x7c\x0a\x7c baz \x7c bim \x7c\x0aa \x7c b\x0a|\x7cfoo_\x7cbar\x7cabbazbimab
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c ---`\x7c\x0a:--\x0abar \x7c\x0a\x7c bar \x7c baz \x7c boo \x7c\x0a|\x7cabc\x7cdef\x7c\x7c---\x7c---`\x7c:--bar\x7c\x7cbar\x7cbaz\x7cboo\x7c
+| \x0a\x0a--\x7c--\x0afoo a**> \x7c~~-|--\x7c--fooa**>\x7c~~-
+|[x]     :- [x] -[ ] |[x]:-[x]-[]
+|[a](/u\x7cv)- [x] [x]  \x0a- [ ] \xc3\xa9--\x7c--\x0a> > ~~~\x7c|a-[x][x]\xe2\x98\x90\xc3\xa9--\x7c--
+|This ~~has a\x0a\x0an- [ ] w p~~~aragraph~~.\x0a|This~~hasan-[]wp~~~aragraph~~.
+|\x7c fo`\x7c bar \x7c\x0a\x7ca --- \x7c ---[ ] \x0a\x7c baz \x7c bim \x7c\x0a|\x7cfo`\x7cbar\x7c\x7ca---\x7c---[]\x7cbaz\x7cbim\x7c
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar` \x7c baz \x7c\x0abar\x0a\x0ab:--\x0a\x0a|abcdefbar`bazbarb:--
+|\x7c \xc3\xa9o \x7c bar \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c baz \x7c bim \x7c\x0a|\xc3\xa9obarbazbim
+|\x7c abc\x7c a \x7c b \x7c\x0a \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c b--\x7c--\x0aar \x7c baz \x7c\x0abar\x0a\x0abar\x0a|\x7cabc\x7ca\x7cb\x7c\x7cdef\x7c\x7c---\x7c---\x7c\x7cb--\x7c--ar\x7cbaz\x7cbarbar
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c\x0a\x7c b`arfoo  \x7c\x0a|\x7cabc\x7cdef\x7c\x7c---\x7c\x7cb`arfoo\x7c
+| \x7c - \x7c - \x7c\x0a> |\x7c-\x7c-\x7c
+|~~Hi~~ Hello, world!\x0a[a](/u\x7cv)|HiHello,world!a
+|    \x7c a \x7c b \x7c\x0a\x7c - \x7c - \x7c\x0aa \x7c b\x0a|\x7ca\x7cb\x7c\x7c-\x7c-\x7ca\x7cb
+||
+|\x7c foo \x7c bar \x7c\x0a\x7c --- \x7c --- [x] \x0a\x7c baz \x7c bim \x7c |\x7cfoo\x7cbar\x7c\x7c---\x7c---[x]\x7cbaz\x7cbim\x7c
+|\x7c abc \x7c defghi \x7c\x0a:-: \x7c ---\x7c - \x7c - \x7c\x0a--------:\x0abar \x7c baz\x0a|\x7cabc\x7cdefghi\x7c:-:\x7c---\x7c-\x7c-\x7c--------:bar\x7cbaz
+|- [ ] foo\x0a  [x] \x0a\x0ar[x] |\xe2\x98\x90foo[x]r[x]
+|\x5c- \x7c -\x0a\x0a|-\x7c-
+|\x7c abc \x7c defghi \x7c\x0a:-: \x7c -----------    \x0abar\x7c - \x7c - \x7c\x0a \x7c baz\x0a|abcdefghibar-baz
+|\x7c abc \x7c defghi \x7ca\x0a:-: \x7c ------\x7c - \x7c - \x7c\x0a-----:\x0a\x0a\x0abar \x7c baz\x0a|\x7cabc\x7cdefghi\x7ca:-:\x7c------\x7c-\x7c-\x7c-----:bar\x7cbaz
+|\x7c abc \x5c\x7cdefghi \x7c\x0a:-: \x7c ----\x7c--\x0a-foo ----:\x0abar \x7c baz\x0a|\x7cabc\x7cdefghi\x7c:-:\x7c----\x7c---foo----:bar\x7cbaz
+|\x0a\x0a foo \xc3\xa9 |foo\xc3\xa9
+|- [x] foo\x0a  - [ ] bar\x0a  - [x] b- \x7c -\x0aaz\x0a- [ ] bi- [x] \x0a|\xe2\x98\x92foo\xe2\x98\x90bar\xe2\x98\x92b-\x7c-az\xe2\x98\x90bi-[x]
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c -\x0a- a\x0a|\x7cabc\x7cdef\x7c\x7c---\x7c---\x7c-a
+|\x7c f\x5c\x7coo  \x7c\x0a\x7c\x0a\x0a ------ \x7c\x0a\x7c b `\x5c\x7c` a:z \x7c\x0a\x7c b **\x5c\x7c** im \x7c\x0a|\x7cf\x7coo\x7c\x7c------\x7c\x7cb\x5c\x7ca:z\x7c\x7cb\x7cim\x7c
+|- [ ~~~ fo--\x7c--\x0ao\x0a- [x] b\xc3\xa9\x0a|[~~~fo--\x7c--o\xe2\x98\x92b\xc3\xa9
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c baz  \x7c\x0a> bar\x0a|abcdefbarbazbar
+|\x7c abc \x7c def :\x0a\x7c --- \x7c --- \x7c[ ] \x0a\x7c bar \x7c baz \x7c\x0a> b\x7cr\x0a|\x7cabc\x7cdef:\x7c---\x7c---\x7c[]\x7cbar\x7cbaz\x7cb\x7cr
+|a- [ ] a-|a-[]a-
+|--\x7c--\x0a~**~~~    a \x7c_|--\x7c--~**~~~a\x7c_
+|\x7c f\x5c\x7coo  \x7c\x0a\x7c -----\x7c- \x7c\x0a\x7c b `\x5c\x7c` az \x7c\x0a\x7c b **\x5c\x7c** im \x7c:--\x0a|\x7cf\x7coo\x7c\x7c-----\x7c-\x7c\x7cb\x5c\x7caz\x7c\x7cb\x7cim\x7c:--
+|\x7c a \x7c b \x7c\x0a\x7c foo \x7c bar \x7c\x0a\x7c --- \x7c ---a\x7c:--\x0a\x7c baz \x7c bim \x7c\x0a|\x7ca\x7cb\x7c\x7cfoo\x7cbar\x7c\x7c---\x7c---a\x7c:--\x7cbaz\x7cbim\x7c
+|:~|:~
+|\x7c abc \x7c def \x7c\x0a\x0a\x7c- -- ~~--- \x7c\x0a|\x7cabc\x7cdef\x7c\x7c---~~---\x7c
+|\x7c abc \x7c de~ \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c baz \x7c\x0a**> bar\x0a|abcde~barbaz**>bar
+|\x7c:~~~    **\x7c a \x7c b \x7c\x0a-~~: |\x7c:~~~**\x7ca\x7cb\x7c-~~:
+|--\x7c--\x0a\x7c - \x7c - \x7c\x0a> a \x7c b\x0a- \x7c -\x0a\x5c\x7c a \x7c b \x7c\x0a-|----a\x7cb\x7c-\x7ca\x7cb\x7c
+|\x7c foo \x7c ba:--\x0a \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7caaz \x7c bim \x7c\x0a|\x7cfoo\x7cba:--\x7c\x7c---\x7c---\x7c\x7caaz\x7cbim\x7c
+|~a \x7c b\x0a- - [ ] \x5c\x7c|~a\x7cb\xe2\x98\x90\x7c
+|> \x0a\x0a:--\x0a:--\x0a  \x7c:-:\x7c--:\x7c\x0a|:--:-:
+|\x7c f\x5c\x7coo  \x7c\x0a\x7c\x0a------ \x7c\x0a\x7c b `\x5c\x7c` az \x7c\x0a\x7c b **\x5c\x7c** ~im \x7c\x0a|\x7cf\x7coo\x7c\x7c------\x7c\x7cb\x5c\x7caz\x7c\x7cb\x7c~im\x7c
+|~~H~~~~ ~~~llo, world-!\x0a|~~H~~~~~~~llo,world-!
+|`:*\x0a\x0aa\x0a\x0a\x0aa\xc3\xa9- \x7c -\x0a:--\x0a|`:*aa\xc3\xa9-\x7c-:--
+|\x7c abc \x7c def \x7c\x0a\x7c~~~-- \x7c --- \x7c\x0a|\x7cabc\x7cdef\x7c\x7c~~~--\x7c---\x7c
+|- [x] foofoo  - [ ] bar\x0a  - [x] baz\x0a- [ ] bim\x0a|\xe2\x98\x92foofoo-[]bar\xe2\x98\x92baz\xe2\x98\x90bim
+|\x7c abc \x7c defghi \x7c\x0a:-: \x7c --a \x7c b\x0a-------:\x0abar \x7c baz\x0a:|\x7cabc\x7cdefghi\x7c:-:\x7c--a\x7cb-------:bar\x7cbaz:
+|- [ ] - \x7c a \x7c b \x7c\x0a- \x7c:-:\x7c--:\x7c\x0a\xc3\xa9|\xe2\x98\x90-\x7ca\x7cb\x7c\x7c:-:\x7c--:\x7c\xc3\xa9
+|\x7c abc \x7c def \x7c\x0a\x7c  --- \x7c --- \x7c\x0a`|abcdef`
+|~~Hi~~ H\x0allo, world!\x0a|HiHllo,world!
+|a\x0a\x0aa \x7c b\x0a|aa\x7cb
+|_**~~~- \x7c -\x0aa\x5c\x7c - \x7c - \x7c\x0a:[x] ~~~ \x7c:-:\x7c--:\x7c\x0a|_**~~~-\x7c-a\x7c-\x7c-\x7c:[x]~~~\x7c:-:\x7c--:\x7c
+|\x0a\x0a`\x7c a \x7c b \x7c\x0a-    ~|`\x7ca\x7cb\x7c~
+|~~~~~[a](/u\x7cv)foo **\xc3\xa9:- [ ] |
+|- [x] foo\x0a  :[ ] bar\x7c:-:\x7c--:\x7c\x0a - [x] baz\x0a- [ ]    bim\x0a|\xe2\x98\x92foo:[]bar\x7c:-:\x7c--:\x7c\xe2\x98\x92baz\xe2\x98\x90bim
+|\x7c - \x7c - \x7c\x0a--\x7c--\x0a- [x] \x7c_ \x7c - \x7c - \x7c\x0a|--\xe2\x98\x92\x7c_\x7c-\x7c-\x7c
+|~~Hifoo  Hello, world!\x0a|~~HifooHello,world!
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c\x0a\x7c b\x5c\x7cr \x7c baz \x7c boo \x7c\x0a|abcdefbarb\x7crbaz
+|[x] \x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c \xc3\xa9baz \x7c\x0aar\x0a\x0abar\x0a|[x]\x7cabc\x7cdef\x7c\x7c---\x7c---\x7c\x7cbar\x7c\xc3\xa9baz\x7carbar
+|This ~~has a\x0a\x0a\x7c - \x7c - \x7c\x0ane     paragra:ph~~.\x0a|This~~hasa\x7c-\x7c-\x7cneparagra:ph~~.
+||
+|\x7c:-:\x7c--:\x7c\x0a|\x7c:-:\x7c--:\x7c
+|    |
+|\x7c a \x7c b \x7c\x0a|\x7ca\x7cb\x7c
+|\x7c abc \x7c def \x7c\x0a~\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c b-z \x7c\x0abar\x0a\x0abar\x0a|\x7cabc\x7cdef\x7c~\x7c---\x7c---\x7c\x7cbar\x7cb-z\x7cbarbar
+|\x7c abc \x7c def[x]  \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c baz \x7c\x0a> bar\x0a|abcdef[x]barbazbar
+|This[a](/u\x7cv) ~~has a\x0a\x0anew paragraph~~.\x0a|Thisa~~hasanewparagraph~~.
+|- [x] \x7c - \x7c - \x7c\x0aa \x7c b\x0a[a](/u\x7cv)~~|\xe2\x98\x92\x7c-\x7c-\x7ca\x7cba~~
+|\x7c abc \x7c defg\x7c - \x7c - \x7c\x0ahi \x7c\x0a:-: \x7c -----------:\x0abar \x7c baz\x0a|\x7cabc\x7cdefg\x7c-\x7c-\x7chi\x7c:-:\x7c-----------:bar\x7cbaz
+|This ~~has a\x0a\x0anew _ragraph~~.\x0a|This~~hasanew_ragraph~~.
+|[ ] \x0a**- \x7c - \x7c - \x7c\x0a|[]**-\x7c-\x7c-\x7c
+|~~This ~*has a\x0a\x0anew paragraph~~.a\x0a|~~This~*hasanewparagraph~~.a
+|::      |::
+|- ~\x7c - \x7c - \x7c\x0a- a \x7c b\x0a**~~~a \x7c b\x0a|~\x7c-\x7c-\x7ca\x7cb**~~~a\x7cb
+|[ ] \x7c~[ ] *[ ] __[x] \xc3\xa9\x0a\x0a|[]\x7c~[]*[]__[x]\xc3\xa9
+|foo \x7c - \x7c - \x7c\x0a--\x7c--\x0a        ~~~a- [x] \xc3\xa9foo _|foo\x7c-\x7c-\x7c--\x7c--~~~a-[x]\xc3\xa9foo_
+|- \x7c -\x0a\x0a- [x] -~~\x0a|\x7c-\xe2\x98\x92-~~
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c\x0a\x7c ba-  \x7c\x0a|\x7cabc\x7cdef\x7c\x7c---\x7c\x7cba-\x7c
+|\x7c abc \x7c def \x7c> \x0a\x7c --- \x7c\x0a\x7c bar \x7c\x0a|\x7cabc\x7cdef\x7c>\x7c---\x7c\x7cbar\x7c
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c --- \x7c\x0a\x7c bar \x7c baz \x7c\x5c\x7c\x0a- \x7c -\x0abar\x0a|abcdefbarbaz\x7c-bar
+|> abc \x7c dea\x7c\x0a\x7c --- \x7c\x0a\x7c[a](/u\x7cv)bar \x7c\x0a|abc\x7cdea\x7c\x7c---\x7c\x7cabar\x7c
+|**\x7c - \x7c - \x7c\x0a[ ] \x7c - \x7c - \x7c\x0a|**\x7c-\x7c-\x7c[]\x7c-\x7c-\x7c
+|\x7c abc \x7c def \x7c\x0a\x7c --- \x7c\x0a\x7c b\x0a\x0aar \x7c\x0a|\x7cabc\x7cdef\x7c\x7c---\x7c\x7cbar\x7c
+|This ~~has a\x0a\x0anew par\x5c\x7craph~~.\x0a|This~~hasanewpar\x7craph~~.
+|\x7c- [x]  abc \x7c **f \x7c\x0a\x7c --- \x7c\x0a\x7c b[ ] ar \x7c\x0a|\x7c-[x]abc\x7c**f\x7c\x7c---\x7c\x7cb[]ar\x7c
+|~~\x7c:-:\x7c--:\x7c\x0a- \x7c -\x0a--\x7c--\x0a\x0a- [ ] - \x7c -\x0a[a](/u\x7cv)-|~~\x7c:-:\x7c--:\x7c\x7c---\x7c--\xe2\x98\x90-\x7c-a-
+|****\x7c|****\x7c
+|\x7c     bc \x7c def- \x7c\x0a- \x7c -\x0a\x7c --- \x7c --- \x7c\x0a|\x7cbc\x7cdef-\x7c\x7c-\x7c---\x7c---\x7c
+|--\x7c--\x0aa \x7c b\x0a\x7c:|--\x7c--a\x7cb\x7c:
+|\xc3\xa9--\x7c--\x0a- |\xc3\xa9--\x7c--
+|T\x0ahis\xc3\xa9[ ] has a\x0a\x0anew paragraph~~.\x0a|This\xc3\xa9[]hasanewparagraph~~.
+|--\x7c--\x0a|--\x7c--
+|[x] ~~` \x5c\x7c*~~~a \x7c b\x0a:|[x]~~`\x7c*~~~a\x7cb:
+|--\x7c--\x0a~\xc3\xa9- [x]     \x0a\x0a\x0a\x7c\x0a\x5c\x7c|--\x7c--~\xc3\xa9-[x]\x7c\x7c
+|- [x] |\xe2\x98\x92
+|[x] |[x]
+|This ~~has a\x0a\x0anew p[x] ragraph~~.\x0a|This~~hasanewp[x]ragraph~~.
+||
+|~~~-foo [x] _|
+|\x7c abc \x7c:-:\x7c--:\x7c\x0a def \x7c\x0a\x7c --- \x7c --- \x7c\x0a|\x7cabc\x7c:-:\x7c--:\x7cdef\x7c\x7c---\x7c---\x7c
+|\x7c[a](/u\x7cv)\x7c|\x7ca\x7c
+|*\x7c f\x7c\x5c\x7coo  \x7c\x0a\x7c -----a \x7c b\x0a \x7c\x0a\x7c b `\x5c\x7c` az \x7c\x0a\x7c b **\x5c\x7c** im \x7c\x0a|*\x7cf\x7c\x7coo\x7c\x7c-----a\x7cb\x7c\x7cb\x5c\x7caz\x7c\x7cb\x7cim\x7c
+|a- [x] _ > \x0a-- |a-[x]_>
+|- [ ] foo\x0a\x5c\x7c- [x] bar\x0a|\xe2\x98\x90foo\x7c-[x]bar
+||
