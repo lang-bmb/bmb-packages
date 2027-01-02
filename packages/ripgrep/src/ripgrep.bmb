@@ -253,7 +253,18 @@ mod ripgrep {
             decreases s.len() + 1 - a,
         {
             let mut met: bool = false;
-            if (w.many || w.one.on) && !c.invert {
+            let mut z: ripgrep_open::Seen = ripgrep_open::Seen { line: s.len(), from: 0, to: 0 };
+            if w.open && !c.invert {
+                z = ripgrep_open::pass(rs, s, a);
+                let m1: usize = z.line;
+                proof {
+                    passed(rs, s, u.as_slice(), a, m1);
+                }
+                if c.numbered {
+                    n = n + ripgrep_sieve::rows(s, a, m1);
+                }
+                a = m1;
+            } else if (w.many || w.one.on) && !c.invert {
                 let x: ripgrep_many::Spot = ripgrep_many::pass(rs, s, a, w);
                 let m: usize = x.line;
                 if m < s.len() {
@@ -269,7 +280,7 @@ mod ripgrep {
             }
             if a < s.len() {
                 let b: usize = end(s, a);
-                let y: bool = met || is_match(rs, &s[a..b]);
+                let y: bool = met || z.line < s.len() && ripgrep_open::tells(rs, s, a, b, &z) || is_match(rs, &s[a..b]);
                 if y != c.invert {
                     put(rs, s, c, &mut u, Line { from: a, to: b, number: n });
                 } else {
