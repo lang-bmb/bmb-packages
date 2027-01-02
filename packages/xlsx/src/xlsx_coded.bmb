@@ -34,11 +34,6 @@ mod xlsx_coded {
         }
     }
 
-    #[summary("The first n bytes of v and w are the same")]
-    spec fn starts_alike(v: &[u8], w: &[u8], n: usize) -> bool {
-        forall|i: usize| i < n ==> #[trigger] w[i] == v[i]
-    }
-
     #[summary("Puts the characters in the place of their numbers in what stands in the output from `from` on. Two halves of a character stand for it; one alone stays as it is written")]
     #[effects(alloc)]
     #[uses(quick_xml_ref::put_as, starts_alike)]
@@ -67,21 +62,15 @@ mod xlsx_coded {
             let mut step: usize = 1;
             match at(v.as_slice(), k) {
                 None => out.push(v[k]),
-                Some(c) => {
-                    let low: u32 = match at(v.as_slice(), k + 7) { None => 0, Some(e) => e, };
-                    if 55296 <= c && c < 56320 && 56320 <= low && low < 57344 {
-                        quick_xml_ref::put(out, (c - 55296) * 1024 + (low - 56320) + 65536);
-                        step = 14;
-                    } else if 55296 <= c && c < 57344 {
-                        out.push(95);
-                    } else {
-                        quick_xml_ref::put(out, c);
-                        step = 7;
-                    }
-                },
+                Some(c) => { let low: u32 = match at(v.as_slice(), k + 7) { None => 0, Some(e) => e, }; if 55296 <= c && c < 56320 && 56320 <= low && low < 57344 { quick_xml_ref::put(out, (c - 55296) * 1024 + (low - 56320) + 65536); step = 14; } else if 55296 <= c && c < 57344 { out.push(95); } else { quick_xml_ref::put(out, c); step = 7; } },
             }
             k = k + step;
         }
+    }
+
+    #[summary("The first n bytes of v and w are the same")]
+    spec fn starts_alike(v: &[u8], w: &[u8], n: usize) -> bool {
+        forall|i: usize| i < n ==> #[trigger] w[i] == v[i]
     }
 
     #[summary("The text with the number of a _ in its place where it would else begin a character that is written by its number")]
