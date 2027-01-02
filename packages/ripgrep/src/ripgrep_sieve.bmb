@@ -3,6 +3,15 @@ mod ripgrep_sieve {
     #[summary("The letters that each match must have, ready to be looked for; on is false when there are none to tell. When fold, small letters stand for capitals too, and rare is the place of the byte to go by")]
     struct Sieve { on: bool, fold: bool, rare: usize, finder: memchr_text::Finder }
 
+    #[summary("Pattern k has a match that begins at i")]
+    #[uses(regex_lite::begins, regex_lite::hit)]
+    proof fn a_hit(rs: &[regex_lite::Regex], k: usize, l: &[u8], i: usize)
+        requires k < rs.len(), i <= l.len(), regex_lite::begins_of(rs[k].prog.ranges.as_slice(), &rs[k].re, l, i, i),
+        ensures regex_lite::hit(&rs[k], l, true),
+    {
+        assert(regex_lite::begins(&rs[k], l, i, i));
+    }
+
     #[summary("What needs v needs a copy of it")]
     #[uses(regex_lite_need::needs, std::bytes::same)]
     proof fn alike(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], t: &[u8], f: bool)
@@ -97,6 +106,13 @@ mod ripgrep_sieve {
         }
     }
 
+    #[summary("Pattern k has no match")]
+    #[uses(regex_lite::free, regex_lite::hit)]
+    proof fn no_hit(rs: &[regex_lite::Regex], k: usize, l: &[u8])
+        requires k < rs.len(), regex_lite::free_of(rs[k].prog.ranges.as_slice(), &rs[k].re, l, 0, l.len() + 1),
+        ensures regex_lite::hit(&rs[k], l, false),
+    {}
+
     spec fn none_upto(l: &[u8], t: &[u8], f: bool, n: usize) -> bool {
         forall|k: usize| k < n ==> !#[trigger] regex_lite_need::stands(l, k, t, f, 0, t.len())
     }
@@ -130,7 +146,7 @@ mod ripgrep_sieve {
     }
 
     #[summary("The line that begins at x has no match")]
-    #[uses(fits, regex_lite::hit, ripgrep::any)]
+    #[uses(fits, ripgrep::any)]
     proof fn one(rs: &[regex_lite::Regex], s: &[u8], w: &Sieve, a: usize, x: usize, m: usize, z: usize)
         requires s.len() < 4294967296, w.on, fits(rs, w), 0 <= a, a <= x, x < m, m <= s.len(), ripgrep::start(s, x), z == s.len() + 1 || ripgrep::start(s, m) && m <= z, ripgrep_fold::gone(s, w.finder.text.as_slice(), w.fold, a, z),
         ensures ripgrep::any(rs, &s[x..ripgrep::stop(s, x)], false),
@@ -140,7 +156,8 @@ mod ripgrep_sieve {
             ripgrep::flat(s, x, m);
         }
         nowhere(s, w.finder.text.as_slice(), w.fold, a, x, ripgrep::stop(s, x), z);
-        regex_lite_need::nothing(&rs[0], w.finder.text.as_slice(), w.fold, &s[x..ripgrep::stop(s, x)]);
+        regex_lite_need::nothing(rs[0].prog.ranges.as_slice(), &rs[0].re, w.finder.text.as_slice(), w.fold, &s[x..ripgrep::stop(s, x)]);
+        no_hit(rs, 0, &s[x..ripgrep::stop(s, x)]);
     }
 
     #[summary("The beginning of the first line from a on that may have a match, or the end of s")]
