@@ -32,7 +32,9 @@
 
 ## Comparison with the origin
 
-`tests/cases.txt` holds 256 texts and the origin's codes, made by `tests/reference`: digits, the 45 letters, printable text and any bytes, at each level, and lengths up to the largest version. 2,000 more were compared square by square, with all 40 versions and all 8 masks among them, and are the same. Another reader (the crate `rqrr`) was given four codes as PNG files and read the texts that were put in.
+`tests/cases.txt` holds 294 texts and the origin's codes, made by `tests/reference`: digits, the 45 letters, printable text and any bytes, at each level, lengths up to the largest version, and each sign that stands beside the 45 letters and the digits. 2,000 more were compared square by square, with all 40 versions and all 8 masks among them, and are the same. Another reader (the crate `rqrr`) was given four codes as PNG files and read the texts that were put in.
+
+**Wrong versions.** 40 of the one-place changes `bmb mutate` makes were drawn: the proof refuses 16 and the cases find 21 more. Of the three that are left, one took `[` for one of the 45 letters, which no case asked; the last 40 cases were added for it. The other two are bounds that no version comes to.
 
 ## What was left out
 
