@@ -37,7 +37,7 @@ Every index, sum and call of the program is within its bounds, whatever the file
 
 **Not proved, and left to the tests:** how the page looks (the names, the numbers, the lines around, the `--` between groups, what `-r` puts in), the reading of the command line, and which files a walk visits. These functions have a contract without an `ensures` for that reason: `main::bare`, `main::below`, `main::file`, `main::flush`, `main::from_here`, `main::input`, `main::is_dir`, `main::listing`, `main::piece`, `main::quiet`, `main::run`, `main::some`, `main::start`, `main::top`, `main::walk`, `ripgrep_args::bare`, `ripgrep_args::letter`, `ripgrep_args::letters`, `ripgrep_args::long`, `ripgrep_args::placed`, `ripgrep_args::read`, `ripgrep_args::set`, `ripgrep_args::take`, `ripgrep_args::valued`, `ripgrep_find::again`, `ripgrep_open::roams`, `ripgrep_find::around`, `ripgrep_find::breaks`, `ripgrep_find::folds`, `ripgrep_find::has`, `ripgrep_find::digit`, `ripgrep_find::keeps`, `ripgrep_find::most`, `ripgrep_find::text`, `ripgrep_find::twice`, `ripgrep_find::wrong`, `ripgrep_show::each`, `ripgrep_show::head`, `ripgrep_show::line`, `ripgrep_show::lines`, `ripgrep_show::one`, `ripgrep_show::total`, `ripgrep_skip::full`, `ripgrep_skip::here`, `ripgrep_skip::join`, `ripgrep_skip::none`, `ripgrep_skip::said`, `ripgrep_skip::there`, `ripgrep_skip::up`, `ripgrep_skip::upto`, `ripgrep_skip::verdict`, `ripgrep_swap::bytes`, `ripgrep_swap::named`, `ripgrep_swap::expand`, `ripgrep_swap::group`, `ripgrep_swap::groups`, `ripgrep_swap::none`, `ripgrep_swap::put`, `ripgrep_text::begin`, `ripgrep_text::binary`, `ripgrep_text::counted`, `ripgrep_text::finish`, `ripgrep_text::first`, `ripgrep_text::lines_of`, `ripgrep_text::number`, `ripgrep_text::parts`, `ripgrep_text::path`, `ripgrep_text::piece`, `ripgrep_text::shown`, `ripgrep_text::take`.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 189 definitions, 1,907 obligations, total rlimit 35,710,519, the largest single query 501,337.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 201 definitions, 1,999 obligations, total rlimit 49,083,605, the largest single query 503,331.
 
 **What the proof refuses.** Programs made by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed).
 
@@ -106,6 +106,22 @@ In version 0.11.0 a pattern that can begin almost everywhere and has no text to 
 
 In version 0.12.0 a pattern such as `\w+ \d+` is looked for by the two bytes that stand side by side in every match, a space and a digit: 9 ms in place of 72, 1.1 of the origin held to ASCII.
 
+In version 0.13.0 a pattern that looks at places (`^`, `$`, `\b`, `-w`, `-x`) is looked for without its looks first, in all lines at once, and whether a line that is left has a match is told by a table that reads each byte once (`regex_lite_dash`). Passing over lines is given up for a while where it passes over few. Until then each such line went through the instructions one after the other. In the 12.4 MB, in milliseconds, before, now, and the origin held to ASCII:
+
+| Pattern | before | now | origin |
+| --- | --- | --- | --- |
+| `\w+ \d+$` | 104 | 13 | 8 |
+| `^[a-z]+ \d` | 62 | 13 | 8 |
+| `\b[A-Z]\d+\b` | 78 | 13 | 34 |
+| `-w if` | 17 | 14 | 8 |
+| `[a-z]+ing\b` | 25 | 18 | 10 |
+| `-w \d+` | 72 | 36 | 18 |
+| `-w [a-z]+_[a-z]+` | 95 | 43 | 21 |
+| `.* .*\d$` | 183 | 62 | 33 |
+| `^\s*\d+$` | 163 | 41 | 22 |
+| `-x \w+` | 56 | 30 | 13 |
+| `^\w+ \w+$` | 65 | 33 | 13 |
+
 ## Tests
 
-`gotgan test` builds `tests/driver.bmb` with the package and runs 4,232 cases, whose expected output the origin wrote (`tests/reference/cases.py`): every option on standard input, each text searched whole and in eight ways of cutting it, `-r` with every ASCII character next to a group's number and name, options alone and with others drawn at random, pairs of patterns under `-S`, which files of a directory `-g` and `-.` let through, words in both cases and of other scripts, several words at once, in one pattern or in several, and patterns that can begin almost everywhere. Trees with files of ignore rules in them are given as texts. The walk itself is compared by `tests/reference/walks.py` (3,600 walks of directories drawn at random) and `tests/reference/compare.py`, which need the origin and are not part of `gotgan test`.
+`gotgan test` builds `tests/driver.bmb` with the package and runs 4,532 cases, whose expected output the origin wrote (`tests/reference/cases.py`): every option on standard input, each text searched whole and in eight ways of cutting it, `-r` with every ASCII character next to a group's number and name, options alone and with others drawn at random, pairs of patterns under `-S`, which files of a directory `-g` and `-.` let through, words in both cases and of other scripts, several words at once, in one pattern or in several, patterns that can begin almost everywhere, and patterns that look at places. Trees with files of ignore rules in them are given as texts. The walk itself is compared by `tests/reference/walks.py` (3,600 walks of directories drawn at random) and `tests/reference/compare.py`, which need the origin and are not part of `gotgan test`.

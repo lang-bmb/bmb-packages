@@ -72,7 +72,7 @@ mod regex_lite_duo {
             regex_lite_re::Re::Empty => None,
             regex_lite_re::Re::Set(x, y) => span(g, *x, *y),
             regex_lite_re::Re::Look(k) => None,
-            regex_lite_re::Re::Cat(u, v) => if end { edge(g, &**v, end) } else { edge(g, &**u, end) },
+            regex_lite_re::Re::Cat(u, v) => if end { if is_void(&**v) { edge(g, &**u, end) } else { edge(g, &**v, end) } } else if is_void(&**u) { edge(g, &**v, end) } else { edge(g, &**u, end) },
             regex_lite_re::Re::Alt(u, v) => over(edge(g, &**u, end), edge(g, &**v, end)),
             regex_lite_re::Re::Plus(w, r) => edge(g, &**r, end),
             regex_lite_re::Re::Star(w, r) => None,
@@ -138,7 +138,7 @@ mod regex_lite_duo {
             regex_lite_re::Re::Empty => false,
             regex_lite_re::Re::Set(x, y) => within(g, *x, *y, lo, hi),
             regex_lite_re::Re::Look(k) => false,
-            regex_lite_re::Re::Cat(u, v) => first(g, &**u, lo, hi),
+            regex_lite_re::Re::Cat(u, v) => first(g, &**u, lo, hi) || void(&**u) && first(g, &**v, lo, hi),
             regex_lite_re::Re::Alt(u, v) => first(g, &**u, lo, hi) && first(g, &**v, lo, hi),
             regex_lite_re::Re::Plus(w, r) => first(g, &**r, lo, hi),
             regex_lite_re::Re::Star(w, r) => false,
@@ -177,7 +177,7 @@ mod regex_lite_duo {
     }
 
     #[effects(pure)]
-    #[uses(first)]
+    #[uses(first, void)]
     fn is_first(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, lo: u8, hi: u8) -> (t: bool)
         ensures t == first(g, e, lo, hi),
         decreases e,
@@ -186,7 +186,7 @@ mod regex_lite_duo {
             regex_lite_re::Re::Empty => false,
             regex_lite_re::Re::Set(x, y) => is_within(g, *x, *y, lo, hi),
             regex_lite_re::Re::Look(k) => false,
-            regex_lite_re::Re::Cat(u, v) => is_first(g, &**u, lo, hi),
+            regex_lite_re::Re::Cat(u, v) => if is_void(&**u) { is_first(g, &**u, lo, hi) || is_first(g, &**v, lo, hi) } else { is_first(g, &**u, lo, hi) },
             regex_lite_re::Re::Alt(u, v) => is_first(g, &**u, lo, hi) && is_first(g, &**v, lo, hi),
             regex_lite_re::Re::Plus(w, r) => is_first(g, &**r, lo, hi),
             regex_lite_re::Re::Star(w, r) => false,
@@ -211,7 +211,7 @@ mod regex_lite_duo {
     }
 
     #[effects(pure)]
-    #[uses(last)]
+    #[uses(last, void)]
     fn is_last(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, lo: u8, hi: u8) -> (t: bool)
         ensures t == last(g, e, lo, hi),
         decreases e,
@@ -220,9 +220,26 @@ mod regex_lite_duo {
             regex_lite_re::Re::Empty => false,
             regex_lite_re::Re::Set(x, y) => is_within(g, *x, *y, lo, hi),
             regex_lite_re::Re::Look(k) => false,
-            regex_lite_re::Re::Cat(u, v) => is_last(g, &**v, lo, hi),
+            regex_lite_re::Re::Cat(u, v) => if is_void(&**v) { is_last(g, &**v, lo, hi) || is_last(g, &**u, lo, hi) } else { is_last(g, &**v, lo, hi) },
             regex_lite_re::Re::Alt(u, v) => is_last(g, &**u, lo, hi) && is_last(g, &**v, lo, hi),
             regex_lite_re::Re::Plus(w, r) => is_last(g, &**r, lo, hi),
+            regex_lite_re::Re::Star(w, r) => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(void)]
+    fn is_void(e: &regex_lite_re::Re) -> (t: bool)
+        ensures t == void(e),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y) => false,
+            regex_lite_re::Re::Look(k) => true,
+            regex_lite_re::Re::Cat(u, v) => is_void(&**u) && is_void(&**v),
+            regex_lite_re::Re::Alt(u, v) => false,
+            regex_lite_re::Re::Plus(w, r) => false,
             regex_lite_re::Re::Star(w, r) => false,
         }
     }
@@ -253,7 +270,7 @@ mod regex_lite_duo {
             regex_lite_re::Re::Empty => false,
             regex_lite_re::Re::Set(x, y) => within(g, *x, *y, lo, hi),
             regex_lite_re::Re::Look(k) => false,
-            regex_lite_re::Re::Cat(u, v) => last(g, &**v, lo, hi),
+            regex_lite_re::Re::Cat(u, v) => last(g, &**v, lo, hi) || void(&**v) && last(g, &**u, lo, hi),
             regex_lite_re::Re::Alt(u, v) => last(g, &**u, lo, hi) && last(g, &**v, lo, hi),
             regex_lite_re::Re::Plus(w, r) => last(g, &**r, lo, hi),
             regex_lite_re::Re::Star(w, r) => false,
@@ -414,7 +431,7 @@ mod regex_lite_duo {
         Some(Band { lo: lo as u8, hi: hi as u8 })
     }
 
-    #[uses(first, has, last, regex_lite_build::fits, regex_lite_re::m, told)]
+    #[uses(first, has, last, regex_lite_build::fits, regex_lite_re::m, told, void)]
     proof fn tells(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, x: &Duo, s: &[u8], i: usize, j: usize)
         requires x.b < 128, x.d < 128, regex_lite_build::fits(e, g.len()), regex_lite_re::m(g, e, s, i, j),
         ensures told(g, e, x, s, i, j),
@@ -434,7 +451,7 @@ mod regex_lite_duo {
     #[uses(at, holds, regex_lite_re::cats, regex_lite_re::m, told)]
     proof fn tells_cat(g: &[regex_lite_vm::Range], a: &regex_lite_re::Re, b: &regex_lite_re::Re, x: &Duo, s: &[u8], i: usize, k: usize, j: usize)
         requires x.b < 128, x.d < 128, regex_lite_build::fits(a, g.len()), regex_lite_build::fits(b, g.len()), 0 <= i, j < 4294967296, regex_lite_re::cats(g, a, b, s, i, k, j),
-        ensures first(g, a, x.c, x.d) ==> i < j && x.c <= s[i] && s[i] <= x.d, last(g, b, x.a, x.b) ==> i < j && x.a <= s[j - 1] && s[j - 1] <= x.b, has(g, a, x) || has(g, b, x) || last(g, a, x.a, x.b) && first(g, b, x.c, x.d) ==> holds(x, s, i, j),
+        ensures first(g, a, x.c, x.d) || void(a) && first(g, b, x.c, x.d) ==> i < j && x.c <= s[i] && s[i] <= x.d, last(g, b, x.a, x.b) || void(b) && last(g, a, x.a, x.b) ==> i < j && x.a <= s[j - 1] && s[j - 1] <= x.b, void(a) && void(b) ==> i == j, has(g, a, x) || has(g, b, x) || last(g, a, x.a, x.b) && first(g, b, x.c, x.d) ==> holds(x, s, i, j),
         decreases (regex_lite_re::deep(a) + regex_lite_re::deep(b)) * 8589934592 + (j - k) + 1,
     {
         regex_lite_re::deep_is(a);
@@ -472,7 +489,7 @@ mod regex_lite_duo {
 
     #[summary("What is known of a match of e from what is known of e")]
     spec fn told(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, x: &Duo, s: &[u8], i: usize, j: usize) -> bool {
-        (first(g, e, x.c, x.d) ==> i < j && x.c <= s[i] && s[i] <= x.d) && (last(g, e, x.a, x.b) ==> i < j && x.a <= s[j - 1] && s[j - 1] <= x.b) && (has(g, e, x) ==> holds(x, s, i, j))
+        (first(g, e, x.c, x.d) ==> i < j && x.c <= s[i] && s[i] <= x.d) && (last(g, e, x.a, x.b) ==> i < j && x.a <= s[j - 1] && s[j - 1] <= x.b) && (has(g, e, x) ==> holds(x, s, i, j)) && (void(e) ==> i == j)
     }
 
     #[uses(regex_lite::begins, regex_lite::begins_of)]
@@ -513,6 +530,21 @@ mod regex_lite_duo {
         if regex_lite::matches(r, s, i, k) {
             tells(r.prog.ranges.as_slice(), &r.re, c, s, i, k);
             regex_lite_core::cleaned(r.prog.ranges.as_slice(), &r.re, c.bars.as_slice(), s, i, k);
+        }
+    }
+
+    #[summary("The pattern takes no character: it is nothing, or looks at places or marks them")]
+    spec fn void(e: &regex_lite_re::Re) -> bool
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y) => false,
+            regex_lite_re::Re::Look(k) => true,
+            regex_lite_re::Re::Cat(u, v) => void(&**u) && void(&**v),
+            regex_lite_re::Re::Alt(u, v) => false,
+            regex_lite_re::Re::Plus(w, r) => false,
+            regex_lite_re::Re::Star(w, r) => false,
         }
     }
 
