@@ -1,0 +1,58 @@
+#[summary("What a pattern needs of a text it needs of a copy of the text")]
+mod regex_lite_copy {
+    #[summary("What needs v needs a copy of it")]
+    #[uses(regex_lite_need::needs, std::bytes::same)]
+    proof fn alike(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], t: &[u8], f: bool)
+        requires std::bytes::same(t, v), regex_lite_need::needs(g, e, v, f),
+        ensures regex_lite_need::needs(g, e, t, f),
+        decreases e,
+    {
+        if regex_lite_need::reads(g, e, v, f, 0) {
+            read_alike(g, e, v, t, f, 0);
+        }
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => {},
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(a, b) => { if regex_lite_need::needs(g, &**a, v, f) { alike(g, &**a, v, t, f); } if regex_lite_need::needs(g, &**b, v, f) { alike(g, &**b, v, t, f); } },
+            regex_lite_re::Re::Alt(a, b) => { if regex_lite_need::needs(g, &**a, v, f) && regex_lite_need::needs(g, &**b, v, f) { alike(g, &**a, v, t, f); alike(g, &**b, v, t, f); } },
+            regex_lite_re::Re::Plus(x2, r) => { if regex_lite_need::needs(g, &**r, v, f) { alike(g, &**r, v, t, f); } },
+            regex_lite_re::Re::Star(x2, r) => {},
+        }
+    }
+
+    #[uses(regex_lite_need::is, regex_lite_need::longer, regex_lite_need::reads, std::bytes::same, std::bytes::same_upto)]
+    proof fn read_alike(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], t: &[u8], f: bool, a: usize)
+        requires 0 <= a, a <= v.len(), std::bytes::same(t, v), regex_lite_need::reads(g, e, v, f, a),
+        ensures regex_lite_need::reads(g, e, t, f, a),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => { regex_lite_need::on(v, t, a); },
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(c, d) => { regex_lite_need::long_is(g, &**c); within(g, &**c, v, f, a); read_alike(g, &**c, v, t, f, a); read_alike(g, &**d, v, t, f, a + regex_lite_need::long(g, &**c)); },
+            regex_lite_re::Re::Alt(c, d) => {},
+            regex_lite_re::Re::Plus(x2, r) => {},
+            regex_lite_re::Re::Star(x2, r) => {},
+        }
+    }
+
+    #[summary("The letters that e reads lie in v")]
+    #[uses(regex_lite_need::long, regex_lite_need::reads)]
+    proof fn within(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[u8], f: bool, a: usize)
+        requires 0 <= a, a <= v.len(), regex_lite_need::reads(g, e, v, f, a),
+        ensures 0 <= regex_lite_need::long(g, e), a + regex_lite_need::long(g, e) <= v.len(),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => { regex_lite_need::held(g, *x, *y, v, f, a); },
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(c, d) => { within(g, &**c, v, f, a); within(g, &**d, v, f, a + regex_lite_need::long(g, &**c)); },
+            regex_lite_re::Re::Alt(c, d) => {},
+            regex_lite_re::Re::Plus(x2, r) => {},
+            regex_lite_re::Re::Star(x2, r) => {},
+        }
+    }
+}

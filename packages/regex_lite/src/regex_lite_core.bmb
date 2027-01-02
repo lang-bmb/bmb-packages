@@ -1,0 +1,272 @@
+#[summary("A text that every match has in it, and the bytes that no match has: a search goes to the next place of the text, and back from there to the last such byte")]
+mod regex_lite_core {
+    #[summary("The text made ready to be looked for, and for each ASCII character whether no range of the pattern has it")]
+    struct Core { finder: memchr_text::Finder, bars: Vec<bool> }
+
+    #[summary("How far back from p a match that holds p can begin: behind the last byte before it that no match has, or at l")]
+    #[effects(pure)]
+    fn back(c: &Core, s: &[u8], l: usize, p: usize) -> (r: usize)
+        requires c.bars.len() == 128, l <= p, p <= s.len(),
+        ensures l <= r, r <= p, r == l || s[r - 1] < 128 && c.bars[s[r - 1]],
+    {
+        let mut b: usize = p;
+        while b > l && (s[b - 1] >= 128 || !c.bars[s[b - 1] as usize])
+            invariant c.bars.len() == 128, l <= b, b <= p, p <= s.len(),
+            decreases b,
+        {
+            b = b - 1;
+        }
+        b
+    }
+
+    #[summary("Where v says so, no range has the character")]
+    spec fn barring(g: &[regex_lite_vm::Range], v: &[bool], n: usize) -> bool {
+        forall|b: usize| b < n ==> #[trigger] v[b] ==> spared(g, b)
+    }
+
+    #[effects(alloc)]
+    #[uses(barring)]
+    fn bars(g: &[regex_lite_vm::Range]) -> (v: Vec<bool>)
+        ensures v.len() == 128, barring(g, v.as_slice(), 128),
+    {
+        let n: usize = 128;
+        let mut w: Vec<bool> = Vec::new();
+        for b in 0..n
+            invariant w.len() == b, barring(g, w.as_slice(), b),
+        {
+            w.push(spares(g, b));
+        }
+        w
+    }
+
+    #[summary("No byte of s[i..j] is one that v bars")]
+    spec fn clean(v: &[bool], s: &[u8], i: usize, j: usize) -> bool {
+        forall|q: usize| i <= q && q < j ==> #[trigger] s[q] >= 128 || !v[s[q]]
+    }
+
+    #[summary("A match has no byte that is barred")]
+    #[uses(clean, regex_lite_build::fits, regex_lite_re::m)]
+    proof fn cleaned(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, v: &[bool], s: &[u8], i: usize, j: usize)
+        requires v.len() == 128, barring(g, v, 128), regex_lite_build::fits(e, g.len()), regex_lite_re::m(g, e, s, i, j),
+        ensures clean(v, s, i, j),
+        decreases regex_lite_re::deep(e) * 8589934592,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => { letter(g, *x, *y, v, s, i); },
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(a, b) => { regex_lite_re::deep_is(&**a); regex_lite_re::deep_is(&**b); cleaned_cat(g, &**a, &**b, v, s, i, i, j); },
+            regex_lite_re::Re::Alt(a, b) => { regex_lite_re::deep_is(&**a); regex_lite_re::deep_is(&**b); if regex_lite_re::m(g, &**a, s, i, j) { cleaned(g, &**a, v, s, i, j); } else { cleaned(g, &**b, v, s, i, j); } },
+            regex_lite_re::Re::Plus(x2, r) => { regex_lite_re::deep_is(&**r); cleaned_round(g, &**r, v, s, i, i, j); },
+            regex_lite_re::Re::Star(x2, r) => { if i < j { regex_lite_re::deep_is(&**r); cleaned_round(g, &**r, v, s, i, i, j); } },
+        }
+    }
+
+    #[uses(regex_lite_re::cats, regex_lite_re::m)]
+    proof fn cleaned_cat(g: &[regex_lite_vm::Range], a: &regex_lite_re::Re, b: &regex_lite_re::Re, v: &[bool], s: &[u8], i: usize, k: usize, j: usize)
+        requires v.len() == 128, barring(g, v, 128), regex_lite_build::fits(a, g.len()), regex_lite_build::fits(b, g.len()), 0 <= i, j < 4294967296, regex_lite_re::cats(g, a, b, s, i, k, j),
+        ensures clean(v, s, i, j),
+        decreases (regex_lite_re::deep(a) + regex_lite_re::deep(b)) * 8589934592 + (j - k) + 1,
+    {
+        regex_lite_re::deep_is(a);
+        regex_lite_re::deep_is(b);
+        if regex_lite_re::m(g, a, s, i, k) && regex_lite_re::m(g, b, s, k, j) {
+            cleaned(g, a, v, s, i, k);
+            cleaned(g, b, v, s, k, j);
+            glued(v, s, i, k, j);
+        } else {
+            cleaned_cat(g, a, b, v, s, i, k + 1, j);
+        }
+    }
+
+    #[uses(regex_lite_re::m, regex_lite_re::rounds)]
+    proof fn cleaned_round(g: &[regex_lite_vm::Range], r: &regex_lite_re::Re, v: &[bool], s: &[u8], i: usize, k: usize, j: usize)
+        requires v.len() == 128, barring(g, v, 128), regex_lite_build::fits(r, g.len()), 0 <= i, j < 4294967296, regex_lite_re::rounds(g, r, s, i, k, j),
+        ensures clean(v, s, i, j),
+        decreases regex_lite_re::deep(r) * 8589934592 + (j - k) + (j - i) + 1,
+    {
+        regex_lite_re::deep_is(r);
+        if regex_lite_re::m(g, r, s, i, k) && (k == j || i < k && regex_lite_re::rounds(g, r, s, k, k, j)) {
+            cleaned(g, r, v, s, i, k);
+            if k < j {
+                cleaned_round(g, r, v, s, k, k, j);
+                glued(v, s, i, k, j);
+            }
+        } else {
+            cleaned_round(g, r, v, s, i, k + 1, j);
+        }
+    }
+
+    #[summary("The first match at lo or after")]
+    #[effects(alloc)]
+    #[uses(good, memchr_text::found, regex_lite::found_any, regex_lite::ready, regex_lite_auto::near)]
+    fn find(r: &regex_lite::Regex, c: &Core, w: &regex_lite_auto::Auto, s: &[u8], lo: usize) -> (a: Option<regex_lite::Span>)
+        requires regex_lite::ready(r), good(r.prog.ranges.as_slice(), &r.re, c), regex_lite_auto::good(&r.prog, w), lo <= s.len(), s.len() < 4294967296,
+        ensures regex_lite::found_any(r, s, lo, a),
+    {
+        let mut l: usize = lo;
+        let mut over: usize = 0;
+        proof {
+            regex_lite::clear_none(r, s, lo);
+        }
+        while l <= s.len()
+            invariant regex_lite::ready(r), good(r.prog.ranges.as_slice(), &r.re, c), regex_lite_auto::good(&r.prog, w), lo <= l, l <= s.len() + 1, s.len() < 4294967296, regex_lite::free(r, s, lo, l),
+            decreases s.len() + 1 - l,
+        {
+            let k: Option<usize> = memchr_text::next(&c.finder, s, l);
+            let p: usize = match k {
+                None => { proof { unheld(r, c, s, l, s.len() + 1, s.len() + 1, s.len() + 1); regex_lite::free_join(r, s, lo, l, s.len() + 1); } return None; },
+                Some(q) => q,
+            };
+            let b: usize = back(c, s, l, p);
+            proof {
+                unheld(r, c, s, l, b, b, p);
+                regex_lite::free_join(r, s, lo, l, b);
+            }
+            let t: regex_lite_auto::Near = regex_lite_auto::search_near(&r.prog, &r.heads, w, s, b, p, over, 4 * (p - lo) + 256, regex_lite::plenty());
+            match t.found {
+                None => {},
+                Some(m) => { let u: regex_lite::Span = regex_lite::met(r, s, b, m); proof { regex_lite::found_from(r, s, lo, b, Some(u)); } return Some(u); },
+            }
+            if !t.told {
+                let z: Option<regex_lite::Span> = regex_lite::seek(r, s, b);
+                proof {
+                    regex_lite::found_from(r, s, lo, b, z);
+                }
+                return z;
+            }
+            proof {
+                regex_lite::clear(r, s, b, t.next);
+                regex_lite::free_join(r, s, lo, b, t.next);
+            }
+            over = t.over;
+            l = t.next;
+        }
+        None
+    }
+
+    spec fn fits(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, c: &Option<Core>) -> bool {
+        match c {
+            None => true,
+            Some(x) => good(g, e, x),
+        }
+    }
+
+    #[uses(clean)]
+    proof fn glued(v: &[bool], s: &[u8], i: usize, k: usize, j: usize)
+        requires clean(v, s, i, k), clean(v, s, k, j),
+        ensures clean(v, s, i, j),
+    {}
+
+    spec fn good(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, c: &Core) -> bool {
+        memchr_text::ready(&c.finder) && 0 < c.finder.text.len() && c.finder.text.len() <= 1048576 && regex_lite_need::needs(g, e, c.finder.text.as_slice(), false) && c.bars.len() == 128 && barring(g, c.bars.as_slice(), 128) && regex_lite_build::fits(e, g.len())
+    }
+
+    #[uses(regex_lite_vm::in_set, spared)]
+    proof fn in_none(g: &[regex_lite_vm::Range], x: usize, y: usize, c: u32)
+        requires 0 <= x, spared(g, c),
+        ensures !regex_lite_vm::in_set(g, x, y, c),
+        decreases y - x,
+    {
+        if x < y {
+            in_none(g, x + 1, y, c);
+        }
+    }
+
+    #[summary("A character that the ranges x..y have is not barred")]
+    #[uses(barring, clean, regex_lite_char::code, regex_lite_char::hop, regex_lite_char::inside, regex_lite_char::wide)]
+    proof fn letter(g: &[regex_lite_vm::Range], x: usize, y: usize, v: &[bool], s: &[u8], i: usize)
+        requires v.len() == 128, barring(g, v, 128), 0 <= i, i < s.len(), 0 <= x, regex_lite_vm::in_set(g, x, y, regex_lite_char::code(s, i)),
+        ensures clean(v, s, i, regex_lite_char::hop(s, i)),
+    {
+        if s[i] < 128 {
+            if v[s[i]] {
+                in_none(g, x, y, s[i]);
+            }
+        }
+    }
+
+    #[summary("The text that every match has, none when there is none to tell or its letters stand for capitals too")]
+    #[effects(alloc)]
+    #[uses(fits, good, regex_lite_need::needed_of, std::bytes::same)]
+    fn made(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re) -> (c: Option<Core>)
+        requires regex_lite_build::fits(e, g.len()),
+        ensures fits(g, e, &c),
+    {
+        match regex_lite_need::needle_of(g, e) {
+            None => None,
+            Some(w) => { if w.fold || w.text.len() > 1048576 { return None; } let f: memchr_text::Finder = memchr_text::finder(w.text.as_slice()); proof { regex_lite_copy::alike(g, e, w.text.as_slice(), f.text.as_slice(), false); } Some(Core { finder: f, bars: bars(g) }) },
+        }
+    }
+
+    #[summary("No range has the character b")]
+    spec fn spared(g: &[regex_lite_vm::Range], b: usize) -> bool {
+        forall|k: usize| k < g.len() ==> !(#[trigger] g[k].lo <= b && b <= g[k].hi)
+    }
+
+    #[effects(pure)]
+    #[uses(spared)]
+    fn spares(g: &[regex_lite_vm::Range], b: usize) -> (r: bool)
+        ensures r ==> spared(g, b),
+    {
+        for k in 0..g.len()
+            invariant forall|q: usize| q < k ==> !(#[trigger] g[q].lo <= b && b <= g[q].hi),
+        {
+            if g[k].lo as usize <= b && b <= g[k].hi as usize {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("A place of the text in s[i..k] is from p on")]
+    #[uses(memchr_text::at, memchr_text::clear, memchr_text::here, regex_lite_need::alike, regex_lite_need::has, regex_lite_need::stands)]
+    proof fn stood(c: &Core, s: &[u8], l: usize, i: usize, k: usize, p: usize)
+        requires 0 <= l, l <= i, 0 < c.finder.text.len(), k <= s.len(), regex_lite_need::has(s, i, k, c.finder.text.as_slice(), false), memchr_text::clear(s, c.finder.text.as_slice(), l, p),
+        ensures p < k,
+    {
+        assert(forall|q: usize| #[trigger] regex_lite_need::stands(s, q, c.finder.text.as_slice(), false, 0, c.finder.text.len()) ==> l <= q && q < p ==> memchr_text::at(s, c.finder.text.as_slice(), q));
+    }
+
+    #[summary("No match begins at i before b: it would have a place of the text, which is from p on, and so the byte before b, which none has")]
+    #[uses(clean, memchr_text::clear, regex_lite::begins, regex_lite::begins_of, regex_lite_need::has)]
+    proof fn unbegun(r: &regex_lite::Regex, c: &Core, s: &[u8], l: usize, i: usize, k: usize, b: usize, p: usize)
+        requires good(r.prog.ranges.as_slice(), &r.re, c), 0 <= l, l <= i, i < b, i <= k, b <= p, p > s.len() || s[b - 1] < 128 && c.bars[s[b - 1]], memchr_text::clear(s, c.finder.text.as_slice(), l, p),
+        ensures !regex_lite::begins(r, s, i, k),
+        decreases s.len() - k,
+    {
+        if k <= s.len() {
+            if k < s.len() {
+                unbegun(r, c, s, l, i, k + 1, b, p);
+            }
+            if regex_lite::matches(r, s, i, k) {
+                unmatched(r, c, s, l, i, k, b, p);
+            }
+        }
+    }
+
+    #[summary("No match begins from l to m, which is not behind b")]
+    #[uses(regex_lite::free, regex_lite::free_of)]
+    proof fn unheld(r: &regex_lite::Regex, c: &Core, s: &[u8], l: usize, m: usize, b: usize, p: usize)
+        requires good(r.prog.ranges.as_slice(), &r.re, c), 0 <= l, m <= b, b <= p, b == l || p > s.len() || s[b - 1] < 128 && c.bars[s[b - 1]], memchr_text::clear(s, c.finder.text.as_slice(), l, p),
+        ensures regex_lite::free(r, s, l, m),
+        decreases m,
+    {
+        if m > l {
+            unheld(r, c, s, l, m - 1, b, p);
+            unbegun(r, c, s, l, m - 1, m - 1, b, p);
+        }
+    }
+
+    #[uses(clean, good, memchr_text::clear, regex_lite::matches, regex_lite_need::has)]
+    proof fn unmatched(r: &regex_lite::Regex, c: &Core, s: &[u8], l: usize, i: usize, k: usize, b: usize, p: usize)
+        requires good(r.prog.ranges.as_slice(), &r.re, c), 0 <= l, l <= i, i < b, i <= k, k <= s.len(), b <= p, p > s.len() || s[b - 1] < 128 && c.bars[s[b - 1]], memchr_text::clear(s, c.finder.text.as_slice(), l, p),
+        ensures !regex_lite::matches(r, s, i, k),
+    {
+        if regex_lite::matches(r, s, i, k) {
+            regex_lite_need::kept(r.prog.ranges.as_slice(), &r.re, c.finder.text.as_slice(), false, s, i, k);
+            cleaned(r.prog.ranges.as_slice(), &r.re, c.bars.as_slice(), s, i, k);
+            stood(c, s, l, i, k, p);
+        }
+    }
+}

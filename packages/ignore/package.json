@@ -1,6 +1,6 @@
 {
   "name": "ignore",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Which files a .gitignore leaves out, proved to be what its last line that matches says, and that nothing below a directory left out is kept",
   "licence": "MIT",
   "units": ["ignore", "ignore_line"],

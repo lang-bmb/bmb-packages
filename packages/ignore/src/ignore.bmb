@@ -57,6 +57,9 @@ mod ignore {
         requires ready(r),
         ensures decides(r, s, dir, v),
     {
+        if r.lines.len() == 0 {
+            return None;
+        }
         let t: String = std::utf8::from_utf8_lossy(s);
         let o: glob::Options = how();
         let mut k: usize = r.lines.len();

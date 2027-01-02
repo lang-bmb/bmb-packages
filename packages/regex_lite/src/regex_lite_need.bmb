@@ -255,20 +255,32 @@ mod regex_lite_need {
 
     #[summary("Everything the pattern matches has the text w in it")]
     spec fn needed(r: &regex_lite::Regex, w: &Option<Needle>) -> bool {
+        needed_of(r.prog.ranges.as_slice(), &r.re, w)
+    }
+
+    spec fn needed_of(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &Option<Needle>) -> bool {
         match w {
             None => true,
-            Some(v) => v.text.len() > 0 && needs(r.prog.ranges.as_slice(), &r.re, v.text.as_slice(), v.fold),
+            Some(v) => v.text.len() > 0 && needs(g, e, v.text.as_slice(), v.fold),
         }
     }
 
     #[summary("Letters that stand in everything the pattern matches: the longest run found, none when there is none to tell. They are looked for as they are, unless more are known when small letters and capitals are one")]
     #[effects(alloc)]
-    #[uses(told)]
+    #[uses(needed)]
     fn needle(r: &regex_lite::Regex) -> (w: Option<Needle>)
         ensures needed(r, &w),
     {
-        let a: Option<Vec<u8>> = find(r.prog.ranges.as_slice(), &r.re, false);
-        let b: Option<Vec<u8>> = find(r.prog.ranges.as_slice(), &r.re, true);
+        needle_of(r.prog.ranges.as_slice(), &r.re)
+    }
+
+    #[effects(alloc)]
+    #[uses(needed_of, told)]
+    fn needle_of(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re) -> (w: Option<Needle>)
+        ensures needed_of(g, e, &w),
+    {
+        let a: Option<Vec<u8>> = find(g, e, false);
+        let b: Option<Vec<u8>> = find(g, e, true);
         let f: bool = size(&b) > size(&a);
         match if f { b } else { a } {
             None => None,

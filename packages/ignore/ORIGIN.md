@@ -25,7 +25,7 @@ A path is given as its bytes, from the directory that the file is in, without a 
 
 **Not proved, and left to the tests:** that the pattern made of a line means what git means by the line. The functions that make it are without a contract on that: `ignore_line::add`, `ignore_line::class`, `ignore_line::has`, `ignore_line::is_some`, `ignore_line::letter`, `ignore_line::name`, `ignore_line::part`, `ignore_line::pattern`, `ignore_line::written`. A line that git can match with nothing (a set without its end, a `\` at the end, a class that is not there) is passed over, which is the same.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 22 definitions, 168 obligations, total rlimit 2,107,482, the largest single query 500,458
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 22 definitions, 169 obligations, total rlimit 1,042,881, the largest single query 134,399
 
 **What the proof refuses.** Of 454 programs made by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed), 60 were drawn at random: the proof refuses 25, the tests 33, and 2 give the same answers. When they were first counted the tests let 8 pass; a table of every class and of sets with `!`, `-`, `]` in every order, each asked of every ASCII character, was added for that.
 

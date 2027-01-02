@@ -20,14 +20,14 @@ The pattern is read by the package `regex_lite`. Not ported: colours, `--version
 
 ## Contracts
 
-- **`sd_swap::swap(r, s, t, n)`** gives a text for which `swapped` holds. The replaced matches are the matches of the pattern in the text, one after another from the left with none passed over (`listed`), and they are all there are, or the first `n` when a limit was given (`enough`). What stood before, between and behind them stands in the new text byte for byte and in its order, and nothing else does but what was put in place of the matches (`pieces`). Where the replacement has no `$`, exactly its bytes stand in each place.
+- **`sd_swap::swap(r, s, t, n)`**, and `swap_at` when the matches are known, gives a text for which `swapped` holds. The replaced matches are the matches of the pattern in the text, one after another from the left with none passed over (`listed`), and they are all there are, or the first `n` when a limit was given (`enough`). What stood before, between and behind them stands in the new text byte for byte and in its order, and nothing else does but what was put in place of the matches (`pieces`). Where the replacement has no `$`, exactly its bytes stand in each place.
 - **What is written to the disk** is the work of the package `rewrite_file`, whose functions promise nothing that is proved: the language has no model of the disk. It is tested instead, see below.
 
 The new text is made by code that promises little, and checked against the contract before it is given. If the check failed, the program would say so and change nothing; no text has been found for which that happens.
 
 **Not proved, and left to the tests:** what `$1` and its kind put in place of a match; the reading of the command line, of the flags and of the escapes in the replacement. These functions have a contract without an `ensures` for that reason: `main::file`, `main::input`, `main::run`, `sd_args::bytes`, `sd_args::digit`, `sd_args::has`, `sd_args::is_none`, `sd_args::long`, `sd_args::number`, `sd_args::pattern`, `sd_args::read`, `sd_args::short`, `sd_args::unclear`, `sd_args::unescaped`, `sd_args::with`, `sd_swap::copy` (this one copies, and what it copied is checked).
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 26 definitions, 189 obligations, total rlimit 1,306,653, the largest single query 75,515.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 27 definitions, 202 obligations, total rlimit 1,191,058, the largest single query 75,515.
 
 ## What was changed, and why
 
