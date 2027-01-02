@@ -38,6 +38,7 @@ BMB is a language with a Rust-shaped surface whose functions carry contracts tha
 | [`csv`](packages/csv) | the Rust crate `csv-core` 0.1.13 | tables as comma-separated text (RFC 4180): reading any text, and writing proved to be read back as the same table |
 | [`humantime`](packages/humantime) | the Rust crate `humantime` 2.4.0 | moments as text (RFC 3339) and lengths of time (`2h 37min`): reading, and writing proved to be read back as the same |
 | [`uuid`](packages/uuid) | the Rust crate `uuid` 1.30.0 | universally unique identifiers (RFC 9562) as text: reading each of the four forms, and writing proved to be read back as the same |
+| [`zip`](packages/zip) | the Rust crate `zip` 9.10.1 | the entries of a ZIP archive in memory, with ZIP64 sizes, and the data of an entry, stored or deflate, proved to have the size and the CRC-32 that the archive says |
 | [`httpdate`](packages/httpdate) | the Rust crate `httpdate` 1.0.4 | the dates of HTTP (RFC 9110) as text: reading the three forms, and writing proved to be read back as the same moment |
 | [`httparse`](packages/httparse) | the Rust crate `httparse` 1.10.1 | the head of an HTTP/1 request or response, header lines alone, and the line before a chunk, read in place; "wrong" is proved to stay wrong whatever follows |
 | [`chunked_transfer`](packages/chunked_transfer) | the Rust crate `chunked_transfer` 1.6.0 | the chunked bodies of HTTP/1.1 (RFC 9112): reading one that comes in pieces, wherever they are cut, and writing one proved to be read back |

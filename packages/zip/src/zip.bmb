@@ -1,0 +1,476 @@
+#[summary("Reading of ZIP archives in memory (the reading side of the Rust crate zip): the directory at the end, its entries in order, and the data of an entry, stored or compressed, on the package inflate")]
+mod zip {
+    #[summary("Where the headers of an archive's entries are, from the first to the end of the last, how many the archive says there are, and the position that it calls 0, which is above 0 when something stands before the archive")]
+    struct Directory { from: usize, to: usize, count: u64, base: usize }
+
+    #[summary("An entry as the directory says it: where its header is and where the next one begins, its name from name to name_to, its method (0 stored, 8 deflate), its flags, the CRC-32 and the size of its data, the size of what is stored for it, and where its own header is, counted from the directory's base")]
+    struct Entry { at: usize, next: usize, name: usize, name_to: usize, method: u32, flags: u32, crc: u32, size: u64, packed: u64, start: u64 }
+
+    #[summary("Why something is not read: there is no archive (Absent), the end of the archive does not fit what stands before it (End), the header of an entry is none or runs out of the directory or an extra field (Header), what is stored for an entry does not lie before the directory with a header of its own (Place), the data is encrypted (Locked), the method is neither stored nor deflate (Method), the compressed data is wrong (Body, with the reason), or the data is not of the size and the checksum that the directory says (Checksum)")]
+    enum Error { Absent, Body(inflate::Reason), Checksum, End, Header, Locked, Method, Place }
+
+    #[summary("Data that was not read: why, and the bytes that came")]
+    struct Failed { why: Error, data: Vec<u8> }
+
+    #[summary("The bytes from from to to")]
+    struct Span { from: usize, to: usize }
+
+    #[effects(alloc)]
+    fn add(v: &mut Vec<Entry>, m: Entry, s: &[u8], d: &Directory) -> ()
+        requires chained(s, d, v.as_slice(), m.at), named(v.as_slice(), s.len()), entry_of(s, d, m.at) == Ok(Some(m)), m.name <= m.name_to, m.name_to <= s.len(),
+        ensures chained(s, d, v.as_slice(), m.next), named(v.as_slice(), s.len()), v.len() == old(v).len() + 1,
+    {
+        v.push(m);
+    }
+
+    #[summary("Where what is stored for the entry m of the directory d is: behind a header of its own, whose name and extra field may have other lengths than the directory's, and before the directory")]
+    #[effects(pure)]
+    #[uses(span)]
+    fn body(s: &[u8], d: &Directory, m: &Entry) -> (r: Result<Span, Error>)
+        requires d.base <= d.from, d.from <= s.len(),
+        ensures r == stored(s, d, m), match r { Ok(p) => p.from <= p.to && p.to <= d.from && p.to - p.from == m.packed, Err(w) => w == Error::Place, },
+    {
+        if d.from - d.base < 30 || m.start > (d.from - d.base - 30) as u64 {
+            return Err(Error::Place);
+        }
+        let h: usize = d.base + m.start as usize;
+        if four_at(s, h) != 67324752 {
+            return Err(Error::Place);
+        }
+        let a: usize = h + 30 + two_at(s, h + 26) as usize + two_at(s, h + 28) as usize;
+        if a > d.from || m.packed > (d.from - a) as u64 {
+            return Err(Error::Place);
+        }
+        Ok(Span { from: a, to: a + m.packed as usize })
+    }
+
+    #[summary("The entries of v stand one behind the other from from to to, each as entry reads it")]
+    spec fn chained(s: &[u8], d: &Directory, v: &[Entry], to: usize) -> bool {
+        (if v.len() == 0 { to == d.from } else { v[0].at == d.from && v[v.len() - 1].next == to }) && (forall|i: usize| i < v.len() ==> entry_of(s, d, (#[trigger] v[i]).at) == Ok(Some(v[i]))) && (forall|i: usize| 0 < i && i < v.len() ==> (#[trigger] v[i]).at == v[i - 1].next)
+    }
+
+    #[summary("The directory of the archive s: where the last end record in s whose comment fits says, or the larger one before it")]
+    #[effects(pure)]
+    #[uses(ends, larger)]
+    fn directory(s: &[u8]) -> (r: Result<Directory, Error>)
+        ensures r == opened(s), match r { Ok(d) => d.base <= d.from && d.from <= d.to && d.to <= s.len(), Err(w) => true, },
+    {
+        let p: usize = match find_end(s) {
+            None => { return Err(Error::Absent); },
+            Some(p0) => p0,
+        };
+        if is_large(s, p) {
+            let q: usize = p - 76;
+            return place(q, eight_at(s, q + 32), eight_at(s, q + 40), eight_at(s, q + 48));
+        }
+        if two_at(s, p + 4) != 0 || two_at(s, p + 6) != 0 || two_at(s, p + 8) != two_at(s, p + 10) {
+            return Err(Error::End);
+        }
+        place(p, two_at(s, p + 10) as u64, four_at(s, p + 12) as u64, four_at(s, p + 16) as u64)
+    }
+
+    #[summary("The number of eight bytes at i, the lowest first")]
+    spec fn eight(s: &[u8], i: usize) -> u64 {
+        four(s, i) + 4294967296 * four(s, i + 4)
+    }
+
+    #[effects(pure)]
+    fn eight_at(s: &[u8], i: usize) -> (r: u64)
+        requires i + 8 <= s.len(),
+        ensures r == eight(s, i),
+    {
+        four_at(s, i) as u64 + 4294967296 * four_at(s, i + 4) as u64
+    }
+
+    #[summary("The end record of an archive is at p, with its comment inside of s")]
+    spec fn ends(s: &[u8], p: usize) -> bool {
+        p + 22 <= s.len() && four(s, p) == 101010256 && p + 22 + two(s, p + 20) <= s.len()
+    }
+
+    #[summary("The entries of the directory d in their order: an error when one is none, or when they are not as many as the archive says")]
+    #[effects(alloc)]
+    #[uses(chained, faulty)]
+    fn entries(s: &[u8], d: &Directory) -> (r: Result<Vec<Entry>, Error>)
+        requires d.from <= d.to, d.to <= s.len(),
+        ensures match r { Ok(v) => faulty(s, d, d.from, 0) == None && chained(s, d, v.as_slice(), d.to) && v.len() == d.count && named(v.as_slice(), s.len()), Err(w) => faulty(s, d, d.from, 0) == Some(w), },
+    {
+        let mut v: Vec<Entry> = Vec::new();
+        let mut at: usize = d.from;
+        loop
+            invariant d.from <= at, at <= d.to, d.to <= s.len(), chained(s, d, v.as_slice(), at), named(v.as_slice(), s.len()), faulty(s, d, at, v.len()) == faulty(s, d, d.from, 0),
+            decreases d.to - at,
+        {
+            match entry(s, d, at) {
+                Ok(o) => match o { None => { return if v.len() as u64 == d.count { Ok(v) } else { Err(Error::End) }; }, Some(m) => { at = m.next; add(&mut v, m, s, d); }, },
+                Err(e) => { return Err(e); },
+            }
+        }
+    }
+
+    #[summary("The entry whose header is at the position at of the directory d, the directory's from for the first and the next of an entry for the one after it: none at the directory's end")]
+    #[effects(pure)]
+    #[uses(entry_from, large)]
+    fn entry(s: &[u8], d: &Directory, at: usize) -> (r: Result<Option<Entry>, Error>)
+        requires d.to <= s.len(), at <= d.to,
+        ensures r == entry_of(s, d, at), match r { Ok(o) => match o { None => at == d.to, Some(m) => m.at == at && at < m.next && m.next <= d.to && m.name <= m.name_to && m.name_to <= m.next, }, Err(w) => w == Error::Header, },
+    {
+        if at == d.to {
+            return Ok(None);
+        }
+        if d.to - at < 46 || four_at(s, at) != 33639248 {
+            return Err(Error::Header);
+        }
+        let n: usize = at + 46 + two_at(s, at + 28) as usize;
+        let x: usize = n + two_at(s, at + 30) as usize;
+        let e: usize = x + two_at(s, at + 32) as usize;
+        if e > d.to {
+            return Err(Error::Header);
+        }
+        let big: Option<Span> = extra(s, n, x);
+        let z: u32 = four_at(s, at + 24);
+        let c: u32 = four_at(s, at + 20);
+        let h: u32 = four_at(s, at + 42);
+        let size: u64 = match wide_at(s, z, &big, 0) {
+            None => { return Err(Error::Header); },
+            Some(v) => v,
+        };
+        let packed: u64 = match wide_at(s, c, &big, width_of(z)) {
+            None => { return Err(Error::Header); },
+            Some(v) => v,
+        };
+        let start: u64 = match wide_at(s, h, &big, width_of(z) + width_of(c)) {
+            None => { return Err(Error::Header); },
+            Some(v) => v,
+        };
+        Ok(Some(Entry { at: at, next: e, name: at + 46, name_to: n, method: two_at(s, at + 10), flags: two_at(s, at + 8), crc: four_at(s, at + 16), size: size, packed: packed, start: start }))
+    }
+
+    #[summary("The entry whose header is at the position at, with these places and sizes")]
+    spec fn entry_from(s: &[u8], at: usize, next: usize, name: usize, name_to: usize, size: u64, packed: u64, start: u64) -> Entry {
+        Entry { at: at, next: next, name: name, name_to: name_to, method: two(s, at + 10), flags: two(s, at + 8), crc: four(s, at + 16), size: size, packed: packed, start: start }
+    }
+
+    #[summary("What entry gives")]
+    spec fn entry_of(s: &[u8], d: &Directory, at: usize) -> Result<Option<Entry>, Error> {
+        let n: i64 = at + 46 + two(s, at + 28);
+        let x: i64 = n + two(s, at + 30);
+        let e: i64 = x + two(s, at + 32);
+        let big: Option<Span> = large(s, n, x);
+        let z: u32 = four(s, at + 24);
+        let p: u32 = four(s, at + 20);
+        if at == d.to {
+            Ok(None)
+        } else if d.to - at < 46 || four(s, at) != 33639248 || e > d.to {
+            Err(Error::Header)
+        } else {
+            match wide(s, z, big, 0) {
+                None => Err(Error::Header),
+                Some(size) => match wide(s, p, big, width(z)) { None => Err(Error::Header), Some(packed) => match wide(s, four(s, at + 42), big, width(z) + width(p)) { None => Err(Error::Header), Some(start) => Ok(Some(entry_from(s, at, e, at + 46, n, size, packed, start))), }, },
+            }
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(span)]
+    fn extra(s: &[u8], i: usize, e: usize) -> (r: Option<Span>)
+        requires i <= e, e <= s.len(),
+        ensures r == large(s, i, e), match r { None => true, Some(p) => p.from <= p.to && p.to <= e, },
+    {
+        let mut k: usize = i;
+        while e - k >= 4
+            invariant i <= k, k <= e, large(s, k, e) == large(s, i, e),
+            decreases e - k,
+        {
+            let t: usize = k + 4 + two_at(s, k + 2) as usize;
+            if t > e {
+                return None;
+            }
+            if two_at(s, k) == 1 {
+                return Some(Span { from: k + 4, to: t });
+            }
+            k = t;
+        }
+        None
+    }
+
+    #[summary("What is wrong with the entries from the position at on, n of which were read before")]
+    spec fn faulty(s: &[u8], d: &Directory, at: usize, n: u64) -> Option<Error>
+        decreases d.to - at,
+    {
+        match entry_of(s, d, at) {
+            Ok(o) => match o { None => if n == d.count { None } else { Some(Error::End) }, Some(m) => if m.next <= at || m.next > d.to { None } else { faulty(s, d, m.next, n + 1) }, },
+            Err(e) => Some(e),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(some)]
+    fn find_end(s: &[u8]) -> (r: Option<usize>)
+        ensures r == last_end(s, s.len()), match r { None => true, Some(p) => ends(s, p), },
+    {
+        let mut p: usize = s.len();
+        while p > 0
+            invariant p <= s.len(), last_end(s, p) == last_end(s, s.len()),
+            decreases p,
+        {
+            p = p - 1;
+            if s.len() - p >= 22 && s[p] == 80 && four_at(s, p) == 101010256 && two_at(s, p + 20) as usize <= s.len() - p - 22 {
+                return Some(p);
+            }
+        }
+        None
+    }
+
+    #[summary("The number of four bytes at i, the lowest first")]
+    spec fn four(s: &[u8], i: usize) -> u32 {
+        s[i] + 256 * s[i + 1] + 65536 * s[i + 2] + 16777216 * s[i + 3]
+    }
+
+    #[effects(pure)]
+    fn four_at(s: &[u8], i: usize) -> (r: u32)
+        requires i + 4 <= s.len(),
+        ensures r == four(s, i),
+    {
+        s[i] as u32 + 256 * s[i + 1] as u32 + 65536 * s[i + 2] as u32 + 16777216 * s[i + 3] as u32
+    }
+
+    #[summary("d is the data of an entry with these numbers, when b is what is stored for it")]
+    spec fn gives(b: &[u8], method: u32, size: u64, crc: u32, d: &[u8]) -> bool {
+        inflated(b, method, size, d) && is_sealed(d, size, crc)
+    }
+
+    #[summary("d is what b holds by its method, for deflate when that is at most size bytes")]
+    spec fn inflated(b: &[u8], method: u32, size: u64, d: &[u8]) -> bool {
+        if method == 0 {
+            std::bytes::prefix(d, b) && d.len() == b.len()
+        } else {
+            method == 8 && (match inflate::blocks(b, 0, &inflate_huffman::Seq::Nil, size) { inflate::Got::Done(q, o) => o == inflate::all(d), inflate::Got::Fail(w, u) => false, })
+        }
+    }
+
+    #[summary("The end record at p, before which a record of where the larger one is stands, and before that the larger one (ZIP64) itself")]
+    #[effects(pure)]
+    fn is_large(s: &[u8], p: usize) -> (r: bool)
+        requires p <= s.len(),
+        ensures r == larger(s, p),
+    {
+        p >= 76 && four_at(s, p - 20) == 117853008 && four_at(s, p - 76) == 101075792 && eight_at(s, p - 72) == 44
+    }
+
+    #[summary("d has size bytes and the CRC-32 crc")]
+    spec fn is_sealed(d: &[u8], size: u64, crc: u32) -> bool {
+        d.len() == size && std::crc32::checksum_of(d, crc)
+    }
+
+    #[summary("The value of the first ZIP64 extra field (number 1) among the extra fields from i to e, each a number, a length and a value")]
+    spec fn large(s: &[u8], i: usize, e: usize) -> Option<Span>
+        decreases e - i,
+    {
+        let t: i64 = i + 4 + two(s, i + 2);
+        if e - i < 4 || t > e || t <= i {
+            None
+        } else if two(s, i) == 1 {
+            Some(span(i + 4, t))
+        } else {
+            large(s, t, e)
+        }
+    }
+
+    spec fn larger(s: &[u8], p: usize) -> bool {
+        p >= 76 && four(s, p - 20) == 117853008 && four(s, p - 76) == 101075792 && eight(s, p - 72) == 44
+    }
+
+    #[summary("The last position before n where an end record is")]
+    spec fn last_end(s: &[u8], n: usize) -> Option<usize>
+        decreases n,
+    {
+        if n <= 0 {
+            None
+        } else if ends(s, n - 1) {
+            some(n - 1)
+        } else {
+            last_end(s, n - 1)
+        }
+    }
+
+    #[summary("The name of the entry m, as its bytes are: UTF-8 when bit 11 of the flags is set, and otherwise of the code page 437 or of whatever the writer used")]
+    #[effects(alloc)]
+    fn name(s: &[u8], m: &Entry) -> (r: Vec<u8>)
+        requires m.name <= m.name_to, m.name_to <= s.len(),
+        ensures r.len() == m.name_to - m.name, std::bytes::prefix(r.as_slice(), &s[m.name..m.name_to]),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(&s[m.name..m.name_to]);
+        v
+    }
+
+    #[summary("The names of the entries of v lie before n")]
+    spec fn named(v: &[Entry], n: usize) -> bool {
+        forall|i: usize| i < v.len() ==> (#[trigger] v[i]).name <= v[i].name_to && v[i].name_to <= n
+    }
+
+    #[summary("What directory gives")]
+    spec fn opened(s: &[u8]) -> Result<Directory, Error> {
+        match last_end(s, s.len()) {
+            None => Err(Error::Absent),
+            Some(q) => if larger(s, q) { placed(q - 76, eight(s, q - 44), eight(s, q - 36), eight(s, q - 28)) } else if two(s, q + 4) != 0 || two(s, q + 6) != 0 || two(s, q + 8) != two(s, q + 10) { Err(Error::End) } else { placed(q, two(s, q + 10), four(s, q + 12), four(s, q + 16)) },
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(ranged)]
+    fn place(to: usize, count: u64, size: u64, start: u64) -> (r: Result<Directory, Error>)
+        ensures r == placed(to, count, size, start), match r { Ok(d) => d.base <= d.from && d.from <= d.to && d.to == to, Err(w) => true, },
+    {
+        if size > to as u64 || start > to as u64 - size {
+            return Err(Error::End);
+        }
+        let from: usize = to - size as usize;
+        Ok(Directory { from: from, to: to, count: count, base: from - start as usize })
+    }
+
+    #[summary("The directory of size bytes that ends at to, which the archive says begins at start")]
+    spec fn placed(to: usize, count: u64, size: u64, start: u64) -> Result<Directory, Error> {
+        if size > to || start > to - size {
+            Err(Error::End)
+        } else {
+            Ok(ranged(to - size, to, count, to - size - start))
+        }
+    }
+
+    spec fn ranged(from: usize, to: usize, count: u64, base: usize) -> Directory {
+        Directory { from: from, to: to, count: count, base: base }
+    }
+
+    #[summary("The data of the entry m of the directory d of the archive s")]
+    #[effects(alloc)]
+    #[uses(told)]
+    fn read(s: &[u8], d: &Directory, m: &Entry) -> (r: Result<Vec<u8>, Failed>)
+        requires inflate_bits::small(s), d.base <= d.from, d.from <= s.len(),
+        ensures told(s, d, m, &r),
+    {
+        if m.flags % 2 == 1 {
+            return Err(Failed { why: Error::Locked, data: Vec::new() });
+        }
+        if m.size > 576460752303423488 {
+            return Err(Failed { why: Error::Header, data: Vec::new() });
+        }
+        match body(s, d, m) {
+            Ok(p) => unpack(&s[p.from..p.to], m.method, m.size, m.crc),
+            Err(e) => Err(Failed { why: e, data: Vec::new() }),
+        }
+    }
+
+    #[summary("Why unpack gives no data: the method, or the compressed data, or that what it holds is not what was asked for")]
+    spec fn refused(b: &[u8], method: u32, size: u64, crc: u32, f: &Failed) -> bool {
+        if method != 0 && method != 8 {
+            f.why == Error::Method
+        } else {
+            f.why == Error::Checksum && inflated(b, method, size, f.data.as_slice()) && !is_sealed(f.data.as_slice(), size, crc) || method == 8 && (match inflate::blocks(b, 0, &inflate_huffman::Seq::Nil, size) { inflate::Got::Done(q, o) => false, inflate::Got::Fail(w, u) => f.why == Error::Body(w) && u == inflate::all(f.data.as_slice()), })
+        }
+    }
+
+    spec fn some(p: usize) -> Option<usize> {
+        Some(p)
+    }
+
+    spec fn span(from: usize, to: usize) -> Span {
+        Span { from: from, to: to }
+    }
+
+    #[summary("What body gives")]
+    spec fn stored(s: &[u8], d: &Directory, m: &Entry) -> Result<Span, Error> {
+        let h: i64 = d.base + m.start;
+        let a: i64 = h + 30 + two(s, h + 26) + two(s, h + 28);
+        if h + 30 > d.from || four(s, h) != 67324752 || a + m.packed > d.from {
+            Err(Error::Place)
+        } else {
+            Ok(span(a, a + m.packed))
+        }
+    }
+
+    #[summary("What read gives: an encrypted entry (Locked) and one of more than 2^59 bytes (Header) are not read, nor is one of which nothing is stored where the directory says")]
+    spec fn told(s: &[u8], d: &Directory, m: &Entry, r: &Result<Vec<u8>, Failed>) -> bool {
+        match r {
+            Ok(v) => m.flags % 2 == 0 && m.size <= 576460752303423488 && (match stored(s, d, m) { Ok(p) => gives(&s[p.from..p.to], m.method, m.size, m.crc, v.as_slice()), Err(w) => false, }),
+            Err(f) => if m.flags % 2 == 1 { f.why == Error::Locked } else if m.size > 576460752303423488 { f.why == Error::Header } else { match stored(s, d, m) { Ok(q) => refused(&s[q.from..q.to], m.method, m.size, m.crc, f), Err(x) => f.why == x, } },
+        }
+    }
+
+    #[summary("The number of two bytes at i, the low one first")]
+    spec fn two(s: &[u8], i: usize) -> u32 {
+        s[i] + 256 * s[i + 1]
+    }
+
+    #[effects(pure)]
+    fn two_at(s: &[u8], i: usize) -> (r: u32)
+        requires i + 2 <= s.len(),
+        ensures r == two(s, i),
+    {
+        s[i] as u32 + 256 * s[i + 1] as u32
+    }
+
+    #[summary("The data of an entry, from the bytes b that are stored for it: its size and its CRC-32 are the ones asked for")]
+    #[effects(alloc)]
+    #[uses(inflate::gave, inflate_bits::place, inflate_bits::reads, inflate_huffman::seq, inflated, is_sealed, std::bytes::prefix)]
+    fn unpack(b: &[u8], method: u32, size: u64, crc: u32) -> (r: Result<Vec<u8>, Failed>)
+        requires inflate_bits::small(b), size <= 576460752303423488,
+        ensures match r { Ok(d) => gives(b, method, size, crc, d.as_slice()), Err(f) => refused(b, method, size, crc, &f), },
+    {
+        let mut out: Vec<u8> = Vec::new();
+        if method == 0 {
+            out.extend_from_slice(b);
+        } else if method == 8 {
+            let mut t: inflate_bits::Bits = inflate_bits::start(b, 0);
+            match inflate::read_blocks(&mut t, b, &mut out, size as usize) {
+                None => {},
+                Some(w) => { return Err(Failed { why: Error::Body(w), data: out }); },
+            }
+        } else {
+            return Err(Failed { why: Error::Method, data: out });
+        }
+        if out.len() as u64 != size || std::crc32::checksum(out.as_slice()) != crc {
+            return Err(Failed { why: Error::Checksum, data: out });
+        }
+        Ok(out)
+    }
+
+    #[summary("A number of a header: v itself, and when all its bits are 1 and there is a ZIP64 extra field, the eight bytes at k of the field, none when it has not so many")]
+    spec fn wide(s: &[u8], v: u32, big: Option<Span>, k: usize) -> Option<u64> {
+        match big {
+            None => Some(v),
+            Some(p) => if v != 4294967295 { Some(v) } else if p.from + k + 8 <= p.to { Some(eight(s, p.from + k)) } else { None },
+        }
+    }
+
+    #[effects(pure)]
+    fn wide_at(s: &[u8], v: u32, big: &Option<Span>, k: usize) -> (r: Option<u64>)
+        requires k <= 16, match *big { None => true, Some(p) => p.from <= p.to && p.to <= s.len(), },
+        ensures r == wide(s, v, *big, k),
+    {
+        match big {
+            None => Some(v as u64),
+            Some(f) => if v != 4294967295 { Some(v as u64) } else if f.to - f.from >= k + 8 { Some(eight_at(s, f.from + k)) } else { None },
+        }
+    }
+
+    #[summary("How many bytes of a ZIP64 extra field a number of a header takes")]
+    spec fn width(v: u32) -> usize {
+        if v == 4294967295 {
+            8
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    fn width_of(v: u32) -> (r: usize)
+        ensures r == width(v),
+    {
+        if v == 4294967295 {
+            8
+        } else {
+            0
+        }
+    }
+}

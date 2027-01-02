@@ -1,0 +1,150 @@
+#[summary("Reads a ZIP archive (pieces with a space between them: bytes in hexadecimal, zN for N bytes of 0, or yN for N letters y) and prints a line for each entry, with its name in hexadecimal, its method, its CRC-32, its size and its data in hexadecimal or why it is not read; then `end`, or only why there is no archive. With the argument `plain` every reason is a `-`. With a file's name after it the archive is that file, and for the data stands `ok`")]
+mod driver {
+    #[effects(pure)]
+    fn digit(c: u8) -> (r: u8)
+        ensures r < 16,
+    {
+        if 48 <= c && c <= 57 {
+            c - 48
+        } else if 97 <= c && c <= 102 {
+            c - 87
+        } else {
+            0
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let plain: bool = args.len() >= 2;
+        let mut v: Vec<u8> = Vec::new();
+        if args.len() >= 3 {
+            match std::fs::read(args[2].as_str()) {
+                Ok(f) => { v = f; },
+                Err(e) => { std::process::exit(2); },
+            }
+        } else {
+            let mut x: Vec<u8> = Vec::new();
+            match std::io::read_to_end(&mut x) {
+                Ok(n) => {},
+                Err(w) => { std::process::exit(2); },
+            }
+            v = unpack(x.as_slice());
+        }
+        if v.len() > 1000000000000 {
+            std::process::exit(2);
+        }
+        let out: String = show(v.as_slice(), plain, args.len() < 3);
+        print_str(out.as_str());
+    }
+
+    #[effects(pure)]
+    fn nibble(d: u8) -> u8
+        requires d < 16,
+    {
+        if d < 10 {
+            48 + d
+        } else {
+            87 + d
+        }
+    }
+
+    #[effects(alloc)]
+    fn put_hex(out: &mut String, v: &[u8]) -> () {
+        let mut t: Vec<u8> = Vec::new();
+        for k in 0..v.len() {
+            t.push(nibble(v[k] / 16));
+            t.push(nibble(v[k] % 16));
+        }
+        match String::from_utf8(t) {
+            Ok(h) => out.push_str(h.as_str()),
+            Err(e) => out.push_str("?"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn say(out: &mut String, e: &zip::Error, plain: bool) -> () {
+        if plain {
+            out.push_str("-");
+            return;
+        }
+        match e {
+            zip::Error::Absent => out.push_str("Absent"),
+            zip::Error::Body(r) => out.push_str("Body"),
+            zip::Error::Checksum => out.push_str("Checksum"),
+            zip::Error::End => out.push_str("End"),
+            zip::Error::Header => out.push_str("Header"),
+            zip::Error::Locked => out.push_str("Locked"),
+            zip::Error::Method => out.push_str("Method"),
+            zip::Error::Place => out.push_str("Place"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn show(s: &[u8], plain: bool, whole: bool) -> String
+        requires s.len() <= 1000000000000,
+    {
+        let mut out: String = String::new();
+        let d: zip::Directory = match zip::directory(s) {
+            Ok(x) => x,
+            Err(e) => { say(&mut out, &e, plain); return out; },
+        };
+        let v: Vec<zip::Entry> = match zip::entries(s, &d) {
+            Ok(y) => y,
+            Err(w) => { say(&mut out, &w, plain); return out; },
+        };
+        for i in 0..v.len() {
+            put_hex(&mut out, zip::name(s, &v[i]).as_slice());
+            out.push_str(" ");
+            std::num::push_u64(&mut out, v[i].method as u64);
+            out.push_str(" ");
+            std::num::push_u64(&mut out, v[i].crc as u64);
+            out.push_str(" ");
+            std::num::push_u64(&mut out, v[i].size);
+            out.push_str(" ");
+            match zip::read(s, &d, &v[i]) {
+                Ok(b) => if whole { put_hex(&mut out, b.as_slice()); } else { out.push_str("ok"); },
+                Err(f) => say(&mut out, &f.why, plain),
+            }
+            out.push_str("\n");
+        }
+        out.push_str("end");
+        out
+    }
+
+    #[effects(alloc)]
+    fn unpack(x: &[u8]) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        while i < x.len()
+            decreases x.len() - i,
+        {
+            if x[i] == 122 || x[i] == 121 {
+                let from: usize = i;
+                let b: u8 = if x[i] == 122 {
+                    0
+                } else {
+                    121
+                };
+                i = i + 1;
+                let mut n: usize = 0;
+                while i < x.len() && 48 <= x[i] && x[i] <= 57 && n < 100000
+                    invariant n < 1000000, from < i,
+                    decreases x.len() - i,
+                {
+                    n = n * 10 + (x[i] - 48) as usize;
+                    i = i + 1;
+                }
+                for k in 0..n {
+                    v.push(b);
+                }
+            } else if x[i] == 32 || x.len() - i < 2 {
+                i = i + 1;
+            } else {
+                v.push(digit(x[i]) * 16 + digit(x[i + 1]));
+                i = i + 2;
+            }
+        }
+        v
+    }
+}
