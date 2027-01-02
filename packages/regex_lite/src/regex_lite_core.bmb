@@ -195,7 +195,7 @@ mod regex_lite_core {
     {
         match regex_lite_need::needle_of(g, e) {
             None => None,
-            Some(w) => { if w.fold || w.text.len() > 1048576 { return None; } let f: memchr_text::Finder = memchr_text::finder(w.text.as_slice()); proof { regex_lite_copy::alike(g, e, w.text.as_slice(), f.text.as_slice(), false); } Some(Core { finder: f, bars: bars(g) }) },
+            Some(w) => { if w.fold || w.text.len() > 1048576 || w.text.len() == 1 && w.text[0] == b' ' { return None; } let f: memchr_text::Finder = memchr_text::finder(w.text.as_slice()); proof { regex_lite_copy::alike(g, e, w.text.as_slice(), f.text.as_slice(), false); } Some(Core { finder: f, bars: bars(g) }) },
         }
     }
 

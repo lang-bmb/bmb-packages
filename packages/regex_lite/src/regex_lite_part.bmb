@@ -1,0 +1,250 @@
+#[summary("What a pattern that looks at no place matches in a line of a text it matches in the text, at the same place")]
+mod regex_lite_part {
+    #[summary("A byte that goes on with a character of the text does so in the line")]
+    #[uses(cut, regex_lite_char::amid, regex_lite_char::hop, regex_lite_char::inside, regex_lite_char::wide)]
+    proof fn amid(s: &[u8], a: usize, b: usize, i: usize)
+        requires cut(s, a, b), 0 <= i, i <= b - a, regex_lite_char::amid(s, a + i),
+        ensures regex_lite_char::amid(&s[a..b], i),
+    {
+        if 1 <= i && i < b - a {
+            letter(s, a, b, i - 1);
+        }
+        if 2 <= i && i < b - a {
+            letter(s, a, b, i - 2);
+        }
+        if 3 <= i && i < b - a {
+            letter(s, a, b, i - 3);
+        }
+    }
+
+    #[uses(cut, regex_lite::begins_of)]
+    proof fn begun(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, k: usize)
+        requires blind(e), cut(s, a, b), 0 <= i, i <= k, regex_lite::begins_of(g, e, &s[a..b], i, k),
+        ensures regex_lite::begins_of(g, e, s, a + i, a + k),
+        decreases b - a - k,
+    {
+        if regex_lite_re::m(g, e, &s[a..b], i, k) {
+            up(g, e, s, a, b, i, k);
+        } else {
+            begun(g, e, s, a, b, i, k + 1);
+        }
+    }
+
+    #[summary("The pattern looks at no place, but to mark where its groups are")]
+    spec fn blind(e: &regex_lite_re::Re) -> bool
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y) => true,
+            regex_lite_re::Re::Look(k) => *k >= 12 && *k <= 4294967295,
+            regex_lite_re::Re::Cat(u, v) => blind(&**u) && blind(&**v),
+            regex_lite_re::Re::Alt(u, v) => blind(&**u) && blind(&**v),
+            regex_lite_re::Re::Plus(w, r) => blind(&**r),
+            regex_lite_re::Re::Star(w, r) => blind(&**r),
+        }
+    }
+
+    #[summary("Where the line s[a..b] goes on into the text: nothing of a character is on the other side")]
+    spec fn cut(s: &[u8], a: usize, b: usize) -> bool {
+        0 <= a && a <= b && b <= s.len() && s.len() < 4294967296 && (a == 0 || s[a - 1] < 128) && (b == s.len() || s[b] < 128)
+    }
+
+    #[summary("What matches in the text and lies in the line matches in the line")]
+    #[uses(blind, cut, regex_lite_re::m)]
+    proof fn down(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, j: usize)
+        requires blind(e), cut(s, a, b), a <= i, j <= b, regex_lite_re::m(g, e, s, i, j),
+        ensures regex_lite_re::m(g, e, &s[a..b], i - a, j - a),
+        decreases regex_lite_re::deep(e) * 8589934592,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => { down_set(g, e, s, a, b, i, j); },
+            regex_lite_re::Re::Look(k) => { marks(&s[a..b], i - a, *k); },
+            regex_lite_re::Re::Cat(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); down_cat(g, &**u, &**v, s, a, b, i, i, j); },
+            regex_lite_re::Re::Alt(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); if regex_lite_re::m(g, &**u, s, i, j) { down(g, &**u, s, a, b, i, j); } else { down(g, &**v, s, a, b, i, j); } },
+            regex_lite_re::Re::Plus(w, r) => { regex_lite_re::deep_is(&**r); down_round(g, &**r, s, a, b, i, i, j); },
+            regex_lite_re::Re::Star(w, r) => { if i < j { regex_lite_re::deep_is(&**r); down_round(g, &**r, s, a, b, i, i, j); } },
+        }
+    }
+
+    #[uses(regex_lite_re::cats, regex_lite_re::m)]
+    proof fn down_cat(g: &[regex_lite_vm::Range], u: &regex_lite_re::Re, v: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, k: usize, j: usize)
+        requires blind(u), blind(v), cut(s, a, b), a <= i, j <= b, regex_lite_re::cats(g, u, v, s, i, k, j),
+        ensures regex_lite_re::cats(g, u, v, &s[a..b], i - a, k - a, j - a),
+        decreases (regex_lite_re::deep(u) + regex_lite_re::deep(v)) * 8589934592 + (j - k) + 1,
+    {
+        regex_lite_re::deep_is(u);
+        regex_lite_re::deep_is(v);
+        if regex_lite_re::m(g, u, s, i, k) && regex_lite_re::m(g, v, s, k, j) {
+            down(g, u, s, a, b, i, k);
+            down(g, v, s, a, b, k, j);
+        } else {
+            down_cat(g, u, v, s, a, b, i, k + 1, j);
+        }
+    }
+
+    #[uses(regex_lite_re::m, regex_lite_re::rounds)]
+    proof fn down_round(g: &[regex_lite_vm::Range], r: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, k: usize, j: usize)
+        requires blind(r), cut(s, a, b), a <= i, j <= b, regex_lite_re::rounds(g, r, s, i, k, j),
+        ensures regex_lite_re::rounds(g, r, &s[a..b], i - a, k - a, j - a),
+        decreases regex_lite_re::deep(r) * 8589934592 + (j - k) + (j - i) + 1,
+    {
+        regex_lite_re::deep_is(r);
+        if regex_lite_re::m(g, r, s, i, k) && (k == j || i < k && regex_lite_re::rounds(g, r, s, k, k, j)) {
+            down(g, r, s, a, b, i, k);
+            if k < j {
+                down_round(g, r, s, a, b, k, k, j);
+            }
+        } else {
+            down_round(g, r, s, a, b, i, k + 1, j);
+        }
+    }
+
+    #[uses(cut, regex_lite_re::m)]
+    proof fn down_set(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, j: usize)
+        requires cut(s, a, b), a <= i, j <= b, match e { regex_lite_re::Re::Empty => false, regex_lite_re::Re::Set(x, y) => true, regex_lite_re::Re::Look(k) => false, regex_lite_re::Re::Cat(u, v) => false, regex_lite_re::Re::Alt(u, v) => false, regex_lite_re::Re::Plus(w, r) => false, regex_lite_re::Re::Star(w, r) => false, }, regex_lite_re::m(g, e, s, i, j),
+        ensures regex_lite_re::m(g, e, &s[a..b], i - a, j - a),
+    {
+        regex_lite_char::hops(s, i);
+        letter(s, a, b, i - a);
+    }
+
+    #[summary("No match begins in the line, up to n in it, when none begins in the text from lo up to m, where the line lies")]
+    #[uses(cut, regex_lite::free_of)]
+    proof fn free(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], lo: usize, m: usize, a: usize, b: usize, n: usize)
+        requires blind(e), cut(s, a, b), 0 <= lo, lo <= a, b < m, regex_lite::free_of(g, e, s, lo, m), n <= b - a + 1,
+        ensures regex_lite::free_of(g, e, &s[a..b], 0, n),
+        decreases n,
+    {
+        if n > 0 {
+            free(g, e, s, lo, m, a, b, n - 1);
+            free_at(g, e, s, lo, m, a + n - 1);
+            if regex_lite_char::amid(s, a + n - 1) {
+                amid(s, a, b, n - 1);
+            } else if regex_lite::begins_of(g, e, &s[a..b], n - 1, n - 1) {
+                begun(g, e, s, a, b, n - 1, n - 1);
+            }
+        }
+    }
+
+    #[summary("None begins at x, which lies from lo on and before m")]
+    #[uses(regex_lite::free_of)]
+    proof fn free_at(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], lo: usize, m: usize, x: usize)
+        requires regex_lite::free_of(g, e, s, lo, m), lo <= x, x < m,
+        ensures regex_lite_char::amid(s, x) || !regex_lite::begins_of(g, e, s, x, x),
+        decreases m - x,
+    {
+        if x < m - 1 {
+            free_at(g, e, s, lo, m - 1, x);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(blind)]
+    fn is_blind(e: &regex_lite_re::Re) -> (y: bool)
+        ensures y == blind(e),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y1) => true,
+            regex_lite_re::Re::Look(k) => *k >= 12,
+            regex_lite_re::Re::Cat(u, v) => is_blind(&**u) && is_blind(&**v),
+            regex_lite_re::Re::Alt(u, v) => is_blind(&**u) && is_blind(&**v),
+            regex_lite_re::Re::Plus(w, r) => is_blind(&**r),
+            regex_lite_re::Re::Star(w, r) => is_blind(&**r),
+        }
+    }
+
+    #[summary("The characters of the line are those of the text")]
+    #[uses(cut, regex_lite_char::code, regex_lite_char::hop, regex_lite_char::inside, regex_lite_char::wide)]
+    proof fn letter(s: &[u8], a: usize, b: usize, i: usize)
+        requires cut(s, a, b), 0 <= i, i < b - a,
+        ensures regex_lite_char::code(&s[a..b], i) == regex_lite_char::code(s, a + i), a + regex_lite_char::hop(&s[a..b], i) == regex_lite_char::hop(s, a + i),
+    {}
+
+    #[summary("A look that marks where a group is asks nothing")]
+    #[uses(regex_lite_vm::looks)]
+    proof fn marks(s: &[u8], i: usize, k: u32)
+        requires k >= 12,
+        ensures regex_lite_vm::looks(s, i, k),
+    {}
+
+    #[summary("Whether the lines of a text can be looked through at once: the pattern looks at no place and has no end of a line in what it matches")]
+    #[effects(pure)]
+    fn serves(r: &regex_lite::Regex) -> (y: bool)
+        ensures y ==> blind(&r.re) && regex_lite_core::spared(r.prog.ranges.as_slice(), 10),
+    {
+        is_blind(&r.re) && regex_lite_core::spares(r.prog.ranges.as_slice(), 10)
+    }
+
+    #[summary("A match of the text that lies in the line is one of the line")]
+    #[uses(regex_lite::begins_of)]
+    proof fn there(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, j: usize)
+        requires blind(e), cut(s, a, b), a <= i, i <= j, j <= b, regex_lite_re::m(g, e, s, i, j),
+        ensures regex_lite::begins_of(g, e, &s[a..b], i - a, i - a),
+    {
+        down(g, e, s, a, b, i, j);
+        regex_lite::longer(g, e, &s[a..b], i - a, i - a, j - a);
+    }
+
+    #[summary("What matches in the line matches in the text")]
+    #[uses(blind, cut, regex_lite_re::m)]
+    proof fn up(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, j: usize)
+        requires blind(e), cut(s, a, b), regex_lite_re::m(g, e, &s[a..b], i, j),
+        ensures regex_lite_re::m(g, e, s, a + i, a + j),
+        decreases regex_lite_re::deep(e) * 8589934592,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(x, y) => { up_set(g, e, s, a, b, i, j); },
+            regex_lite_re::Re::Look(k) => { marks(s, a + i, *k); },
+            regex_lite_re::Re::Cat(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); up_cat(g, &**u, &**v, s, a, b, i, i, j); },
+            regex_lite_re::Re::Alt(u, v) => { regex_lite_re::deep_is(&**u); regex_lite_re::deep_is(&**v); if regex_lite_re::m(g, &**u, &s[a..b], i, j) { up(g, &**u, s, a, b, i, j); } else { up(g, &**v, s, a, b, i, j); } },
+            regex_lite_re::Re::Plus(w, r) => { regex_lite_re::deep_is(&**r); up_round(g, &**r, s, a, b, i, i, j); },
+            regex_lite_re::Re::Star(w, r) => { if i < j { regex_lite_re::deep_is(&**r); up_round(g, &**r, s, a, b, i, i, j); } },
+        }
+    }
+
+    #[uses(regex_lite_re::cats, regex_lite_re::m)]
+    proof fn up_cat(g: &[regex_lite_vm::Range], u: &regex_lite_re::Re, v: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, k: usize, j: usize)
+        requires blind(u), blind(v), cut(s, a, b), 0 <= i, j < 4294967296, regex_lite_re::cats(g, u, v, &s[a..b], i, k, j),
+        ensures regex_lite_re::cats(g, u, v, s, a + i, a + k, a + j),
+        decreases (regex_lite_re::deep(u) + regex_lite_re::deep(v)) * 8589934592 + (j - k) + 1,
+    {
+        regex_lite_re::deep_is(u);
+        regex_lite_re::deep_is(v);
+        if regex_lite_re::m(g, u, &s[a..b], i, k) && regex_lite_re::m(g, v, &s[a..b], k, j) {
+            up(g, u, s, a, b, i, k);
+            up(g, v, s, a, b, k, j);
+        } else {
+            up_cat(g, u, v, s, a, b, i, k + 1, j);
+        }
+    }
+
+    #[uses(regex_lite_re::m, regex_lite_re::rounds)]
+    proof fn up_round(g: &[regex_lite_vm::Range], r: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, k: usize, j: usize)
+        requires blind(r), cut(s, a, b), 0 <= i, j < 4294967296, regex_lite_re::rounds(g, r, &s[a..b], i, k, j),
+        ensures regex_lite_re::rounds(g, r, s, a + i, a + k, a + j),
+        decreases regex_lite_re::deep(r) * 8589934592 + (j - k) + (j - i) + 1,
+    {
+        regex_lite_re::deep_is(r);
+        if regex_lite_re::m(g, r, &s[a..b], i, k) && (k == j || i < k && regex_lite_re::rounds(g, r, &s[a..b], k, k, j)) {
+            up(g, r, s, a, b, i, k);
+            if k < j {
+                up_round(g, r, s, a, b, k, k, j);
+            }
+        } else {
+            up_round(g, r, s, a, b, i, k + 1, j);
+        }
+    }
+
+    #[uses(cut, regex_lite_re::m)]
+    proof fn up_set(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, s: &[u8], a: usize, b: usize, i: usize, j: usize)
+        requires cut(s, a, b), match e { regex_lite_re::Re::Empty => false, regex_lite_re::Re::Set(x, y) => true, regex_lite_re::Re::Look(k) => false, regex_lite_re::Re::Cat(u, v) => false, regex_lite_re::Re::Alt(u, v) => false, regex_lite_re::Re::Plus(w, r) => false, regex_lite_re::Re::Star(w, r) => false, }, regex_lite_re::m(g, e, &s[a..b], i, j),
+        ensures regex_lite_re::m(g, e, s, a + i, a + j),
+    {
+        letter(s, a, b, i);
+    }
+}

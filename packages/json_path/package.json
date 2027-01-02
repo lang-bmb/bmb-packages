@@ -1,6 +1,6 @@
 {
   "name": "json_path",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "summary": "Asks a JSON text by JSONPath (RFC 9535): every value that a query selects and none beside them, proved for names, numbers, slices, wildcards and all that stands below",
   "licence": "MIT",
   "units": ["json_path", "json_path_marks", "json_path_order", "json_path_parse", "json_path_query", "json_path_tree", "json_path_walk"],
@@ -9,7 +9,7 @@
     "packages": {
       "json_patch": { "path": "../json_patch", "version": "0.1.0" },
       "memchr": { "path": "../memchr", "version": "0.1.0" },
-      "regex_lite": { "path": "../regex_lite", "version": "0.8.0" },
+      "regex_lite": { "path": "../regex_lite", "version": "0.9.0" },
       "unicode_category": { "path": "../unicode_category", "version": "0.1.0" }
     }
   },

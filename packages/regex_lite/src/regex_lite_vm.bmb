@@ -1,10 +1,13 @@
 #[summary("Searching a text with a compiled pattern, one character at a time")]
 mod regex_lite_vm {
+    #[summary("The bytes from low on, up to wide above it")]
+    struct Band { low: u8, wide: u8 }
+
     #[summary("Where a match begins and ends, the instruction that matched, and within how many steps it was reached")]
     struct Found { from: usize, to: usize, at: usize, steps: usize }
 
-    #[summary("What a match can begin with: on has the instructions that are reached from the start without taking a character, byte the bytes that one of them takes the character of. Bytes from 128 on are there all or none, so that going over those that are not never stops inside a character")]
-    struct Heads { on: Vec<bool>, byte: Vec<bool> }
+    #[summary("What a match can begin with: on has the instructions that are reached from the start without taking a character, byte the bytes that one of them takes the character of. Bytes from 128 on are there all or none, so that going over those that are not never stops inside a character. No byte that is there is below low or more than wide above it")]
+    struct Heads { on: Vec<bool>, byte: Vec<bool>, low: u8, wide: u8 }
 
     #[summary("One instruction: take a character that lies in ranges[a..b] and go on, look at the place and go on, try both (the first is preferred), stop, or match")]
     enum Inst { Set(usize, usize, usize), Look(u32, usize), Split(usize, usize), Fail, Match }
@@ -36,6 +39,35 @@ mod regex_lite_vm {
         proof {
             fresh_on(old(t), t, z, f);
         }
+    }
+
+    #[summary("The lowest byte that is there, and how far above it the highest is")]
+    #[effects(pure)]
+    #[uses(inside_all)]
+    fn band(f: &Vec<bool>) -> (w: Band)
+        requires f.len() == 256,
+        ensures inside_all(f.as_slice(), w.low, w.wide),
+    {
+        let mut a: usize = 0;
+        while a < 255 && !f[a]
+            invariant a <= 255, f.len() == 256, forall|k: usize| k < a ==> !#[trigger] f[k],
+            decreases 255 - a,
+        {
+            a = a + 1;
+        }
+        let mut b: usize = 255;
+        while b > a && !f[b]
+            invariant a <= b, b <= 255, f.len() == 256, forall|k1: usize| b < k1 && k1 < 256 ==> !#[trigger] f[k1],
+            decreases b,
+        {
+            b = b - 1;
+        }
+        Band { low: a as u8, wide: (b - a) as u8 }
+    }
+
+    #[summary("Every byte that is there lies in the band")]
+    spec fn banded(h: &Heads) -> bool {
+        inside_all(h.byte.as_slice(), h.low, h.wide)
     }
 
     #[summary("Follows the attempt that begins at i, unless a match was found")]
@@ -336,12 +368,12 @@ mod regex_lite_vm {
 
     #[summary("Every instruction that is on leads only to such, and the bytes it can take are there")]
     spec fn heads(p: &Prog, h: &Heads) -> bool {
-        h.on.len() == p.insts.len() && h.byte.len() == 256 && p.start < h.on.len() && h.on[p.start] && lit_all(p, h)
+        h.on.len() == p.insts.len() && h.byte.len() == 256 && p.start < h.on.len() && h.on[p.start] && lit_all(p, h) && banded(h)
     }
 
     #[summary("What a match of the program can begin with")]
     #[effects(alloc)]
-    #[uses(every, heads, linked, linked_from, lit_all, opened, spans, taking, upper, wider, within)]
+    #[uses(banded, every, heads, linked, linked_from, lit_all, opened, spans, taking, upper, wider, within)]
     fn heads_of(p: &Prog) -> (h: Heads)
         requires formed(p),
         ensures heads(p, &h),
@@ -359,7 +391,8 @@ mod regex_lite_vm {
                 put_in(p, k, on.as_slice(), &mut f);
             }
         }
-        Heads { on: on, byte: f }
+        let w: Band = band(&f);
+        Heads { on: on, byte: f, low: w.low, wide: w.wide }
     }
 
     #[summary("Either no match was found and attempts begin up to i, or one from b to e was and no later attempt counts")]
@@ -380,6 +413,31 @@ mod regex_lite_vm {
         decreases b - a,
     {
         a < b && b <= r.len() && (r[a].lo <= c && c <= r[a].hi || in_set(r, a + 1, b, c))
+    }
+
+    spec fn inside_all(f: &[bool], a: u8, w: u8) -> bool {
+        forall|k: usize| k < 256 && #[trigger] f[k] ==> a <= k && k <= a + w
+    }
+
+    #[summary("How many of the 32 bytes from i on lie in the band")]
+    #[effects(pure)]
+    #[uses(banded, cold, inside_all)]
+    fn inside_band(h: &Heads, s: &[u8], i: usize) -> (r: u8)
+        requires i + 32 <= s.len(), h.byte.len() == 256, banded(h),
+        ensures r <= 32, r == 0 ==> cold(h, s, i, i + 32),
+    {
+        let a: u8 = h.low;
+        let w: u8 = h.wide;
+        let mut n: u8 = 0;
+        let z: usize = 32;
+        for k in 0..z
+            invariant z == 32, n <= k, n == 0 ==> cold(h, s, i, i + k), a == h.low, w == h.wide, h.byte.len() == 256, banded(h), i + 32 <= s.len(),
+        {
+            if s[i + k].wrapping_sub(a) <= w {
+                n = n + 1;
+            }
+        }
+        n
     }
 
     #[uses(closed, late)]
@@ -696,10 +754,18 @@ mod regex_lite_vm {
     #[effects(pure)]
     #[uses(cold)]
     fn onto(h: &Heads, s: &[u8], i: usize) -> (k: usize)
-        requires i <= s.len(), h.byte.len() == 256,
+        requires i <= s.len(), h.byte.len() == 256, banded(h),
         ensures i <= k, k <= s.len(), cold(h, s, i, k),
     {
         let mut j: usize = i;
+        if h.wide < 16 {
+            while s.len() - j >= 32 && inside_band(h, s, j) == 0
+                invariant i <= j, j <= s.len(), h.byte.len() == 256, banded(h), cold(h, s, i, j),
+                decreases s.len() - j,
+            {
+                j = j + 32;
+            }
+        }
         while j < s.len() && !h.byte[s[j] as usize]
             invariant i <= j, j <= s.len(), h.byte.len() == 256, cold(h, s, i, j),
             decreases s.len() - j,
