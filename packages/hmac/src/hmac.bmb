@@ -1,7 +1,7 @@
 #[summary("hmac: HMAC-SHA256 (RFC 2104, FIPS 198-1) on top of std::sha256, after the Rust crate hmac 0.13.0. mac_traced computes it from the key block, the inner and the outer input and returns them with the tag, and its contract states that the tag is HMAC-SHA256 in terms of the SHA-256 specification std::sha256::hashed; mac returns the tag alone. Each step has an exact contract. verify_slice and verify_truncated_left compare without an early exit")]
 mod hmac {
     #[summary("The values HMAC-SHA256 goes through (is_hmac): the SHA-256 kh of a long key, the key block kb, the inner input and its SHA-256 ih, the outer input and its SHA-256, the tag. kh, kb and inner hold the key's material")]
-    struct Trace { kh: [u8; 32], kb: [u8; 64], inner: Vec<u8>, ih: [u8; 32], outer: Vec<u8>, tag: [u8; 32] }
+    struct Trace { kh: [u8; 32], kb: [u8; 64], inner: Vec<u8>, ih: [u8; 32], outer: [u8; 96], tag: [u8; 32] }
 
     #[summary("The first n bytes of a and b are equal; every byte is read whatever the outcome")]
     #[effects(pure)]
@@ -103,9 +103,31 @@ mod hmac {
         let kb: [u8; 64] = key_block(key, kh);
         let inner: Vec<u8> = pad_input(kb, 54, msg);
         let ih: [u8; 32] = std::sha256::digest(inner.as_slice());
-        let outer: Vec<u8> = pad_input(kb, 92, &ih);
-        let tag: [u8; 32] = std::sha256::digest(outer.as_slice());
+        let outer: [u8; 96] = outer_input(kb, ih);
+        let tag: [u8; 32] = std::sha256::digest(&outer);
         Trace { kh: kh, kb: kb, inner: inner, ih: ih, outer: outer, tag: tag }
+    }
+
+    #[summary("The outer input: the 64 bytes kb ^ opad and the 32 of the inner hash, kept off the heap")]
+    #[effects(pure)]
+    #[uses(padded_with, xored)]
+    fn outer_input(kb: [u8; 64], ih: [u8; 32]) -> (p: [u8; 96])
+        ensures padded_with(&kb, 92, &ih, &p),
+    {
+        let mut v: [u8; 96] = [0; 96];
+        let block: usize = 64;
+        for j in 0..block
+            invariant xored(&v, &kb, 92, j),
+        {
+            v[j] = xor(kb[j], 92);
+        }
+        let size: usize = 32;
+        for i in 0..size
+            invariant xored(&v, &kb, 92, 64), forall|k: usize| k < i ==> #[trigger] ih[k] == v[64 + k],
+        {
+            v[64 + i] = ih[i];
+        }
+        v
     }
 
     #[summary("The 64 bytes kb ^ pad followed by data (the inner input with ipad = 0x36 and the message, the outer input with opad = 0x5c and the inner hash)")]
@@ -137,12 +159,12 @@ mod hmac {
 
     #[summary("t holds the values of the HMAC-SHA256 of msg under key, and t.tag is the tag")]
     spec fn traced(key: &[u8], msg: &[u8], t: Trace) -> bool {
-        traced_as(key, msg, t.kh, t.kb, t.inner.as_slice(), t.ih, t.outer.as_slice(), t.tag)
+        traced_as(key, msg, t.kh, t.kb, t.inner.as_slice(), t.ih, t.outer, t.tag)
     }
 
     #[summary("is_hmac of arrays given by value, as the fields of a Trace are")]
-    spec fn traced_as(key: &[u8], msg: &[u8], kh: [u8; 32], kb: [u8; 64], inner: &[u8], ih: [u8; 32], outer: &[u8], tag: [u8; 32]) -> bool {
-        is_hmac(key, msg, &kh, &kb, inner, &ih, outer, &tag)
+    spec fn traced_as(key: &[u8], msg: &[u8], kh: [u8; 32], kb: [u8; 64], inner: &[u8], ih: [u8; 32], outer: [u8; 96], tag: [u8; 32]) -> bool {
+        is_hmac(key, msg, &kh, &kb, inner, &ih, &outer, &tag)
     }
 
     #[summary("Whether tag is the whole of the expected tag (the origin's verify_slice: a tag of another length is rejected)")]

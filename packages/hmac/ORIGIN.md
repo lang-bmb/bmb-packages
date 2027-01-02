@@ -14,6 +14,7 @@
 | --- | --- | --- |
 | `get_der_key` (key padded with zeros, or hashed and padded when longer than the block) | `key_hash(key)`, then `key_block(key, kh)` | exact: `key_block_of(key, &kh, &kb)`, with `std::sha256::hashed(key, &kh)` for a key longer than 64 bytes |
 | the `IPAD`/`OPAD` blocks and the inner and outer updates | `pad_input(kb, pad, data)` | exact: the 64 bytes `kb ^ pad`, then `data` |
+| (the outer update) | `outer_input(kb, ih)` | exact: the 64 bytes `kb ^ opad`, then `ih`, in an array: no memory from the heap, which takes 8% off a short HMAC |
 | `Hmac::<Sha256>::new_from_slice(key)`, `update(msg)`, `finalize()` | `mac_traced(key, msg) -> Trace`, the tag with every intermediate value; `mac(key, msg) -> [u8; 32]`, its tag alone | `mac_traced`: `traced(key, msg, t)`, the tag is HMAC-SHA256 (below). `mac`: `mac_is(key, msg, &r)`, the same of its tag (below) |
 | `Mac::verify_slice(tag)` | `verify_slice(expected, tag)` | exact: a 32-byte tag equal to `expected` |
 | `Mac::verify_truncated_left(tag)` | `verify_truncated_left(expected, tag)` | exact: 1 to 32 bytes equal to the left of `expected` |
@@ -47,7 +48,7 @@ is_hmac(key, msg, kh, kb, inner, ih, outer, tag) =
 - an incremental interface;
 - a statement of the digest of a concatenation (here the concatenation is materialized).
 
-**Proof cost** (Z3 4.15.4): `bmb verify src/hmac.bmb` proves the 9 definitions of the unit (62 obligations, total rlimit 413,528; 31 definitions with `std::sha256`).
+**Proof cost** (Z3 4.15.4): `bmb verify src/hmac.bmb` proves the 10 definitions of the unit (76 obligations, total rlimit 646,108; 32 definitions with `std::sha256`).
 
 - The largest are `key_block` (192,489) and `pad_input` (185,122).
 - `bmb stability` over seeds 0 to 4: no definition depends on the seed (largest spread 1.87x).
