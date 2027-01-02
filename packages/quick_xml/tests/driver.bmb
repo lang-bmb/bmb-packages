@@ -1,0 +1,99 @@
+#[summary("Reads XML texts with a byte 0 between them; prints a line for each event, or one for the error, and a dot behind each text")]
+mod driver {
+    #[summary("The code of the character, when the event is a reference")]
+    #[effects(alloc)]
+    fn code(out: &mut String, s: &[u8], e: &quick_xml::Event) -> ()
+        requires s.len() <= 1000000000000, e.from <= e.end, e.end <= s.len(),
+    {
+        match e.sort {
+            quick_xml::Sort::Start => {},
+            quick_xml::Sort::Empty => {},
+            quick_xml::Sort::End => {},
+            quick_xml::Sort::Text => {},
+            quick_xml::Sort::Ref => match quick_xml_ref::character(s, e) { None => out.push_str(" none"), Some(u) => { number(out, u as usize); }, },
+            quick_xml::Sort::Comment => {},
+            quick_xml::Sort::Data => {},
+            quick_xml::Sort::Instruction => {},
+            quick_xml::Sort::Declaration => {},
+            quick_xml::Sort::Type => {},
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(w) => { std::process::exit(2); },
+        }
+        if x.len() > 1000000000000 {
+            std::process::exit(2);
+        }
+        let mut out: String = String::new();
+        let mut i: usize = 0;
+        while i <= x.len()
+            invariant i <= x.len() + 1, x.len() <= 1000000000000,
+            decreases x.len() + 1 - i,
+        {
+            let mut e: usize = i;
+            while e < x.len() && x[e] != 0
+                invariant i <= e, e <= x.len(),
+                decreases x.len() - e,
+            {
+                e = e + 1;
+            }
+            show(&mut out, &x[i..e]);
+            out.push_str(".\n");
+            i = e + 1;
+        }
+        print_str(out.as_str());
+    }
+
+    #[effects(alloc)]
+    fn number(out: &mut String, n: usize) -> () {
+        out.push_str(" ");
+        std::num::push_u64(out, n as u64);
+    }
+
+    #[effects(alloc)]
+    #[uses(quick_xml::read)]
+    fn show(out: &mut String, s: &[u8]) -> ()
+        requires s.len() <= 1000000000000,
+    {
+        match quick_xml::document(s) {
+            Ok(d) => { for k in 0..d.events.len() invariant d.mates.len() == d.events.len(), s.len() <= 1000000000000, quick_xml::read(s, d.events.as_slice(), s.len()), { sort(out, &d.events[k].sort); number(out, d.events[k].at); number(out, d.events[k].to); number(out, d.events[k].from); number(out, d.events[k].end); number(out, d.events[k].name); number(out, d.mates[k]); proof { quick_xml::is_event_at(s, d.events.as_slice(), k); } code(out, s, &d.events[k]); out.push_str("\n"); } },
+            Err(f) => match f { quick_xml::Fault::Event(w, a) => { why(out, w); number(out, a); out.push_str("\n"); }, quick_xml::Fault::Unmatched(b) => { out.push_str("error Unmatched"); number(out, b); out.push_str("\n"); }, quick_xml::Fault::Mismatched(c) => { out.push_str("error Mismatched"); number(out, c); out.push_str("\n"); }, },
+        }
+    }
+
+    #[effects(alloc)]
+    fn sort(out: &mut String, t: &quick_xml::Sort) -> () {
+        match t {
+            quick_xml::Sort::Start => out.push_str("Start"),
+            quick_xml::Sort::Empty => out.push_str("Empty"),
+            quick_xml::Sort::End => out.push_str("End"),
+            quick_xml::Sort::Text => out.push_str("Text"),
+            quick_xml::Sort::Ref => out.push_str("Ref"),
+            quick_xml::Sort::Comment => out.push_str("Comment"),
+            quick_xml::Sort::Data => out.push_str("Data"),
+            quick_xml::Sort::Instruction => out.push_str("Instruction"),
+            quick_xml::Sort::Declaration => out.push_str("Declaration"),
+            quick_xml::Sort::Type => out.push_str("Type"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn why(out: &mut String, w: quick_xml::Error) -> () {
+        out.push_str("error ");
+        match w {
+            quick_xml::Error::Tag => out.push_str("Tag"),
+            quick_xml::Error::Comment => out.push_str("Comment"),
+            quick_xml::Error::Data => out.push_str("Data"),
+            quick_xml::Error::Instruction => out.push_str("Instruction"),
+            quick_xml::Error::Type => out.push_str("Type"),
+            quick_xml::Error::Mark => out.push_str("Mark"),
+            quick_xml::Error::Name => out.push_str("Name"),
+            quick_xml::Error::Ref => out.push_str("Ref"),
+        }
+    }
+}

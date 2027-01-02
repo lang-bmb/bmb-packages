@@ -1,0 +1,159 @@
+#[summary("The character that a reference in an XML text stands for: one of the five names of XML, or a number")]
+mod quick_xml_ref {
+    #[summary("A Unicode scalar value but 0, U+FFFE and U+FFFF")]
+    spec fn allowed(c: u32) -> bool {
+        0 < c && c <= 1114111 && !(55296 <= c && c <= 57343) && c != 65534 && c != 65535
+    }
+
+    #[summary("The code of the character that the reference e stands for; none when it is an entity of the document's own, or a number that is no character of XML")]
+    #[effects(pure)]
+    #[uses(code_of, number)]
+    fn character(s: &[u8], e: &quick_xml::Event) -> (r: Option<u32>)
+        requires e.from <= e.end, e.end <= s.len(), s.len() < 4611686018427387904,
+        ensures r == code_of(s, e.from, e.end), match r { None => true, Some(c) => allowed(c), },
+    {
+        let a: usize = e.from;
+        let n: usize = e.end - a;
+        if n > 0 && s[a] == 35 {
+            let hex: bool = n > 1 && s[a + 1] == 120;
+            let i: usize = if hex {
+                a + 2
+            } else {
+                a + 1
+            };
+            let base: u32 = if hex {
+                16
+            } else {
+                10
+            };
+            if i >= e.end {
+                return None;
+            }
+            let v: u32 = read(s, i, e.end, base);
+            return if is_allowed(v) { Some(v) } else { None };
+        }
+        if n == 2 && s[a + 1] == 116 && (s[a] == 108 || s[a] == 103) {
+            return if s[a] == 108 { Some(60) } else { Some(62) };
+        }
+        if n == 3 && s[a] == 97 && s[a + 1] == 109 && s[a + 2] == 112 {
+            return Some(38);
+        }
+        if n == 4 && s[a] == 97 && s[a + 1] == 112 && s[a + 2] == 111 && s[a + 3] == 115 {
+            return Some(39);
+        }
+        if n == 4 && s[a] == 113 && s[a + 1] == 117 && s[a + 2] == 111 && s[a + 3] == 116 {
+            return Some(34);
+        }
+        None
+    }
+
+    #[summary("What the text from a to b stands for, when it is what stands between the & and the ; of a reference: the code of a character, or none when it is an entity of the document's own or no reference")]
+    spec fn code_of(s: &[u8], a: usize, b: usize) -> Option<u32> {
+        if b > a && s[a] == 35 {
+            if b > a + 1 && s[a + 1] == 120 {
+                number(s, a + 2, b, 16)
+            } else {
+                number(s, a + 1, b, 10)
+            }
+        } else if b - a == 2 && s[a + 1] == 116 && (s[a] == 108 || s[a] == 103) {
+            if s[a] == 108 {
+                Some(60)
+            } else {
+                Some(62)
+            }
+        } else if b - a == 3 && s[a] == 97 && s[a + 1] == 109 && s[a + 2] == 112 {
+            Some(38)
+        } else if b - a == 4 && s[a] == 97 && s[a + 1] == 112 && s[a + 2] == 111 && s[a + 3] == 115 {
+            Some(39)
+        } else if b - a == 4 && s[a] == 113 && s[a + 1] == 117 && s[a + 2] == 111 && s[a + 3] == 116 {
+            Some(34)
+        } else {
+            None
+        }
+    }
+
+    #[summary("The value of a hexadecimal digit, or 16")]
+    spec fn digit(c: u8) -> u32 {
+        if 48 <= c && c <= 57 {
+            c - 48
+        } else if 97 <= c && c <= 102 {
+            c - 87
+        } else if 65 <= c && c <= 70 {
+            c - 55
+        } else {
+            16
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(allowed)]
+    fn is_allowed(c: u32) -> (r: bool)
+        ensures r == allowed(c),
+    {
+        0 < c && c <= 1114111 && !(55296 <= c && c <= 57343) && c != 65534 && c != 65535
+    }
+
+    #[summary("The code of a character that XML has written in digits")]
+    spec fn number(s: &[u8], a: usize, b: usize, base: u32) -> Option<u32> {
+        if a < b && allowed(value(s, a, b, base)) {
+            Some(value(s, a, b, base))
+        } else {
+            None
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(digit)]
+    fn of(c: u8) -> (r: u32)
+        ensures r == digit(c), r <= 16,
+    {
+        if 48 <= c && c <= 57 {
+            (c - 48) as u32
+        } else if 97 <= c && c <= 102 {
+            (c - 87) as u32
+        } else if 65 <= c && c <= 70 {
+            (c - 55) as u32
+        } else {
+            16
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(digit, value, with)]
+    fn read(s: &[u8], a: usize, b: usize, base: u32) -> (r: u32)
+        requires a <= b, b <= s.len(), 1 <= base, base <= 16,
+        ensures r == value(s, a, b, base), r <= 1114112,
+    {
+        let mut v: u32 = 0;
+        for i in a..b
+            invariant a <= i, b <= s.len(), 1 <= base, base <= 16, v == value(s, a, i, base), v <= 1114112,
+        {
+            let d: u32 = of(s[i]);
+            v = if v >= 1114112 || d >= base || v * base + d >= 1114112 {
+                1114112
+            } else {
+                v * base + d
+            };
+        }
+        v
+    }
+
+    #[summary("The value of the digits from a to b, or 1114112 when one is no digit or the value is as large")]
+    spec fn value(s: &[u8], a: usize, b: usize, base: u32) -> u32
+        decreases b - a,
+    {
+        if a >= b {
+            0
+        } else {
+            with(value(s, a, b - 1, base), digit(s[b - 1]), base)
+        }
+    }
+
+    spec fn with(v: u32, d: u32, base: u32) -> u32 {
+        if v >= 1114112 || d >= base || v * base + d >= 1114112 {
+            1114112
+        } else {
+            v * base + d
+        }
+    }
+}

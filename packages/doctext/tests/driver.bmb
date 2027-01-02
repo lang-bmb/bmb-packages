@@ -1,0 +1,25 @@
+#[summary("Reads the XML of a document, of a .docx file with the argument word and of an .odt file without; prints its text, or none when it is no XML")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(w) => { std::process::exit(2); },
+        }
+        if x.len() > 1000000000000 {
+            std::process::exit(2);
+            return;
+        }
+        let f: doctext_text::Form = if args.len() > 1 {
+            doctext_text::Form::Word
+        } else {
+            doctext_text::Form::Open
+        };
+        match quick_xml::document(x.as_slice()) {
+            Ok(d) => { let t: doctext_text::Text = doctext_text::text(x.as_slice(), &d, &f); print_str(std::utf8::from_utf8_lossy(t.out.as_slice()).as_str()); },
+            Err(e) => print_str("none"),
+        }
+    }
+}

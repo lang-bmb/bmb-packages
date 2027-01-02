@@ -1,0 +1,362 @@
+#[summary("The text of a document of a word processor: what its paragraphs hold, a line for each")]
+mod doctext_text {
+    #[summary("What is read: the document.xml of a .docx file, or the content.xml of an .odt file")]
+    enum Form { Word, Open }
+
+    #[summary("The text, and for each event of the XML where in the text it begins")]
+    struct Text { out: Vec<u8>, at: Vec<usize> }
+
+    #[summary("Puts what the next event gives behind the output")]
+    #[effects(alloc)]
+    #[uses(holding, one_more, room, shown, told, written)]
+    fn add(s: &[u8], f: &Form, v: &Vec<quick_xml::Event>, deep: usize, hid: usize, out: &mut Vec<u8>, at: &mut Vec<usize>) -> ()
+        requires s.len() < 4611686018427387904, quick_xml::read(s, v.as_slice(), s.len()), at.len() < v.len(), told(s, f, v.as_slice(), out.as_slice(), at.as_slice(), at.len()), at.len() == 0 || at[at.len() - 1] + room(s, f, v.as_slice(), at.len() - 1) <= out.len(), deep == holding(s, f, v.as_slice(), at.len()), hid == hiding(s, f, v.as_slice(), at.len()),
+        ensures at.len() == old(at).len() + 1, told(s, f, v.as_slice(), out.as_slice(), at.as_slice(), at.len()), at[at.len() - 1] + room(s, f, v.as_slice(), at.len() - 1) <= out.len(),
+    {
+        let k: usize = at.len();
+        let a: usize = out.len();
+        proof {
+            quick_xml::is_event_at(s, v.as_slice(), k);
+        }
+        put(s, f, &v[k], deep > 0, hid > 0, out);
+        at.push(a);
+        proof {
+            told_on(s, f, v.as_slice(), old(out).as_slice(), out.as_slice(), old(at).as_slice(), at.as_slice());
+        }
+    }
+
+    #[summary("What the event k gave ends before the next begins")]
+    spec fn after(s: &[u8], f: &Form, v: &[quick_xml::Event], at: &[usize], k: usize) -> bool {
+        k + 1 < at.len() ==> at[k] + room(s, f, v, k) <= at[k + 1]
+    }
+
+    #[summary("The same for the events before n")]
+    #[uses(keeps)]
+    proof fn all_on(s: &[u8], v: &[quick_xml::Event], o: &[u8], w: &[u8], at: &[usize], n: usize)
+        requires longer(o, w), n <= at.len(),
+        ensures keeps(s, v, o, w, at, n),
+        decreases n,
+    {
+        if n > 0 {
+            all_on(s, v, o, w, at, n - 1);
+            written_on(s, v[n - 1], o, w, at[n - 1]);
+        }
+    }
+
+    spec fn copied(s: &[u8], a: usize, b: usize, out: &[u8], o: usize) -> bool {
+        out.len() == o + (b - a) && (forall|i: usize| i < b - a ==> #[trigger] out[o + i] == s[a + i])
+    }
+
+    #[effects(alloc)]
+    #[uses(copied, longer)]
+    fn copy(s: &[u8], a: usize, b: usize, out: &mut Vec<u8>) -> ()
+        requires a <= b, b <= s.len(),
+        ensures longer(old(out).as_slice(), out.as_slice()), copied(s, a, b, out.as_slice(), old(out).len()),
+    {
+        for j in a..b
+            invariant a <= j, b <= s.len(), longer(old(out).as_slice(), out.as_slice()), out.len() == old(out).len() + (j - a), forall|i: usize| i < j - a ==> #[trigger] out[old(out).len() + i] == s[a + i],
+        {
+            out.push(s[j]);
+        }
+    }
+
+    #[summary("The tags between which nothing is: a second writing of a drawing for old programs, the settings of a paragraph; what was deleted, and notes at the side")]
+    spec fn hides(s: &[u8], f: &Form, e: quick_xml::Event) -> bool {
+        match f {
+            Form::Word => is(s, e, b"mc:Fallback") || is(s, e, b"w:pPr"),
+            Form::Open => is(s, e, b"text:tracked-changes") || is(s, e, b"office:annotation"),
+        }
+    }
+
+    #[summary("The tags that hide and are open before the event k")]
+    spec fn hiding(s: &[u8], f: &Form, v: &[quick_xml::Event], k: usize) -> usize
+        decreases k,
+    {
+        if k == 0 {
+            0
+        } else {
+            step(hiding(s, f, v, k - 1), hides(s, f, v[k - 1]), v[k - 1])
+        }
+    }
+
+    #[summary("The tags that hold text and are open before the event k")]
+    spec fn holding(s: &[u8], f: &Form, v: &[quick_xml::Event], k: usize) -> usize
+        decreases k,
+    {
+        if k == 0 {
+            0
+        } else {
+            step(holding(s, f, v, k - 1), holds(s, f, v[k - 1]), v[k - 1])
+        }
+    }
+
+    #[summary("The tags between which text is text of the document")]
+    spec fn holds(s: &[u8], f: &Form, e: quick_xml::Event) -> bool {
+        match f {
+            Form::Word => is(s, e, b"w:t"),
+            Form::Open => is(s, e, b"text:p") || is(s, e, b"text:h"),
+        }
+    }
+
+    #[summary("The name of the tag e is w")]
+    spec fn is(s: &[u8], e: quick_xml::Event, w: &[u8]) -> bool {
+        e.name - e.from == w.len() && (forall|i: usize| i < w.len() ==> #[trigger] s[e.from + i] == w[i])
+    }
+
+    #[effects(pure)]
+    #[uses(hides)]
+    fn is_hider(s: &[u8], f: &Form, e: &quick_xml::Event) -> (r: bool)
+        requires e.from <= e.name, e.name <= s.len(),
+        ensures r == hides(s, f, *e),
+    {
+        match f {
+            Form::Word => named(s, e, b"mc:Fallback") || named(s, e, b"w:pPr"),
+            Form::Open => named(s, e, b"text:tracked-changes") || named(s, e, b"office:annotation"),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(holds)]
+    fn is_holder(s: &[u8], f: &Form, e: &quick_xml::Event) -> (r: bool)
+        requires e.from <= e.name, e.name <= s.len(),
+        ensures r == holds(s, f, *e),
+    {
+        match f {
+            Form::Word => named(s, e, b"w:t"),
+            Form::Open => named(s, e, b"text:p") || named(s, e, b"text:h"),
+        }
+    }
+
+    #[effects(pure)]
+    fn is_paragraph(s: &[u8], f: &Form, e: &quick_xml::Event) -> bool
+        requires e.from <= e.name, e.name <= s.len(),
+    {
+        match f {
+            Form::Word => named(s, e, b"w:p"),
+            Form::Open => named(s, e, b"text:p") || named(s, e, b"text:h"),
+        }
+    }
+
+    #[summary("Text or a CDATA section")]
+    spec fn is_text(e: quick_xml::Event) -> bool {
+        match e.sort {
+            quick_xml::Sort::Start => false,
+            quick_xml::Sort::Empty => false,
+            quick_xml::Sort::End => false,
+            quick_xml::Sort::Text => true,
+            quick_xml::Sort::Ref => false,
+            quick_xml::Sort::Comment => false,
+            quick_xml::Sort::Data => true,
+            quick_xml::Sort::Instruction => false,
+            quick_xml::Sort::Declaration => false,
+            quick_xml::Sort::Type => false,
+        }
+    }
+
+    #[summary("What is written in o is written in w")]
+    spec fn keeps(s: &[u8], v: &[quick_xml::Event], o: &[u8], w: &[u8], at: &[usize], n: usize) -> bool {
+        forall|k: usize| k < n && at[k] >= 0 && written(s, v[k], o, at[k]) ==> #[trigger] written(s, v[k], w, at[k])
+    }
+
+    #[summary("w is v with more behind it")]
+    spec fn longer(v: &[u8], w: &[u8]) -> bool {
+        v.len() <= w.len() && (forall|i: usize| i < v.len() ==> #[trigger] w[i] == v[i])
+    }
+
+    #[effects(pure)]
+    #[uses(is)]
+    fn named(s: &[u8], e: &quick_xml::Event, w: &[u8]) -> (r: bool)
+        requires e.from <= e.name, e.name <= s.len(),
+        ensures r == is(s, *e, w),
+    {
+        if e.name - e.from != w.len() {
+            return false;
+        }
+        for j in 0..w.len()
+            invariant e.from <= e.name, e.name <= s.len(), w.len() == e.name - e.from, forall|i: usize| i < j ==> #[trigger] s[e.from + i] == w[i],
+        {
+            if s[e.from + j] != w[j] {
+                return false;
+            }
+        }
+        true
+    }
+
+    spec fn one_more(v: &[usize], w: &[usize], x: usize) -> bool {
+        w.len() == v.len() + 1 && w[v.len()] == x && (forall|i: usize| i < v.len() ==> #[trigger] w[i] == v[i])
+    }
+
+    #[summary("The white space that a tag stands for where it opens")]
+    #[effects(alloc)]
+    #[uses(longer)]
+    fn opened(s: &[u8], f: &Form, e: &quick_xml::Event, out: &mut Vec<u8>) -> ()
+        requires e.from <= e.name, e.name <= e.end, e.end <= s.len(),
+        ensures longer(old(out).as_slice(), out.as_slice()),
+    {
+        match f {
+            Form::Word => { if named(s, e, b"w:tab") { out.push(9); } else if named(s, e, b"w:br") || named(s, e, b"w:cr") { out.push(10); } else if named(s, e, b"w:noBreakHyphen") { out.push(45); } },
+            Form::Open => { if named(s, e, b"text:tab") { out.push(9); } else if named(s, e, b"text:line-break") { out.push(10); } else if named(s, e, b"text:s") { let n: usize = spaces(s, e.name, e.end); for i in 0..n invariant longer(old(out).as_slice(), out.as_slice()), { out.push(32); } } },
+        }
+    }
+
+    #[summary("Puts what the event gives behind the output: text as it is, the character of a reference, and the white space that a tag stands for")]
+    #[effects(alloc)]
+    #[uses(copied, is_text, longer, written)]
+    fn put(s: &[u8], f: &Form, e: &quick_xml::Event, deep: bool, hid: bool, out: &mut Vec<u8>) -> ()
+        requires s.len() < 4611686018427387904, e.at <= e.from, e.from <= e.name, e.name <= e.end, e.end <= e.to, e.to <= s.len(),
+        ensures longer(old(out).as_slice(), out.as_slice()), is_text(*e) && deep && !hid ==> written(s, *e, out.as_slice(), old(out).len()),
+    {
+        if hid {
+            return;
+        }
+        match e.sort {
+            quick_xml::Sort::Start => { opened(s, f, e, out); },
+            quick_xml::Sort::Empty => { opened(s, f, e, out); if is_paragraph(s, f, e) { out.push(10); } },
+            quick_xml::Sort::End => { if is_paragraph(s, f, e) { out.push(10); } },
+            quick_xml::Sort::Text => { if deep { copy(s, e.from, e.end, out); } },
+            quick_xml::Sort::Ref => { if deep { refer(s, e, out); } },
+            quick_xml::Sort::Comment => {},
+            quick_xml::Sort::Data => { if deep { copy(s, e.from, e.end, out); } },
+            quick_xml::Sort::Instruction => {},
+            quick_xml::Sort::Declaration => {},
+            quick_xml::Sort::Type => {},
+        }
+    }
+
+    #[summary("The character that a reference stands for; the reference itself when it is none of XML's own")]
+    #[effects(alloc)]
+    #[uses(longer, quick_xml_ref::allowed)]
+    fn refer(s: &[u8], e: &quick_xml::Event, out: &mut Vec<u8>) -> ()
+        requires s.len() < 4611686018427387904, e.at <= e.from, e.from <= e.end, e.end <= e.to, e.to <= s.len(),
+        ensures longer(old(out).as_slice(), out.as_slice()),
+    {
+        match quick_xml_ref::character(s, e) {
+            None => { copy(s, e.at, e.to, out); },
+            Some(c) => { if c < 128 { out.push(c as u8); } else if c < 2048 { out.push((192 + c / 64) as u8); out.push((128 + c % 64) as u8); } else if c < 65536 { out.push((224 + c / 4096) as u8); out.push((128 + c / 64 % 64) as u8); out.push((128 + c % 64) as u8); } else { out.push((240 + c / 262144) as u8); out.push((128 + c / 4096 % 64) as u8); out.push((128 + c / 64 % 64) as u8); out.push((128 + c % 64) as u8); } },
+        }
+    }
+
+    spec fn room(s: &[u8], f: &Form, v: &[quick_xml::Event], k: usize) -> usize {
+        if shown(s, f, v, k) {
+            v[k].end - v[k].from
+        } else {
+            0
+        }
+    }
+
+    #[summary("The event k is text of the document")]
+    spec fn shown(s: &[u8], f: &Form, v: &[quick_xml::Event], k: usize) -> bool {
+        is_text(v[k]) && holding(s, f, v, k) > 0 && hiding(s, f, v, k) == 0
+    }
+
+    #[summary("How many spaces the tag text:s with the attributes from a to b stands for: what text:c says, at most 9999, or one")]
+    #[effects(pure)]
+    fn spaces(s: &[u8], a: usize, b: usize) -> (n: usize)
+        requires a <= b, b <= s.len(),
+        ensures n <= 9999,
+    {
+        let mut i: usize = a;
+        while b - i > 8
+            invariant a <= i, i <= b, b <= s.len(),
+            decreases b - i,
+        {
+            if s[i] == 116 && s[i + 1] == 101 && s[i + 2] == 120 && s[i + 3] == 116 && s[i + 4] == 58 && s[i + 5] == 99 && s[i + 6] == 61 {
+                let mut m: usize = 0;
+                let mut j: usize = i + 8;
+                while j < b && 48 <= s[j] && s[j] <= 57 && m < 1000
+                    invariant j <= b, b <= s.len(), m <= 9999,
+                    decreases b - j,
+                {
+                    m = m * 10 + (s[j] - 48) as usize;
+                    j = j + 1;
+                }
+                return m;
+            }
+            i = i + 1;
+        }
+        1
+    }
+
+    #[summary("The event k, when it is text of the document, stands in the output from at[k] on, byte for byte")]
+    spec fn stands(s: &[u8], f: &Form, v: &[quick_xml::Event], out: &[u8], at: &[usize], k: usize) -> bool {
+        at[k] <= out.len() && (shown(s, f, v, k) ==> written(s, v[k], out, at[k]))
+    }
+
+    spec fn step(n: usize, counts: bool, e: quick_xml::Event) -> usize {
+        if counts && quick_xml::is_start(e) {
+            n + 1
+        } else if counts && quick_xml::is_end(e) && n > 0 {
+            n - 1
+        } else {
+            n
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(step)]
+    fn stepped(n: usize, counts: bool, e: &quick_xml::Event) -> (r: usize)
+        requires n < 18446744073709551615,
+        ensures r == step(n, counts, *e), r <= n + 1,
+    {
+        if counts && quick_xml::starts(e) {
+            n + 1
+        } else if counts && quick_xml::ends(e) && n > 0 {
+            n - 1
+        } else {
+            n
+        }
+    }
+
+    #[summary("The text of the document that s holds")]
+    #[effects(alloc)]
+    #[uses(hiding, holding, longer, one_more, room, shown, step, told)]
+    fn text(s: &[u8], d: &quick_xml::Document, f: &Form) -> (r: Text)
+        requires s.len() < 4611686018427387904, quick_xml::read(s, d.events.as_slice(), s.len()),
+        ensures told(s, f, d.events.as_slice(), r.out.as_slice(), r.at.as_slice(), d.events.len()),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let mut at: Vec<usize> = Vec::new();
+        let mut deep: usize = 0;
+        let mut hid: usize = 0;
+        for k in 0..d.events.len()
+            invariant s.len() < 4611686018427387904, quick_xml::read(s, d.events.as_slice(), s.len()), at.len() == k, deep <= k, hid <= k, deep == holding(s, f, d.events.as_slice(), k), hid == hiding(s, f, d.events.as_slice(), k), told(s, f, d.events.as_slice(), out.as_slice(), at.as_slice(), k), k == 0 || at[k - 1] + room(s, f, d.events.as_slice(), k - 1) <= out.len(),
+        {
+            proof {
+                quick_xml::is_event_at(s, d.events.as_slice(), k);
+            }
+            add(s, f, &d.events, deep, hid, &mut out, &mut at);
+            deep = stepped(deep, is_holder(s, f, &d.events[k]), &d.events[k]);
+            hid = stepped(hid, is_hider(s, f, &d.events[k]), &d.events[k]);
+        }
+        Text { out: out, at: at }
+    }
+
+    #[summary("Each event before n stands in the output, and behind what the event before it gave")]
+    spec fn told(s: &[u8], f: &Form, v: &[quick_xml::Event], out: &[u8], at: &[usize], n: usize) -> bool {
+        at.len() == n && (forall|k: usize| k < n ==> #[trigger] stands(s, f, v, out, at, k)) && (forall|k: usize| k < n ==> #[trigger] after(s, f, v, at, k))
+    }
+
+    #[summary("The event n gave what stands behind a in w")]
+    #[uses(after, keeps, longer, one_more, room, stands, told)]
+    proof fn told_on(s: &[u8], f: &Form, v: &[quick_xml::Event], o: &[u8], w: &[u8], at: &[usize], to: &[usize])
+        requires told(s, f, v, o, at, at.len()), at.len() < v.len(), at.len() == 0 || at[at.len() - 1] + room(s, f, v, at.len() - 1) <= o.len(), longer(o, w), one_more(at, to, o.len()), quick_xml::read(s, v, s.len()), shown(s, f, v, at.len()) ==> written(s, v[at.len()], w, o.len()),
+        ensures told(s, f, v, w, to, to.len()),
+    {
+        all_on(s, v, o, w, at, at.len());
+        assert(forall|k: usize| k < at.len() ==> #[trigger] at[k] >= 0);
+        assert(forall|k: usize| k < at.len() && stands(s, f, v, o, at, k) ==> #[trigger] stands(s, f, v, w, to, k));
+        assert(forall|k: usize| k < at.len() && after(s, f, v, at, k) ==> #[trigger] after(s, f, v, to, k));
+    }
+
+    spec fn written(s: &[u8], e: quick_xml::Event, out: &[u8], a: usize) -> bool {
+        a + (e.end - e.from) <= out.len() && (forall|i: usize| i < e.end - e.from ==> #[trigger] out[a + i] == s[e.from + i])
+    }
+
+    #[uses(longer, written)]
+    proof fn written_on(s: &[u8], e: quick_xml::Event, o: &[u8], w: &[u8], a: usize)
+        requires longer(o, w),
+        ensures a >= 0 && written(s, e, o, a) ==> written(s, e, w, a),
+    {
+        assert(forall|i: usize| a >= 0 && written(s, e, o, a) && i < e.end - e.from ==> #[trigger] w[a + i] == s[e.from + i]);
+    }
+}

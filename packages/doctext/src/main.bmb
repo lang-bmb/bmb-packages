@@ -1,0 +1,73 @@
+#[summary("Prints the text of a .docx or .odt file, a line for each paragraph. It ends with 0, or with 2 when the file can not be read")]
+mod main {
+    #[effects(alloc, io, nondet)]
+    fn end(what: &str, m: &str) -> () {
+        eprint_str("doctext: ");
+        eprint_str(what);
+        eprint_str(": ");
+        eprint_str(m);
+        eprint_str("\n");
+        std::process::exit(2);
+    }
+
+    #[summary("What the entry of this name holds, when it is the text of a document")]
+    #[effects(alloc)]
+    fn form(n: &[u8]) -> Option<doctext_text::Form> {
+        if std::bytes::eq(n, b"word/document.xml") {
+            Some(doctext_text::Form::Word)
+        } else if std::bytes::eq(n, b"content.xml") {
+            Some(doctext_text::Form::Open)
+        } else {
+            None
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(inflate_bits::small, zip::named)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        if args.len() != 2 || std::str::starts_with(args[1].as_str(), "-") {
+            print_str("usage: doctext FILE\nPrints the text of a .docx or .odt file, a line for each paragraph.\n");
+            std::process::exit(2);
+            return;
+        }
+        let file: String = String::from(args[1].as_str());
+        let s: Vec<u8> = match std::fs::read(file.as_str()) {
+            Ok(y) => y,
+            Err(e) => { end(file.as_str(), e.message.as_str()); return; },
+        };
+        if s.len() > 576460752303423488 {
+            end(file.as_str(), "the file is too large");
+            return;
+        }
+        let d: zip::Directory = match zip::directory(s.as_slice()) {
+            Ok(z) => z,
+            Err(w) => { end(file.as_str(), "this is no .docx or .odt file"); return; },
+        };
+        let v: Vec<zip::Entry> = match zip::entries(s.as_slice(), &d) {
+            Ok(u) => u,
+            Err(w2) => { end(file.as_str(), "the archive is damaged"); return; },
+        };
+        for i in 0..v.len()
+            invariant zip::named(v.as_slice(), s.len()), inflate_bits::small(s.as_slice()), d.base <= d.from, d.from <= s.len(),
+        {
+            match form(zip::name(s.as_slice(), &v[i]).as_slice()) {
+                None => {},
+                Some(f) => { match zip::read(s.as_slice(), &d, &v[i]) { Ok(x) => show(file.as_str(), x.as_slice(), &f), Err(w3) => end(file.as_str(), "the archive is damaged"), } return; },
+            }
+        }
+        end(file.as_str(), "there is no text of a document in it");
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn show(file: &str, x: &[u8], f: &doctext_text::Form) -> () {
+        if x.len() > 576460752303423488 {
+            end(file, "the document is too large");
+            return;
+        }
+        match quick_xml::document(x) {
+            Ok(d) => { let t: doctext_text::Text = doctext_text::text(x, &d, f); print_str(std::utf8::from_utf8_lossy(t.out.as_slice()).as_str()); },
+            Err(w) => end(file, "the document is no XML"),
+        }
+    }
+}

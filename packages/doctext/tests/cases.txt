@@ -1,0 +1,83 @@
+# The XML of documents, and the text that Python's expat reads from it: word is a .docx file's, the others are an .odt file's
+|<office:text><text:p/> <text:p/></office:text>|\n\n
+word|<w:document><w:body>\n<w:p></w:p></w:body></w:document>|\n
+|<office:text><text:h/></office:text>|\n
+word|<w:document><w:body>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>&#8364;</w:t><w:t xml:space="preserve"> </w:t></w:r></w:p>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr></w:p></w:body></w:document>|\xe2\x82\xac \n\n
+|<office:text><text:h><text:span>&quot;q&quot;\xc3\xa9</text:span><text:s text:c="0"/><office:annotation><dc:creator>x</dc:creator><text:p>&#233;&amp;a b</text:p></office:annotation><text:tab/></text:h> <text:p><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>&#233;a b </text:p></text:note-body></text:note><text:s/></text:p></office:text>|"q"\xc3\xa9\x09\n1\xc3\xa9a b \n \n
+word|<w:document><w:body>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r></w:r></w:p>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:tab/><w:br></w:br><w:t></w:t></w:r></w:p></w:body></w:document>|\n\x09\n\n
+|<office:text><text:p/></office:text>|\n
+word|<w:document><w:body>\n<w:p/>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">&#233;&#233;<!--no--></w:t><w:t>Hello</w:t></w:r></w:p></w:body></w:document>|\n\xc3\xa9\xc3\xa9Hello\n
+|<office:text><text:tracked-changes><text:p><!--no--><?p q?></text:p></text:tracked-changes><text:p><text:line-break/></text:p> <text:p/></office:text>|\n\n\n
+word|<w:document><w:body>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr></w:p>\n<w:p/></w:body></w:document>|\n\n
+|<office:text><text:h/> <text:p><text:span>&#x1F600;</text:span><office:annotation><dc:creator>x</dc:creator><text:p></text:p></office:annotation><text:tab/></text:p> <text:p/></office:text>|\n\xf0\x9f\x98\x80\x09\n\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:tracked-changes><text:p>Hello</text:p></text:tracked-changes><text:h><text:line-break/><text:tab/></text:h> <text:h><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p></text:p></text:note-body></text:note></text:h></office:text>|\n\x09\n1\n\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:p/> <text:h/></office:text>|\n\n
+word|<w:document><w:body>\n<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">&quot;q&quot;</w:t><w:delText>&#x1F600;&#233;</w:delText><w:br/></w:r></w:p>\n<w:p/>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:rPr><w:b/></w:rPr></w:r></w:p></w:body></w:document>|"q"\n\n\n\n
+|<office:text><text:p/> <text:h/></office:text>|\n\n
+word|<w:document><w:body>\n<w:p><w:r><w:delText>&amp;&#8364;<![CDATA[<x>]]></w:delText></w:r></w:p>\n<w:p/>\n<w:p/></w:body></w:document>|\n\n\n
+|<office:text><text:h/></office:text>|\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:tracked-changes><text:p></text:p></text:tracked-changes><text:h></text:h></office:text>|\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:h/></office:text>|\n
+word|<w:document><w:body>\n<w:p/>\n<w:p/></w:body></w:document>|\n\n
+|<office:text><text:tracked-changes><text:p></text:p></text:tracked-changes><text:p/></office:text>|\n
+word|<w:document><w:body>\n<w:p/>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr></w:p></w:body></w:document>|\n\n
+|<office:text><text:tracked-changes><text:p><?p q?></text:p></text:tracked-changes><text:p><office:annotation><dc:creator>x</dc:creator><text:p></text:p></office:annotation></text:p> <text:p/></office:text>|\n\n
+word|<w:document><w:body>\n<w:p><w:r></w:r><w:r><w:rPr><w:b/></w:rPr><w:br></w:br><w:delText>Hello&quot;q&quot;&amp;</w:delText></w:r></w:p>\n<w:p/></w:body></w:document>|\n\n\n
+|<office:text><text:tracked-changes><text:p></text:p></text:tracked-changes><text:p><text:s text:c="2"/></text:p> <text:p/></office:text>|  \n\n
+word|<w:document><w:body>\n<w:p></w:p>\n<w:p><w:r><w:rPr><w:b/></w:rPr><mc:AlternateContent><mc:Choice><w:t>&#x1F600;</w:t></mc:Choice><mc:Fallback><w:t><![CDATA[<x>]]>&#8364;</w:t><w:tab/></mc:Fallback></mc:AlternateContent><w:br/><w:cr/></w:r><w:r></w:r></w:p></w:body></w:document>|\n\xf0\x9f\x98\x80\n\n\n
+|<office:text><text:tracked-changes><text:p>Hello</text:p></text:tracked-changes><text:h><text:s/><text:line-break/></text:h></office:text>| \n\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:p/> <text:p/></office:text>|\n\n
+word|<w:document><w:body>\n<w:p/>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr></w:p>\n<w:p/></w:body></w:document>|\n\n\n
+|<office:text><text:p><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>Hello</text:p></text:note-body></text:note> <text:tab/></text:p> <text:p><office:annotation><dc:creator>x</dc:creator><text:p></text:p></office:annotation></text:p></office:text>|1Hello\n \x09\n\n
+word|<w:document><w:body>\n<w:p></w:p>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:noBreakHyphen/></w:r><w:r></w:r></w:p>\n<w:p/></w:body></w:document>|\n-\n\n
+|<office:text><text:tracked-changes><text:p></text:p></text:tracked-changes><text:p><text:span><![CDATA[<x>]]>&#8364;</text:span></text:p> <text:p><text:span>&#233;</text:span><text:s/><text:span>\xc3\xa9\xc3\xa9</text:span></text:p> <text:p></text:p></office:text>|<x>\xe2\x82\xac\n\xc3\xa9 \xc3\xa9\xc3\xa9\n\n
+word|<w:document><w:body>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:t xml:space="preserve">a b&quot;q&quot;&lt;b></w:t></w:r><w:r><w:t>&lt;b>&#x1F600;</w:t><w:noBreakHyphen/></w:r></w:p>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><mc:AlternateContent><mc:Choice><w:t>&#233;&lt;b>&amp;</w:t></mc:Choice><mc:Fallback><w:t>&#x1F600;</w:t><w:tab/></mc:Fallback></mc:AlternateContent></w:r></w:p></w:body></w:document>|a b"q"<b><b>\xf0\x9f\x98\x80-\n\xc3\xa9<b>&\n
+|<office:text><text:tracked-changes><text:p></text:p></text:tracked-changes><text:p/> <text:p/></office:text>|\n\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:h><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>&amp;</text:p></text:note-body></text:note><text:s/></text:h> <text:p><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>&amp;<![CDATA[<x>]]></text:p></text:note-body></text:note><text:line-break/></text:p> <text:p/></office:text>|1&\n \n1&<x>\n\n\n\n
+word|<w:document><w:body>\n<w:p/>\n<w:p><w:r><w:rPr><w:b/></w:rPr><w:cr/></w:r><w:r><w:rPr><w:b/></w:rPr></w:r></w:p></w:body></w:document>|\n\n\n
+|<office:text><text:p>&lt;b>&#8364;<![CDATA[<x>]]><text:span></text:span></text:p> <text:p/> <text:p/></office:text>|<b>\xe2\x82\xac<x>\n\n\n
+word|<w:document><w:body>\n<w:p></w:p></w:body></w:document>|\n
+|<office:text><text:p></text:p> <text:h/> <text:p><text:span>&lt;b></text:span><office:annotation><dc:creator>x</dc:creator><text:p>&#233;</text:p></office:annotation></text:p></office:text>|\n\n<b>\n
+word|<w:document><w:body>\n<w:p></w:p>\n<w:p/></w:body></w:document>|\n\n
+|<office:text><text:tracked-changes><text:p><!--no--></text:p></text:tracked-changes><text:p><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>&#x1F600;Hello<!--no--></text:p></text:note-body></text:note><text:span>&#8364;&lt;b></text:span><text:line-break/></text:p> <text:h><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p><![CDATA[<x>]]><?p q?>a b</text:p></text:note-body></text:note><text:s/><office:annotation><dc:creator>x</dc:creator><text:p>&#233;<?p q?></text:p></office:annotation><text:line-break/></text:h> <text:h/></office:text>|1\xf0\x9f\x98\x80Hello\n\xe2\x82\xac<b>\n\n1<x>a b\n \n\n\n
+word|<w:document><w:body>\n<w:p><w:r><w:tab/><w:cr/></w:r><w:r><w:rPr><w:b/></w:rPr></w:r></w:p>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:cr/><w:t xml:space="preserve">Hello&#8364;<![CDATA[<x>]]></w:t></w:r></w:p></w:body></w:document>|\x09\n\n\nHello\xe2\x82\xac<x>\n
+|<office:text><text:p/> <text:h><office:annotation><dc:creator>x</dc:creator><text:p><![CDATA[<x>]]></text:p></office:annotation><office:annotation><dc:creator>x</dc:creator><text:p><!--no--><![CDATA[<x>]]></text:p></office:annotation><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>a b&#233;<![CDATA[<x>]]></text:p></text:note-body></text:note></text:h></office:text>|\n1a b\xc3\xa9<x>\n\n
+word|<w:document><w:body>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr></w:p>\n<w:p/></w:body></w:document>|\n\n
+|<office:text><text:h><text:span> &#233;&lt;b></text:span><office:annotation><dc:creator>x</dc:creator><text:p> </text:p></office:annotation><text:line-break/><text:s text:c="1"/></text:h> <text:p/> <text:p><office:annotation><dc:creator>x</dc:creator><text:p>&amp;</text:p></office:annotation><text:span>&amp;Hello&amp;</text:span></text:p></office:text>| \xc3\xa9<b>\n \n\n&Hello&\n
+word|<w:document><w:body>\n<w:p/>\n<w:p><w:r><w:cr/><w:delText>&#x1F600;&amp;</w:delText></w:r><w:r><w:rPr><w:b/></w:rPr></w:r></w:p></w:body></w:document>|\n\n\n
+|<office:text><text:h/> <text:p><text:span>\xc3\xa9</text:span><text:line-break/></text:p> <text:p/></office:text>|\n\xc3\xa9\n\n\n
+word|<w:document><w:body>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr></w:p>\n<w:p></w:p>\n<w:p></w:p></w:body></w:document>|\n\n\n
+|<office:text><text:tracked-changes><text:p> <!--no-->&#233;</text:p></text:tracked-changes><text:p><text:s/><text:line-break/>&#x1F600;</text:p></office:text>| \n\xf0\x9f\x98\x80\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:tracked-changes><text:p></text:p></text:tracked-changes><text:h/> <text:p><text:tab/><office:annotation><dc:creator>x</dc:creator><text:p><?p q?><![CDATA[<x>]]></text:p></office:annotation><text:tab/></text:p></office:text>|\n\x09\x09\n
+word|<w:document><w:body>\n<w:p/>\n<w:p><w:r></w:r><w:r></w:r></w:p></w:body></w:document>|\n\n
+|<office:text><text:tracked-changes><text:p>&#8364;\xc3\xa9<!--no--></text:p></text:tracked-changes><text:h/> <text:p><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>&quot;q&quot;a b&amp;</text:p></text:note-body></text:note></text:p> <text:h/></office:text>|\n1"q"a b&\n\n\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:p><text:span>&lt;b>&quot;q&quot;</text:span><office:annotation><dc:creator>x</dc:creator><text:p>&lt;b>&amp; </text:p></office:annotation><text:span>&#233;</text:span><office:annotation><dc:creator>x</dc:creator><text:p></text:p></office:annotation></text:p></office:text>|<b>"q"\xc3\xa9\n
+word|<w:document><w:body>\n<w:p></w:p></w:body></w:document>|\n
+|<office:text><text:p/> <text:p/></office:text>|\n\n
+word|<w:document><w:body>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:rPr><w:b/></w:rPr></w:r></w:p>\n<w:p></w:p>\n<w:p/></w:body></w:document>|\n\n\n
+|<office:text><text:tracked-changes><text:p>&#x1F600; &amp;</text:p></text:tracked-changes><text:h/> <text:h><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>&lt;b>\xc3\xa9&quot;q&quot;</text:p></text:note-body></text:note><text:tab/></text:h> <text:p/></office:text>|\n1<b>\xc3\xa9"q"\n\x09\n\n
+word|<w:document><w:body>\n<w:p/>\n<w:p><w:r><w:rPr><w:b/></w:rPr><w:t></w:t></w:r></w:p></w:body></w:document>|\n\n
+|<office:text><text:h/></office:text>|\n
+word|<w:document><w:body>\n<w:p/>\n<w:p/></w:body></w:document>|\n\n
+|<office:text><text:h><text:tab/></text:h> <text:p/></office:text>|\x09\n\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:p/> <text:h><office:annotation><dc:creator>x</dc:creator><text:p></text:p></office:annotation><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>Hello </text:p></text:note-body></text:note><text:s text:c="1"/><text:tab/></text:h> <text:p><![CDATA[<x>]]>&#233;<text:tab/><text:s text:c="4"/><text:span><?p q?> \xc3\xa9</text:span></text:p></office:text>|\n1Hello \n \x09\n<x>\xc3\xa9\x09     \xc3\xa9\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:tracked-changes><text:p></text:p></text:tracked-changes><text:p/></office:text>|\n
+word|<w:document><w:body>\n<w:p/>\n<w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:cr/></w:r><w:r></w:r></w:p>\n<w:p/></w:body></w:document>|\n\n\n\n
+|<office:text><text:tracked-changes><text:p></text:p></text:tracked-changes><text:h><text:note><text:note-citation>1</text:note-citation><text:note-body><text:p></text:p></text:note-body></text:note><text:span>&quot;q&quot;\xc3\xa9</text:span></text:h> <text:p/> <text:h></text:h></office:text>|1\n"q"\xc3\xa9\n\n\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:tracked-changes><text:p>a b</text:p></text:tracked-changes><text:p><text:tab/><office:annotation><dc:creator>x</dc:creator><text:p><!--no--><!--no--></text:p></office:annotation><text:span>&lt;b></text:span><text:s/></text:p> <text:p/> <text:p/></office:text>|\x09<b> \n\n\n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<office:text><text:tracked-changes><text:p>&lt;b></text:p></text:tracked-changes><text:p/> <text:h><office:annotation><dc:creator>x</dc:creator><text:p>\xc3\xa9&#8364;</text:p></office:annotation><text:s text:c="2"/><text:s/><text:span>a b</text:span></text:h> <text:p>&lt;b><office:annotation><dc:creator>x</dc:creator><text:p>\xc3\xa9</text:p></office:annotation><text:tab/><text:s text:c="1"/></text:p></office:text>|\n   a b\n<b>\x09 \n
+word|<w:document><w:body>\n<w:p/></w:body></w:document>|\n
+|<text:p>&#127;&#128;&#2047;&#2048;&#4095;&#4096;&#65533;&#65536;&#1114111;</text:p>|\x7f\xc2\x80\xdf\xbf\xe0\xa0\x80\xe0\xbf\xbf\xe1\x80\x80\xef\xbf\xbd\xf0\x90\x80\x80\xf4\x8f\xbf\xbf\n
+|<text:p>open</text:h>|none

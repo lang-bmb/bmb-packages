@@ -1,0 +1,1059 @@
+#[summary("Reads an XML text as events: tags, text, references, comments and the rest, one behind the other, each a place in the text")]
+mod quick_xml {
+    #[summary("The events of a text in order, and for each the place of its mate: for a tag that closes, the tag it closes, and the other way round. An event with no mate has its own place")]
+    struct Document { events: Vec<Event>, mates: Vec<usize> }
+
+    #[summary("Why a text is no XML: markup that does not end, <! with something else behind it, a doctype with no name, an & with no ;")]
+    enum Error { Tag, Comment, Data, Instruction, Type, Mark, Name, Ref }
+
+    #[summary("An event from `at` to `to`. Between from and end stands what it holds, without what marks it. The name of a tag, of an instruction or of a reference ends at `name`; for the others that is where the content begins")]
+    struct Event { sort: Sort, at: usize, to: usize, from: usize, end: usize, name: usize }
+
+    #[summary("Why a text is no document: an event that is none at `at`, a tag at `at` that closes what is not open, or that has another name than the tag it stands for")]
+    enum Fault { Event(Error, usize), Unmatched(usize), Mismatched(usize) }
+
+    #[summary("What an event is: <a>, <a/>, </a>, text, &a;, <!--a-->, <![CDATA[a]]>, <?a?>, <?xml a?> or <!DOCTYPE a>")]
+    enum Sort { Start, Empty, End, Text, Ref, Comment, Data, Instruction, Declaration, Type }
+
+    #[summary("Where the whitespace from i on ends")]
+    spec fn after_blank(s: &[u8], i: usize) -> usize
+        decreases s.len() - i,
+    {
+        if i < s.len() && blank(s[i]) {
+            after_blank(s, i + 1)
+        } else {
+            i
+        }
+    }
+
+    #[summary("Whether two tags have the same name")]
+    #[effects(pure)]
+    #[uses(same_name)]
+    fn alike(s: &[u8], a: &Event, b: &Event) -> (r: bool)
+        requires a.from <= a.name, a.name <= s.len(), b.from <= b.name, b.name <= s.len(),
+        ensures r == same_name(s, *a, *b),
+    {
+        let n: usize = a.name - a.from;
+        if b.name - b.from != n {
+            return false;
+        }
+        for j in 0..n
+            invariant a.from <= a.name, a.name <= s.len(), b.from <= b.name, b.name <= s.len(), n == a.name - a.from, n == b.name - b.from, forall|y: usize| y < j ==> #[trigger] s[a.from + y] == s[b.from + y],
+        {
+            if s[a.from + j] != s[b.from + j] {
+                return false;
+            }
+        }
+        true
+    }
+
+    spec fn all_mated(s: &[u8], v: &[Event], m: &[usize]) -> bool {
+        (forall|k: usize| k < v.len() ==> #[trigger] m[k] < v.len()) && (forall|k: usize| k < v.len() ==> #[trigger] mated(s, v, m, k))
+    }
+
+    spec fn all_nested(v: &[Event], m: &[usize]) -> bool {
+        forall|i: usize, k: usize| i < v.len() && k < v.len() ==> #[trigger] nested(v, m, i, k)
+    }
+
+    #[summary("m and the place of the new event itself")]
+    spec fn alone(m: &[usize], x: &[usize]) -> bool {
+        x.len() == m.len() + 1 && x[m.len()] == m.len() && (forall|k: usize| k < m.len() ==> #[trigger] x[k] == m[k])
+    }
+
+    spec fn before(o: &[usize], t: usize, u: usize) -> bool {
+        o[t] < o[u]
+    }
+
+    #[summary("Where the events begin: behind a byte order mark")]
+    spec fn begin(s: &[u8]) -> usize {
+        if s.len() >= 3 && s[0] == 239 && s[1] == 187 && s[2] == 191 {
+            3
+        } else {
+            0
+        }
+    }
+
+    spec fn behind(m: &[usize], o: &[usize], t: usize, k: usize) -> bool {
+        o[t] < m[k]
+    }
+
+    #[summary("Whitespace in XML")]
+    spec fn blank(b: u8) -> bool {
+        b == 32 || b == 9 || b == 10 || b == 13
+    }
+
+    #[effects(pure)]
+    #[uses(closing, stands, whole)]
+    fn close(s: &[u8], at: usize) -> (r: Result<Option<Event>, Error>)
+        requires at + 1 < s.len(), s.len() < 4611686018427387904,
+        ensures r == closing(s, at, tag_end(s, at + 2, 0)), stands(s, at, r, false),
+    {
+        let c: usize = find_tag(s, at + 2);
+        if c == s.len() {
+            return Err(Error::Tag);
+        }
+        let y: usize = trim(s, at + 2, c);
+        Ok(Some(Event { sort: Sort::End, at: at, to: c + 1, from: at + 2, end: y, name: y }))
+    }
+
+    spec fn closing(s: &[u8], at: usize, e: usize) -> Result<Option<Event>, Error> {
+        if e >= s.len() {
+            Err(Error::Tag)
+        } else {
+            whole(Sort::End, at, e + 1, at + 2, trimmed(s, at + 2, e), trimmed(s, at + 2, e))
+        }
+    }
+
+    spec fn comment(s: &[u8], at: usize, e: usize) -> Result<Option<Event>, Error> {
+        if e >= s.len() {
+            Err(Error::Comment)
+        } else {
+            whole(Sort::Comment, at, e + 1, at + 4, e - 2, at + 4)
+        }
+    }
+
+    spec fn data(s: &[u8], at: usize, e: usize) -> Result<Option<Event>, Error> {
+        if e >= s.len() {
+            Err(Error::Data)
+        } else {
+            whole(Sort::Data, at, e + 1, at + 9, e - 2, at + 9)
+        }
+    }
+
+    spec fn doctype(s: &[u8], at: usize, e: usize) -> Result<Option<Event>, Error> {
+        if e >= s.len() {
+            Err(Error::Type)
+        } else if after_blank(s, at + 9) >= e {
+            Err(Error::Name)
+        } else {
+            whole(Sort::Type, at, e + 1, after_blank(s, at + 9), e, after_blank(s, at + 9))
+        }
+    }
+
+    #[summary("Reads the whole text. A tag that opens may stay open, as in the crate; its mate is then itself")]
+    #[effects(alloc)]
+    #[uses(all_mated, all_nested, begin, edge, is_event, opened, read, sound, stands)]
+    fn document(s: &[u8]) -> (r: Result<Document, Fault>)
+        requires s.len() < 4611686018427387904,
+        ensures match r { Ok(d) => d.mates.len() == d.events.len() && read(s, d.events.as_slice(), s.len()) && all_mated(s, d.events.as_slice(), d.mates.as_slice()) && all_nested(d.events.as_slice(), d.mates.as_slice()), Err(f) => true, },
+    {
+        let mut d: Document = Document { events: Vec::new(), mates: Vec::new() };
+        let mut open: Vec<usize> = Vec::new();
+        let mut at: usize = if s.len() >= 3 && s[0] == 239 && s[1] == 187 && s[2] == 191 {
+            3
+        } else {
+            0
+        };
+        while at < s.len()
+            invariant at <= s.len(), s.len() < 4611686018427387904, sound(s, &d, open.as_slice(), at),
+            decreases s.len() - at,
+        {
+            match event(s, at) {
+                Ok(found) => match found { None => { return Ok(d); }, Some(e) => { let to: usize = e.to; match take(s, &mut d, &mut open, e) { None => {}, Some(f) => { return Err(f); }, } at = to; }, },
+                Err(why) => { return Err(Fault::Event(why, at)); },
+            }
+        }
+        Ok(d)
+    }
+
+    #[summary("Where the event k begins")]
+    spec fn edge(s: &[u8], v: &[Event], k: usize) -> usize {
+        if k == 0 {
+            begin(s)
+        } else {
+            v[k - 1].to
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_end)]
+    fn ends(e: &Event) -> (r: bool)
+        ensures r == is_end(*e),
+    {
+        match e.sort {
+            Sort::Start => false,
+            Sort::Empty => false,
+            Sort::End => true,
+            Sort::Text => false,
+            Sort::Ref => false,
+            Sort::Comment => false,
+            Sort::Data => false,
+            Sort::Instruction => false,
+            Sort::Declaration => false,
+            Sort::Type => false,
+        }
+    }
+
+    #[summary("The event at `at`. An error says what the text holds there instead")]
+    #[effects(pure)]
+    #[uses(event_of, stands, whole)]
+    fn event(s: &[u8], at: usize) -> (r: Result<Option<Event>, Error>)
+        requires at <= s.len(), s.len() < 4611686018427387904,
+        ensures r == event_of(s, at), stands(s, at, r, at == s.len()),
+    {
+        if at == s.len() {
+            return Ok(None);
+        }
+        if s[at] == 38 {
+            return refer(s, at);
+        }
+        if s[at] != 60 {
+            let t: usize = find(s, at, 38, 60, 60);
+            return Ok(Some(Event { sort: Sort::Text, at: at, to: t, from: at, end: t, name: at }));
+        }
+        if at + 1 >= s.len() {
+            return open(s, at);
+        }
+        if s[at + 1] == 47 {
+            close(s, at)
+        } else if s[at + 1] == 33 {
+            mark(s, at)
+        } else if s[at + 1] == 63 {
+            instruct(s, at)
+        } else {
+            open(s, at)
+        }
+    }
+
+    #[summary("The event at `at`, which is a place in the text; none at the end")]
+    spec fn event_of(s: &[u8], at: usize) -> Result<Option<Event>, Error> {
+        if at >= s.len() {
+            Ok(None)
+        } else if s[at] == 38 {
+            reference(s, at, stop(s, at + 1, 59, 38, 60))
+        } else if s[at] != 60 {
+            whole(Sort::Text, at, stop(s, at, 38, 60, 60), at, stop(s, at, 38, 60, 60), at)
+        } else if at + 1 < s.len() && s[at + 1] == 47 {
+            closing(s, at, tag_end(s, at + 2, 0))
+        } else if at + 1 < s.len() && s[at + 1] == 33 {
+            marked(s, at)
+        } else if at + 1 < s.len() && s[at + 1] == 63 {
+            instruction(s, at, pair(s, at + 2, 63, 1))
+        } else {
+            tag(s, at, tag_end(s, at + 1, 0))
+        }
+    }
+
+    #[summary("o without its last, which is i")]
+    spec fn fewer(o: &[usize], p: &[usize], i: usize) -> bool {
+        o.len() == p.len() + 1 && o[p.len()] == i && (forall|t: usize| t < p.len() ==> #[trigger] p[t] == o[t])
+    }
+
+    #[effects(pure)]
+    #[uses(stop)]
+    fn find(s: &[u8], from: usize, a: u8, b: u8, c: u8) -> (r: usize)
+        requires from <= s.len(),
+        ensures r == stop(s, from, a, b, c), from <= r, r <= s.len(), r == s.len() || s[r] == a || s[r] == b || s[r] == c,
+    {
+        let mut i: usize = from;
+        while i < s.len() && s[i] != a && s[i] != b && s[i] != c
+            invariant from <= i, i <= s.len(), stop(s, from, a, b, c) == stop(s, i, a, b, c),
+            decreases s.len() - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[effects(pure)]
+    #[uses(pair, pair_from)]
+    fn find_pair(s: &[u8], from: usize, c: u8, n: usize) -> (r: usize)
+        requires from <= s.len(), 1 <= n, n <= 2, s.len() < 4611686018427387904,
+        ensures r == pair(s, from, c, n), r == s.len() || from + n <= r && r < s.len() && s[r] == 62,
+    {
+        let mut i: usize = from + n;
+        while i < s.len() && !(s[i] == 62 && s[i - 1] == c && (n == 1 || s[i - 2] == c))
+            invariant from + n <= i, pair(s, from, c, n) == pair_from(s, i, c, n),
+            decreases s.len() - i,
+        {
+            i = i + 1;
+        }
+        if i < s.len() {
+            i
+        } else {
+            s.len()
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(quoted, tag_end)]
+    fn find_tag(s: &[u8], from: usize) -> (r: usize)
+        requires from <= s.len(),
+        ensures r == tag_end(s, from, 0), from <= r, r <= s.len(),
+    {
+        let mut i: usize = from;
+        let mut q: u8 = 0;
+        while i < s.len() && !(q == 0 && s[i] == 62)
+            invariant from <= i, i <= s.len(), tag_end(s, from, 0) == tag_end(s, i, q),
+            decreases s.len() - i,
+        {
+            if q == 0 {
+                if s[i] == 34 || s[i] == 39 {
+                    q = s[i];
+                }
+            } else if q == s[i] {
+                q = 0;
+            }
+            i = i + 1;
+        }
+        i
+    }
+
+    #[effects(pure)]
+    #[uses(is_comment, pair, type_end)]
+    fn find_type(s: &[u8], from: usize) -> (r: usize)
+        requires from <= s.len(), s.len() < 4611686018427387904,
+        ensures r == type_end(s, from, 0), from <= r, r <= s.len(),
+    {
+        let mut i: usize = from;
+        let mut m: u8 = 0;
+        while i < s.len()
+            invariant from <= i, i <= s.len(), type_end(s, from, 0) == type_end(s, i, m),
+            decreases s.len() - i,
+        {
+            if (m == 0 || m == 2) && s[i] == 62 {
+                return i;
+            }
+            if m == 1 && i + 3 < s.len() && s[i] == 60 && s[i + 1] == 33 && s[i + 2] == 45 && s[i + 3] == 45 {
+                let c: usize = find_pair(s, i + 4, 45, 2);
+                if c == s.len() {
+                    return c;
+                }
+                i = c + 1;
+            } else if m == 1 && i + 1 < s.len() && s[i] == 60 && s[i + 1] == 63 {
+                let p: usize = find_pair(s, i + 2, 63, 1);
+                if p == s.len() {
+                    return p;
+                }
+                i = p + 1;
+            } else {
+                m = next_type(s, i, m);
+                i = i + 1;
+            }
+        }
+        i
+    }
+
+    #[summary("w is v with one more behind it")]
+    spec fn grown(v: &[Event], w: &[Event]) -> bool {
+        w.len() == v.len() + 1 && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k])
+    }
+
+    #[effects(pure)]
+    #[uses(blank, instruction, pair, stands, whole)]
+    fn instruct(s: &[u8], at: usize) -> (r: Result<Option<Event>, Error>)
+        requires at + 1 < s.len(), s.len() < 4611686018427387904,
+        ensures r == instruction(s, at, pair(s, at + 2, 63, 1)), stands(s, at, r, false),
+    {
+        let e: usize = find_pair(s, at + 2, 63, 1);
+        if e == s.len() || s[at + 2] == 62 {
+            return Err(Error::Instruction);
+        }
+        if at + 5 <= e - 1 && s[at + 2] == 120 && s[at + 3] == 109 && s[at + 4] == 108 && (at + 5 == e - 1 || is_blank(s[at + 5])) {
+            Ok(Some(Event { sort: Sort::Declaration, at: at, to: e + 1, from: at + 2, end: e - 1, name: at + 5 }))
+        } else {
+            let n: usize = word(s, at + 2, e - 1);
+            Ok(Some(Event { sort: Sort::Instruction, at: at, to: e + 1, from: at + 2, end: e - 1, name: n }))
+        }
+    }
+
+    #[summary("An instruction that ends with the > at e, and the XML declaration among them")]
+    spec fn instruction(s: &[u8], at: usize, e: usize) -> Result<Option<Event>, Error> {
+        if e >= s.len() || s[at + 2] == 62 {
+            Err(Error::Instruction)
+        } else if at + 5 <= e - 1 && s[at + 2] == 120 && s[at + 3] == 109 && s[at + 4] == 108 && (at + 5 == e - 1 || blank(s[at + 5])) {
+            whole(Sort::Declaration, at, e + 1, at + 2, e - 1, at + 5)
+        } else {
+            whole(Sort::Instruction, at, e + 1, at + 2, e - 1, word_end(s, at + 2, e - 1))
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(blank)]
+    fn is_blank(b: u8) -> (r: bool)
+        ensures r == blank(b),
+    {
+        b == 32 || b == 9 || b == 10 || b == 13
+    }
+
+    spec fn is_comment(s: &[u8], i: usize) -> bool {
+        i + 3 < s.len() && s[i] == 60 && s[i + 1] == 33 && s[i + 2] == 45 && s[i + 3] == 45
+    }
+
+    #[summary("<![CDATA[")]
+    spec fn is_data(s: &[u8], at: usize) -> bool {
+        at + 8 < s.len() && s[at + 2] == 91 && s[at + 3] == 67 && s[at + 4] == 68 && s[at + 5] == 65 && s[at + 6] == 84 && s[at + 7] == 65 && s[at + 8] == 91
+    }
+
+    spec fn is_end(e: Event) -> bool {
+        match e.sort {
+            Sort::Start => false,
+            Sort::Empty => false,
+            Sort::End => true,
+            Sort::Text => false,
+            Sort::Ref => false,
+            Sort::Comment => false,
+            Sort::Data => false,
+            Sort::Instruction => false,
+            Sort::Declaration => false,
+            Sort::Type => false,
+        }
+    }
+
+    #[summary("The event is the one of the text at its place, and its parts stand in order")]
+    spec fn is_event(s: &[u8], e: Event) -> bool {
+        event_of(s, e.at) == Ok(Some(e)) && e.at < e.to && e.to <= s.len() && e.at <= e.from && e.from <= e.end && e.end <= e.to && e.from <= e.name && e.name <= e.end
+    }
+
+    #[summary("What is known of the event k of a document: it is the one of the text at its place, and its parts stand in order")]
+    #[uses(read)]
+    proof fn is_event_at(s: &[u8], v: &[Event], k: usize)
+        requires k < v.len(), read(s, v, s.len()),
+        ensures event_of(s, v[k].at) == Ok(Some(v[k])), v[k].at < v[k].to, v[k].to <= s.len(), v[k].at <= v[k].from, v[k].from <= v[k].end, v[k].end <= v[k].to, v[k].from <= v[k].name, v[k].name <= v[k].end,
+    {
+        assert(is_event(s, v[k]));
+        parts(s, &v[k]);
+    }
+
+    #[effects(pure)]
+    #[uses(letter)]
+    fn is_letter(b: u8, c: u8) -> (r: bool)
+        requires c < 100,
+        ensures r == letter(b, c),
+    {
+        b == c || b == c + 32
+    }
+
+    #[summary("<!ENTITY, <!ATTLIST or <!NOTATION, in which a > may stand in quotes")]
+    spec fn is_quoting(s: &[u8], i: usize) -> bool {
+        i + 1 < s.len() && s[i + 1] == 33 && (six(s, i + 2, 69, 78, 84, 73, 84, 89) || six(s, i + 2, 65, 84, 84, 76, 73, 83) && i + 8 < s.len() && s[i + 8] == 84 || six(s, i + 2, 78, 79, 84, 65, 84, 73) && i + 9 < s.len() && s[i + 8] == 79 && s[i + 9] == 78)
+    }
+
+    spec fn is_start(e: Event) -> bool {
+        match e.sort {
+            Sort::Start => true,
+            Sort::Empty => false,
+            Sort::End => false,
+            Sort::Text => false,
+            Sort::Ref => false,
+            Sort::Comment => false,
+            Sort::Data => false,
+            Sort::Instruction => false,
+            Sort::Declaration => false,
+            Sort::Type => false,
+        }
+    }
+
+    #[summary("<!DOCTYPE in any case")]
+    spec fn is_type(s: &[u8], at: usize) -> bool {
+        at + 8 < s.len() && letter(s[at + 2], 68) && letter(s[at + 3], 79) && letter(s[at + 4], 67) && letter(s[at + 5], 84) && letter(s[at + 6], 89) && letter(s[at + 7], 80) && letter(s[at + 8], 69)
+    }
+
+    #[summary("Puts an event behind the others that closes no tag")]
+    #[effects(alloc)]
+    #[uses(alone, grown, more, sound)]
+    fn join(s: &[u8], d: &mut Document, o: &mut Vec<usize>, e: Event) -> ()
+        requires sound(s, d, o.as_slice(), e.at), is_event(s, e), !is_end(e),
+        ensures sound(s, d, o.as_slice(), e.to),
+    {
+        let k: usize = d.events.len();
+        if starts(&e) {
+            o.push(k);
+        }
+        d.events.push(e);
+        d.mates.push(k);
+        proof {
+            read_on(s, old(d).events.as_slice(), d.events.as_slice(), e.at);
+            join_mated(s, old(d).events.as_slice(), d.events.as_slice(), old(d).mates.as_slice(), d.mates.as_slice());
+            join_nested(s, old(d).events.as_slice(), d.events.as_slice(), old(d).mates.as_slice(), d.mates.as_slice());
+            join_opened(old(d).events.as_slice(), d.events.as_slice(), old(d).mates.as_slice(), d.mates.as_slice(), old(o).as_slice(), o.as_slice());
+        }
+    }
+
+    #[uses(all_mated, alone, grown, mated)]
+    proof fn join_mated(s: &[u8], v: &[Event], w: &[Event], m: &[usize], x: &[usize])
+        requires m.len() == v.len(), all_mated(s, v, m), grown(v, w), alone(m, x), !is_end(w[v.len()]),
+        ensures all_mated(s, w, x),
+    {
+        assert(forall|k: usize| k < v.len() && mated(s, v, m, k) ==> #[trigger] mated(s, w, x, k));
+    }
+
+    #[uses(all_mated, all_nested, alone, grown, mated, nested)]
+    proof fn join_nested(s: &[u8], v: &[Event], w: &[Event], m: &[usize], x: &[usize])
+        requires m.len() == v.len(), all_mated(s, v, m), all_nested(v, m), grown(v, w), alone(m, x),
+        ensures all_nested(w, x),
+    {
+        assert(forall|i: usize, k: usize| i < v.len() && k < v.len() && nested(v, m, i, k) ==> #[trigger] nested(w, x, i, k));
+    }
+
+    #[uses(alone, before, behind, grown, more, opened, shut_up_to)]
+    proof fn join_opened(v: &[Event], w: &[Event], m: &[usize], x: &[usize], o: &[usize], p: &[usize])
+        requires m.len() == v.len(), opened(v, m, o), grown(v, w), alone(m, x), more(v, w, o, p),
+        ensures opened(w, x, p),
+    {
+        assert(forall|t: usize, u: usize| t < u && u < o.len() && before(o, t, u) ==> #[trigger] before(p, t, u));
+        assert(forall|t: usize, k: usize| t < o.len() && o[t] < k && k < v.len() && behind(m, o, t, k) ==> #[trigger] behind(x, p, t, k));
+        assert(forall|t: usize, k: usize| t < o.len() && o[t] < k && k < v.len() && shut_up_to(v, m, o, t, k) ==> #[trigger] shut_up_to(w, x, p, t, k));
+    }
+
+    #[summary("m with the new event and the event i as mates")]
+    spec fn joined(m: &[usize], x: &[usize], i: usize) -> bool {
+        x.len() == m.len() + 1 && x[m.len()] == i && i < m.len() && x[i] == m.len() && (forall|k: usize| k < m.len() && k != i ==> #[trigger] x[k] == m[k])
+    }
+
+    spec fn letter(b: u8, c: u8) -> bool {
+        b == c || b == c + 32
+    }
+
+    #[effects(pure)]
+    #[uses(comment, data, doctype, is_data, is_type, letter, marked, pair, stands, whole)]
+    fn mark(s: &[u8], at: usize) -> (r: Result<Option<Event>, Error>)
+        requires at + 1 < s.len(), s.len() < 4611686018427387904,
+        ensures r == marked(s, at), stands(s, at, r, false),
+    {
+        if at + 3 < s.len() && s[at + 2] == 45 && s[at + 3] == 45 {
+            let c: usize = find_pair(s, at + 4, 45, 2);
+            return if c == s.len() { Err(Error::Comment) } else { Ok(Some(Event { sort: Sort::Comment, at: at, to: c + 1, from: at + 4, end: c - 2, name: at + 4 })) };
+        }
+        if at + 8 < s.len() && s[at + 2] == 91 && s[at + 3] == 67 && s[at + 4] == 68 && s[at + 5] == 65 && s[at + 6] == 84 && s[at + 7] == 65 && s[at + 8] == 91 {
+            let d: usize = find_pair(s, at + 9, 93, 2);
+            return if d == s.len() { Err(Error::Data) } else { Ok(Some(Event { sort: Sort::Data, at: at, to: d + 1, from: at + 9, end: d - 2, name: at + 9 })) };
+        }
+        if at + 8 < s.len() && is_letter(s[at + 2], 68) && is_letter(s[at + 3], 79) && is_letter(s[at + 4], 67) && is_letter(s[at + 5], 84) && is_letter(s[at + 6], 89) && is_letter(s[at + 7], 80) && is_letter(s[at + 8], 69) {
+            let e: usize = find_type(s, at + 9);
+            if e == s.len() {
+                return Err(Error::Type);
+            }
+            let n: usize = skip(s, at + 9);
+            return if n >= e { Err(Error::Name) } else { Ok(Some(Event { sort: Sort::Type, at: at, to: e + 1, from: n, end: e, name: n })) };
+        }
+        Err(Error::Mark)
+    }
+
+    #[summary("What begins with <!")]
+    spec fn marked(s: &[u8], at: usize) -> Result<Option<Event>, Error> {
+        if at + 3 < s.len() && s[at + 2] == 45 && s[at + 3] == 45 {
+            comment(s, at, pair(s, at + 4, 45, 2))
+        } else if is_data(s, at) {
+            data(s, at, pair(s, at + 9, 93, 2))
+        } else if is_type(s, at) {
+            doctype(s, at, type_end(s, at + 9, 0))
+        } else {
+            Err(Error::Mark)
+        }
+    }
+
+    #[summary("What the event at k and its mate are to each other")]
+    spec fn mated(s: &[u8], v: &[Event], m: &[usize], k: usize) -> bool {
+        m[k] < v.len() && (if is_end(v[k]) { m[k] < k && is_start(v[m[k]]) && m[m[k]] == k && same_name(s, v[m[k]], v[k]) } else if is_start(v[k]) { m[k] == k || k < m[k] && is_end(v[m[k]]) && m[m[k]] == k } else { m[k] == k })
+    }
+
+    #[effects(pure)]
+    #[uses(is_quoting, six)]
+    fn may_quote(s: &[u8], i: usize) -> (r: bool)
+        requires i < s.len(), s.len() < 4611686018427387904,
+        ensures r == is_quoting(s, i),
+    {
+        if i + 7 >= s.len() || s[i + 1] != 33 {
+            return false;
+        }
+        if s[i + 2] == 69 {
+            s[i + 3] == 78 && s[i + 4] == 84 && s[i + 5] == 73 && s[i + 6] == 84 && s[i + 7] == 89
+        } else if s[i + 2] == 65 {
+            i + 8 < s.len() && s[i + 3] == 84 && s[i + 4] == 84 && s[i + 5] == 76 && s[i + 6] == 73 && s[i + 7] == 83 && s[i + 8] == 84
+        } else {
+            i + 9 < s.len() && s[i + 2] == 78 && s[i + 3] == 79 && s[i + 4] == 84 && s[i + 5] == 65 && s[i + 6] == 84 && s[i + 7] == 73 && s[i + 8] == 79 && s[i + 9] == 78
+        }
+    }
+
+    #[summary("o, and behind it the new event if it opens a tag")]
+    spec fn more(v: &[Event], w: &[Event], o: &[usize], p: &[usize]) -> bool {
+        (forall|t: usize| t < o.len() ==> #[trigger] p[t] == o[t]) && (if is_start(w[v.len()]) { p.len() == o.len() + 1 && p[o.len()] == v.len() } else { p.len() == o.len() })
+    }
+
+    #[summary("Between a tag and its mate each event has its mate there too, and each tag that opens is closed")]
+    spec fn nested(v: &[Event], m: &[usize], i: usize, k: usize) -> bool {
+        i < k && k < m[i] ==> i < m[k] && m[k] < m[i] && (!is_start(v[k]) || m[k] != k)
+    }
+
+    #[effects(pure)]
+    #[uses(is_quoting, six, type_step)]
+    fn next_type(s: &[u8], i: usize, m: u8) -> (r: u8)
+        requires i < s.len(), s.len() < 4611686018427387904,
+        ensures r == type_step(s, i, m),
+    {
+        let b: u8 = s[i];
+        if m == 0 {
+            if b == 34 || b == 39 {
+                b
+            } else if b == 91 {
+                1
+            } else {
+                0
+            }
+        } else if m == 34 || m == 39 {
+            if b == m {
+                0
+            } else {
+                m
+            }
+        } else if m == 1 {
+            if b == 93 {
+                2
+            } else if b == 60 {
+                if may_quote(s, i) {
+                    4
+                } else {
+                    3
+                }
+            } else {
+                1
+            }
+        } else if m == 3 {
+            if b == 62 {
+                1
+            } else {
+                3
+            }
+        } else if m == 4 {
+            if b == 62 {
+                1
+            } else if b == 34 {
+                5
+            } else if b == 39 {
+                6
+            } else {
+                4
+            }
+        } else if m == 5 {
+            if b == 34 {
+                4
+            } else {
+                5
+            }
+        } else if m == 6 {
+            if b == 39 {
+                4
+            } else {
+                6
+            }
+        } else {
+            m
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(stands, tag, whole)]
+    fn open(s: &[u8], at: usize) -> (r: Result<Option<Event>, Error>)
+        requires at < s.len(), s.len() < 4611686018427387904,
+        ensures r == tag(s, at, tag_end(s, at + 1, 0)), stands(s, at, r, false),
+    {
+        let e: usize = find_tag(s, at + 1);
+        if e == s.len() {
+            return Err(Error::Tag);
+        }
+        if at + 1 < e && s[e - 1] == 47 {
+            let m: usize = word(s, at + 1, e - 1);
+            Ok(Some(Event { sort: Sort::Empty, at: at, to: e + 1, from: at + 1, end: e - 1, name: m }))
+        } else {
+            let n: usize = word(s, at + 1, e);
+            Ok(Some(Event { sort: Sort::Start, at: at, to: e + 1, from: at + 1, end: e, name: n }))
+        }
+    }
+
+    #[summary("The tags that are open, in order: each opens and has no mate, and what stands behind it refers to nothing before it")]
+    spec fn opened(v: &[Event], m: &[usize], o: &[usize]) -> bool {
+        (forall|t: usize| t < o.len() ==> #[trigger] o[t] < v.len() && is_start(v[o[t]]) && m[o[t]] == o[t]) && (forall|t: usize, u: usize| t < u && u < o.len() ==> #[trigger] before(o, t, u)) && (forall|t: usize, k: usize| t < o.len() && o[t] < k && k < v.len() ==> #[trigger] behind(m, o, t, k)) && (forall|t: usize, k: usize| t < o.len() && o[t] < k && k < v.len() ==> #[trigger] shut_up_to(v, m, o, t, k))
+    }
+
+    #[summary("The first > from i on that has n times the byte c before it, all of them from `i - n` of the search on")]
+    spec fn pair(s: &[u8], i: usize, c: u8, n: usize) -> usize {
+        pair_from(s, i + n, c, n)
+    }
+
+    spec fn pair_from(s: &[u8], i: usize, c: u8, n: usize) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() {
+            s.len()
+        } else if s[i] == 62 && s[i - 1] == c && (n == 1 || s[i - 2] == c) {
+            i
+        } else {
+            pair_from(s, i + 1, c, n)
+        }
+    }
+
+    #[uses(is_event)]
+    proof fn parts(s: &[u8], e: &Event)
+        requires is_event(s, *e),
+        ensures event_of(s, e.at) == Ok(Some(*e)), e.at < e.to, e.to <= s.len(), e.at <= e.from, e.from <= e.end, e.end <= e.to, e.from <= e.name, e.name <= e.end,
+    {}
+
+    #[summary("The quote that is open behind the byte b")]
+    spec fn quoted(q: u8, b: u8) -> u8 {
+        if q == 0 && (b == 34 || b == 39) {
+            b
+        } else if q == b {
+            0
+        } else {
+            q
+        }
+    }
+
+    #[summary("The events cover the text up to `to` with none left out: each is the event there, and each begins where the one before it ends")]
+    spec fn read(s: &[u8], v: &[Event], to: usize) -> bool {
+        (forall|k: usize| k < v.len() ==> #[trigger] is_event(s, v[k])) && (forall|k: usize| k < v.len() ==> v[k].at == #[trigger] edge(s, v, k)) && to == edge(s, v, v.len())
+    }
+
+    #[uses(edge, grown, read)]
+    proof fn read_on(s: &[u8], v: &[Event], w: &[Event], at: usize)
+        requires 0 <= w[v.len()].to, w[v.len()].to <= 18446744073709551615, 0 <= at, at <= 18446744073709551615, read(s, v, at), grown(v, w), is_event(s, w[v.len()]), w[v.len()].at == at,
+        ensures read(s, w, w[v.len()].to),
+    {
+        assert(forall|k: usize| k < v.len() && is_event(s, v[k]) ==> #[trigger] is_event(s, w[k]));
+        assert(forall|k: usize| k <= v.len() ==> edge(s, v, k) == #[trigger] edge(s, w, k));
+        assert(edge(s, w, w.len()) == w[v.len()].to);
+        assert(forall|k: usize| k < w.len() ==> w[k].at == #[trigger] edge(s, w, k));
+        assert(forall|k: usize| k < w.len() ==> #[trigger] is_event(s, w[k]));
+    }
+
+    #[effects(pure)]
+    #[uses(reference, stands, whole)]
+    fn refer(s: &[u8], at: usize) -> (r: Result<Option<Event>, Error>)
+        requires at < s.len(), s.len() < 4611686018427387904,
+        ensures r == reference(s, at, stop(s, at + 1, 59, 38, 60)), stands(s, at, r, false),
+    {
+        let z: usize = find(s, at + 1, 59, 38, 60);
+        if z < s.len() && s[z] == 59 {
+            Ok(Some(Event { sort: Sort::Ref, at: at, to: z + 1, from: at + 1, end: z, name: z }))
+        } else {
+            Err(Error::Ref)
+        }
+    }
+
+    #[summary("A reference that ends at e: with a ;, or what keeps it from being one")]
+    spec fn reference(s: &[u8], at: usize, e: usize) -> Result<Option<Event>, Error> {
+        if e < s.len() && s[e] == 59 {
+            whole(Sort::Ref, at, e + 1, at + 1, e, e)
+        } else {
+            Err(Error::Ref)
+        }
+    }
+
+    #[summary("The names of two tags are the same bytes")]
+    spec fn same_name(s: &[u8], a: Event, b: Event) -> bool {
+        a.name - a.from == b.name - b.from && (forall|i: usize| i < a.name - a.from ==> #[trigger] s[a.from + i] == s[b.from + i])
+    }
+
+    #[summary("Puts a tag behind the others that closes the tag i, the last that is open")]
+    #[effects(alloc)]
+    #[uses(fewer, grown, joined, opened, sound)]
+    fn shut(s: &[u8], d: &mut Document, o: &mut Vec<usize>, e: Event, i: usize) -> ()
+        requires sound(s, d, o.as_slice(), e.at), is_event(s, e), is_end(e), o.len() > 0, i == o[o.len() - 1], same_name(s, d.events[i], e),
+        ensures sound(s, d, o.as_slice(), e.to),
+    {
+        let k: usize = d.events.len();
+        o.pop();
+        d.mates[i] = k;
+        d.mates.push(i);
+        d.events.push(e);
+        proof {
+            read_on(s, old(d).events.as_slice(), d.events.as_slice(), e.at);
+            shut_mated(s, old(d).events.as_slice(), d.events.as_slice(), old(d).mates.as_slice(), d.mates.as_slice(), i);
+            shut_nested(s, old(d).events.as_slice(), d.events.as_slice(), old(d).mates.as_slice(), d.mates.as_slice(), old(o).as_slice(), i);
+            shut_opened(old(d).events.as_slice(), d.events.as_slice(), old(d).mates.as_slice(), d.mates.as_slice(), old(o).as_slice(), o.as_slice(), i);
+        }
+    }
+
+    #[uses(all_mated, grown, joined, mated)]
+    proof fn shut_mated(s: &[u8], v: &[Event], w: &[Event], m: &[usize], x: &[usize], i: usize)
+        requires m.len() == v.len(), all_mated(s, v, m), grown(v, w), joined(m, x, i), m[i] == i, is_start(v[i]), is_end(w[v.len()]), same_name(s, v[i], w[v.len()]),
+        ensures all_mated(s, w, x),
+    {
+        assert(forall|k: usize| k < v.len() && k != i && mated(s, v, m, k) ==> #[trigger] mated(s, w, x, k));
+        assert(mated(s, w, x, i));
+    }
+
+    #[uses(all_mated, all_nested, behind, fewer, grown, joined, mated, nested, opened, shut_up_to)]
+    proof fn shut_nested(s: &[u8], v: &[Event], w: &[Event], m: &[usize], x: &[usize], o: &[usize], i: usize)
+        requires m.len() == v.len(), all_mated(s, v, m), all_nested(v, m), grown(v, w), joined(m, x, i), o.len() > 0, o[o.len() - 1] == i, opened(v, m, o), is_end(w[v.len()]),
+        ensures all_nested(w, x),
+    {
+        assert(forall|a: usize, k: usize| a < v.len() && k < v.len() && a != i && nested(v, m, a, k) ==> #[trigger] nested(w, x, a, k));
+        assert(forall|k: usize| i < k && k < v.len() && behind(m, o, o.len() - 1, k) && shut_up_to(v, m, o, o.len() - 1, k) ==> #[trigger] nested(w, x, i, k));
+    }
+
+    #[uses(before, behind, fewer, grown, is_end, is_start, joined, opened, shut_up_to)]
+    proof fn shut_opened(v: &[Event], w: &[Event], m: &[usize], x: &[usize], o: &[usize], p: &[usize], i: usize)
+        requires m.len() == v.len(), opened(v, m, o), grown(v, w), joined(m, x, i), fewer(o, p, i), is_end(w[v.len()]),
+        ensures opened(w, x, p),
+    {
+        assert(forall|t: usize| t < p.len() && before(o, t, o.len() - 1) ==> #[trigger] p[t] < i);
+        assert(forall|t: usize, k: usize| t < p.len() && (k == i || k == v.len()) && before(o, t, o.len() - 1) ==> #[trigger] behind(x, p, t, k));
+        assert(forall|t: usize, k: usize| t < p.len() && (k == i || k == v.len()) ==> #[trigger] shut_up_to(w, x, p, t, k));
+        assert(forall|t: usize, u: usize| t < u && u < p.len() && before(o, t, u) ==> #[trigger] before(p, t, u));
+        assert(forall|t: usize, k: usize| t < p.len() && o[t] < k && k < v.len() && before(o, t, o.len() - 1) && behind(m, o, t, k) ==> #[trigger] behind(x, p, t, k));
+        assert(forall|t: usize, k: usize| t < p.len() && o[t] < k && k < v.len() && shut_up_to(v, m, o, t, k) && (i < k ==> shut_up_to(v, m, o, o.len() - 1, k)) ==> #[trigger] shut_up_to(w, x, p, t, k));
+    }
+
+    #[summary("An event k behind the open tag t is no open tag, or the next one is not behind it")]
+    spec fn shut_up_to(v: &[Event], m: &[usize], o: &[usize], t: usize, k: usize) -> bool {
+        !is_start(v[k]) || m[k] != k || t + 1 < o.len() && o[t + 1] <= k
+    }
+
+    spec fn six(s: &[u8], i: usize, a: u8, b: u8, c: u8, d: u8, e: u8, f: u8) -> bool {
+        i + 5 < s.len() && s[i] == a && s[i + 1] == b && s[i + 2] == c && s[i + 3] == d && s[i + 4] == e && s[i + 5] == f
+    }
+
+    #[effects(pure)]
+    #[uses(after_blank)]
+    fn skip(s: &[u8], from: usize) -> (r: usize)
+        requires from <= s.len(),
+        ensures r == after_blank(s, from), from <= r, r <= s.len(),
+    {
+        let mut i: usize = from;
+        while i < s.len() && is_blank(s[i])
+            invariant from <= i, i <= s.len(), after_blank(s, from) == after_blank(s, i),
+            decreases s.len() - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[summary("What holds for the events that are read")]
+    spec fn sound(s: &[u8], d: &Document, o: &[usize], at: usize) -> bool {
+        d.mates.len() == d.events.len() && read(s, d.events.as_slice(), at) && all_mated(s, d.events.as_slice(), d.mates.as_slice()) && all_nested(d.events.as_slice(), d.mates.as_slice()) && opened(d.events.as_slice(), d.mates.as_slice(), o)
+    }
+
+    #[summary("An event, if r holds one, begins at `at`, holds something, and is a place in the text with its parts in order. Only with `over` may there be none")]
+    spec fn stands(s: &[u8], at: usize, r: Result<Option<Event>, Error>, over: bool) -> bool {
+        match r {
+            Ok(o) => match o { None => over, Some(v) => v.at == at && at < v.to && v.to <= s.len() && at <= v.from && v.from <= v.end && v.end <= v.to && v.from <= v.name && v.name <= v.end, },
+            Err(w) => true,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_start)]
+    fn starts(e: &Event) -> (r: bool)
+        ensures r == is_start(*e),
+    {
+        match e.sort {
+            Sort::Start => true,
+            Sort::Empty => false,
+            Sort::End => false,
+            Sort::Text => false,
+            Sort::Ref => false,
+            Sort::Comment => false,
+            Sort::Data => false,
+            Sort::Instruction => false,
+            Sort::Declaration => false,
+            Sort::Type => false,
+        }
+    }
+
+    #[summary("The first place from i on that holds a, b or c, or the end")]
+    spec fn stop(s: &[u8], i: usize, a: u8, b: u8, c: u8) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() {
+            s.len()
+        } else if s[i] == a || s[i] == b || s[i] == c {
+            i
+        } else {
+            stop(s, i + 1, a, b, c)
+        }
+    }
+
+    spec fn tag(s: &[u8], at: usize, e: usize) -> Result<Option<Event>, Error> {
+        if e >= s.len() {
+            Err(Error::Tag)
+        } else if at + 1 < e && s[e - 1] == 47 {
+            whole(Sort::Empty, at, e + 1, at + 1, e - 1, word_end(s, at + 1, e - 1))
+        } else {
+            whole(Sort::Start, at, e + 1, at + 1, e, word_end(s, at + 1, e))
+        }
+    }
+
+    #[summary("The > that ends a tag: none that stands in quotes. q is the quote that is open, or 0")]
+    spec fn tag_end(s: &[u8], i: usize, q: u8) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() {
+            s.len()
+        } else if q == 0 && s[i] == 62 {
+            i
+        } else {
+            tag_end(s, i + 1, quoted(q, s[i]))
+        }
+    }
+
+    #[summary("Puts the event e behind the others")]
+    #[effects(alloc)]
+    #[uses(is_event, opened, read, sound)]
+    fn take(s: &[u8], d: &mut Document, o: &mut Vec<usize>, e: Event) -> (r: Option<Fault>)
+        requires s.len() < 4611686018427387904, sound(s, d, o.as_slice(), e.at), is_event(s, e),
+        ensures match r { None => sound(s, d, o.as_slice(), e.to), Some(f) => true, },
+    {
+        if !ends(&e) {
+            join(s, d, o, e);
+            return None;
+        }
+        if o.len() == 0 {
+            return Some(Fault::Unmatched(e.at));
+        }
+        let i: usize = o[o.len() - 1];
+        proof {
+            assert(is_event(s, d.events[i]));
+        }
+        if !alike(s, &d.events[i], &e) {
+            return Some(Fault::Mismatched(e.at));
+        }
+        shut(s, d, o, e, i);
+        None
+    }
+
+    #[effects(pure)]
+    #[uses(trimmed)]
+    fn trim(s: &[u8], i: usize, e: usize) -> (r: usize)
+        requires i <= e, e <= s.len(),
+        ensures r == trimmed(s, i, e), i <= r, r <= e,
+    {
+        let mut k: usize = e;
+        while i < k && is_blank(s[k - 1])
+            invariant i <= k, k <= e, trimmed(s, i, e) == trimmed(s, i, k),
+            decreases k,
+        {
+            k = k - 1;
+        }
+        k
+    }
+
+    #[summary("The end of the text from i to e without the whitespace at its end")]
+    spec fn trimmed(s: &[u8], i: usize, e: usize) -> usize
+        decreases e - i,
+    {
+        if i < e && e <= s.len() && blank(s[e - 1]) {
+            trimmed(s, i, e - 1)
+        } else {
+            e
+        }
+    }
+
+    #[summary("The > that ends a doctype. What m says: 0 before its [, 34 or 39 in quotes there, 1 between [ and ], 2 behind the ], and in a declaration between them: 3 up to the next >, 4 up to a > that is in no quotes, 5 and 6 in the quotes of such")]
+    spec fn type_end(s: &[u8], i: usize, m: u8) -> usize
+        decreases s.len() - i,
+    {
+        if i >= s.len() {
+            s.len()
+        } else if (m == 0 || m == 2) && s[i] == 62 {
+            i
+        } else if m == 1 && is_comment(s, i) {
+            if i < pair(s, i + 4, 45, 2) {
+                type_end(s, pair(s, i + 4, 45, 2) + 1, 1)
+            } else {
+                s.len()
+            }
+        } else if m == 1 && i + 1 < s.len() && s[i] == 60 && s[i + 1] == 63 {
+            if i < pair(s, i + 2, 63, 1) {
+                type_end(s, pair(s, i + 2, 63, 1) + 1, 1)
+            } else {
+                s.len()
+            }
+        } else {
+            type_end(s, i + 1, type_step(s, i, m))
+        }
+    }
+
+    spec fn type_step(s: &[u8], i: usize, m: u8) -> u8 {
+        if m == 0 {
+            if s[i] == 34 || s[i] == 39 {
+                s[i]
+            } else if s[i] == 91 {
+                1
+            } else {
+                0
+            }
+        } else if m == 34 || m == 39 {
+            if s[i] == m {
+                0
+            } else {
+                m
+            }
+        } else if m == 1 {
+            if s[i] == 93 {
+                2
+            } else if s[i] == 60 {
+                if is_quoting(s, i) {
+                    4
+                } else {
+                    3
+                }
+            } else {
+                1
+            }
+        } else if m == 3 {
+            if s[i] == 62 {
+                1
+            } else {
+                3
+            }
+        } else if m == 4 {
+            if s[i] == 62 {
+                1
+            } else if s[i] == 34 {
+                5
+            } else if s[i] == 39 {
+                6
+            } else {
+                4
+            }
+        } else if m == 5 {
+            if s[i] == 34 {
+                4
+            } else {
+                5
+            }
+        } else if m == 6 {
+            if s[i] == 39 {
+                4
+            } else {
+                6
+            }
+        } else {
+            m
+        }
+    }
+
+    spec fn whole(sort: Sort, at: usize, to: usize, from: usize, end: usize, name: usize) -> Result<Option<Event>, Error> {
+        Ok(Some(Event { sort: sort, at: at, to: to, from: from, end: end, name: name }))
+    }
+
+    #[effects(pure)]
+    #[uses(word_end)]
+    fn word(s: &[u8], from: usize, e: usize) -> (r: usize)
+        requires from <= e, e <= s.len(),
+        ensures r == word_end(s, from, e), from <= r, r <= e,
+    {
+        let mut i: usize = from;
+        while i < e && !is_blank(s[i])
+            invariant from <= i, i <= e, word_end(s, from, e) == word_end(s, i, e),
+            decreases e - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[summary("Where the first word of the text from i to e ends")]
+    spec fn word_end(s: &[u8], i: usize, e: usize) -> usize
+        decreases e - i,
+    {
+        if i < e && e <= s.len() && !blank(s[i]) {
+            word_end(s, i + 1, e)
+        } else {
+            i
+        }
+    }
+}
