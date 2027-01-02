@@ -1,5 +1,10 @@
 #[summary("The lines of a text that patterns match: what is chosen is matched, and nothing that is matched is left out")]
 mod ripgrep {
+    #[summary("What one candidate of the pattern without its looks costs, as so many bytes looked through")]
+    const LOOSE: usize = 128;
+    #[summary("The same of one found by a text that every match has")]
+    const SIEVE: usize = 80;
+
     #[summary("How to choose. `invert`: the lines that no pattern matches; `limit`: stop after so many; `numbered`: tell their numbers")]
     struct Choice { invert: bool, limit: usize, numbered: bool }
 
@@ -260,11 +265,12 @@ mod ripgrep {
         let mut n: usize = 1;
         let quick: bool = ripgrep_open::is_edged(&w.edge);
         let mut worth: usize = 65536;
+        let mut flow: usize = 65536;
         proof {
             none(rs, s, c.invert, u.as_slice());
         }
         while a < s.len() && u.len() < c.limit
-            invariant ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w), worth <= 65536, a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && (c.numbered ==> n == row(s, a)), c.numbered ==> told(s, u.as_slice()), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
+            invariant ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w), worth <= 65536, flow <= 65536, a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && (c.numbered ==> n == row(s, a)), c.numbered ==> told(s, u.as_slice()), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
             decreases s.len() + 1 - a,
         {
             let mut met: bool = false;
@@ -279,7 +285,7 @@ mod ripgrep {
                     n = n + ripgrep_sieve::rows(s, a, m1);
                 }
                 a = m1;
-            } else if w.loose && !c.invert && worth >= 512 {
+            } else if w.loose && !c.invert && worth >= LOOSE {
                 let z2: ripgrep_open::Seen = ripgrep_open::pass(w.form.as_slice(), &w.sweep, s, a);
                 let m2: usize = z2.line;
                 proof {
@@ -289,9 +295,9 @@ mod ripgrep {
                 if c.numbered {
                     n = n + ripgrep_sieve::rows(s, a, m2);
                 }
-                worth = gained(worth - 512, m2 - a);
+                worth = gained(worth - LOOSE, m2 - a);
                 a = m2;
-            } else if (w.many || w.one.on) && !c.invert && (!quick || worth >= 512) {
+            } else if (w.many || w.one.on) && !c.invert && (!quick || worth >= SIEVE) {
                 let x: ripgrep_many::Spot = ripgrep_many::pass(rs, s, a, w);
                 let m: usize = x.line;
                 if m < s.len() {
@@ -304,11 +310,23 @@ mod ripgrep {
                     n = n + ripgrep_sieve::rows(s, a, m);
                 }
                 if quick {
-                    worth = gained(worth - 512, m - a);
+                    worth = gained(worth - SIEVE, m - a);
                 }
                 a = m;
-            } else if worth < 512 {
-                worth = worth + 32;
+            } else if quick && !c.invert && flow >= 128 {
+                let m3: usize = ripgrep_scan::pass(rs, &w.scan, s, a);
+                proof {
+                    passed(rs, s, u.as_slice(), a, m3);
+                }
+                if c.numbered {
+                    n = n + ripgrep_sieve::rows(s, a, m3);
+                }
+                flow = gained(flow - 128, m3 - a);
+                worth = gained(worth, 32);
+                a = m3;
+            } else {
+                flow = gained(flow, 8);
+                worth = gained(worth, 32);
             }
             if a < s.len() {
                 let b: usize = end(s, a);

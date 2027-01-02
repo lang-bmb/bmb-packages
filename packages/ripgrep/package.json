@@ -1,9 +1,9 @@
 {
   "name": "ripgrep",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "summary": "A program that looks for the lines a pattern matches, in files and directories, proved to write no other line and to leave none out",
   "licence": "MIT",
-  "units": ["ripgrep", "ripgrep_args", "ripgrep_few", "ripgrep_find", "ripgrep_fold", "ripgrep_many", "ripgrep_open", "ripgrep_show", "ripgrep_sieve", "ripgrep_skip", "ripgrep_swap", "ripgrep_text", "main"],
+  "units": ["ripgrep", "ripgrep_args", "ripgrep_few", "ripgrep_find", "ripgrep_fold", "ripgrep_many", "ripgrep_open", "ripgrep_scan", "ripgrep_show", "ripgrep_sieve", "ripgrep_skip", "ripgrep_swap", "ripgrep_text", "main"],
   "deps": {
     "std": ["bytes", "num", "str", "utf8"],
     "packages": {

@@ -216,3 +216,14 @@ for _ in range(300):
     if '-o' in a:
         t += '\n'
     case(a + ['-e', p], t)
+
+# The same in texts long enough to be read at four places at once
+Q = random.Random(130)
+V = ['alpha', 'beta', 'x1', '42', '7', 'the', 'fn', 'end;', 'a_b', 'Z9', '(', ')', ',', '#', 'if', '한글', 'é']
+W = ['(?-u:\\w)+', '[0-9]+', '[a-z]+', ' ', '.*', 'end', 'Z', '_', ';', '[(),]', 'x1?', ' *']
+for _ in range(60):
+    v = V if Q.random() < .4 else V[:-2]
+    t = '\n'.join(' '.join(Q.choice(v) for _ in range(Q.randrange(0, 9))) for _ in range(Q.choice([60, 150, 260])))
+    p = Q.choice(['^', '(?-u:\\b)', '']) + ''.join(Q.choice(W) for _ in range(Q.randrange(1, 5))) + Q.choice(['$', '$', '(?-u:\\b)'])
+    a = [Q.choice(['-c', '-n', '-m3'])] + Q.choice([[], ['-x'], ['-w']])
+    case(a + ['-e', p], t if Q.random() < .5 else t + '\n')

@@ -1,0 +1,754 @@
+#[summary("The lines are looked through without stopping at their ends: a table with one number for each byte goes on until a line may have a match")]
+mod ripgrep_scan {
+    #[summary("How far each of the four goes at once")]
+    const SPAN: usize = 256;
+
+    #[summary("A place in the text and the number of the table for what is between it and the beginning of its line. done: it is the beginning of a line that was to be come to")]
+    struct Place { at: usize, e: usize, done: bool }
+
+    #[summary("edge is the table of the pattern. mark has, for the sorts a and b of what is before a place and behind it, at 5 a + b which looks are true there; 4 stands for the end of the line on that side. leap has, for state k, the sort a and the byte c, at 2048 k + 256 a + c the same number for the place behind c, with 0 for c; 65535 where the line has to be looked at")]
+    struct Scan { edge: regex_lite_edge::Edge, mark: Vec<u8>, leap: Vec<u16> }
+
+    #[summary("At the beginning of a line")]
+    #[uses(come, head, ripgrep::start)]
+    proof fn afresh(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, t: &Place)
+        requires regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, 0 <= a, a <= s.len(), ripgrep::start(s, a), t.at == a, t.e == 1024,
+        ensures come(r, w, s, a, t),
+    {
+        none(r, s, a);
+        opened(r, w, s, a, a, 144115188075855873);
+    }
+
+    #[uses(between, left, regex_lite_dash::sort, regex_lite_edge::agrees, regex_lite_vm::looks, regex_lite_vm::word_after, regex_lite_vm::word_before, regex_lite_vm::word_byte, right, told)]
+    proof fn agreed(t: &[u8], j: usize, v: &[u32], q: usize)
+        requires j <= t.len(), told(v, left(t, j), right(t, j), q),
+        ensures regex_lite_edge::agrees(t, j, v, q),
+    {}
+
+    #[summary("The same of the only pattern")]
+    #[uses(bare, ripgrep_sieve::bare)]
+    proof fn all_bare(rs: &[regex_lite::Regex], s: &[u8], a: usize, m: usize)
+        requires rs.len() == 1, 0 <= a, a <= m, m <= s.len(), bare(&rs[0], s, a, m),
+        ensures ripgrep_sieve::bare(rs, s, a, m),
+        decreases m - a,
+    {
+        if a < m {
+            all_bare(rs, s, a, m - 1);
+            if ripgrep::start(s, m - 1) {
+                ripgrep::reach(s, m - 1);
+                ripgrep_open::only(rs, &s[m - 1..ripgrep::stop(s, m - 1)]);
+            }
+        }
+    }
+
+    #[summary("Where the line begins in which the place is")]
+    #[effects(pure)]
+    #[uses(come, head, holds, ripgrep::start)]
+    fn back(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, t: &Place) -> (m: usize)
+        requires s.len() < 4294967296, a <= s.len(), ripgrep::start(s, a), come(r, w, s, a, t),
+        ensures a <= m, m <= s.len(), ripgrep::start(s, m), bare(r, s, a, m),
+    {
+        let mut l: usize = t.at;
+        while l > a && s[l - 1] != b'\n'
+            invariant a <= l, l <= t.at, t.at <= s.len(), head(s, l) == head(s, t.at),
+            decreases l,
+        {
+            l = l - 1;
+        }
+        l
+    }
+
+    #[summary("No line that begins in a..m has a match of r")]
+    spec fn bare(r: &regex_lite::Regex, s: &[u8], a: usize, m: usize) -> bool {
+        forall|x: usize| a <= x && x < m && x < s.len() && #[trigger] ripgrep::start(s, x) ==> regex_lite::hit(r, &s[x..ripgrep::stop(s, x)], false)
+    }
+
+    #[uses(bare)]
+    proof fn bare_join(r: &regex_lite::Regex, s: &[u8], a: usize, b: usize, m: usize)
+        requires a <= b, b <= m, bare(r, s, a, b), bare(r, s, b, m),
+        ensures bare(r, s, a, m),
+    {}
+
+    #[uses(bare, ripgrep::start)]
+    proof fn bare_on(r: &regex_lite::Regex, s: &[u8], a: usize, b: usize, i: usize)
+        requires 0 <= a, a <= b, b <= i, i < s.len(), s[i] == 10, i == ripgrep::stop(s, b), bare(r, s, a, b), regex_lite::hit(r, &s[b..ripgrep::stop(s, b)], false),
+        ensures bare(r, s, a, i + 1), ripgrep::start(s, i + 1),
+    {
+        ripgrep::within(s, b, i);
+        bare_upto(r, s, a, b, i);
+    }
+
+    #[uses(bare, ripgrep::whole)]
+    proof fn bare_upto(r: &regex_lite::Regex, s: &[u8], a: usize, b: usize, i: usize)
+        requires 0 <= a, a <= b, b <= i, i < s.len(), ripgrep::whole(s, b, i), bare(r, s, a, b), regex_lite::hit(r, &s[b..ripgrep::stop(s, b)], false),
+        ensures bare(r, s, a, i + 1),
+    {}
+
+    #[summary("What a look of kind k asks between a and b, each the sort of a character (`regex_lite_dash::sort`) or 4 for the end of the line")]
+    spec fn between(k: usize, a: usize, b: usize) -> bool {
+        if k == 0 {
+            a == 4
+        } else if k == 1 {
+            b == 4
+        } else if k == 2 {
+            a == 4 || a == 2
+        } else if k == 3 {
+            b == 4 || b == 2
+        } else if k == 4 {
+            a == 4 || a == 2 || a == 3 && b != 2
+        } else if k == 5 {
+            b == 4 || b == 3 || b == 2 && a != 3
+        } else if k == 6 {
+            (a == 1) != (b == 1)
+        } else if k == 7 {
+            (a == 1) == (b == 1)
+        } else if k == 8 {
+            a != 1 && b == 1
+        } else if k == 9 {
+            a == 1 && b != 1
+        } else if k == 10 {
+            a != 1
+        } else if k == 11 {
+            b != 1
+        } else {
+            true
+        }
+    }
+
+    #[summary("The beginning of the next line behind i, or nothing")]
+    #[effects(pure)]
+    #[uses(memchr::among, memchr::first, ripgrep::start)]
+    fn beyond(s: &[u8], i: usize) -> (b: usize)
+        requires i <= s.len(), s.len() < 4294967296,
+        ensures b == 0 || i < b && b <= s.len() && ripgrep::start(s, b),
+    {
+        let j: usize = memchr::next(b'\n', s, i);
+        if j == s.len() {
+            0
+        } else {
+            j + 1
+        }
+    }
+
+    #[summary("No line before a place at the beginning of a line has a match")]
+    #[uses(come, head, holds, ripgrep::start)]
+    proof fn clear_to(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, t: &Place)
+        requires come(r, w, s, a, t), ripgrep::start(s, t.at),
+        ensures bare(r, s, a, t.at),
+    {}
+
+    #[summary("The line t has no match, when state k at its end has none")]
+    #[uses(good, left, regex_lite::ready, regex_lite_edge::good, sized, stays)]
+    proof fn closed(r: &regex_lite::Regex, w: &Scan, t: &[u8], k: usize)
+        requires regex_lite::ready(r), good(&r.prog, w), t.len() < 4294967296, 0 <= k, k < w.edge.ids.len(), stays(&w.edge, k, w.mark[5 * left(t, t.len()) + 4]), regex_lite_edge::stands(&r.prog, t, w.edge.ids[k].as_slice(), t.len(), 144115188075855873),
+        ensures regex_lite::hit(r, t, false),
+    {
+        sorts(t, t.len());
+        mark_at(w.edge.kinds.as_slice(), w.mark.as_slice(), left(t, t.len()), right(t, t.len()));
+        agreed(t, t.len(), w.edge.kinds.as_slice(), w.mark[5 * left(t, t.len()) + 4]);
+        ended_by(r, &w.edge, t, w.mark[5 * left(t, t.len()) + 4], k);
+    }
+
+    #[summary("No line before that of the place has a match, and its number is right")]
+    spec fn come(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, t: &Place) -> bool {
+        a <= t.at && t.at <= s.len() && holds(r, w, s, a, head(s, t.at), t.at, t.e, 144115188075855873)
+    }
+
+    #[uses(regex_lite::free, regex_lite::hit, regex_lite::ready, regex_lite_edge::good)]
+    proof fn ended(r: &regex_lite::Regex, w: &regex_lite_edge::Edge, t: &[u8], q: usize, k: usize, z: usize)
+        requires regex_lite::ready(r), regex_lite_edge::good(&r.prog, w), t.len() < 4294967296, 0 <= k, k < w.ids.len(), 0 <= q, q < 8, regex_lite_edge::agrees(t, t.len(), w.kinds.as_slice(), q), regex_lite_edge::stands(&r.prog, t, w.ids[k].as_slice(), t.len(), 144115188075855873), z == w.turn[8 * k + q], 0 <= z, z < w.ids.len(), !w.hit[z],
+        ensures regex_lite::hit(r, t, false),
+    {
+        regex_lite_edge::turn_at(&r.prog, w, k, q);
+        regex_lite_edge::turn_on(&r.prog, t, w.kinds.as_slice(), w.ids.as_slice(), w.hit.as_slice(), k, q, z, t.len(), 144115188075855873);
+        regex_lite_edge::turned_is(&r.prog, w.kinds.as_slice(), w.ids.as_slice(), w.hit.as_slice(), k, q, z);
+        regex_lite_auto::cover_at(&r.prog, &r.heads, t, 0, w.ids[z].as_slice(), t.len(), t.len() + 1, 144115188075855873);
+        regex_lite_edge::stops_all(&r.prog, t, w.kinds.as_slice(), q, w.ids[z].as_slice(), 144115188075855873, w.ids[z].len());
+        regex_lite_auto::cover_none(&r.prog, t, 0, w.ids[z].as_slice(), t.len(), t.len() + 1, 144115188075855873, t.len() + 1, t.len() + 1);
+        regex_lite::clear(r, t, 0, t.len() + 1);
+    }
+
+    #[summary("The line t has no match, when state k at its end has none")]
+    #[uses(stays)]
+    proof fn ended_by(r: &regex_lite::Regex, w: &regex_lite_edge::Edge, t: &[u8], q: usize, k: usize)
+        requires regex_lite::ready(r), regex_lite_edge::good(&r.prog, w), t.len() < 4294967296, 0 <= k, k < w.ids.len(), 0 <= q, q < 8, regex_lite_edge::agrees(t, t.len(), w.kinds.as_slice(), q), regex_lite_edge::stands(&r.prog, t, w.ids[k].as_slice(), t.len(), 144115188075855873), stays(w, k, q),
+        ensures regex_lite::hit(r, t, false),
+    {
+        ended(r, w, t, q, k, w.turn[8 * k + q]);
+    }
+
+    spec fn fell(w: &regex_lite_edge::Edge, z: usize, c: usize, e: usize) -> bool {
+        w.next[128 * z + c] < w.ids.len() && e == 2048 * w.next[128 * z + c] + 256 * regex_lite_dash::sort(c)
+    }
+
+    #[uses(good, regex_lite::ready, regex_lite_edge::good, sized)]
+    proof fn first(r: &regex_lite::Regex, w: &Scan, t: &[u8], n: usize)
+        requires regex_lite::ready(r), good(&r.prog, w),
+        ensures regex_lite_edge::stands(&r.prog, t, w.edge.ids[0].as_slice(), 0, n), 0 < w.edge.ids.len(),
+    {
+        regex_lite_edge::begun(&r.prog, &w.edge, t, n);
+    }
+
+    #[summary("The table was made for the one pattern")]
+    spec fn fits(rs: &[regex_lite::Regex], w: &Option<Scan>) -> bool {
+        match w {
+            None => true,
+            Some(x) => rs.len() == 1 && good(&rs[0].prog, x),
+        }
+    }
+
+    #[summary("Four pieces of the text, each from the beginning of a line on, at once: the processor need not wait for the number of one before it reads the next of another. done: none of them has a line to be looked at")]
+    #[effects(pure)]
+    #[uses(come, good, ripgrep::start, sized)]
+    fn four(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize) -> (u: Place)
+        requires regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, a < s.len(), ripgrep::start(s, a),
+        ensures come(r, w, s, a, &u), a <= u.at, u.done ==> a < u.at && ripgrep::start(s, u.at),
+    {
+        let z: Place = Place { at: a, e: 1024, done: false };
+        proof {
+            afresh(r, w, s, a, &z);
+        }
+        if s.len() - a < 4 * SPAN {
+            return z;
+        }
+        let b: usize = beyond(s, a + SPAN);
+        if b == 0 || s.len() - b < SPAN {
+            return z;
+        }
+        let c: usize = beyond(s, b + SPAN);
+        if c == 0 || s.len() - c < SPAN {
+            return z;
+        }
+        let d: usize = beyond(s, c + SPAN);
+        if d == 0 || s.len() - d < SPAN {
+            return z;
+        }
+        let f: usize = beyond(s, d + SPAN);
+        if f == 0 {
+            return z;
+        }
+        let mut j: usize = 0;
+        let mut ea: usize = 1024;
+        let mut eb: usize = 1024;
+        let mut ec: usize = 1024;
+        let mut ed: usize = 1024;
+        proof {
+            afresh(r, w, s, b, &Place { at: b, e: 1024, done: false });
+            afresh(r, w, s, c, &Place { at: c, e: 1024, done: false });
+            afresh(r, w, s, d, &Place { at: d, e: 1024, done: false });
+        }
+        while j < SPAN
+            invariant regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, j <= SPAN, a + SPAN <= s.len(), b + SPAN <= s.len(), c + SPAN <= s.len(), d + SPAN <= s.len(), w.leap.len() == 2048 * w.edge.ids.len(), w.edge.ids.len() <= 31, ea % 256 == 0, ea < 2048 * w.edge.ids.len(), eb % 256 == 0, eb < 2048 * w.edge.ids.len(), ec % 256 == 0, ec < 2048 * w.edge.ids.len(), ed % 256 == 0, ed < 2048 * w.edge.ids.len(), holds(r, w, s, a, head(s, a + j), a + j, ea, 144115188075855873), holds(r, w, s, b, head(s, b + j), b + j, eb, 144115188075855873), holds(r, w, s, c, head(s, c + j), c + j, ec, 144115188075855873), holds(r, w, s, d, head(s, d + j), d + j, ed, 144115188075855873),
+            decreases SPAN - j,
+        {
+            let xa: usize = w.leap[ea + s[a + j] as usize] as usize;
+            let xb: usize = w.leap[eb + s[b + j] as usize] as usize;
+            let xc: usize = w.leap[ec + s[c + j] as usize] as usize;
+            let xd: usize = w.leap[ed + s[d + j] as usize] as usize;
+            if xa == 65535 || xb == 65535 || xc == 65535 || xd == 65535 {
+                return Place { at: a + j, e: ea, done: false };
+            }
+            proof {
+                one(r, w, s, a, a + j, s[a + j], ea, xa);
+                one(r, w, s, b, b + j, s[b + j], eb, xb);
+                one(r, w, s, c, c + j, s[c + j], ec, xc);
+                one(r, w, s, d, d + j, s[d + j], ed, xd);
+            }
+            ea = xa;
+            eb = xb;
+            ec = xc;
+            ed = xd;
+            j = j + 1;
+        }
+        let ta: Place = run(r, w, s, a, Place { at: a + SPAN, e: ea, done: false }, b);
+        if !ta.done {
+            return ta;
+        }
+        proof {
+            clear_to(r, w, s, a, &ta);
+        }
+        let tb: Place = run(r, w, s, b, Place { at: b + SPAN, e: eb, done: false }, c);
+        proof {
+            wider(r, w, s, a, b, &tb);
+        }
+        if !tb.done {
+            return tb;
+        }
+        proof {
+            clear_to(r, w, s, a, &tb);
+        }
+        let tc: Place = run(r, w, s, c, Place { at: c + SPAN, e: ec, done: false }, d);
+        proof {
+            wider(r, w, s, a, c, &tc);
+        }
+        if !tc.done {
+            return tc;
+        }
+        proof {
+            clear_to(r, w, s, a, &tc);
+        }
+        let td: Place = run(r, w, s, d, Place { at: d + SPAN, e: ed, done: false }, f);
+        proof {
+            wider(r, w, s, a, d, &td);
+        }
+        td
+    }
+
+    spec fn good(p: &regex_lite_vm::Prog, w: &Scan) -> bool {
+        regex_lite_edge::good(p, &w.edge) && sized(&w.edge) && w.mark.len() == 25 && marked(w.edge.kinds.as_slice(), w.mark.as_slice(), 25) && w.leap.len() == 2048 * w.edge.ids.len() && leaps(&w.edge, w.mark.as_slice(), w.leap.as_slice(), w.leap.len())
+    }
+
+    #[summary("Where the line begins in which i is")]
+    spec fn head(s: &[u8], i: usize) -> usize
+        decreases i,
+    {
+        if i <= 0 || s[i - 1] == 10 {
+            i
+        } else {
+            head(s, i - 1)
+        }
+    }
+
+    #[uses(head)]
+    proof fn headed(s: &[u8], i: usize)
+        requires 0 <= i, i < s.len(),
+        ensures s[i] == 10 ==> head(s, i + 1) == i + 1, s[i] != 10 ==> head(s, i + 1) == head(s, i),
+    {}
+
+    #[uses(holds)]
+    proof fn held(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, b: usize, i: usize, e: usize)
+        requires holds(r, w, s, a, b, i, e, 144115188075855873),
+        ensures 0 <= e, e % 256 == 0, e < 2048 * w.edge.ids.len(),
+    {}
+
+    #[summary("No line before the one that begins at b and has the place i has a match, and e is the number for what is between b and i")]
+    spec fn holds(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, b: usize, i: usize, e: usize, n: usize) -> bool {
+        a <= b && b <= i && i <= ripgrep::stop(s, b) && ripgrep::start(s, b) && bare(r, s, a, b) && 0 <= e && e % 256 == 0 && e < 2048 * w.edge.ids.len() && e / 256 % 8 == left(&s[b..ripgrep::stop(s, b)], i - b) && regex_lite_edge::stands(&r.prog, &s[b..ripgrep::stop(s, b)], w.edge.ids[e / 2048].as_slice(), i - b, n)
+    }
+
+    #[summary("Within a line, and it does not end here")]
+    #[uses(ripgrep::stop)]
+    proof fn inside(s: &[u8], b: usize, i: usize)
+        requires 0 <= b, b <= i, i < s.len(), i <= ripgrep::stop(s, b),
+        ensures s[i] != 10 ==> i < ripgrep::stop(s, b), s[i] == 10 ==> i == ripgrep::stop(s, b), ripgrep::stop(s, b) <= s.len(),
+    {
+        ripgrep::reach(s, b);
+        ripgrep::flat(s, b, i);
+    }
+
+    #[effects(pure)]
+    #[uses(between)]
+    fn is_between(k: u32, a: usize, b: usize) -> (y: bool)
+        ensures y == between(k, a, b),
+    {
+        if k == 0 {
+            a == 4
+        } else if k == 1 {
+            b == 4
+        } else if k == 2 {
+            a == 4 || a == 2
+        } else if k == 3 {
+            b == 4 || b == 2
+        } else if k == 4 {
+            a == 4 || a == 2 || a == 3 && b != 2
+        } else if k == 5 {
+            b == 4 || b == 3 || b == 2 && a != 3
+        } else if k == 6 {
+            (a == 1) != (b == 1)
+        } else if k == 7 {
+            (a == 1) == (b == 1)
+        } else if k == 8 {
+            a != 1 && b == 1
+        } else if k == 9 {
+            a == 1 && b != 1
+        } else if k == 10 {
+            a != 1
+        } else if k == 11 {
+            b != 1
+        } else {
+            true
+        }
+    }
+
+    #[uses(good, leaps)]
+    proof fn leap_at(p: &regex_lite_vm::Prog, w: &Scan, e: usize, c: usize)
+        requires good(p, w), 0 <= e, e % 256 == 0, e < 2048 * w.edge.ids.len(), 0 <= c, c < 256, w.leap[e + c] != 65535,
+        ensures e / 256 % 8 < 5, lept(&w.edge, w.mark.as_slice(), e / 2048, e / 256 % 8, c, w.leap[e + c]),
+    {
+        assert((e + c) / 2048 == e / 2048);
+        assert((e + c) / 256 == e / 256);
+        assert((e + c) % 256 == c);
+    }
+
+    #[effects(pure)]
+    #[uses(fell, led, lept, sized, stays)]
+    fn leap_of(w: &regex_lite_edge::Edge, m: &[u8], k: usize, a: usize, c: usize) -> (e: u16)
+        requires m.len() == 25, sized(w), k < w.ids.len(), a < 5, c < 256,
+        ensures e == 65535 || lept(w, m, k, a, c, e),
+    {
+        if c >= 128 {
+            return 65535;
+        }
+        let b: usize = regex_lite_dash::sort_of(c as u8);
+        let q: usize = m[5 * a + (if c == 10 { 4 } else { b })] as usize;
+        if q >= 8 {
+            return 65535;
+        }
+        let z: usize = w.turn[8 * k + q] as usize;
+        if z >= w.ids.len() || w.hit[z] {
+            return 65535;
+        }
+        if c == 10 {
+            return 1024;
+        }
+        let y: usize = w.next[128 * z + c] as usize;
+        if y >= w.ids.len() {
+            return 65535;
+        }
+        (2048 * y + 256 * b) as u16
+    }
+
+    spec fn leaps(w: &regex_lite_edge::Edge, m: &[u8], x: &[u16], n: usize) -> bool {
+        forall|o: usize| o < n ==> #[trigger] x[o] == 65535 || o / 256 % 8 < 5 && lept(w, m, o / 2048, o / 256 % 8, o % 256, x[o])
+    }
+
+    #[effects(alloc)]
+    #[uses(leaps, sized)]
+    fn leaps_of(w: &regex_lite_edge::Edge, m: &[u8]) -> (r: Vec<u16>)
+        requires m.len() == 25, sized(w),
+        ensures r.len() == 2048 * w.ids.len(), leaps(w, m, r.as_slice(), r.len()),
+    {
+        let mut x: Vec<u16> = Vec::new();
+        for o in 0..2048 * w.ids.len()
+            invariant m.len() == 25, sized(w), x.len() == o, leaps(w, m, x.as_slice(), o),
+        {
+            x.push(if o / 256 % 8 < 5 { leap_of(w, m, o / 2048, o / 256 % 8, o % 256) } else { 65535 });
+        }
+        x
+    }
+
+    spec fn led(w: &regex_lite_edge::Edge, k: usize, q: usize, c: usize, e: usize) -> bool {
+        stays(w, k, q) && fell(w, w.turn[8 * k + q], c, e)
+    }
+
+    #[uses(led, stays)]
+    proof fn led_on(r: &regex_lite::Regex, w: &regex_lite_edge::Edge, t: &[u8], q: usize, k: usize, c: usize, x: usize, j: usize, n: usize)
+        requires c == t[j], regex_lite::ready(r), regex_lite_edge::good(&r.prog, w), t.len() < 4294967296, 0 <= j, j < t.len(), t[j] < 128, 0 <= k, k < w.ids.len(), 0 <= n, 0 <= q, q < 8, regex_lite_edge::agrees(t, j, w.kinds.as_slice(), q), regex_lite_edge::stands(&r.prog, t, w.ids[k].as_slice(), j, n), led(w, k, q, c, x), 0 <= regex_lite_dash::sort(t[j]), regex_lite_dash::sort(t[j]) < 5,
+        ensures 0 <= x, x % 256 == 0, x < 2048 * w.ids.len(), x / 256 % 8 == regex_lite_dash::sort(t[j]), regex_lite_edge::stands(&r.prog, t, w.ids[x / 2048].as_slice(), j + 1, n),
+    {
+        turned(r, w, t, q, k, c, w.turn[8 * k + q], x, j, n);
+    }
+
+    spec fn left(t: &[u8], j: usize) -> usize {
+        if j == 0 {
+            4
+        } else {
+            regex_lite_dash::sort(t[j - 1])
+        }
+    }
+
+    #[summary("e is right for state k behind the sort a, with the byte c")]
+    spec fn lept(w: &regex_lite_edge::Edge, m: &[u8], k: usize, a: usize, c: usize, e: usize) -> bool {
+        if c == 10 {
+            e == 1024 && stays(w, k, m[5 * a + 4])
+        } else {
+            c < 128 && led(w, k, m[5 * a + regex_lite_dash::sort(c)], c, e)
+        }
+    }
+
+    #[uses(head)]
+    proof fn low(s: &[u8], i: usize)
+        requires 0 <= i, i <= s.len(),
+        ensures 0 <= head(s, i), head(s, i) <= i,
+        decreases i,
+    {
+        if i > 0 && s[i - 1] != 10 {
+            low(s, i - 1);
+        }
+    }
+
+    #[summary("The table, when there is one pattern and it has few states")]
+    #[effects(alloc)]
+    #[uses(fits, good, regex_lite::ready, regex_lite_edge::fits, regex_lite_edge::good, ripgrep::ready, sized)]
+    fn made(rs: &[regex_lite::Regex]) -> (r: Option<Scan>)
+        requires ripgrep::ready(rs),
+        ensures fits(rs, &r),
+    {
+        if rs.len() != 1 {
+            return None;
+        }
+        proof {
+            assert(regex_lite::ready(&rs[0]));
+        }
+        match regex_lite_edge::made(&rs[0].prog) {
+            None => None,
+            Some(w) => { if w.ids.len() > 31 { return None; } let m: Vec<u8> = marks(w.kinds.as_slice()); let x: Vec<u16> = leaps_of(&w, m.as_slice()); Some(Scan { edge: w, mark: m, leap: x }) },
+        }
+    }
+
+    #[uses(marked)]
+    proof fn mark_at(v: &[u32], m: &[u8], a: usize, b: usize)
+        requires m.len() == 25, marked(v, m, 25), 0 <= a, a < 5, 0 <= b, b < 5,
+        ensures m[5 * a + b] < 8, told(v, a, b, m[5 * a + b]),
+    {
+        assert((5 * a + b) / 5 == a);
+        assert((5 * a + b) % 5 == b);
+    }
+
+    spec fn marked(v: &[u32], m: &[u8], n: usize) -> bool {
+        forall|o: usize| o < n ==> #[trigger] m[o] < 8 && told(v, o / 5, o % 5, m[o])
+    }
+
+    #[effects(alloc)]
+    #[uses(marked)]
+    fn marks(v: &[u32]) -> (r: Vec<u8>)
+        requires v.len() <= 3,
+        ensures r.len() == 25, marked(v, r.as_slice(), 25),
+    {
+        let mut m: Vec<u8> = Vec::new();
+        for o in 0..25
+            invariant v.len() <= 3, m.len() == o, marked(v, m.as_slice(), o),
+        {
+            m.push(number(v, o as usize / 5, o as usize % 5));
+        }
+        m
+    }
+
+    #[uses(bare)]
+    proof fn none(r: &regex_lite::Regex, s: &[u8], a: usize)
+        ensures bare(r, s, a, a),
+    {}
+
+    #[uses(ripgrep_sieve::bare)]
+    proof fn none_of(rs: &[regex_lite::Regex], s: &[u8], a: usize)
+        ensures ripgrep_sieve::bare(rs, s, a, a),
+    {}
+
+    #[effects(pure)]
+    #[uses(regex_lite_edge::bit, told)]
+    fn number(v: &[u32], a: usize, b: usize) -> (q: u8)
+        requires v.len() <= 3,
+        ensures q < 8, told(v, a, b, q),
+    {
+        let x: u8 = if v.len() > 0 && is_between(v[0], a, b) {
+            1
+        } else {
+            0
+        };
+        let y: u8 = if v.len() > 1 && is_between(v[1], a, b) {
+            2
+        } else {
+            0
+        };
+        let z: u8 = if v.len() > 2 && is_between(v[2], a, b) {
+            4
+        } else {
+            0
+        };
+        x + y + z
+    }
+
+    #[summary("One character further in the line")]
+    #[uses(good, holds, led, lept, stays)]
+    proof fn on(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, b: usize, i: usize, c: usize, e: usize, x: usize, n: usize)
+        requires c == s[i], regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, 0 <= a, 0 <= n, i < s.len(), s[i] != 10, holds(r, w, s, a, b, i, e, n), x == w.leap[e + c], x != 65535,
+        ensures holds(r, w, s, a, b, i + 1, x, n),
+    {
+        inside(s, b, i);
+        leap_at(&r.prog, w, e, c);
+        walked(r, w, &s[b..ripgrep::stop(s, b)], i - b, e / 2048, s[i], x, n);
+    }
+
+    #[summary("One byte further, be it the end of a line")]
+    proof fn one(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, i: usize, c: usize, e: usize, x: usize)
+        requires c == s[i], regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, 0 <= a, 0 <= i, i < s.len(), holds(r, w, s, a, head(s, i), i, e, 144115188075855873), x == w.leap[e + c], x != 65535,
+        ensures holds(r, w, s, a, head(s, i + 1), i + 1, x, 144115188075855873), 0 <= x, x % 256 == 0, x < 2048 * w.edge.ids.len(),
+    {
+        low(s, i);
+        low(s, i + 1);
+        headed(s, i);
+        if s[i] == 10 {
+            over(r, w, s, a, head(s, i), i, c, e, x);
+        } else {
+            on(r, w, s, a, head(s, i), i, c, e, x, 144115188075855873);
+        }
+        held(r, w, s, a, head(s, i + 1), i + 1, x);
+    }
+
+    #[uses(bare, good, holds, left, regex_lite_dash::sort, ripgrep::start)]
+    proof fn opened(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, b: usize, n: usize)
+        requires regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, 0 <= a, a <= b, b <= s.len(), ripgrep::start(s, b), bare(r, s, a, b),
+        ensures holds(r, w, s, a, b, b, 1024, n),
+    {
+        ripgrep::reach(s, b);
+        first(r, w, &s[b..ripgrep::stop(s, b)], n);
+    }
+
+    #[summary("The line ends without a match, and the next one begins")]
+    #[uses(good, holds, lept, sized)]
+    proof fn over(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, b: usize, i: usize, c: usize, e: usize, x: usize)
+        requires c == s[i], regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, 0 <= a, i < s.len(), s[i] == 10, holds(r, w, s, a, b, i, e, 144115188075855873), x == w.leap[e + c], x != 65535,
+        ensures holds(r, w, s, a, i + 1, i + 1, x, 144115188075855873),
+    {
+        inside(s, b, i);
+        leap_at(&r.prog, w, e, c);
+        closed(r, w, &s[b..ripgrep::stop(s, b)], e / 2048);
+        bare_on(r, s, a, b, i);
+        opened(r, w, s, a, i + 1, 144115188075855873);
+    }
+
+    #[summary("Where a line begins: the first from a on that may have a match, or the end of s")]
+    #[effects(pure)]
+    #[uses(fits, ripgrep::ready)]
+    fn pass(rs: &[regex_lite::Regex], w: &Option<Scan>, s: &[u8], a: usize) -> (m: usize)
+        requires ripgrep::ready(rs), fits(rs, w), s.len() < 4294967296, a < s.len(), ripgrep::start(s, a),
+        ensures a <= m, m <= s.len(), ripgrep::start(s, m), ripgrep_sieve::bare(rs, s, a, m),
+    {
+        match w {
+            None => { proof { none_of(rs, s, a); } a },
+            Some(x) => { let b: usize = pass_one(&rs[0], x, s, a); proof { all_bare(rs, s, a, b); } b },
+        }
+    }
+
+    #[summary("Where a line begins: the first from a on that may have a match, or the end of s")]
+    #[effects(pure)]
+    #[uses(come)]
+    fn pass_one(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize) -> (m: usize)
+        requires regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, a < s.len(), ripgrep::start(s, a),
+        ensures a <= m, m <= s.len(), ripgrep::start(s, m), bare(r, s, a, m),
+    {
+        let mut t: Place = Place { at: a, e: 1024, done: false };
+        proof {
+            afresh(r, w, s, a, &t);
+        }
+        if s.len() - a > SPAN {
+            let b: usize = beyond(s, a + SPAN);
+            if b > 0 {
+                t = run(r, w, s, a, t, b);
+                while t.done && t.at < s.len()
+                    invariant regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, a <= t.at, t.at <= s.len(), come(r, w, s, a, &t), t.done ==> ripgrep::start(s, t.at),
+                    decreases if t.done { s.len() + 1 - t.at } else { 0 },
+                {
+                    let g: usize = t.at;
+                    proof {
+                        clear_to(r, w, s, a, &t);
+                    }
+                    t = four(r, w, s, g);
+                    proof {
+                        wider(r, w, s, a, g, &t);
+                    }
+                    if !t.done && s.len() - t.at > 4 * SPAN {
+                        let f: usize = beyond(s, t.at + 4 * SPAN);
+                        if f > 0 {
+                            t = run(r, w, s, a, t, f);
+                        }
+                    }
+                }
+            }
+        }
+        let u: Place = run(r, w, s, a, t, s.len());
+        back(r, w, s, a, &u)
+    }
+
+    spec fn right(t: &[u8], j: usize) -> usize {
+        if j == t.len() {
+            4
+        } else {
+            regex_lite_dash::sort(t[j])
+        }
+    }
+
+    #[summary("Goes on from a place up to m, or to where the line has to be looked at")]
+    #[effects(pure)]
+    #[uses(come, good, sized)]
+    fn run(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, t: Place, m: usize) -> (u: Place)
+        requires regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, come(r, w, s, a, &t), t.at <= m, m <= s.len(),
+        ensures come(r, w, s, a, &u), t.at <= u.at, u.at <= m, u.done == (u.at == m),
+    {
+        let mut i: usize = t.at;
+        let mut e: usize = t.e;
+        proof {
+            low(s, i);
+            held(r, w, s, a, head(s, i), i, e);
+        }
+        while i < m
+            invariant regex_lite::ready(r), good(&r.prog, w), s.len() < 4294967296, a <= i, t.at <= i, i <= m, m <= s.len(), e % 256 == 0, e < 2048 * w.edge.ids.len(), w.leap.len() == 2048 * w.edge.ids.len(), w.edge.ids.len() <= 31, holds(r, w, s, a, head(s, i), i, e, 144115188075855873),
+            decreases m - i,
+        {
+            let x: usize = w.leap[e + s[i] as usize] as usize;
+            if x == 65535 {
+                break;
+            }
+            proof {
+                one(r, w, s, a, i, s[i], e, x);
+            }
+            e = x;
+            i = i + 1;
+        }
+        Place { at: i, e: e, done: i == m }
+    }
+
+    #[summary("The lengths of a table of edges")]
+    spec fn sized(w: &regex_lite_edge::Edge) -> bool {
+        0 < w.ids.len() && w.ids.len() <= 31 && w.turn.len() == 8 * w.ids.len() && w.hit.len() == w.ids.len() && w.next.len() == 128 * w.ids.len()
+    }
+
+    #[uses(left, regex_lite_dash::sort, right)]
+    proof fn sorts(t: &[u8], j: usize)
+        requires 0 <= j, j <= t.len(),
+        ensures 0 <= left(t, j), left(t, j) < 5, 0 <= right(t, j), right(t, j) < 5, j < t.len() ==> right(t, j) == regex_lite_dash::sort(t[j]) && left(t, j + 1) == regex_lite_dash::sort(t[j]), j == t.len() ==> right(t, j) == 4,
+    {}
+
+    #[summary("State k with the looks of q has no match")]
+    spec fn stays(w: &regex_lite_edge::Edge, k: usize, q: usize) -> bool {
+        q < 8 && w.turn[8 * k + q] < w.ids.len() && !w.hit[w.turn[8 * k + q]]
+    }
+
+    #[uses(regex_lite::ready, regex_lite_edge::good)]
+    proof fn stepped(r: &regex_lite::Regex, w: &regex_lite_edge::Edge, t: &[u8], q: usize, k: usize, c: usize, z: usize, y: usize, j: usize, n: usize)
+        requires c == t[j], regex_lite::ready(r), regex_lite_edge::good(&r.prog, w), t.len() < 4294967296, 0 <= j, j < t.len(), t[j] < 128, 0 <= k, k < w.ids.len(), 0 <= n, 0 <= q, q < 8, regex_lite_edge::agrees(t, j, w.kinds.as_slice(), q), regex_lite_edge::stands(&r.prog, t, w.ids[k].as_slice(), j, n), z == w.turn[8 * k + q], 0 <= z, z < w.ids.len(), !w.hit[z], y == w.next[128 * z + c], 0 <= y, y < w.ids.len(),
+        ensures regex_lite_edge::stands(&r.prog, t, w.ids[y].as_slice(), j + 1, n),
+    {
+        regex_lite_edge::turn_at(&r.prog, w, k, q);
+        regex_lite_edge::turn_on(&r.prog, t, w.kinds.as_slice(), w.ids.as_slice(), w.hit.as_slice(), k, q, z, j, n);
+        regex_lite_edge::turned_is(&r.prog, w.kinds.as_slice(), w.ids.as_slice(), w.hit.as_slice(), k, q, z);
+        regex_lite_edge::near_at(&r.prog, w, z, t[j]);
+        regex_lite_auto::lone(r.prog.ranges.as_slice(), w.cuts.as_slice(), t, j);
+        regex_lite_edge::step(&r.prog, &r.heads, t, w.kinds.as_slice(), w.cuts.as_slice(), w.ids.as_slice(), q, z, t[j], y, j, n);
+    }
+
+    #[summary("The number q has the looks that are true between a and b")]
+    spec fn told(v: &[u32], a: usize, b: usize, q: usize) -> bool {
+        forall|j: usize| j < v.len() ==> between(#[trigger] v[j], a, b) == regex_lite_edge::bit(q, j)
+    }
+
+    #[uses(fell)]
+    proof fn turned(r: &regex_lite::Regex, w: &regex_lite_edge::Edge, t: &[u8], q: usize, k: usize, c: usize, z: usize, x: usize, j: usize, n: usize)
+        requires c == t[j], regex_lite::ready(r), regex_lite_edge::good(&r.prog, w), t.len() < 4294967296, 0 <= j, j < t.len(), t[j] < 128, 0 <= k, k < w.ids.len(), 0 <= n, 0 <= q, q < 8, regex_lite_edge::agrees(t, j, w.kinds.as_slice(), q), regex_lite_edge::stands(&r.prog, t, w.ids[k].as_slice(), j, n), z == w.turn[8 * k + q], 0 <= z, z < w.ids.len(), !w.hit[z], fell(w, z, c, x), 0 <= regex_lite_dash::sort(t[j]), regex_lite_dash::sort(t[j]) < 5,
+        ensures 0 <= x, x % 256 == 0, x < 2048 * w.ids.len(), x / 256 % 8 == regex_lite_dash::sort(t[j]), regex_lite_edge::stands(&r.prog, t, w.ids[x / 2048].as_slice(), j + 1, n),
+    {
+        stepped(r, w, t, q, k, c, z, w.next[128 * z + c], j, n);
+        assert((2048 * w.next[128 * z + c] + 256 * regex_lite_dash::sort(t[j])) / 2048 == w.next[128 * z + c]);
+    }
+
+    #[uses(good, led, left, lept, regex_lite::ready, sized, stays)]
+    proof fn walked(r: &regex_lite::Regex, w: &Scan, t: &[u8], j: usize, k: usize, c: usize, x: usize, n: usize)
+        requires regex_lite::ready(r), good(&r.prog, w), t.len() < 4294967296, 0 <= n, 0 <= j, j < t.len(), c == t[j], c != 10, 0 <= k, k < w.edge.ids.len(), lept(&w.edge, w.mark.as_slice(), k, left(t, j), c, x), regex_lite_edge::stands(&r.prog, t, w.edge.ids[k].as_slice(), j, n),
+        ensures 0 <= x, x % 256 == 0, x < 2048 * w.edge.ids.len(), x / 256 % 8 == left(t, j + 1), regex_lite_edge::stands(&r.prog, t, w.edge.ids[x / 2048].as_slice(), j + 1, n),
+    {
+        sorts(t, j);
+        mark_at(w.edge.kinds.as_slice(), w.mark.as_slice(), left(t, j), right(t, j));
+        agreed(t, j, w.edge.kinds.as_slice(), w.mark[5 * left(t, j) + right(t, j)]);
+        led_on(r, &w.edge, t, w.mark[5 * left(t, j) + right(t, j)], k, c, x, j, n);
+    }
+
+    #[summary("What is known from b on and what is known before b together")]
+    #[uses(bare, come, holds)]
+    proof fn wider(r: &regex_lite::Regex, w: &Scan, s: &[u8], a: usize, b: usize, t: &Place)
+        requires 0 <= a, a <= b, bare(r, s, a, b), come(r, w, s, b, t),
+        ensures come(r, w, s, a, t),
+    {
+        low(s, t.at);
+        bare_join(r, s, a, b, head(s, t.at));
+    }
+}
