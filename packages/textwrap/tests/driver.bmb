@@ -1,0 +1,74 @@
+#[summary("Reads texts, each ended by a byte 30, whose first line is `WIDTH BREAK HYPHENS|INITIAL|SUBSEQUENT`, and writes each broken, ended by a byte 30")]
+mod driver {
+    #[summary("Where the byte `c` next stands in `s` from `a` on, or `b`")]
+    #[effects(pure)]
+    fn seek(s: &[u8], a: usize, b: usize, c: u8) -> (r: usize)
+        requires a <= b && b <= s.len(),
+        ensures a <= r && r <= b,
+    {
+        let mut i: usize = a;
+        while i < b && s[i] != c
+            invariant a <= i && i <= b && b <= s.len(),
+            decreases b - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[effects(alloc)]
+    fn one(s: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires a <= b && b <= s.len(),
+    {
+        let n: usize = seek(s, a, b, 10);
+        let p: usize = seek(s, a, n, 124);
+        if p + 1 > n || p < a + 4 {
+            return Vec::new();
+        }
+        let q: usize = seek(s, p + 1, n, 124);
+        if q + 1 > n || n + 1 > b {
+            return Vec::new();
+        }
+        let mut width: usize = 0;
+        for i in a..p - 4
+            invariant width <= 100000, b <= s.len(), p <= b,
+        {
+            let d: usize = s[i] as usize;
+            if 48 <= d && d < 58 && width < 10000 {
+                width = width * 10 + (d - 48);
+            }
+        }
+        let mut x: Vec<u8> = Vec::new();
+        x.extend_from_slice(&s[p + 1..q]);
+        let mut y: Vec<u8> = Vec::new();
+        y.extend_from_slice(&s[q + 1..n]);
+        let o: textwrap::Options = textwrap::Options { width: width, initial: x, subsequent: y, break_words: s[p - 3] == 49, hyphens: s[p - 1] == 49 };
+        if s.len() > 288230376151711744 {
+            return Vec::new();
+        }
+        textwrap::fill(&s[n + 1..b], &o)
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut v: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 {
+                let w: Vec<u8> = one(s.as_slice(), a, i);
+                v.extend_from_slice(w.as_slice());
+                v.push(30);
+                a = i + 1;
+            }
+        }
+        let t: String = std::utf8::from_utf8_lossy(v.as_slice());
+        print_str(t.as_str());
+    }
+}

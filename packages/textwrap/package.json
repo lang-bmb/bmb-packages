@@ -1,0 +1,14 @@
+{
+  "name": "textwrap",
+  "version": "0.1.0",
+  "summary": "Breaks a text into lines of at most so many columns",
+  "licence": "MIT",
+  "units": ["textwrap", "textwrap_fit", "textwrap_words"],
+  "deps": {
+    "std": ["utf8"],
+    "packages": {
+      "unicode_segmentation": { "path": "../unicode_segmentation", "version": "0.1.0" },
+      "unicode_width": { "path": "../unicode_width", "version": "0.1.0" }
+    }
+  }
+}

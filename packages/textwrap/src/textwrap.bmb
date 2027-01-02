@@ -1,0 +1,106 @@
+#[summary("Breaks a text into lines of so many columns of a terminal: no byte but spaces is left out, and no other way of breaking needs fewer lines (the Rust crate textwrap)")]
+mod textwrap {
+    #[summary("How to break a text: the columns of a line, what the first line and the others start with, whether a word wider than a line is broken, and whether one is broken after a hyphen")]
+    struct Options { width: usize, initial: Vec<u8>, subsequent: Vec<u8>, break_words: bool, hyphens: bool }
+
+    #[summary("The pieces of a line of text, and the piece after the last of each line")]
+    struct Broken { words: Vec<textwrap_fit::Word>, ends: Vec<usize> }
+
+    #[summary("The pieces make up `s`, and the lines hold them all in order, each as full as it can be")]
+    spec fn breaks(b: &Broken, s: &[u8], first: usize, rest: usize) -> bool {
+        textwrap_words::are_words(b.words.as_slice(), s, s.len()) && textwrap_fit::is_small(b.words.as_slice()) && textwrap_fit::is_way(b.ends.as_slice(), b.words.as_slice(), first, rest) && textwrap_fit::all_full(b.ends.as_slice(), b.words.as_slice(), first, rest, b.ends.len())
+    }
+
+    #[summary("The first `n` words of a text that is broken are small enough to be added")]
+    #[uses(textwrap_fit::small_to, textwrap_words::are_words, textwrap_words::is_word)]
+    proof fn are_small(w: &[textwrap_fit::Word], s: &[u8], n: usize)
+        requires s.len() <= 288230376151711744, textwrap_words::are_words(w, s, s.len()), n <= w.len(),
+        ensures textwrap_fit::small_to(w, n),
+        decreases n,
+    {
+        if 0 < n {
+            are_small(w, s, n - 1);
+            assert(textwrap_words::is_word(w, s, n - 1));
+        }
+    }
+
+    #[summary("Breaks one line of text: the first line has `first` columns, the others `rest`. With `lead`, the first may stay empty when its first word does not fit")]
+    #[effects(alloc)]
+    #[uses(breaks, textwrap_fit::is_small, textwrap_words::are_words, textwrap_words::is_gap, textwrap_words::is_word)]
+    fn break_line(s: &[u8], first: usize, rest: usize, lead: bool, break_words: bool, hyphens: bool) -> (r: Broken)
+        requires 0 < s.len(), s.len() <= 288230376151711744, first <= 1152921504606846976, rest <= 1152921504606846976,
+        ensures breaks(&r, s, first, rest),
+    {
+        let mut w: Vec<textwrap_fit::Word> = textwrap_words::words(s);
+        if hyphens {
+            w = textwrap_words::at_hyphens(w.as_slice(), s);
+        }
+        if break_words {
+            w = textwrap_words::broken(w.as_slice(), s, rest);
+        }
+        if lead {
+            w = textwrap_words::led(w.as_slice(), s);
+        }
+        proof { are_small(w.as_slice(), s, w.len()); }
+        let ends: Vec<usize> = textwrap_fit::first_fit(w.as_slice(), first, rest);
+        Broken { words: w, ends: ends }
+    }
+
+    #[summary("The text with its lines broken and the indents before them")]
+    #[effects(alloc)]
+    fn fill(s: &[u8], o: &Options) -> Vec<u8>
+        requires s.len() <= 288230376151711744, o.width <= 1152921504606846976, o.initial.len() <= 288230376151711744, o.subsequent.len() <= 288230376151711744,
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let first: usize = left(o.width, o.initial.as_slice());
+        let rest: usize = left(o.width, o.subsequent.as_slice());
+        let mut a: usize = 0;
+        for i in 0..s.len() + 1
+            invariant a <= i, s.len() <= 288230376151711744, first <= 1152921504606846976, rest <= 1152921504606846976,
+        {
+            if i == s.len() || s[i] == 10 {
+                if 0 < a {
+                    out.push(10);
+                }
+                if a < i {
+                    let b: Broken = break_line(&s[a..i], if a == 0 { first } else { rest }, rest, a == 0 && 0 < o.initial.len() && o.break_words, o.break_words, o.hyphens);
+                    write_lines(&mut out, &s[a..i], &b, o, a == 0);
+                }
+                a = i + 1;
+            }
+        }
+        out
+    }
+
+    #[summary("The columns that an indent leaves")]
+    #[effects(pure)]
+    fn left(width: usize, indent: &[u8]) -> (r: usize)
+        requires indent.len() <= 288230376151711744,
+        ensures r <= width,
+    {
+        let n: usize = textwrap_words::display_width(indent);
+        if n < width { width - n } else { 0 }
+    }
+
+    #[summary("Writes the lines of one line of text, each after its indent")]
+    #[effects(alloc)]
+    fn write_lines(out: &mut Vec<u8>, s: &[u8], b: &Broken, o: &Options, head: bool) -> ()
+    {
+        let mut a: usize = 0;
+        for n in 0..b.ends.len() {
+            if 0 < n {
+                out.push(10);
+            }
+            if head && n == 0 {
+                out.extend_from_slice(o.initial.as_slice());
+            } else {
+                out.extend_from_slice(o.subsequent.as_slice());
+            }
+            let e: usize = b.ends[n];
+            if a < e && e <= b.words.len() && b.words[a].start <= b.words[e - 1].end && b.words[e - 1].end <= s.len() {
+                out.extend_from_slice(&s[b.words[a].start..b.words[e - 1].end]);
+            }
+            a = e;
+        }
+    }
+}
