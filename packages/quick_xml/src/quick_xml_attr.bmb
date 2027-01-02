@@ -1,0 +1,389 @@
+#[summary("The attributes of a tag in an XML text: the place of each name and value, no name twice")]
+mod quick_xml_attr {
+    #[summary("An attribute: its name stands from `at` to `to`, its value from `from` to `end`, where the quote is that ends it")]
+    struct Attribute { at: usize, to: usize, from: usize, end: usize }
+
+    #[summary("The attributes up to the first place where something else stands, and what is wrong there, if anything is")]
+    struct Attributes { list: Vec<Attribute>, wrong: Option<Wrong> }
+
+    #[summary("A name with the = behind it, at `equals`")]
+    struct Key { at: usize, to: usize, equals: usize }
+
+    #[summary("What is wrong with an attribute: no = at the place, an = with no name, no value, a value in no quotes, a quote that nothing ends, or the name at the first place that stood at the second already")]
+    enum Wrong { Equals(usize), Name(usize), Value(usize), Unquoted(usize), Quote(usize), Same(usize, usize) }
+
+    #[effects(alloc)]
+    #[uses(behind, grown, placed)]
+    fn add(s: &[u8], from: usize, end: usize, v: &mut Vec<Attribute>, a: Attribute) -> ()
+        requires from <= end, end <= s.len(), a.end < end, chain(s, from, end, v.as_slice()), apart(s, v.as_slice()), placed(s, v.as_slice()), a.at <= a.to, a.to <= a.from, a.from <= a.end, is_attribute(s, behind(from, v.as_slice(), v.len()), end, a), new_name(s, v.as_slice(), a.at, a.to),
+        ensures chain(s, from, end, v.as_slice()), apart(s, v.as_slice()), placed(s, v.as_slice()), a.end + 1 == behind(from, v.as_slice(), v.len()),
+    {
+        v.push(a);
+        proof {
+            add_chain(s, from, end, old(v).as_slice(), v.as_slice());
+            add_apart(s, old(v).as_slice(), v.as_slice(), a.at, a.to);
+        }
+    }
+
+    #[uses(apart, grown, new_name, same)]
+    proof fn add_apart(s: &[u8], v: &[Attribute], w: &[Attribute], at: usize, to: usize)
+        requires grown(v, w), w[v.len()].at == at, w[v.len()].to == to, apart(s, v), new_name(s, v, at, to),
+        ensures apart(s, w),
+    {}
+
+    #[uses(behind, chain, grown)]
+    proof fn add_chain(s: &[u8], from: usize, end: usize, v: &[Attribute], w: &[Attribute])
+        requires grown(v, w), chain(s, from, end, v), is_attribute(s, behind(from, v, v.len()), end, w[v.len()]),
+        ensures chain(s, from, end, w),
+    {
+        assert(forall|k: usize| k <= v.len() ==> behind(from, v, k) == #[trigger] behind(from, w, k));
+        assert(forall|k: usize| k < w.len() ==> is_attribute(s, #[trigger] behind(from, w, k), end, w[k]));
+    }
+
+    #[summary("Where the whitespace from i on ends, e at most")]
+    spec fn after_blank(s: &[u8], i: usize, e: usize) -> usize
+        decreases e - i,
+    {
+        if i < e && blank(s[i]) {
+            after_blank(s, i + 1, e)
+        } else {
+            i
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(same)]
+    fn alike(s: &[u8], a: usize, b: usize, c: usize, d: usize) -> (r: bool)
+        requires a <= b, b <= s.len(), c <= d, d <= s.len(),
+        ensures r == same(s, a, b, c, d),
+    {
+        let n: usize = b - a;
+        if d - c != n {
+            return false;
+        }
+        for j in 0..n
+            invariant a <= b, b <= s.len(), c <= d, d <= s.len(), n == b - a, n == d - c, forall|y: usize| y < j ==> #[trigger] s[a + y] == s[c + y],
+        {
+            if s[a + j] != s[c + j] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("No two of the attributes have the same name")]
+    spec fn apart(s: &[u8], v: &[Attribute]) -> bool {
+        forall|j: usize, k: usize| j < k && k < v.len() ==> !#[trigger] same(s, v[j].at, v[j].to, v[k].at, v[k].to)
+    }
+
+    #[summary("The attributes of a tag, or of a declaration")]
+    #[effects(alloc)]
+    #[uses(holds)]
+    fn attributes(s: &[u8], e: &quick_xml::Event) -> (r: Attributes)
+        requires e.name <= e.end, e.end <= s.len(), s.len() < 4611686018427387904,
+        ensures holds(s, e.name, e.end, &r), placed(s, r.list.as_slice()),
+    {
+        between(s, e.name, e.end)
+    }
+
+    #[summary("Where the attribute k is looked for: behind the quote of the one before it")]
+    spec fn behind(from: usize, v: &[Attribute], k: usize) -> usize {
+        if k == 0 {
+            from
+        } else {
+            v[k - 1].end + 1
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(behind, ends, is_attribute, of_value, stops)]
+    fn between(s: &[u8], from: usize, end: usize) -> (r: Attributes)
+        requires from <= end, end <= s.len(), s.len() < 4611686018427387904,
+        ensures holds(s, from, end, &r), placed(s, r.list.as_slice()),
+    {
+        let mut v: Vec<Attribute> = Vec::new();
+        let mut i: usize = from;
+        proof {
+            none(s, from, end, v.as_slice());
+        }
+        loop
+            invariant from <= i, i <= end, end <= s.len(), s.len() < 4611686018427387904, chain(s, from, end, v.as_slice()), apart(s, v.as_slice()), i == behind(from, v.as_slice(), v.len()), placed(s, v.as_slice()),
+            decreases end - i,
+        {
+            match key(s, i, end) {
+                Ok(o) => match o { None => return done(s, from, end, v, None), Some(k) => { let j: usize = first(s, v.as_slice(), &k); if j < v.len() { let p: usize = v[j].at; return done(s, from, end, v, Some(Wrong::Same(k.at, p))); } match value(s, &k, end) { Ok(a) => { i = a.end + 1; add(s, from, end, &mut v, a); }, Err(w) => return done(s, from, end, v, Some(w)), } }, },
+                Err(w) => return done(s, from, end, v, Some(w)),
+            }
+        }
+    }
+
+    spec fn blank(b: u8) -> bool {
+        b == 32 || b == 9 || b == 10 || b == 13
+    }
+
+    #[summary("Each attribute is the one that stands behind the one before it")]
+    spec fn chain(s: &[u8], from: usize, end: usize, v: &[Attribute]) -> bool {
+        forall|k: usize| k < v.len() ==> is_attribute(s, #[trigger] behind(from, v, k), end, v[k])
+    }
+
+    #[effects(pure)]
+    #[uses(holds)]
+    fn done(s: &[u8], from: usize, end: usize, v: Vec<Attribute>, wrong: Option<Wrong>) -> (r: Attributes)
+        requires chain(s, from, end, v.as_slice()), apart(s, v.as_slice()), stops(s, behind(from, v.as_slice(), v.len()), end, v.as_slice(), wrong), placed(s, v.as_slice()),
+        ensures holds(s, from, end, &r), placed(s, r.list.as_slice()),
+    {
+        Attributes { list: v, wrong: wrong }
+    }
+
+    #[summary("What is wrong behind the name k: an attribute has that name, or none has it and the value is wrong")]
+    spec fn ends(s: &[u8], k: Key, end: usize, v: &[Attribute], w: Wrong) -> bool {
+        match w {
+            Wrong::Equals(a) => false,
+            Wrong::Name(b) => false,
+            Wrong::Value(c) => new_name(s, v, k.at, k.to) && value_of(s, k, end) == Err(w),
+            Wrong::Unquoted(d) => new_name(s, v, k.at, k.to) && value_of(s, k, end) == Err(w),
+            Wrong::Quote(f) => new_name(s, v, k.at, k.to) && value_of(s, k, end) == Err(w),
+            Wrong::Same(at, p) => at == k.at && taken(s, v, k.at, k.to, p),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(quote_end)]
+    fn find(s: &[u8], from: usize, e: usize, q: u8) -> (r: usize)
+        requires from <= e, e <= s.len(),
+        ensures r == quote_end(s, from, e, q), from <= r, r <= e,
+    {
+        let mut i: usize = from;
+        while i < e && s[i] != q
+            invariant from <= i, i <= e, e <= s.len(), quote_end(s, from, e, q) == quote_end(s, i, e, q),
+            decreases e - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[summary("The first attribute that has the name of k, or their number")]
+    #[effects(pure)]
+    #[uses(new_name, placed, taken)]
+    fn first(s: &[u8], v: &[Attribute], k: &Key) -> (r: usize)
+        requires k.at <= k.to, k.to <= s.len(), placed(s, v),
+        ensures r <= v.len(), r == v.len() ==> new_name(s, v, k.at, k.to), r < v.len() ==> taken(s, v, k.at, k.to, v[r].at),
+    {
+        for j in 0..v.len()
+            invariant k.at <= k.to, k.to <= s.len(), placed(s, v), forall|i: usize| i < j ==> !#[trigger] same(s, v[i].at, v[i].to, k.at, k.to),
+        {
+            if alike(s, v[j].at, v[j].to, k.at, k.to) {
+                return j;
+            }
+        }
+        v.len()
+    }
+
+    spec fn grown(v: &[Attribute], w: &[Attribute]) -> bool {
+        w.len() == v.len() + 1 && (forall|k: usize| k < v.len() ==> #[trigger] w[k] == v[k])
+    }
+
+    #[summary("The attributes between two places, as they are to be: each where the one before it ends, no name twice, and what is wrong behind them")]
+    spec fn holds(s: &[u8], from: usize, end: usize, r: &Attributes) -> bool {
+        chain(s, from, end, r.list.as_slice()) && apart(s, r.list.as_slice()) && stops(s, behind(from, r.list.as_slice(), r.list.len()), end, r.list.as_slice(), r.wrong)
+    }
+
+    #[summary("The attribute that stands from i on")]
+    spec fn is_attribute(s: &[u8], i: usize, end: usize, a: Attribute) -> bool {
+        match key_of(s, i, end) {
+            Ok(o) => match o { None => false, Some(k) => value_of(s, k, end) == Ok(a), },
+            Err(w) => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(blank)]
+    fn is_blank(b: u8) -> (r: bool)
+        ensures r == blank(b),
+    {
+        b == 32 || b == 9 || b == 10 || b == 13
+    }
+
+    #[effects(pure)]
+    #[uses(key_of, named)]
+    fn key(s: &[u8], i: usize, e: usize) -> (r: Result<Option<Key>, Wrong>)
+        requires i <= e, e <= s.len(),
+        ensures r == key_of(s, i, e), match r { Ok(o) => match o { None => true, Some(k) => i <= k.at && k.at <= k.to && k.to <= k.equals && k.equals < e, }, Err(w) => true, },
+    {
+        let at: usize = skip(s, i, e);
+        if at >= e {
+            return Ok(None);
+        }
+        if s[at] == 61 {
+            return Err(Wrong::Name(at));
+        }
+        let to: usize = word(s, at, e);
+        let q: usize = skip(s, to, e);
+        if q < e && s[q] == 61 {
+            Ok(Some(Key { at: at, to: to, equals: q }))
+        } else {
+            Err(Wrong::Equals(q))
+        }
+    }
+
+    #[summary("The name from i on with the = behind it; none when only whitespace is left")]
+    spec fn key_of(s: &[u8], i: usize, e: usize) -> Result<Option<Key>, Wrong> {
+        if after_blank(s, i, e) >= e {
+            Ok(None)
+        } else if s[after_blank(s, i, e)] == 61 {
+            Err(Wrong::Name(after_blank(s, i, e)))
+        } else {
+            named(s, after_blank(s, i, e), name_end(s, after_blank(s, i, e), e), after_blank(s, name_end(s, after_blank(s, i, e), e), e), e)
+        }
+    }
+
+    #[summary("Where the name from i on ends: at a =, at whitespace or at e")]
+    spec fn name_end(s: &[u8], i: usize, e: usize) -> usize
+        decreases e - i,
+    {
+        if i < e && s[i] != 61 && !blank(s[i]) {
+            name_end(s, i + 1, e)
+        } else {
+            i
+        }
+    }
+
+    spec fn named(s: &[u8], at: usize, to: usize, q: usize, e: usize) -> Result<Option<Key>, Wrong> {
+        if q < e && s[q] == 61 {
+            Ok(Some(Key { at: at, to: to, equals: q }))
+        } else {
+            Err(Wrong::Equals(q))
+        }
+    }
+
+    #[summary("None of the attributes has the name from at to `to`")]
+    spec fn new_name(s: &[u8], v: &[Attribute], at: usize, to: usize) -> bool {
+        forall|i: usize| i < v.len() ==> !#[trigger] same(s, v[i].at, v[i].to, at, to)
+    }
+
+    #[summary("With no attribute, what is to hold for each of them holds")]
+    #[uses(apart, chain, placed)]
+    proof fn none(s: &[u8], from: usize, end: usize, v: &[Attribute])
+        requires v.len() == 0,
+        ensures chain(s, from, end, v), apart(s, v), placed(s, v),
+    {}
+
+    #[summary("Whether it is the value that is wrong, and not the name")]
+    spec fn of_value(w: Wrong) -> bool {
+        match w {
+            Wrong::Equals(a) => false,
+            Wrong::Name(b) => false,
+            Wrong::Value(c) => true,
+            Wrong::Unquoted(d) => true,
+            Wrong::Quote(f) => true,
+            Wrong::Same(g, h) => false,
+        }
+    }
+
+    #[summary("The parts of each attribute are places in the text, in their order, and a quote stands behind its value")]
+    spec fn placed(s: &[u8], v: &[Attribute]) -> bool {
+        forall|k: usize| k < v.len() ==> #[trigger] v[k].at <= v[k].to && v[k].to <= v[k].from && v[k].from <= v[k].end && v[k].end < s.len()
+    }
+
+    #[summary("The first byte q from i on, or e")]
+    spec fn quote_end(s: &[u8], i: usize, e: usize, q: u8) -> usize
+        decreases e - i,
+    {
+        if i < e && s[i] != q {
+            quote_end(s, i + 1, e, q)
+        } else {
+            i
+        }
+    }
+
+    #[summary("The bytes from a to b are those from c to d")]
+    spec fn same(s: &[u8], a: usize, b: usize, c: usize, d: usize) -> bool {
+        b - a == d - c && (forall|i: usize| i < b - a ==> #[trigger] s[a + i] == s[c + i])
+    }
+
+    #[effects(pure)]
+    #[uses(after_blank)]
+    fn skip(s: &[u8], from: usize, e: usize) -> (r: usize)
+        requires from <= e, e <= s.len(),
+        ensures r == after_blank(s, from, e), from <= r, r <= e,
+    {
+        let mut i: usize = from;
+        while i < e && is_blank(s[i])
+            invariant from <= i, i <= e, e <= s.len(), after_blank(s, from, e) == after_blank(s, i, e),
+            decreases e - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    #[summary("What stands at i, behind the attributes: nothing more, or what is wrong there")]
+    spec fn stops(s: &[u8], i: usize, end: usize, v: &[Attribute], wrong: Option<Wrong>) -> bool {
+        match wrong {
+            None => key_of(s, i, end) == Ok(None),
+            Some(w) => match key_of(s, i, end) { Ok(o) => match o { None => false, Some(k) => ends(s, k, end, v, w), }, Err(x) => w == x, },
+        }
+    }
+
+    #[summary("The attribute p has the name from at to `to`")]
+    spec fn taken(s: &[u8], v: &[Attribute], at: usize, to: usize, p: usize) -> bool {
+        exists|i: usize| i < v.len() && v[i].at == p && #[trigger] same(s, v[i].at, v[i].to, at, to)
+    }
+
+    #[effects(pure)]
+    #[uses(of_value, value_of, valued)]
+    fn value(s: &[u8], k: &Key, e: usize) -> (r: Result<Attribute, Wrong>)
+        requires k.equals < e, e <= s.len(),
+        ensures r == value_of(s, *k, e), match r { Ok(a) => a.at == k.at && a.to == k.to && k.equals < a.from && a.from <= a.end && a.end < e, Err(w) => of_value(w), },
+    {
+        let q: usize = skip(s, k.equals + 1, e);
+        if q >= e {
+            return Err(Wrong::Value(e));
+        }
+        if s[q] != 34 && s[q] != 39 {
+            return Err(Wrong::Unquoted(q));
+        }
+        let to: usize = find(s, q + 1, e, s[q]);
+        if to < e {
+            Ok(Attribute { at: k.at, to: k.to, from: q + 1, end: to })
+        } else {
+            Err(Wrong::Quote(e))
+        }
+    }
+
+    #[summary("The value behind the name k: what stands between two quotes that are the same")]
+    spec fn value_of(s: &[u8], k: Key, e: usize) -> Result<Attribute, Wrong> {
+        if after_blank(s, k.equals + 1, e) >= e {
+            Err(Wrong::Value(e))
+        } else if s[after_blank(s, k.equals + 1, e)] != 34 && s[after_blank(s, k.equals + 1, e)] != 39 {
+            Err(Wrong::Unquoted(after_blank(s, k.equals + 1, e)))
+        } else {
+            valued(k, after_blank(s, k.equals + 1, e) + 1, quote_end(s, after_blank(s, k.equals + 1, e) + 1, e, s[after_blank(s, k.equals + 1, e)]), e)
+        }
+    }
+
+    spec fn valued(k: Key, from: usize, end: usize, e: usize) -> Result<Attribute, Wrong> {
+        if end < e {
+            Ok(Attribute { at: k.at, to: k.to, from: from, end: end })
+        } else {
+            Err(Wrong::Quote(e))
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(name_end)]
+    fn word(s: &[u8], from: usize, e: usize) -> (r: usize)
+        requires from <= e, e <= s.len(),
+        ensures r == name_end(s, from, e), from <= r, r <= e,
+    {
+        let mut i: usize = from;
+        while i < e && s[i] != 61 && !is_blank(s[i])
+            invariant from <= i, i <= e, e <= s.len(), name_end(s, from, e) == name_end(s, i, e),
+            decreases e - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+}

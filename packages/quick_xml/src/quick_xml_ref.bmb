@@ -118,6 +118,35 @@ mod quick_xml_ref {
         }
     }
 
+    #[summary("Puts the character behind the text, in UTF-8")]
+    #[effects(alloc)]
+    #[uses(put_as)]
+    fn put(out: &mut Vec<u8>, c: u32) -> ()
+        requires c <= 1114111,
+        ensures put_as(old(out).as_slice(), out.as_slice(), c),
+    {
+        if c < 128 {
+            out.push(c as u8);
+        } else if c < 2048 {
+            out.push((192 + c / 64) as u8);
+            out.push((128 + c % 64) as u8);
+        } else if c < 65536 {
+            out.push((224 + c / 4096) as u8);
+            out.push((128 + c / 64 % 64) as u8);
+            out.push((128 + c % 64) as u8);
+        } else {
+            out.push((240 + c / 262144) as u8);
+            out.push((128 + c / 4096 % 64) as u8);
+            out.push((128 + c / 64 % 64) as u8);
+            out.push((128 + c % 64) as u8);
+        }
+    }
+
+    #[summary("w is v with the bytes of the character c behind it")]
+    spec fn put_as(v: &[u8], w: &[u8], c: u32) -> bool {
+        (forall|i: usize| i < v.len() ==> #[trigger] w[i] == v[i]) && (if c < 128 { w.len() == v.len() + 1 && w[v.len()] == c } else if c < 2048 { w.len() == v.len() + 2 && w[v.len()] == 192 + c / 64 && w[v.len() + 1] == 128 + c % 64 } else if c < 65536 { w.len() == v.len() + 3 && w[v.len()] == 224 + c / 4096 && w[v.len() + 1] == 128 + c / 64 % 64 && w[v.len() + 2] == 128 + c % 64 } else { w.len() == v.len() + 4 && w[v.len()] == 240 + c / 262144 && w[v.len() + 1] == 128 + c / 4096 % 64 && w[v.len() + 2] == 128 + c / 64 % 64 && w[v.len() + 3] == 128 + c % 64 })
+    }
+
     #[effects(pure)]
     #[uses(digit, value, with)]
     fn read(s: &[u8], a: usize, b: usize, base: u32) -> (r: u32)

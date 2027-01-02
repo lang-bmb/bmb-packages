@@ -1,0 +1,355 @@
+#[summary("The cells of a sheet, and the texts that the sheets of a book share, read from their XML")]
+mod xlsx_sheet {
+    #[summary("How the value of a cell is written: a place in the shared texts, 0 or 1, text in the cell itself, or as it stands")]
+    enum Kind { Shared, Bool, Inline, Plain }
+
+    #[summary("The cells of a sheet with the bytes of their texts, and how many rows and columns hold them")]
+    struct Sheet { data: Vec<u8>, cells: Vec<xlsx_grid::Cell>, rows: usize, cols: usize }
+
+    #[summary("Texts one behind the other, and where each ends")]
+    struct Strings { data: Vec<u8>, ends: Vec<usize> }
+
+    #[summary("Adds the cell whose events are from a to b, when it has a value; false when the value or the place is wrong")]
+    #[effects(alloc)]
+    #[uses(good)]
+    fn add(s: &[u8], d: &quick_xml::Document, a: usize, b: usize, k: &Kind, t: &Strings, x: &mut Sheet, row: usize, col: usize) -> bool
+        requires b <= d.events.len(), d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904, good(x), row < 1048576, col < 16384,
+        ensures good(x),
+    {
+        let from: usize = x.data.len();
+        let r: Option<bool> = value(s, d, a, b, k, t, &mut x.data);
+        proof {
+            more(old(x).data.as_slice(), x.data.as_slice(), x.cells.as_slice());
+        }
+        match r {
+            None => false,
+            Some(has) => !has || push(x, row, col, from),
+        }
+    }
+
+    #[summary("The value of the attribute w of the tag e; none when it has none")]
+    #[effects(alloc)]
+    #[uses(quick_xml_attr::placed)]
+    fn attribute(s: &[u8], e: &quick_xml::Event, w: &[u8]) -> Option<Vec<u8>>
+        requires e.name <= e.end, e.end <= s.len(), s.len() < 4611686018427387904,
+    {
+        let v: quick_xml_attr::Attributes = quick_xml_attr::attributes(s, e);
+        for k in 0..v.list.len()
+            invariant s.len() < 4611686018427387904, quick_xml_attr::placed(s, v.list.as_slice()),
+        {
+            if named(s, v.list[k].at, v.list[k].to, w) {
+                let mut out: Vec<u8> = Vec::new();
+                copy(s, v.list[k].from, v.list[k].end, true, &mut out);
+                return Some(out);
+            }
+        }
+        None
+    }
+
+    #[summary("Puts the text from a to b behind the output, with the characters that its references stand for, and each line end as one line feed")]
+    #[effects(alloc)]
+    #[uses(quick_xml_ref::allowed, quick_xml_ref::put_as)]
+    fn copy(s: &[u8], a: usize, b: usize, refs: bool, out: &mut Vec<u8>) -> ()
+        requires a <= b, b <= s.len(), s.len() < 4611686018427387904,
+        ensures old(out).len() <= out.len(),
+    {
+        let mut i: usize = a;
+        while i < b
+            invariant a <= i, i <= b, b <= s.len(), s.len() < 4611686018427387904, old(out).len() <= out.len(),
+            decreases b - i,
+        {
+            if s[i] == 38 && refs {
+                let mut e: usize = i + 1;
+                while e < b && s[e] != 59
+                    invariant i < e, e <= b, b <= s.len(),
+                    decreases b - e,
+                {
+                    e = e + 1;
+                }
+                if e < b {
+                    match quick_xml_ref::character(s, &quick_xml::Event { sort: quick_xml::Sort::Ref, at: i, to: e + 1, from: i + 1, end: e, name: e }) {
+                        None => { for k in i..e + 1 invariant i <= k, e < b, b <= s.len(), old(out).len() <= out.len(), { out.push(s[k]); } },
+                        Some(c) => quick_xml_ref::put(out, c),
+                    }
+                    i = e;
+                } else {
+                    out.push(38);
+                }
+            } else if s[i] == 13 {
+                if i + 1 >= b || s[i + 1] != 10 {
+                    out.push(10);
+                }
+            } else {
+                out.push(s[i]);
+            }
+            i = i + 1;
+        }
+    }
+
+    #[summary("Puts what the elements w between the events a and b hold behind the output, without what rPh holds, which says how a text is read aloud")]
+    #[effects(alloc)]
+    #[uses(quick_xml::read)]
+    fn gather(s: &[u8], d: &quick_xml::Document, a: usize, b: usize, w: &[u8], out: &mut Vec<u8>) -> (r: bool)
+        requires b <= d.events.len(), d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+        ensures old(out).len() <= out.len(),
+    {
+        let mut found: bool = false;
+        let mut until: usize = 0;
+        let mut k: usize = a;
+        while k < b
+            invariant b <= d.events.len(), d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904, old(out).len() <= out.len(),
+            decreases if k < b { b - k } else { 0 },
+        {
+            proof {
+                quick_xml::is_event_at(s, d.events.as_slice(), k);
+            }
+            let m: usize = d.mates[k];
+            match d.events[k].sort {
+                quick_xml::Sort::Start => { if is(s, &d.events[k], w) { found = true; until = m; } else if is(s, &d.events[k], b"rPh") && m > k && m < b { k = m; } },
+                quick_xml::Sort::Empty => { if is(s, &d.events[k], w) { found = true; } },
+                quick_xml::Sort::End => {},
+                quick_xml::Sort::Text => { if k < until { copy(s, d.events[k].from, d.events[k].end, false, out); } },
+                quick_xml::Sort::Ref => { if k < until { copy(s, d.events[k].at, d.events[k].to, true, out); } },
+                quick_xml::Sort::Comment => {},
+                quick_xml::Sort::Data => { if k < until { copy(s, d.events[k].from, d.events[k].end, false, out); } },
+                quick_xml::Sort::Instruction => {},
+                quick_xml::Sort::Declaration => {},
+                quick_xml::Sort::Type => {},
+            }
+            k = k + 1;
+        }
+        found
+    }
+
+    #[summary("The cells stand in order, each with its text in the data, and in the rows and columns that are counted")]
+    spec fn good(x: &Sheet) -> bool {
+        xlsx_grid::ordered(x.cells.as_slice()) && xlsx_grid::inside(x.data.as_slice(), x.cells.as_slice()) && xlsx_grid::within(x.cells.as_slice(), x.rows, x.cols) && x.rows <= 1048576 && x.cols <= 16384
+    }
+
+    #[summary("Whether the name of the tag e is w, with what stands before a : left out")]
+    #[effects(pure)]
+    fn is(s: &[u8], e: &quick_xml::Event, w: &[u8]) -> bool
+        requires e.from <= e.name, e.name <= s.len(),
+    {
+        named(s, e.from, e.name, w)
+    }
+
+    #[summary("What the attribute t of the cell e says")]
+    #[effects(alloc)]
+    fn kind(s: &[u8], e: &quick_xml::Event) -> Kind
+        requires e.name <= e.end, e.end <= s.len(), s.len() < 4611686018427387904,
+    {
+        match attribute(s, e, b"t") {
+            None => Kind::Plain,
+            Some(v) => if std::bytes::eq(v.as_slice(), b"s") { Kind::Shared } else if std::bytes::eq(v.as_slice(), b"b") { Kind::Bool } else if std::bytes::eq(v.as_slice(), b"inlineStr") { Kind::Inline } else { Kind::Plain },
+        }
+    }
+
+    #[uses(xlsx_grid::inside)]
+    proof fn more(v: &[u8], w: &[u8], c: &[xlsx_grid::Cell])
+        requires v.len() <= w.len(), xlsx_grid::inside(v, c),
+        ensures xlsx_grid::inside(w, c),
+    {}
+
+    #[effects(pure)]
+    fn named(s: &[u8], a: usize, b: usize, w: &[u8]) -> bool
+        requires a <= b, b <= s.len(),
+    {
+        let n: usize = w.len();
+        if b - a < n || b - a > n && s[b - n - 1] != 58 {
+            return false;
+        }
+        for k in 0..n
+            invariant n == w.len(), n <= b - a, a <= b, b <= s.len(),
+        {
+            if s[b - n + k] != w[k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(alloc)]
+    #[uses(good, xlsx_grid::inside, xlsx_grid::ordered, xlsx_grid::within)]
+    fn none() -> (x: Sheet)
+        ensures good(&x), x.cells.len() == 0, x.rows == 0, x.cols == 0,
+    {
+        Sheet { data: Vec::new(), cells: Vec::new(), rows: 0, cols: 0 }
+    }
+
+    #[summary("The number that the digits of v write, when they write one under a thousand million")]
+    #[effects(pure)]
+    fn number(v: &[u8]) -> (r: Option<usize>)
+        ensures match r { None => true, Some(n) => n < 1000000000, },
+    {
+        if v.len() == 0 {
+            return None;
+        }
+        let mut n: usize = 0;
+        for k in 0..v.len()
+            invariant n < 1000000000,
+        {
+            if v[k] < 48 || v[k] > 57 || n >= 100000000 {
+                return None;
+            }
+            n = n * 10 + (v[k] - 48) as usize;
+        }
+        Some(n)
+    }
+
+    #[summary("Whether the event is a tag that opens an element, with or without something in it")]
+    #[effects(pure)]
+    fn opens(e: &quick_xml::Event) -> bool {
+        match e.sort {
+            quick_xml::Sort::Start => true,
+            quick_xml::Sort::Empty => true,
+            quick_xml::Sort::End => false,
+            quick_xml::Sort::Text => false,
+            quick_xml::Sort::Ref => false,
+            quick_xml::Sort::Comment => false,
+            quick_xml::Sort::Data => false,
+            quick_xml::Sort::Instruction => false,
+            quick_xml::Sort::Declaration => false,
+            quick_xml::Sort::Type => false,
+        }
+    }
+
+    #[summary("Puts a cell behind the others, whose text is what stands in the data from `from` on; or not, when it does not come behind them")]
+    #[effects(alloc)]
+    #[uses(good, xlsx_grid::before, xlsx_grid::inside, xlsx_grid::ordered, xlsx_grid::within)]
+    fn push(x: &mut Sheet, row: usize, col: usize, from: usize) -> (r: bool)
+        requires good(x), row < 1048576, col < 16384, from <= x.data.len(),
+        ensures good(x), x.cells.len() == old(x).cells.len() + (if r { 1 } else { 0 }), r ==> x.cells[old(x).cells.len()] == xlsx_grid::Cell { row: row, col: col, from: from, to: x.data.len() },
+    {
+        let n: usize = x.cells.len();
+        if n > 0 && (row < x.cells[n - 1].row || row == x.cells[n - 1].row && col <= x.cells[n - 1].col) {
+            return false;
+        }
+        let to: usize = x.data.len();
+        x.cells.push(xlsx_grid::Cell { row: row, col: col, from: from, to: to });
+        if row >= x.rows {
+            x.rows = row + 1;
+        }
+        if col >= x.cols {
+            x.cols = col + 1;
+        }
+        true
+    }
+
+    #[summary("Puts the shared text i behind the output; false when there is none")]
+    #[effects(alloc)]
+    fn share(x: &Strings, i: usize, out: &mut Vec<u8>) -> (r: bool)
+        ensures old(out).len() <= out.len(),
+    {
+        if i >= x.ends.len() {
+            return false;
+        }
+        let a: usize = if i == 0 {
+            0
+        } else {
+            x.ends[i - 1]
+        };
+        for k in a..x.ends[i]
+            invariant old(out).len() <= out.len(),
+        {
+            if k < x.data.len() {
+                out.push(x.data[k]);
+            }
+        }
+        true
+    }
+
+    #[summary("The cells of a sheet that hold a value; or, when something is wrong, where in the text the cell or row begins that is")]
+    #[effects(alloc)]
+    #[uses(good, quick_xml::read)]
+    fn sheet(s: &[u8], d: &quick_xml::Document, t: &Strings) -> (r: Result<Sheet, usize>)
+        requires d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+        ensures match r { Ok(x) => good(&x), Err(w) => true, },
+    {
+        let mut y: Sheet = none();
+        let mut row: usize = 0;
+        let mut col: usize = 0;
+        let mut k: usize = 0;
+        while k < d.events.len()
+            invariant d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904, good(&y), row <= 1048576, col <= 16384,
+            decreases if k < d.events.len() { d.events.len() - k } else { 0 },
+        {
+            proof {
+                quick_xml::is_event_at(s, d.events.as_slice(), k);
+            }
+            if opens(&d.events[k]) && is(s, &d.events[k], b"row") {
+                match attribute(s, &d.events[k], b"r") {
+                    None => { row = row + 1; },
+                    Some(v) => match number(v.as_slice()) { None => return Err(d.events[k].at), Some(n) => { row = n; }, },
+                }
+                if row == 0 || row > 1048576 {
+                    return Err(d.events[k].at);
+                }
+                col = 0;
+            } else if opens(&d.events[k]) && is(s, &d.events[k], b"c") {
+                let mut c: xlsx_grid::Cell = xlsx_grid::Cell { row: if row > 0 { row - 1 } else { 0 }, col: col, from: 0, to: 0 };
+                match attribute(s, &d.events[k], b"r") {
+                    None => {},
+                    Some(u) => match xlsx_grid::named(u.as_slice(), 0, u.len()) { None => return Err(d.events[k].at), Some(g) => { c = g; }, },
+                }
+                if c.row >= 1048576 || c.col >= 16384 {
+                    return Err(d.events[k].at);
+                }
+                row = c.row + 1;
+                col = c.col + 1;
+                let m: usize = d.mates[k];
+                if m > k && m < d.events.len() {
+                    if !add(s, d, k + 1, m, &kind(s, &d.events[k]), t, &mut y, c.row, c.col) {
+                        return Err(d.events[k].at);
+                    }
+                    k = m;
+                }
+            }
+            k = k + 1;
+        }
+        Ok(y)
+    }
+
+    #[summary("The texts of a book that its cells share")]
+    #[effects(alloc)]
+    #[uses(quick_xml::read)]
+    fn strings(s: &[u8], d: &quick_xml::Document) -> Strings
+        requires d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+    {
+        let mut x: Strings = Strings { data: Vec::new(), ends: Vec::new() };
+        let mut k: usize = 0;
+        while k < d.events.len()
+            invariant d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+            decreases if k < d.events.len() { d.events.len() - k } else { 0 },
+        {
+            proof {
+                quick_xml::is_event_at(s, d.events.as_slice(), k);
+            }
+            if opens(&d.events[k]) && is(s, &d.events[k], b"si") {
+                let m: usize = d.mates[k];
+                if m > k && m < d.events.len() {
+                    gather(s, d, k + 1, m, b"t", &mut x.data);
+                    k = m;
+                }
+                let n: usize = x.data.len();
+                x.ends.push(n);
+            }
+            k = k + 1;
+        }
+        x
+    }
+
+    #[summary("Puts the value of the cell whose events are from a to b behind the output; false when it has none")]
+    #[effects(alloc)]
+    fn value(s: &[u8], d: &quick_xml::Document, a: usize, b: usize, t: &Kind, x: &Strings, out: &mut Vec<u8>) -> (r: Option<bool>)
+        requires b <= d.events.len(), d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+        ensures old(out).len() <= out.len(),
+    {
+        match t {
+            Kind::Shared => { let mut v: Vec<u8> = Vec::new(); if !gather(s, d, a, b, b"v", &mut v) { return Some(false); } match number(v.as_slice()) { None => None, Some(i) => if share(x, i, out) { Some(true) } else { None }, } },
+            Kind::Bool => { let mut w: Vec<u8> = Vec::new(); let has: bool = gather(s, d, a, b, b"v", &mut w); if has && std::bytes::eq(w.as_slice(), b"1") { out.extend_from_slice(b"TRUE"); } else if has { out.extend_from_slice(b"FALSE"); } Some(has) },
+            Kind::Inline => Some(gather(s, d, a, b, b"t", out)),
+            Kind::Plain => Some(gather(s, d, a, b, b"v", out)),
+        }
+    }
+}

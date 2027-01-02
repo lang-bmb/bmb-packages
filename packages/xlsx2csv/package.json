@@ -1,0 +1,21 @@
+{
+  "name": "xlsx2csv",
+  "version": "0.1.0",
+  "summary": "A program that prints a sheet of an .xlsx file as CSV; every cell is proved to stand in the row and the column it names, and every other field to be empty",
+  "licence": "MIT",
+  "units": ["main"],
+  "deps": {
+    "std": ["bytes", "str", "utf8"],
+    "packages": {
+      "csv": { "path": "../csv", "version": "0.2.1" },
+      "inflate": { "path": "../inflate", "version": "0.1.1" },
+      "quick_xml": { "path": "../quick_xml", "version": "0.1.1" },
+      "xlsx": { "path": "../xlsx", "version": "0.1.0" },
+      "zip": { "path": "../zip", "version": "0.1.0" }
+    }
+  },
+  "tests": [],
+  "bin": {
+    "xlsx2csv": "main"
+  }
+}

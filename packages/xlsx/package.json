@@ -1,0 +1,17 @@
+{
+  "name": "xlsx",
+  "version": "0.1.0",
+  "summary": "The cells of a sheet of an .xlsx file and the table they stand in; every cell is proved to stand in the row and the column it names, and every other field to be empty",
+  "licence": "MIT",
+  "units": ["xlsx_book", "xlsx_grid", "xlsx_sheet"],
+  "deps": {
+    "std": ["bytes"],
+    "packages": {
+      "csv": { "path": "../csv", "version": "0.2.1" },
+      "quick_xml": { "path": "../quick_xml", "version": "0.1.1" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ]
+}

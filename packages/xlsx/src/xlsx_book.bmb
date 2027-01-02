@@ -1,0 +1,129 @@
+#[summary("The sheets of a book, and the files of its archive that hold them, read from their XML")]
+mod xlsx_book {
+    #[summary("A sheet: its name, and the relation that says which file holds it")]
+    struct Listed { name: Vec<u8>, id: Vec<u8> }
+
+    #[summary("The place of the sheet that w names: by its name, or by its number from 1 on; the first when w is empty")]
+    #[effects(pure)]
+    fn chosen(v: &[Listed], w: &[u8]) -> (r: Option<usize>)
+        ensures match r { None => true, Some(i) => i < v.len(), },
+    {
+        if w.len() == 0 {
+            return if v.len() > 0 { Some(0) } else { None };
+        }
+        for k in 0..v.len() {
+            if std::bytes::eq(v[k].name.as_slice(), w) {
+                return Some(k);
+            }
+        }
+        match xlsx_sheet::number(w) {
+            None => None,
+            Some(n) => if n > 0 && n <= v.len() { Some(n - 1) } else { None },
+        }
+    }
+
+    #[summary("Whether v ends with w, or is w when it is to be the whole")]
+    #[effects(pure)]
+    fn ends(v: &[u8], w: &[u8], whole: bool) -> bool {
+        if v.len() < w.len() || whole && v.len() != w.len() {
+            return false;
+        }
+        for k in 0..w.len()
+            invariant w.len() <= v.len(),
+        {
+            if v[v.len() - w.len() + k] != w[k] {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(alloc)]
+    fn or_none(v: Option<Vec<u8>>) -> Vec<u8> {
+        match v {
+            None => Vec::new(),
+            Some(x) => x,
+        }
+    }
+
+    #[summary("The name in the archive of the file that `to` says in the file `from`: behind its directory, or from the root on when it begins with a /")]
+    #[effects(alloc)]
+    fn path(from: &[u8], to: &[u8]) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        if to.len() > 0 && to[0] == 47 {
+            a = 1;
+        } else {
+            let mut n: usize = from.len();
+            while n > 0 && from[n - 1] != 47
+                invariant n <= from.len(),
+                decreases n,
+            {
+                n = n - 1;
+            }
+            v.extend_from_slice(&from[0..n]);
+        }
+        v.extend_from_slice(&to[a..to.len()]);
+        v
+    }
+
+    #[summary("The name of the file that holds the relations of the file p: a/b.xml has them in a/_rels/b.xml.rels")]
+    #[effects(alloc)]
+    fn relations(p: &[u8]) -> Vec<u8> {
+        let mut n: usize = p.len();
+        while n > 0 && p[n - 1] != 47
+            invariant n <= p.len(),
+            decreases n,
+        {
+            n = n - 1;
+        }
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(&p[0..n]);
+        v.extend_from_slice(b"_rels/");
+        v.extend_from_slice(&p[n..p.len()]);
+        v.extend_from_slice(b".rels");
+        v
+    }
+
+    #[summary("The sheets in the order of the book")]
+    #[effects(alloc)]
+    #[uses(quick_xml::read)]
+    fn sheets(s: &[u8], d: &quick_xml::Document) -> Vec<Listed>
+        requires quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+    {
+        let mut v: Vec<Listed> = Vec::new();
+        for k in 0..d.events.len()
+            invariant quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+        {
+            proof {
+                quick_xml::is_event_at(s, d.events.as_slice(), k);
+            }
+            if xlsx_sheet::opens(&d.events[k]) && xlsx_sheet::is(s, &d.events[k], b"sheet") {
+                v.push(Listed { name: or_none(xlsx_sheet::attribute(s, &d.events[k], b"name")), id: or_none(xlsx_sheet::attribute(s, &d.events[k], b"id")) });
+            }
+        }
+        v
+    }
+
+    #[summary("The target of the first relation whose attribute `by` ends with w, or is w when it is to be the whole")]
+    #[effects(alloc)]
+    #[uses(quick_xml::read)]
+    fn target(s: &[u8], d: &quick_xml::Document, by: &[u8], w: &[u8], whole: bool) -> Option<Vec<u8>>
+        requires quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+    {
+        for k in 0..d.events.len()
+            invariant quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+        {
+            proof {
+                quick_xml::is_event_at(s, d.events.as_slice(), k);
+            }
+            if xlsx_sheet::opens(&d.events[k]) && xlsx_sheet::is(s, &d.events[k], b"Relationship") {
+                let v: Vec<u8> = or_none(xlsx_sheet::attribute(s, &d.events[k], by));
+                if ends(v.as_slice(), w, whole) {
+                    return xlsx_sheet::attribute(s, &d.events[k], b"Target");
+                }
+            }
+        }
+        None
+    }
+}

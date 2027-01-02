@@ -1,0 +1,48 @@
+#[summary("Reads the XML of a sheet, a byte 0 and the XML of the shared texts; prints the sheet as CSV, or what is wrong")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(w) => { std::process::exit(2); },
+        }
+        if x.len() > 1000000000000 {
+            std::process::exit(2);
+        }
+        let mut e: usize = 0;
+        while e < x.len() && x[e] != 0
+            invariant e <= x.len(),
+            decreases x.len() - e,
+        {
+            e = e + 1;
+        }
+        let t: xlsx_sheet::Strings = if e < x.len() {
+            shared(&x[e + 1..x.len()])
+        } else {
+            shared(b"")
+        };
+        show(&x[0..e], &t);
+    }
+
+    #[effects(alloc)]
+    fn shared(s: &[u8]) -> xlsx_sheet::Strings
+        requires s.len() <= 1000000000000,
+    {
+        match quick_xml::document(s) {
+            Ok(d) => xlsx_sheet::strings(s, &d),
+            Err(w) => xlsx_sheet::Strings { data: Vec::new(), ends: Vec::new() },
+        }
+    }
+
+    #[effects(alloc, io)]
+    #[uses(csv::delimits, xlsx_sheet::good)]
+    fn show(s: &[u8], t: &xlsx_sheet::Strings) -> ()
+        requires s.len() <= 1000000000000,
+    {
+        match quick_xml::document(s) {
+            Ok(d) => match xlsx_sheet::sheet(s, &d, t) { Ok(x) => { if x.cols > 0 && x.rows * x.cols <= 1000000 { let c: csv::Table = xlsx_grid::table(x.data.as_slice(), x.cells.as_slice(), x.rows, x.cols); print_str(std::utf8::from_utf8_lossy(csv::write(&c, 44).as_slice()).as_str()); } else { print_str("nothing\n"); } }, Err(w) => print_str("wrong\n"), },
+            Err(f) => print_str("no XML\n"),
+        }
+    }
+}

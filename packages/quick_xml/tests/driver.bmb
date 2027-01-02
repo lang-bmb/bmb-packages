@@ -1,5 +1,24 @@
 #[summary("Reads XML texts with a byte 0 between them; prints a line for each event, or one for the error, and a dot behind each text")]
 mod driver {
+    #[summary("The attributes, when the event is a tag that opens or a declaration")]
+    #[effects(alloc)]
+    fn attributes(out: &mut String, s: &[u8], e: &quick_xml::Event) -> ()
+        requires s.len() <= 1000000000000, e.name <= e.end, e.end <= s.len(),
+    {
+        match e.sort {
+            quick_xml::Sort::Start => list(out, &quick_xml_attr::attributes(s, e)),
+            quick_xml::Sort::Empty => list(out, &quick_xml_attr::attributes(s, e)),
+            quick_xml::Sort::End => {},
+            quick_xml::Sort::Text => {},
+            quick_xml::Sort::Ref => {},
+            quick_xml::Sort::Comment => {},
+            quick_xml::Sort::Data => {},
+            quick_xml::Sort::Instruction => {},
+            quick_xml::Sort::Declaration => list(out, &quick_xml_attr::attributes(s, e)),
+            quick_xml::Sort::Type => {},
+        }
+    }
+
     #[summary("The code of the character, when the event is a reference")]
     #[effects(alloc)]
     fn code(out: &mut String, s: &[u8], e: &quick_xml::Event) -> ()
@@ -16,6 +35,22 @@ mod driver {
             quick_xml::Sort::Instruction => {},
             quick_xml::Sort::Declaration => {},
             quick_xml::Sort::Type => {},
+        }
+    }
+
+    #[effects(alloc)]
+    fn list(out: &mut String, a: &quick_xml_attr::Attributes) -> () {
+        for k in 0..a.list.len() {
+            out.push_str(" [");
+            number(out, a.list[k].at);
+            number(out, a.list[k].to);
+            number(out, a.list[k].from);
+            number(out, a.list[k].end);
+            out.push_str(" ]");
+        }
+        match a.wrong {
+            None => {},
+            Some(w) => match w { quick_xml_attr::Wrong::Equals(b) => { out.push_str(" equals"); number(out, b); }, quick_xml_attr::Wrong::Name(c) => { out.push_str(" name"); number(out, c); }, quick_xml_attr::Wrong::Value(d) => { out.push_str(" value"); number(out, d); }, quick_xml_attr::Wrong::Unquoted(f) => { out.push_str(" unquoted"); number(out, f); }, quick_xml_attr::Wrong::Quote(g) => { out.push_str(" quote"); number(out, g); }, quick_xml_attr::Wrong::Same(h, i) => { out.push_str(" same"); number(out, h); number(out, i); }, },
         }
     }
 
@@ -61,7 +96,7 @@ mod driver {
         requires s.len() <= 1000000000000,
     {
         match quick_xml::document(s) {
-            Ok(d) => { for k in 0..d.events.len() invariant d.mates.len() == d.events.len(), s.len() <= 1000000000000, quick_xml::read(s, d.events.as_slice(), s.len()), { sort(out, &d.events[k].sort); number(out, d.events[k].at); number(out, d.events[k].to); number(out, d.events[k].from); number(out, d.events[k].end); number(out, d.events[k].name); number(out, d.mates[k]); proof { quick_xml::is_event_at(s, d.events.as_slice(), k); } code(out, s, &d.events[k]); out.push_str("\n"); } },
+            Ok(d) => { for k in 0..d.events.len() invariant d.mates.len() == d.events.len(), s.len() <= 1000000000000, quick_xml::read(s, d.events.as_slice(), s.len()), { sort(out, &d.events[k].sort); number(out, d.events[k].at); number(out, d.events[k].to); number(out, d.events[k].from); number(out, d.events[k].end); number(out, d.events[k].name); number(out, d.mates[k]); proof { quick_xml::is_event_at(s, d.events.as_slice(), k); } code(out, s, &d.events[k]); attributes(out, s, &d.events[k]); out.push_str("\n"); } },
             Err(f) => match f { quick_xml::Fault::Event(w, a) => { why(out, w); number(out, a); out.push_str("\n"); }, quick_xml::Fault::Unmatched(b) => { out.push_str("error Unmatched"); number(out, b); out.push_str("\n"); }, quick_xml::Fault::Mismatched(c) => { out.push_str("error Mismatched"); number(out, c); out.push_str("\n"); }, },
         }
     }

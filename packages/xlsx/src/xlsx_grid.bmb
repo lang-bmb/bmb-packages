@@ -1,0 +1,362 @@
+#[summary("The cells of a sheet, and the table they stand in: each cell in its row and column, and nothing in the other fields")]
+mod xlsx_grid {
+    #[summary("A cell in the row and the column counted from 0; its text stands in the data from `from` to `to`")]
+    struct Cell { row: usize, col: usize, from: usize, to: usize }
+
+    #[summary("Adds the bytes from a to b as a field")]
+    #[effects(alloc)]
+    #[uses(csv::added, csv::building, csv::from, csv::grown, text_at)]
+    fn add(s: &[u8], a: usize, b: usize, x: &mut csv::Table) -> ()
+        requires csv::building(x), a <= b, b <= s.len(),
+        ensures csv::building(x), csv::grown(old(x), x), x.rows.len() == old(x).rows.len(), x.ends.len() == old(x).ends.len() + 1, text_at(x, old(x).ends.len(), s, a, b),
+    {
+        csv::push_field(x, &s[a..b]);
+    }
+
+    spec fn all_in(s: &[u8], a: usize, b: usize, lo: u8, hi: u8) -> bool {
+        forall|i: usize| a <= i && i < b ==> lo <= #[trigger] s[i] && s[i] <= hi
+    }
+
+    #[summary("The fields before f in which none of the first j cells stands are empty")]
+    spec fn bare(v: &[Cell], n: usize, x: &csv::Table, f: usize, j: usize) -> bool {
+        forall|g: usize| g < f && !given(v, n, j, g) ==> #[trigger] x.ends[g] == csv::from(x, g)
+    }
+
+    spec fn before(a: Cell, b: Cell) -> bool {
+        a.row < b.row || a.row == b.row && a.col < b.col
+    }
+
+    #[uses(bare, csv::building, csv::filled, csv::partly, csv::sound, going, rows_to, seated, spot, stands, times)]
+    proof fn begun(s: &[u8], v: &[Cell], n: usize, x: &csv::Table)
+        requires csv::sound(x), x.data.len() == 0, x.ends.len() == 0, x.rows.len() == 0,
+        ensures going(s, v, n, x, 0), rows_to(x, 0, n),
+    {
+        if v.len() > 0 {
+            low(v[0], n);
+        }
+    }
+
+    #[uses(spot, times)]
+    proof fn below(a: Cell, m: usize, n: usize)
+        requires a.row < m, a.col < n,
+        ensures spot(a, n) < times(m, n),
+    {
+        steps(a.row + 1, m, n);
+    }
+
+    #[summary("The number that the digits from a to i write")]
+    spec fn digits(s: &[u8], a: usize, i: usize) -> usize
+        decreases i - a,
+    {
+        if i <= a {
+            0
+        } else {
+            with(digits(s, a, i - 1), 10, s[i - 1] - 48)
+        }
+    }
+
+    #[summary("Ends the row r, which has n fields")]
+    #[effects(alloc)]
+    #[uses(csv::building, csv::filled, csv::first, csv::grown, csv::partly, csv::sound, going, rows_to)]
+    fn end_row(s: &[u8], v: &[Cell], n: usize, x: &mut csv::Table, r: usize, j: usize) -> ()
+        requires going(s, v, n, x, j), rows_to(x, r, n), 0 < n, x.ends.len() == times(r, n) + n, r == 0 || times(r - 1, n) + n == times(r, n), 0 <= times(r, n),
+        ensures csv::sound(x), going(s, v, n, x, j), x.ends.len() == old(x).ends.len(), rows_to(x, r + 1, n),
+    {
+        csv::end_row(x);
+        proof {
+            ended(s, v, n, old(x), x, j);
+        }
+    }
+
+    #[summary("The fields stay as they are when a row ends")]
+    #[uses(bare, csv::from, csv::grown, stands)]
+    proof fn ended(s: &[u8], v: &[Cell], n: usize, o: &csv::Table, x: &csv::Table, j: usize)
+        requires csv::partly(o), csv::grown(o, x), x.ends.len() == o.ends.len(), stands(s, v, n, o, o.ends.len(), j), j <= v.len(),
+        ensures stands(s, v, n, x, x.ends.len(), j),
+    {
+        kept(s, v, n, o, x, o.ends.len(), j);
+    }
+
+    #[summary("A cell before another one has a field before its")]
+    #[uses(before, spot, times)]
+    proof fn farther(a: Cell, b: Cell, n: usize)
+        requires before(a, b), a.col < n, 0 <= b.col,
+        ensures spot(a, n) < spot(b, n),
+    {
+        if a.row < b.row {
+            steps(a.row + 1, b.row, n);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(spot, times)]
+    fn field(c: &Cell, n: usize) -> (r: usize)
+        requires c.row < 1048576, c.col < n, n <= 16384,
+        ensures r == spot(*c, n),
+    {
+        c.row * n + c.col
+    }
+
+    #[summary("One of the first j cells stands in the field g")]
+    spec fn given(v: &[Cell], n: usize, j: usize, g: usize) -> bool {
+        exists|i: usize| i < j && #[trigger] spot(v[i], n) == g
+    }
+
+    #[summary("The first j cells stand in the table, which has r rows, and the next has a field behind it")]
+    spec fn going(s: &[u8], v: &[Cell], n: usize, x: &csv::Table, j: usize) -> bool {
+        csv::building(x) && j <= v.len() && stands(s, v, n, x, x.ends.len(), j) && (j < v.len() ==> x.ends.len() <= spot(v[j], n))
+    }
+
+    #[summary("Every cell stands in its field of the table, which has m rows of n fields, and every other field is empty")]
+    spec fn holds(s: &[u8], v: &[Cell], x: &csv::Table, m: usize, n: usize) -> bool {
+        rows_to(x, m, n) && stands(s, v, n, x, times(m, n), v.len())
+    }
+
+    #[summary("The text of each cell is a part of the data")]
+    spec fn inside(s: &[u8], v: &[Cell]) -> bool {
+        forall|i: usize| i < v.len() ==> #[trigger] v[i].from <= v[i].to && v[i].to <= s.len()
+    }
+
+    #[summary("The cells before j stand in x where they stood in o")]
+    #[uses(csv::from, csv::grown, seated)]
+    proof fn kept(s: &[u8], v: &[Cell], n: usize, o: &csv::Table, x: &csv::Table, f: usize, j: usize)
+        requires csv::partly(o), csv::grown(o, x), seated(s, v, n, o, f, j), f <= o.ends.len(), j <= v.len(),
+        ensures seated(s, v, n, x, f, j),
+        decreases j,
+    {
+        if j > 0 {
+            kept(s, v, n, o, x, f, j - 1);
+            low(v[j - 1], n);
+            same_text(s, o, x, spot(v[j - 1], n), v[j - 1].from, v[j - 1].to);
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(csv::building)]
+    fn leave(s: &[u8], v: &[Cell], n: usize, x: &mut csv::Table, j: usize) -> ()
+        requires csv::building(x), stands(s, v, n, x, x.ends.len(), j), j <= v.len(),
+        ensures csv::building(x), csv::grown(old(x), x), x.rows.len() == old(x).rows.len(), x.ends.len() == old(x).ends.len() + 1, stands(s, v, n, x, x.ends.len(), j),
+    {
+        add(s, 0, 0, x);
+        proof {
+            leave_on(s, v, n, old(x), x, j);
+        }
+    }
+
+    #[uses(bare, csv::from, csv::grown, seated, stands, text_at)]
+    proof fn leave_on(s: &[u8], v: &[Cell], n: usize, o: &csv::Table, x: &csv::Table, j: usize)
+        requires csv::partly(o), csv::grown(o, x), x.ends.len() == o.ends.len() + 1, stands(s, v, n, o, o.ends.len(), j), j <= v.len(), text_at(x, o.ends.len(), s, 0, 0),
+        ensures stands(s, v, n, x, x.ends.len(), j),
+    {
+        kept(s, v, n, o, x, o.ends.len(), j);
+    }
+
+    #[summary("What the letters from a to i count as a column: A is 1, Z is 26, AA is 27")]
+    spec fn letters(s: &[u8], a: usize, i: usize) -> usize
+        decreases i - a,
+    {
+        if i <= a {
+            0
+        } else {
+            with(letters(s, a, i - 1), 26, s[i - 1] - 64)
+        }
+    }
+
+    #[uses(spot, times)]
+    proof fn low(c: Cell, n: usize)
+        ensures 0 <= spot(c, n),
+    {}
+
+    #[summary("The cell that the bytes from a to b name, in the first 1048576 rows and 16384 columns; its letters end at from and to")]
+    #[effects(pure)]
+    #[uses(all_in, digits, letters, names, with)]
+    fn named(s: &[u8], a: usize, b: usize) -> (r: Option<Cell>)
+        requires a <= b, b <= s.len(),
+        ensures match r { None => true, Some(c) => names(s, a, c.from, b, c) && c.row < 1048576 && c.col < 16384, },
+    {
+        let mut m: usize = a;
+        let mut col: usize = 0;
+        while m < b && 65 <= s[m] && s[m] <= 90 && col < 16384
+            invariant a <= m, m <= b, b <= s.len(), all_in(s, a, m, 65, 90), col == letters(s, a, m), col <= 16384 * 26 + 26, m > a ==> 0 < col,
+            decreases b - m,
+        {
+            col = col * 26 + (s[m] - 64) as usize;
+            m = m + 1;
+        }
+        let mut i: usize = m;
+        let mut row: usize = 0;
+        while i < b && 48 <= s[i] && s[i] <= 57 && row < 1048577
+            invariant a <= m, m <= i, i <= b, b <= s.len(), all_in(s, m, i, 48, 57), row == digits(s, m, i), row <= 10485779,
+            decreases b - i,
+        {
+            row = row * 10 + (s[i] - 48) as usize;
+            i = i + 1;
+        }
+        if i < b || m == a || col > 16384 || row == 0 || row > 1048576 {
+            return None;
+        }
+        Some(Cell { row: row - 1, col: col - 1, from: m, to: m })
+    }
+
+    #[summary("The bytes from a to b are letters up to m and digits behind them, as in BC12: the cell in this row and column")]
+    spec fn names(s: &[u8], a: usize, m: usize, b: usize, c: Cell) -> bool {
+        a < m && m < b && all_in(s, a, m, 65, 90) && all_in(s, m, b, 48, 57) && letters(s, a, m) == c.col + 1 && digits(s, m, b) == c.row + 1
+    }
+
+    #[uses(times)]
+    proof fn one_row(r: usize, n: usize)
+        requires r <= 1048576,
+        ensures times(r + 1, n) == times(r, n) + n,
+    {}
+
+    #[summary("The cells stand in the order of their rows, and in a row in that of their columns")]
+    spec fn ordered(v: &[Cell]) -> bool {
+        forall|i: usize| 0 < i && i < v.len() ==> before(v[i - 1], #[trigger] v[i])
+    }
+
+    #[effects(alloc)]
+    #[uses(csv::building, inside)]
+    fn put(s: &[u8], v: &[Cell], n: usize, x: &mut csv::Table, j: usize) -> ()
+        requires csv::building(x), stands(s, v, n, x, x.ends.len(), j), j < v.len(), spot(v[j], n) == x.ends.len(), inside(s, v),
+        ensures csv::building(x), csv::grown(old(x), x), x.rows.len() == old(x).rows.len(), x.ends.len() == old(x).ends.len() + 1, stands(s, v, n, x, x.ends.len(), j + 1),
+    {
+        add(s, v[j].from, v[j].to, x);
+        proof {
+            put_on(s, v, n, old(x), x, j);
+        }
+    }
+
+    #[uses(bare, csv::from, csv::grown, given, seated, stands)]
+    proof fn put_on(s: &[u8], v: &[Cell], n: usize, o: &csv::Table, x: &csv::Table, j: usize)
+        requires csv::partly(o), csv::grown(o, x), x.ends.len() == o.ends.len() + 1, stands(s, v, n, o, o.ends.len(), j), j < v.len(), spot(v[j], n) == o.ends.len(), text_at(x, o.ends.len(), s, v[j].from, v[j].to),
+        ensures stands(s, v, n, x, x.ends.len(), j + 1),
+    {
+        kept(s, v, n, o, x, o.ends.len(), j);
+        assert(forall|g: usize| given(v, n, j, g) ==> #[trigger] given(v, n, j + 1, g));
+        assert(given(v, n, j + 1, o.ends.len()));
+    }
+
+    #[summary("Adds the row r")]
+    #[effects(alloc)]
+    #[uses(csv::grown, going, rows_to, times, within)]
+    fn row(s: &[u8], v: &[Cell], m: usize, n: usize, x: &mut csv::Table, r: usize, j: usize) -> (k: usize)
+        requires going(s, v, n, x, j), within(v, m, n), ordered(v), inside(s, v), m <= 1048576, 0 < n, n <= 16384, r < m, x.ends.len() == times(r, n), rows_to(x, r, n),
+        ensures going(s, v, n, x, k), csv::sound(x), x.ends.len() == times(r + 1, n), rows_to(x, r + 1, n),
+    {
+        let mut i: usize = j;
+        for c in 0..n
+            invariant going(s, v, n, x, i), within(v, m, n), ordered(v), inside(s, v), m <= 1048576, 0 < n, n <= 16384, r < m, x.ends.len() == times(r, n) + c, rows_to(x, r, n),
+        {
+            let at: usize = if i < v.len() {
+                field(&v[i], n)
+            } else {
+                0
+            };
+            i = step(s, v, m, n, x, i, at);
+        }
+        proof {
+            one_row(r, n);
+            if r > 0 {
+                one_row(r - 1, n);
+            }
+        }
+        end_row(s, v, n, x, r, i);
+        i
+    }
+
+    #[summary("The table has r rows of n fields")]
+    spec fn rows_to(x: &csv::Table, r: usize, n: usize) -> bool {
+        x.rows.len() == r && (forall|k: usize| k < r ==> #[trigger] x.rows[k] == times(k, n) + n)
+    }
+
+    #[summary("The fields of o are the same in x")]
+    #[uses(csv::from, csv::grown, csv::partly, csv::sound, text_at)]
+    proof fn same_text(s: &[u8], o: &csv::Table, x: &csv::Table, g: usize, a: usize, b: usize)
+        requires csv::grown(o, x), csv::partly(o), g < o.ends.len(), text_at(o, g, s, a, b),
+        ensures text_at(x, g, s, a, b),
+    {}
+
+    #[summary("Each of the first j cells stands in its own field, which is before f")]
+    spec fn seated(s: &[u8], v: &[Cell], n: usize, x: &csv::Table, f: usize, j: usize) -> bool {
+        forall|i: usize| i < j ==> #[trigger] spot(v[i], n) < f && text_at(x, spot(v[i], n), s, v[i].from, v[i].to)
+    }
+
+    #[summary("The field of a cell in a table of n columns, counted from the first field of the first row on")]
+    spec fn spot(c: Cell, n: usize) -> usize {
+        times(c.row, n) + c.col
+    }
+
+    #[summary("The fields before f are as they are to be: the first j cells each in its own, and the others empty")]
+    spec fn stands(s: &[u8], v: &[Cell], n: usize, x: &csv::Table, f: usize, j: usize) -> bool {
+        x.ends.len() == f && seated(s, v, n, x, f, j) && bare(v, n, x, f, j)
+    }
+
+    #[summary("Adds the next field: the cell j, when it stands here, or an empty one")]
+    #[effects(alloc)]
+    #[uses(going, ordered, within)]
+    fn step(s: &[u8], v: &[Cell], m: usize, n: usize, x: &mut csv::Table, j: usize, at: usize) -> (i: usize)
+        requires going(s, v, n, x, j), within(v, m, n), ordered(v), inside(s, v), at == (if j < v.len() { spot(v[j], n) } else { 0 }),
+        ensures going(s, v, n, x, i), csv::grown(old(x), x), x.rows.len() == old(x).rows.len(), x.ends.len() == old(x).ends.len() + 1,
+    {
+        if j < v.len() && at == x.ends.len() {
+            put(s, v, n, x, j);
+            proof {
+                if j + 1 < v.len() {
+                    farther(v[j], v[j + 1], n);
+                }
+            }
+            return j + 1;
+        }
+        leave(s, v, n, x, j);
+        j
+    }
+
+    #[uses(times)]
+    proof fn steps(a: usize, b: usize, n: usize)
+        requires 0 < a, a <= b,
+        ensures times(a, n) <= times(b, n), times(a, n) == times(a - 1, n) + n,
+    {}
+
+    #[summary("The table of m rows and n columns with every cell in its place")]
+    #[effects(alloc)]
+    #[uses(going, holds, times, within)]
+    fn table(s: &[u8], v: &[Cell], m: usize, n: usize) -> (t: csv::Table)
+        requires within(v, m, n), ordered(v), inside(s, v), m <= 1048576, 0 < n, n <= 16384,
+        ensures csv::sound(&t), holds(s, v, &t, m, n),
+    {
+        let mut x: csv::Table = csv::empty();
+        let mut j: usize = 0;
+        proof {
+            begun(s, v, n, &x);
+        }
+        for r in 0..m
+            invariant going(s, v, n, &x, j), csv::sound(&x), within(v, m, n), ordered(v), inside(s, v), m <= 1048576, 0 < n, n <= 16384, x.ends.len() == times(r, n), rows_to(&x, r, n),
+        {
+            j = row(s, v, m, n, &mut x, r, j);
+        }
+        proof {
+            if j < v.len() {
+                below(v[j], m, n);
+            }
+        }
+        x
+    }
+
+    #[summary("The field g of the table x holds the bytes from a to b")]
+    spec fn text_at(x: &csv::Table, g: usize, s: &[u8], a: usize, b: usize) -> bool {
+        x.ends[g] - csv::from(x, g) == b - a && (forall|q: usize| q < b - a ==> x.data[csv::from(x, g) + q] == #[trigger] s[a + q])
+    }
+
+    spec fn times(r: usize, n: usize) -> usize {
+        r * n
+    }
+
+    spec fn with(x: usize, base: usize, d: usize) -> usize {
+        x * base + d
+    }
+
+    #[summary("Every cell is in the first m rows and the first n columns")]
+    spec fn within(v: &[Cell], m: usize, n: usize) -> bool {
+        forall|i: usize| i < v.len() ==> #[trigger] v[i].row < m && v[i].col < n
+    }
+}
