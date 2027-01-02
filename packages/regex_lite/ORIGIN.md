@@ -38,6 +38,7 @@
 - **A pattern tied to the start of the text** (`pinned`) is looked for there only, which is proved to miss nothing (`nowhere`).
 
 - **The table is checked, not trusted** (`regex_lite_auto::good`): `made` lays it out without a contract on how, and `is_good` looks at every state and every step of it against the instructions; a table that did not pass would not be used. What is found through a table that passed is the first match by the same meaning (`search`).
+- **Two bytes side by side that every match has** (`regex_lite_duo::has`), for a pattern of which no text is known: a space and a digit for `\w+ \d+`. Each of the two lies in a band of ASCII characters. The search goes from one such place to the next, 32 bytes at once, and back from there to the last byte that no match has; it is proved that no match is passed over (`unheld`). `pick`, which proposes the two with `beside`, `better` and `span`, is without a contract: what it proposed is looked at afterwards (`is_had`).
 - **All attempts at once** (`regex_lite_sweep`): a second table whose states hold the places of every attempt that is under way, the one that begins at this byte among them. `find` gives the beginning of the first line in which a match could be, and it is proved that no match begins before (`over`). It reads each byte once. This table is checked in the same way (`is_good`), and `sorted`, which helps to lay it out, is without a contract.
 
 How it is proved. The instructions have a meaning of their own, `acc`: within so many steps, this instruction at this place goes on to a match. The search is proved to answer that (`first`), the layout to have the pattern's meaning in both directions (`sound` and `whole`), and a match of `n` characters to take at most twice the number of instructions times `n` steps (`cost`, `load`), so that the count of steps never decides.
@@ -50,7 +51,7 @@ How it is proved. The instructions have a meaning of their own, `acc`: within so
 - What is written for a match, the names of groups, and how the text put in is read: `replacen`, `replace_all`, `group_named`, `named`, `seen`, `same`, and in `regex_lite_swap` `expand`, `group`, `named`, `number`, `word` are without a contract on what they give. What they put in for a group is what `groups` gives.
 - That the tree is what the text of the pattern says. The functions that read it promise only that they stay inside the text and go on, or, where they have no contract at all, nothing: `message`, `escape`, `marked`, `meta`, `again`, `copy`, `all_but`, `tidy`, `fold`, `join`, `joined`, `spelled`, `level`, `is_letter`, `pair`, `maybe`, `plus`, `star`, `repeat`, `empty`, `letter`, `dot`, `edge`, `perl`, `posix`, `plain`, `single`, `name_is`, `same_text`, `peek`, `peek_blanks`, `in_name`, `in_edge_name`, `is_char`, `is_space`, `wider` are without a contract for that reason. Nothing is taken from them on trust: `new` looks at the finished tree once more, whether its ranges are there and how many instructions it takes (`in_table`, `weigh`), and a wrong tree could only make a pattern mean something else.
 
-**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 535 definitions, 8,585 obligations, total rlimit 143,137,675, the largest single query 2,464,962.
+**Proof cost** (the compiler of 2027-01-01, Z3 4.15.4): 565 definitions, 8,989 obligations, total rlimit 147,697,947, the largest single query 2,464,962.
 
 **What the proof refuses.** Programs made by one wrong edit each (a comparison or a condition changed, a number, an index or an operator changed), drawn at random.
 
@@ -109,6 +110,8 @@ In version 0.8.0 a pattern such as `(\w+)_(\w+)` is looked for by the text that 
 In version 0.9.0 the search for where a match can begin looks at 32 bytes at once when those bytes lie close together, as digits do, and a single space is no longer a text to go by: it stands almost everywhere.
 
 In version 0.10.0 the text to go by is the rarest that is known and not the longest: for `e.*q` the search goes from one `q` to the next, no longer from one `e` to the next. In the program `ripgrep` `e.*q` takes 14 ms in place of 88 in a text of 12.4 MB and `a.*Z` 7 in place of 52.
+
+In version 0.11.0 a pattern of which no text is known is looked for by two bytes side by side that every match has, when they are rare enough. In the same program and text `\w+ \d+` takes 9 ms in place of 72 and `[a-z]+ [a-z]+ [a-z]+ [A-Z]` 27 in place of 81; the origin, held to ASCII, takes 8 and 31.
 
 Every match with its groups, and the text with each replaced by `<$1>`, in a text of 390 kB:
 

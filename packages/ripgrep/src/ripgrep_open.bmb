@@ -62,6 +62,10 @@ mod ripgrep_open {
             None => true,
             Some(l) => false,
         };
+        let apart: bool = match &r.duo {
+            None => true,
+            Some(d) => false,
+        };
         let mut n: usize = 0;
         for k in 0..r.heads.byte.len()
             invariant n <= k,
@@ -70,7 +74,7 @@ mod ripgrep_open {
                 n = n + 1;
             }
         }
-        none && free && n >= 20
+        none && free && apart && n >= 20
     }
 
     #[summary("Whether the lines can be looked through at once: there is one pattern, it looks at no place, and no match of it goes past the end of a line")]
