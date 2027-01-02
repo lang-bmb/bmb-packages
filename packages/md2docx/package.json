@@ -5,7 +5,7 @@
   "licence": "MIT",
   "units": ["main", "md2docx_parts", "md2docx_write"],
   "deps": {
-    "std": ["bytes", "str", "utf8"],
+    "std": ["bytes", "collections", "str", "utf8"],
     "packages": {
       "commonmark": { "path": "../commonmark", "version": "0.1.0" },
       "document_text": { "path": "../document_text", "version": "0.1.0" },
