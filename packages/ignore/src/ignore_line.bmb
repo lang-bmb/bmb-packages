@@ -1,29 +1,5 @@
 #[summary("A line of a .gitignore made a pattern of the package glob")]
 mod ignore_line {
-    #[summary("A set that is being written: what of it is written, and whether the three characters that only stand for themselves at some places are in it")]
-    struct Set { text: String, close: bool, bang: bool, dash: bool }
-
-    #[summary("Takes the characters from a to b into the set")]
-    #[effects(alloc)]
-    fn add(s: &mut Set, a: u32, b: u32) -> () {
-        if a > b {
-            return;
-        }
-        if a <= 33 && 33 <= b {
-            s.bang = true;
-        }
-        if a <= 45 && 45 <= b {
-            s.dash = true;
-        }
-        if a <= 93 && 93 <= b {
-            s.close = true;
-        }
-        part(s, a, b, 0, 32);
-        part(s, a, b, 34, 44);
-        part(s, a, b, 46, 92);
-        part(s, a, b, 94, 1114111);
-    }
-
     #[summary("Where the first line begins: behind the mark of UTF-8, if there is one")]
     #[effects(pure)]
     fn begin(t: &[u8]) -> (r: usize)
@@ -36,49 +12,20 @@ mod ignore_line {
         }
     }
 
-    #[summary("Takes the characters of a class such as alpha into the set; false when there is no such class")]
+    #[summary("The characters from a to b")]
     #[effects(alloc)]
-    fn class(s: &mut Set, n: &str) -> bool {
-        if n == "alnum" {
-            add(s, 48, 57);
-            add(s, 65, 90);
-            add(s, 97, 122);
-        } else if n == "alpha" {
-            add(s, 65, 90);
-            add(s, 97, 122);
-        } else if n == "blank" {
-            add(s, 9, 9);
-            add(s, 32, 32);
-        } else if n == "cntrl" {
-            add(s, 0, 31);
-            add(s, 127, 127);
-        } else if n == "digit" {
-            add(s, 48, 57);
-        } else if n == "graph" {
-            add(s, 33, 126);
-        } else if n == "lower" {
-            add(s, 97, 122);
-        } else if n == "print" {
-            add(s, 32, 126);
-        } else if n == "punct" {
-            add(s, 33, 47);
-            add(s, 58, 64);
-            add(s, 91, 96);
-            add(s, 123, 126);
-        } else if n == "space" {
-            add(s, 9, 10);
-            add(s, 13, 13);
-            add(s, 32, 32);
-        } else if n == "upper" {
-            add(s, 65, 90);
-        } else if n == "xdigit" {
-            add(s, 48, 57);
-            add(s, 65, 70);
-            add(s, 97, 102);
-        } else {
-            return false;
+    #[uses(is_cut)]
+    fn cut(c: &[char], a: usize, b: usize) -> (r: Vec<char>)
+        requires a <= b, b <= c.len(),
+        ensures r.len() == b - a, is_cut(r.as_slice(), c, a),
+    {
+        let mut v: Vec<char> = Vec::with_capacity(b - a);
+        for k in a..b
+            invariant b <= c.len(), v.len() == k - a, is_cut(v.as_slice(), c, a),
+        {
+            v.push(c[k]);
         }
-        true
+        v
     }
 
     #[effects(pure)]
@@ -91,17 +38,13 @@ mod ignore_line {
         false
     }
 
-    #[effects(pure)]
-    fn is_some(x: &Option<char>) -> bool {
-        match x {
-            None => false,
-            Some(c) => true,
-        }
+    spec fn is_cut(r: &[char], c: &[char], a: usize) -> bool {
+        forall|k: usize| k < r.len() ==> #[trigger] r[k] == c[a + k]
     }
 
     #[summary("Writes the character so that it stands for itself")]
     #[effects(alloc)]
-    fn letter(g: &mut String, c: char) -> () {
+    fn letter(g: &mut Vec<char>, c: char) -> () {
         if c == '?' || c == '*' || c == '[' {
             g.push('[');
             g.push(c);
@@ -141,53 +84,30 @@ mod ignore_line {
         if a >= b || c[b - 1] == '/' {
             return None;
         }
-        let body: String = name(c.as_slice(), a, b);
-        let d: Vec<char> = std::str::char_vec(body.as_str());
+        let d: Vec<char> = cut(c.as_slice(), a, b);
         match pattern(d.as_slice(), whole) {
             None => None,
-            Some(g) => match glob::new(g.as_str()) { Ok(p) => Some(ignore::Line { pattern: p, keep: keep, dirs: dirs }), Err(e) => None, },
+            Some(g) => match glob::new(name(g.as_slice()).as_str()) { Ok(p) => Some(ignore::Line { pattern: p, keep: keep, dirs: dirs }), Err(e) => None, },
         }
     }
 
     #[effects(alloc)]
-    fn name(c: &[char], a: usize, b: usize) -> String {
-        let mut s: String = String::new();
-        for k in a..b {
-            if k < c.len() {
-                s.push(c[k]);
-            }
+    fn name(c: &[char]) -> String {
+        let mut s: String = String::with_capacity(c.len());
+        for k in 0..c.len() {
+            s.push(c[k]);
         }
         s
     }
 
-    #[summary("What of a to b lies in lo to hi, written as a range")]
-    #[effects(alloc)]
-    fn part(s: &mut Set, a: u32, b: u32, lo: u32, hi: u32) -> () {
-        let x: u32 = if a < lo {
-            lo
-        } else {
-            a
-        };
-        let y: u32 = if b > hi {
-            hi
-        } else {
-            b
-        };
-        if x > y {
-            return;
-        }
-        match char::from_u32(x) {
-            None => {},
-            Some(p) => match char::from_u32(y) { None => {}, Some(q) => { s.text.push(p); s.text.push('-'); s.text.push(q); }, },
-        }
-    }
-
     #[summary("The pattern in the words of glob. `whole`: it speaks of the whole path; otherwise of a name in any directory, where ** is nothing but *")]
     #[effects(alloc)]
-    fn pattern(c: &[char], whole: bool) -> Option<String> {
-        let mut g: String = String::new();
+    fn pattern(c: &[char], whole: bool) -> Option<Vec<char>> {
+        let mut g: Vec<char> = Vec::new();
         if !whole {
-            g.push_str("**/");
+            g.push('*');
+            g.push('*');
+            g.push('/');
         }
         let mut k: usize = 0;
         while k < c.len()
@@ -208,15 +128,17 @@ mod ignore_line {
                     k = k + 1;
                 }
                 if whole && k >= a + 2 && (a == 0 || c[a - 1] == '/') && (k >= c.len() || c[k] == '/') {
-                    g.push_str("**");
+                    g.push('*');
+                    g.push('*');
                     if k >= c.len() {
-                        g.push_str("/*");
+                        g.push('/');
+                        g.push('*');
                     }
                 } else {
                     g.push('*');
                 }
             } else if c[k] == '[' {
-                match set(c, k, &mut g) {
+                match ignore_set::put(c, k, &mut g) {
                     None => { return None; },
                     Some(e) => { k = e; },
                 }
@@ -233,77 +155,6 @@ mod ignore_line {
             None => true,
             Some(l) => glob::good(&l.pattern),
         }
-    }
-
-    #[summary("Writes the set that begins at k and gives the place behind it, or none when it has no end or names no class")]
-    #[effects(alloc)]
-    fn set(c: &[char], k: usize, g: &mut String) -> (r: Option<usize>)
-        requires k < c.len(),
-        ensures match r { None => true, Some(e) => k < e && e <= c.len(), },
-    {
-        let mut s: Set = Set { text: String::new(), close: false, bang: false, dash: false };
-        let mut i: usize = k + 1;
-        let not: bool = i < c.len() && (c[i] == '!' || c[i] == '^');
-        if not {
-            i = i + 1;
-        }
-        let from: usize = i;
-        let mut before: Option<char> = None;
-        while i < c.len() && (i == from || c[i] != ']')
-            invariant k < i, from <= i, i <= c.len() + 1,
-            decreases c.len() + 1 - i,
-        {
-            let mut x: char = c[i];
-            if x == '\\' {
-                i = i + 1;
-                if i >= c.len() {
-                    return None;
-                }
-                x = c[i];
-                add(&mut s, u32::from(x), u32::from(x));
-                before = Some(x);
-            } else if x == '-' && i + 1 < c.len() && c[i + 1] != ']' && is_some(&before) {
-                i = i + 1;
-                x = c[i];
-                if x == '\\' {
-                    i = i + 1;
-                    if i >= c.len() {
-                        return None;
-                    }
-                    x = c[i];
-                }
-                match before {
-                    None => {},
-                    Some(p) => { add(&mut s, u32::from(p), u32::from(x)); },
-                }
-                before = None;
-            } else if x == '[' && i + 1 < c.len() && c[i + 1] == ':' {
-                let e: usize = until(c, i + 2);
-                if e >= c.len() {
-                    return None;
-                }
-                if e > i + 2 && c[e - 1] == ':' {
-                    let n: String = name(c, i + 2, e - 1);
-                    if !class(&mut s, n.as_str()) {
-                        return None;
-                    }
-                    i = e;
-                    before = None;
-                } else {
-                    add(&mut s, 91, 91);
-                    before = Some(x);
-                }
-            } else {
-                add(&mut s, u32::from(x), u32::from(x));
-                before = Some(x);
-            }
-            i = i + 1;
-        }
-        if i >= c.len() {
-            return None;
-        }
-        written(&s, not, g);
-        Some(i + 1)
     }
 
     #[summary("Where the line that begins at a ends")]
@@ -349,47 +200,5 @@ mod ignore_line {
             }
         }
         r
-    }
-
-    #[effects(pure)]
-    fn until(c: &[char], a: usize) -> (r: usize)
-        ensures a <= r,
-    {
-        let mut k: usize = a;
-        while k < c.len() && c[k] != ']'
-            invariant a <= k,
-            decreases c.len() - k,
-        {
-            k = k + 1;
-        }
-        k
-    }
-
-    #[summary("Writes the set so that glob reads each of its characters as it is meant. It has one at least")]
-    #[effects(alloc)]
-    fn written(s: &Set, not: bool, g: &mut String) -> () {
-        let some: bool = s.text.len() > 0;
-        if s.bang && !not && !some && !s.close && !s.dash {
-            g.push('!');
-            return;
-        }
-        g.push('[');
-        if not {
-            g.push('!');
-        }
-        if s.close {
-            g.push(']');
-        }
-        g.push_str(s.text.as_str());
-        if s.bang && s.close && !some {
-            g.push('!');
-        }
-        if s.dash {
-            g.push('-');
-        }
-        if s.bang && (some || !s.close) {
-            g.push('!');
-        }
-        g.push(']');
     }
 }
