@@ -39,16 +39,38 @@ mod ripgrep_open {
 
     #[summary("The beginning of the first line from a on that has a match in the text, or the end of s: no line before it has one")]
     #[effects(alloc)]
-    #[uses(fits, regex_lite::found, ripgrep::ready, ripgrep_sieve::bare)]
-    fn pass(rs: &[regex_lite::Regex], s: &[u8], a: usize) -> (r: Seen)
-        requires ripgrep::ready(rs), s.len() < 4294967296, fits(rs), a < s.len(), ripgrep::start(s, a),
+    #[uses(fits, regex_lite::found_any, ripgrep::ready, ripgrep_sieve::bare, sweeps)]
+    fn pass(rs: &[regex_lite::Regex], w: &Option<regex_lite_sweep::Sweep>, s: &[u8], a: usize) -> (r: Seen)
+        requires sweeps(rs, w), ripgrep::ready(rs), s.len() < 4294967296, fits(rs), a < s.len(), ripgrep::start(s, a),
         ensures a <= r.line, r.line <= s.len(), r.line < s.len() ==> ripgrep::start(s, r.line) && r.line <= r.from && r.from <= r.to && regex_lite::matches(&rs[0], s, r.from, r.to), ripgrep_sieve::bare(rs, s, a, r.line),
     {
-        let t: Option<regex_lite::Span> = regex_lite::find_at(&rs[0], s, a);
+        let t: Option<regex_lite::Span> = regex_lite_sweep::find(&rs[0], w, s, a);
         match t {
             None => { proof { lacks(rs, s, a, s.len(), s.len() + 1, s.len()); } Seen { line: s.len(), from: 0, to: 0 } },
             Some(x) => { if x.from >= s.len() { return Seen { line: a, from: x.from, to: x.to }; } let b: usize = ripgrep_sieve::begin(s, a, x.from); proof { lacks(rs, s, a, b, x.from, b); } Seen { line: b, from: x.from, to: x.to } },
         }
+    }
+
+    #[summary("Whether attempts at the pattern begin at so many places, with no text to go by, that following all of them at once is quicker")]
+    #[effects(pure)]
+    fn roams(r: &regex_lite::Regex) -> bool {
+        let none: bool = match &r.core {
+            None => true,
+            Some(c) => false,
+        };
+        let free: bool = match &r.lead {
+            None => true,
+            Some(l) => false,
+        };
+        let mut n: usize = 0;
+        for k in 0..r.heads.byte.len()
+            invariant n <= k,
+        {
+            if k < 128 && r.heads.byte[k] {
+                n = n + 1;
+            }
+        }
+        none && free && n >= 20
     }
 
     #[summary("Whether the lines can be looked through at once: there is one pattern, it looks at no place, and no match of it goes past the end of a line")]
@@ -58,6 +80,25 @@ mod ripgrep_open {
         ensures y ==> fits(rs),
     {
         rs.len() == 1 && regex_lite_part::serves(&rs[0])
+    }
+
+    #[effects(alloc)]
+    #[uses(regex_lite::ready, regex_lite_sweep::fits, ripgrep::ready, sweeps)]
+    fn sweep(rs: &[regex_lite::Regex], open: bool) -> (w: Option<regex_lite_sweep::Sweep>)
+        requires ripgrep::ready(rs),
+        ensures open && rs.len() > 0 ==> sweeps(rs, &w),
+    {
+        if !open || rs.len() == 0 || !roams(&rs[0]) {
+            return None;
+        }
+        proof {
+            assert(regex_lite::ready(&rs[0]));
+        }
+        regex_lite_sweep::made(&rs[0].prog)
+    }
+
+    spec fn sweeps(rs: &[regex_lite::Regex], w: &Option<regex_lite_sweep::Sweep>) -> bool {
+        rs.len() > 0 && regex_lite_sweep::fits(&rs[0].prog, w)
     }
 
     #[summary("Whether the match is one of the line a..b")]

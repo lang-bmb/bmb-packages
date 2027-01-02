@@ -180,3 +180,12 @@ for _ in range(320):
     plain = Q.random() < .25
     a = ['-F'] * plain + [v for _ in range(Q.choice([1, 1, 2, 3, 5])) for v in ('-e', lit() if plain else pat())]
     case(Q.sample(['-n', '-o', '-v', '-c', '-i'], Q.randrange(0, 3)) + a, '\n'.join(lines) + Q.choice(['', '\n']))
+
+# Patterns that can begin almost everywhere and have no text to go by: all attempts are followed at once
+Q = random.Random(127)
+A = ['a', 'e', 'q', 'z', 'Z', '1', '_', ' ', ' ', '(', '\n', '\n', '한', 'é']
+W = ['(?-u:\\w)+', '(?-u:\\w)', '[a-z]+', '[a-zA-Z_ ]+', '.', '.*', '.+?', '[^a]', ' ', 'e', '(?:a|q)+', '[a-z]{2,3}', '[^ \\n]+', '[가-힣]?', '(?:1|_)*']
+for _ in range(300):
+    t = ''.join(Q.choice(A) for _ in range(Q.choice([6, 30, 120])))
+    p = Q.choice(['[a-z]', '(?-u:\\w)', '.', '[a-zA-Z_ ]']) + ''.join(Q.choice(W) for _ in range(Q.randrange(1, 5)))
+    case(Q.sample(['-n', '-o', '-v', '-c', '-i'], Q.randrange(0, 3)) + ['-e', p], t)
