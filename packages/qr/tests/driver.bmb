@@ -1,0 +1,91 @@
+#[summary("The argument is a level from 0 to 3, the input a text in hexadecimal; prints the code as `qr` does, with `/` for the ends of lines, and the runs of pixels of its picture, a square as wide as the level says; or none")]
+mod driver {
+    #[effects(alloc)]
+    #[uses(qr_code::is_code, qr_code_grid::is_grid)]
+    fn answer(t: &[u8], level: usize, k: usize) -> String
+        requires level < 4, 1 <= k, k <= 16,
+    {
+        let mut out: String = String::new();
+        match qr_code::encode(t, level) {
+            None => out.push_str("none"),
+            Some(c) => { let p: String = qr_picture::print(&c.grid); flat(&mut out, p.as_bytes()); let d: Vec<u8> = qr_picture::paint(&c.grid, k); runs(&mut out, d.as_slice()); },
+        }
+        out
+    }
+
+    #[summary("The bytes that the digits from a to b state")]
+    #[effects(alloc)]
+    fn bytes(x: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires a <= b, b <= x.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let mut i: usize = a;
+        while b - i >= 2
+            invariant a <= i, i <= b, b <= x.len(),
+            decreases b - i,
+        {
+            v.push(digit(x[i]) * 16 + digit(x[i + 1]));
+            i = i + 2;
+        }
+        v
+    }
+
+    #[effects(pure)]
+    fn digit(c: u8) -> (r: u8)
+        ensures r < 16,
+    {
+        if 48 <= c && c <= 57 {
+            c - 48
+        } else if 97 <= c && c <= 102 {
+            c - 87
+        } else {
+            0
+        }
+    }
+
+    #[effects(alloc)]
+    fn flat(out: &mut String, s: &[u8]) -> () {
+        let mut t: Vec<u8> = Vec::new();
+        for i in 0..s.len() {
+            t.push(if s[i] == 10 { 47 } else { s[i] });
+        }
+        match String::from_utf8(t) {
+            Ok(h) => out.push_str(h.as_str()),
+            Err(e) => out.push_str("?"),
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let d: Vec<u8> = bytes(x.as_slice(), 0, x.len());
+        let level: usize = if args.len() > 1 && args[1].len() > 0 && args[1].as_bytes()[0] >= 48 && args[1].as_bytes()[0] <= 51 {
+            (args[1].as_bytes()[0] - 48) as usize
+        } else {
+            0
+        };
+        let out: String = answer(d.as_slice(), level, if level == 0 { 1 } else { level });
+        print_str(out.as_str());
+    }
+
+    #[summary("How many pixels of one shade follow each other, and the shade")]
+    #[effects(alloc)]
+    fn runs(out: &mut String, d: &[u8]) -> () {
+        let mut n: usize = 0;
+        for i in 0..d.len()
+            invariant n <= i,
+        {
+            n = n + 1;
+            if i + 1 == d.len() || d[i + 1] != d[i] {
+                std::num::push_u64(out, n as u64);
+                out.push(if d[i] == 0 { 'd' } else if d[i] == 255 { 'l' } else { '?' });
+                n = 0;
+            }
+        }
+    }
+}

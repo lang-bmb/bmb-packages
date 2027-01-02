@@ -11,7 +11,9 @@
       "qr_code": { "path": "../qr_code", "version": "0.1.0" }
     }
   },
-  "tests": [],
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ],
   "bin": {
     "qr": "main"
   }
