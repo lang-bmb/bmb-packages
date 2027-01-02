@@ -175,7 +175,7 @@ fn main() {
         } * b as usize;
         let m = (w as usize * n + 7) / 8 * h as usize;
         if a.len() > 3 {
-            let (w, h) = (1 + r.next(19) as u32, 1 + r.next(12) as u32);
+            let (w, h) = (1 + r.next(19) as u32, 1 + r.next(21) as u32);
             let s = laced(&mut r, w, h, b, c, n);
             println!("read|{}|{}", hex(&s), read(&s));
             continue;

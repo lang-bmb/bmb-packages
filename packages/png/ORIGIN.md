@@ -45,6 +45,8 @@ The compressed data is read by the package [`inflate`](../inflate) and made by [
 
 **Speed.** A picture of 1600 by 1200 pixels (8 bits, red, green, blue and alpha, every filter; 2.0 MB) is read in 0.05 s, the origin takes 0.03 s. Two thirds of the work is taking the filters off, byte by byte.
 
+**Wrong versions.** Of the 878 one-place changes `bmb mutate` makes, 40 were drawn: the proof refuses 28 and the cases find 10 more. One gives the same answers: a file of exactly 33 bytes is refused with another reason. One was not seen because no interlaced case was more than 12 pixels high; the cases are higher since.
+
 ## What was left out
 
 Writing interlaced pictures (the origin has none either; `png::picture` refuses to read one with `Reason::Laced`, `png_lace` reads it), animations, the transformations of samples, and a meaning for the parts other than `IHDR`, `IDAT` and `IEND`.
