@@ -1,6 +1,6 @@
 {
   "name": "json_path",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "summary": "Asks a JSON text by JSONPath (RFC 9535): every value that a query selects and none beside them, proved for names, numbers, slices, wildcards and all that stands below",
   "licence": "MIT",
   "units": ["json_path", "json_path_marks", "json_path_order", "json_path_parse", "json_path_query", "json_path_tree", "json_path_walk"],
