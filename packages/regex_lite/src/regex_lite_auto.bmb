@@ -3,6 +3,9 @@ mod regex_lite_auto {
     #[summary("The table: the first state is the one in which an attempt begins. It has none when the pattern looks at places or takes too many states. cuts is where the classes of the characters beyond ASCII begin")]
     struct Auto { states: Vec<State>, cuts: Vec<usize> }
 
+    #[summary("What came of a search for a match that begins up to some place: a match, or nothing before next, or not told. over is how often bytes were gone over again")]
+    struct Near { found: Option<regex_lite_vm::Found>, next: usize, told: bool, over: usize }
+
     #[summary("What came of one attempt: a match, or nothing before next, or not told. read is how far it went")]
     struct Ran { found: Option<regex_lite_vm::Found>, next: usize, told: bool, read: usize }
 
@@ -145,6 +148,29 @@ mod regex_lite_auto {
         {
             proof {
                 fine_at(p, a, k);
+            }
+            let i0: usize = i;
+            if (hit || a.states[k].home || u <= s.len()) && (hit || a.states[k].hit >= p.insts.len()) {
+                while i < s.len() && s[i] < 128 && a.states[k].go[s[i] as usize] as usize == k
+                    invariant regex_lite_vm::formed(p), regex_lite_vm::heads(p, h), good(p, a), k < a.states.len(), f <= i, i0 <= i, i <= s.len(), s.len() < 4294967296, w <= 65 * (i - f + 1), all_reach(p, s, f, a.states[k].ids.as_slice(), i, w, a.states[k].ids.len()), f < u, u <= s.len() + 1, u > s.len() || u <= i, i == f ==> k == 0, !hit ==> cover(p, s, f, a.states[k].ids.as_slice(), i, u, n, i), hit ==> f <= e && e <= s.len() && z < 9223372036854775808 && regex_lite_vm::won(p, s, f, e, x, z), hit || a.states[k].home || u <= s.len(), hit || a.states[k].hit >= p.insts.len(),
+                    decreases s.len() - i,
+                {
+                    proof {
+                        fine_at(p, a, k);
+                        lone(p.ranges.as_slice(), a.cuts.as_slice(), s, i);
+                        led(p, a, k, s[i], regex_lite_char::code(s, i));
+                        arrive(p, s, f, a.states[k].ids.as_slice(), regex_lite_char::code(s, i), a.states[k].ids.as_slice(), i, i + 1, w, a.states[k].ids.len());
+                        if !hit {
+                            cover_at(p, h, s, f, a.states[k].ids.as_slice(), i, u, n);
+                            if alive(p, s, a.states[k].ids.as_slice(), i, n, a.states[k].ids.len()) {
+                                carry_all(p, s, a.states[k].ids.as_slice(), regex_lite_char::code(s, i), a.states[k].ids.as_slice(), i, i + 1, n, a.states[k].ids.len());
+                            }
+                            cover_on(p, s, f, a.states[k].ids.as_slice(), i, a.states[k].ids.as_slice(), i + 1, u, u, n, i + 1);
+                        }
+                    }
+                    i = i + 1;
+                    w = w + 1 + a.states[k].ids.len();
+                }
             }
             if a.states[k].hit < p.insts.len() {
                 proof {
@@ -321,7 +347,7 @@ mod regex_lite_auto {
     spec fn cover(p: &regex_lite_vm::Prog, s: &[u8], f: usize, t: &[usize], i: usize, u: usize, n: usize, m: usize) -> bool
         decreases m,
     {
-        m <= f || cover(p, s, f, t, i, u, n, m - 1) && (regex_lite_char::inside(s, m - 1) || m - 1 >= u || !regex_lite_vm::acc(p, s, p.start, m - 1, n) || alive(p, s, t, i, n, t.len()))
+        m <= f || cover(p, s, f, t, i, u, n, m - 1) && (regex_lite_char::amid(s, m - 1) || m - 1 >= u || !regex_lite_vm::acc(p, s, p.start, m - 1, n) || alive(p, s, t, i, n, t.len()))
     }
 
     #[summary("The place i is covered too: it is from w on, or its attempt begins among t, or no match can begin with its byte")]
@@ -348,7 +374,7 @@ mod regex_lite_auto {
     {
         if m < j {
             cover_gap(p, s, f, t, i, u, n, m, j - 1);
-            assert(regex_lite_char::inside(s, j - 1));
+            assert(regex_lite_char::amid(s, j - 1));
         } else {
             cover_less(p, s, f, t, i, u, n, m, j);
         }
@@ -927,6 +953,13 @@ mod regex_lite_auto {
         o
     }
 
+    spec fn near(p: &regex_lite_vm::Prog, s: &[u8], lo: usize, r: &Near, n: usize) -> bool {
+        match r.found {
+            None => r.told ==> lo <= r.next && r.next <= s.len() + 1 && regex_lite_vm::none(p, s, lo, r.next, n),
+            Some(m) => regex_lite_vm::first(p, s, lo, Some(m), n),
+        }
+    }
+
     #[uses(regex_lite_vm::cold, regex_lite_vm::heads, regex_lite_vm::none)]
     proof fn none_cold(p: &regex_lite_vm::Prog, h: &regex_lite_vm::Heads, s: &[u8], i: usize, j: usize, m: usize, n: usize)
         requires regex_lite_vm::formed(p), regex_lite_vm::heads(p, h), 0 <= i, m <= j, j <= s.len(), regex_lite_vm::cold(h, s, i, j),
@@ -1143,6 +1176,52 @@ mod regex_lite_auto {
             first_from(p, s, lo, i, c, n);
         }
         c
+    }
+
+    #[summary("The first match from lo on if it begins up to b. Not told when the bytes gone over again, `over` before, come to more than most")]
+    #[effects(pure)]
+    #[uses(near, regex_lite_vm::first, regex_lite_vm::heads, told)]
+    fn search_near(p: &regex_lite_vm::Prog, h: &regex_lite_vm::Heads, a: &Auto, s: &[u8], lo: usize, b: usize, over: usize, most: usize, n: usize) -> (r: Near)
+        requires regex_lite_vm::formed(p), regex_lite_vm::heads(p, h), good(p, a), lo <= b, b <= s.len(), s.len() < 4294967296, most <= 34359738368,
+        ensures near(p, s, lo, &r, n), r.found == None && r.told ==> b < r.next,
+    {
+        let mut i: usize = lo;
+        let mut again: usize = over;
+        proof {
+            none_cold(p, h, s, lo, lo, lo, n);
+        }
+        if a.states.len() == 0 {
+            return Near { found: None, next: i, told: false, over: again };
+        }
+        while i <= b
+            invariant regex_lite_vm::formed(p), regex_lite_vm::heads(p, h), good(p, a), a.states.len() > 0, s.len() < 4294967296, lo <= i, i <= s.len() + 1, b <= s.len(), most <= 34359738368, regex_lite_vm::none(p, s, lo, i, n),
+            decreases s.len() + 1 - i,
+        {
+            if again > most {
+                return Near { found: None, next: i, told: false, over: again };
+            }
+            let j: usize = regex_lite_vm::onto(h, s, i);
+            proof {
+                none_cold(p, h, s, i, j, j, n);
+                none_join(p, s, lo, i, j, n);
+            }
+            let t: Ran = attempt(p, h, a, s, j, n);
+            match t.found {
+                None => {},
+                Some(m) => { proof { first_from(p, s, lo, j, Some(m), n); } return Near { found: Some(m), next: j, told: true, over: again }; },
+            }
+            if !t.told {
+                return Near { found: None, next: j, told: false, over: again };
+            }
+            proof {
+                none_join(p, s, lo, j, t.next, n);
+            }
+            if t.read > t.next {
+                again = again + (t.read - t.next);
+            }
+            i = t.next;
+        }
+        Near { found: None, next: i, told: true, over: again }
     }
 
     #[uses(all_send, among)]

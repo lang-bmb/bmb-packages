@@ -22,15 +22,15 @@ mod main {
     }
 
     #[effects(alloc, io, nondet)]
-    fn file(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut ripgrep_text::State, p: &str, named: bool, walked: bool) -> ()
-        requires ripgrep::ready(rs),
+    fn file(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, st: &mut ripgrep_text::State, p: &str, named: bool, walked: bool) -> ()
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w),
     {
         if listing(o) {
             ripgrep_text::path(st, p);
             return;
         }
         match std::fs::read(p) {
-            Ok(s) => { text(o, rs, st, p, s.as_slice(), named, walked); },
+            Ok(s) => { let mut r: ripgrep_text::Run = ripgrep_text::begin(st); let y: bool = some(o, rs, w, st, &mut r, p, s.as_slice(), named, walked); ripgrep_text::finish(o, st, &r, p, named, walked); },
             Err(e) => { tell(p, e.message.as_str()); st.failed = true; },
         }
         if st.page.bytes.len() > 65536 {
@@ -59,14 +59,41 @@ mod main {
     }
 
     #[effects(alloc, io, nondet)]
-    fn input(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut ripgrep_text::State, named: bool) -> ()
-        requires ripgrep::ready(rs),
+    fn input(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, st: &mut ripgrep_text::State, named: bool) -> ()
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w),
     {
+        let mut r: ripgrep_text::Run = ripgrep_text::begin(st);
         let mut s: Vec<u8> = Vec::new();
-        match std::io::read_to_end(&mut s) {
-            Ok(n) => { text(o, rs, st, "<stdin>", s.as_slice(), named, false); },
-            Err(e) => { tell("<stdin>", e.message.as_str()); st.failed = true; },
+        let mut seen: usize = 0;
+        let mut left: u64 = 18446744073709551615;
+        while left > 0
+            invariant ripgrep::ready(rs), ripgrep_many::fits(rs, w), seen <= s.len(),
+            decreases left,
+        {
+            left = left - 1;
+            match std::io::read(&mut s, 131072) {
+                Ok(n) => { if n == 0 { break; } },
+                Err(e) => { tell("<stdin>", e.message.as_str()); st.failed = true; return; },
+            }
+            let u: usize = if ripgrep_text::parts(o) && seen <= s.len() {
+                ripgrep_text::lines_end(&s[seen..s.len()])
+            } else {
+                0
+            };
+            if u > 0 {
+                let m: usize = seen + u;
+                if !some(o, rs, w, st, &mut r, "<stdin>", &s[0..m], named, false) {
+                    ripgrep_text::finish(o, st, &r, "<stdin>", named, false);
+                    return;
+                }
+                let n1: usize = s.len();
+                s.copy_within(m..n1, 0);
+                s.truncate(n1 - m);
+            }
+            seen = s.len();
         }
+        let y: bool = some(o, rs, w, st, &mut r, "<stdin>", s.as_slice(), named, false);
+        ripgrep_text::finish(o, st, &r, "<stdin>", named, false);
     }
 
     #[effects(alloc, io, nondet)]
@@ -113,7 +140,8 @@ mod main {
         if o.limit == 0 && !listing(&o) {
             std::process::exit(1);
         }
-        run(&o, rs.as_slice(), fs.as_slice(), &mut st);
+        let w: ripgrep_many::Guide = ripgrep_many::guide(rs.as_slice());
+        run(&o, rs.as_slice(), &w, fs.as_slice(), &mut st);
         flush(&mut st);
         if quiet(&o) && st.found {
             std::process::exit(0);
@@ -142,8 +170,8 @@ mod main {
     }
 
     #[effects(alloc, io, nondet)]
-    fn run(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State) -> ()
-        requires ripgrep::ready(rs), ripgrep_find::read_all(fs),
+    fn run(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State) -> ()
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w), ripgrep_find::read_all(fs),
     {
         let named: bool = match &o.named {
             None => o.paths.len() > 1 || o.paths.len() == 1 && is_dir(o.paths[0].as_str()),
@@ -151,31 +179,43 @@ mod main {
         };
         if o.paths.len() == 0 {
             if listing(o) {
-                start(o, rs, fs, st, "", named);
+                start(o, rs, w, fs, st, "", named);
             } else {
-                input(o, rs, st, named);
+                input(o, rs, w, st, named);
             }
         }
         for k in 0..o.paths.len()
-            invariant ripgrep::ready(rs), ripgrep_find::read_all(fs),
+            invariant ripgrep::ready(rs), ripgrep_many::fits(rs, w), ripgrep_find::read_all(fs),
         {
             if quiet(o) && st.found {
                 return;
             }
-            top(o, rs, fs, st, o.paths[k].as_str(), named);
+            top(o, rs, w, fs, st, o.paths[k].as_str(), named);
         }
+    }
+
+    #[effects(alloc, io)]
+    fn some(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, st: &mut ripgrep_text::State, r: &mut ripgrep_text::Run, name: &str, s: &[u8], named: bool, walked: bool) -> bool
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w),
+    {
+        if s.len() >= 4294967296 {
+            tell(name, "a line is too long");
+            st.failed = true;
+            return false;
+        }
+        ripgrep_text::piece(o, rs, w, st, r, name, s, named, walked)
     }
 
     #[summary("The files of a directory and of those in it, with what the files of the directories above say of them")]
     #[effects(alloc, io, nondet)]
-    fn start(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, d: &str, named: bool) -> ()
-        requires ripgrep::ready(rs), ripgrep_find::read_all(fs),
+    fn start(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, d: &str, named: bool) -> ()
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w), ripgrep_find::read_all(fs),
     {
         let here: Option<String> = ripgrep_skip::here();
         let full: String = ripgrep_skip::full(d, &here);
         let known: bool = match here {
             None => false,
-            Some(w) => true,
+            Some(h) => true,
         };
         let mut skip: Vec<ripgrep_skip::Frame> = if o.ignored || !known {
             ripgrep_skip::above("")
@@ -183,7 +223,7 @@ mod main {
             ripgrep_skip::above(full.as_str())
         };
         let seen: String = from_here(d);
-        walk(o, rs, fs, st, &mut skip, full.as_str(), d, seen.as_str(), named, 4096);
+        walk(o, rs, w, fs, st, &mut skip, full.as_str(), d, seen.as_str(), named, 4096);
     }
 
     #[effects(io)]
@@ -194,33 +234,21 @@ mod main {
         eprint_str("\n");
     }
 
-    #[effects(alloc, io)]
-    fn text(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut ripgrep_text::State, name: &str, s: &[u8], named: bool, walked: bool) -> ()
-        requires ripgrep::ready(rs),
-    {
-        if s.len() >= 4294967296 {
-            tell(name, "the file is too large");
-            st.failed = true;
-            return;
-        }
-        ripgrep_text::search(o, rs, st, name, s, named, walked);
-    }
-
     #[summary("One path of the command line")]
     #[effects(alloc, io, nondet)]
-    fn top(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, p: &str, named: bool) -> ()
-        requires ripgrep::ready(rs), ripgrep_find::read_all(fs),
+    fn top(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, p: &str, named: bool) -> ()
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w), ripgrep_find::read_all(fs),
     {
         if p == "-" {
-            input(o, rs, st, named);
+            input(o, rs, w, st, named);
             return;
         }
         if is_dir(p) {
             let d: String = bare(p);
-            start(o, rs, fs, st, d.as_str(), named);
+            start(o, rs, w, fs, st, d.as_str(), named);
             return;
         }
-        file(o, rs, st, p, named, false);
+        file(o, rs, w, st, p, named, false);
     }
 
     #[effects(io)]
@@ -233,8 +261,8 @@ mod main {
 
     #[summary("The files of a directory and of those in it, in the order of their names. A symbolic link is not followed")]
     #[effects(alloc, io, nondet)]
-    fn walk(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, skip: &mut Vec<ripgrep_skip::Frame>, full: &str, d: &str, seen: &str, named: bool, deep: usize) -> ()
-        requires ripgrep::ready(rs), ripgrep_find::read_all(fs), ripgrep_skip::frames(skip.as_slice()),
+    fn walk(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, fs: &[ripgrep_find::Filter], st: &mut ripgrep_text::State, skip: &mut Vec<ripgrep_skip::Frame>, full: &str, d: &str, seen: &str, named: bool, deep: usize) -> ()
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w), ripgrep_find::read_all(fs), ripgrep_skip::frames(skip.as_slice()),
         ensures ripgrep_skip::frames(skip.as_slice()),
         decreases deep,
     {
@@ -256,7 +284,7 @@ mod main {
             ripgrep_skip::enter(skip, at.as_str(), full);
         }
         for k in 0..names.len()
-            invariant ripgrep::ready(rs), ripgrep_find::read_all(fs), deep > 0, ripgrep_skip::frames(skip.as_slice()),
+            invariant ripgrep::ready(rs), ripgrep_many::fits(rs, w), ripgrep_find::read_all(fs), deep > 0, ripgrep_skip::frames(skip.as_slice()),
         {
             if names[k].len() > 0 && !(quiet(o) && st.found) {
                 let shy: bool = !o.hidden && names[k].as_bytes()[0] == b'.';
@@ -264,7 +292,7 @@ mod main {
                 let q: String = below(seen, names[k].as_str());
                 let f: String = below(full, names[k].as_str());
                 match std::fs::symlink_metadata(p.as_str()) {
-                    Ok(m) => { if (m.is_dir || m.is_file) && ripgrep_find::keeps(fs, q.as_str(), names[k].as_str(), m.is_dir, shy, ripgrep_skip::verdict(skip.as_slice(), f.as_str(), m.is_dir)) { if m.is_dir { walk(o, rs, fs, st, skip, f.as_str(), p.as_str(), q.as_str(), named, deep - 1); } else { file(o, rs, st, p.as_str(), named, true); } } },
+                    Ok(m) => { if (m.is_dir || m.is_file) && ripgrep_find::keeps(fs, q.as_str(), names[k].as_str(), m.is_dir, shy, ripgrep_skip::verdict(skip.as_slice(), f.as_str(), m.is_dir)) { if m.is_dir { walk(o, rs, w, fs, st, skip, f.as_str(), p.as_str(), q.as_str(), named, deep - 1); } else { file(o, rs, w, st, p.as_str(), named, true); } } },
                     Err(e1) => { tell(p.as_str(), e1.message.as_str()); st.failed = true; },
                 }
             }

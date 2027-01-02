@@ -667,7 +667,7 @@ mod regex_lite_vm {
     spec fn none(p: &Prog, s: &[u8], lo: usize, m: usize, n: usize) -> bool
         decreases m,
     {
-        m <= lo || none(p, s, lo, m - 1, n) && (regex_lite_char::inside(s, m - 1) || !acc(p, s, p.start, m - 1, n))
+        m <= lo || none(p, s, lo, m - 1, n) && (regex_lite_char::amid(s, m - 1) || !acc(p, s, p.start, m - 1, n))
     }
 
     spec fn on(st: &[usize], x: usize) -> bool {
@@ -788,7 +788,7 @@ mod regex_lite_vm {
     spec fn pend(p: &Prog, s: &[u8], i: usize, t: &Set, lo: usize, m: usize, b: usize, n: usize) -> bool
         decreases m,
     {
-        m <= lo || pend(p, s, i, t, lo, m - 1, b, n) && (!regex_lite_char::inside(s, m - 1) && acc(p, s, p.start, m - 1, n) ==> b <= m - 1 || ready(p, s, i, t, t.ids.len(), m - 1, n))
+        m <= lo || pend(p, s, i, t, lo, m - 1, b, n) && (!regex_lite_char::amid(s, m - 1) && acc(p, s, p.start, m - 1, n) ==> b <= m - 1 || ready(p, s, i, t, t.ids.len(), m - 1, n))
     }
 
     #[uses(pend, ready)]
@@ -811,7 +811,7 @@ mod regex_lite_vm {
     {
         if m > lo {
             pend_end(p, s, i, t, z, u, lo, m - 1, b, c, n);
-            if !regex_lite_char::inside(s, m - 1) && acc(p, s, p.start, m - 1, n) && c > m - 1 && t.ids.len() > 0 {
+            if !regex_lite_char::amid(s, m - 1) && acc(p, s, p.start, m - 1, n) && c > m - 1 && t.ids.len() > 0 {
                 cross(p, s, i, i + 1, t, z, u, 0, t.ids.len(), m - 1, n);
             }
         }
@@ -826,7 +826,7 @@ mod regex_lite_vm {
     {
         if m < k {
             pend_gap(p, s, h, t, lo, m, k - 1, b, n);
-            assert(regex_lite_char::inside(s, k - 1));
+            assert(regex_lite_char::amid(s, k - 1));
         }
     }
 
@@ -868,7 +868,7 @@ mod regex_lite_vm {
     {
         if m > lo {
             pend_on(p, s, i, t, u, lo, m - 1, b, n);
-            if !regex_lite_char::inside(s, m - 1) && acc(p, s, p.start, m - 1, n) && b > m - 1 {
+            if !regex_lite_char::amid(s, m - 1) && acc(p, s, p.start, m - 1, n) && b > m - 1 {
                 ready_on(p, s, i, t, u, t.ids.len(), m - 1, n);
                 ready_up(p, s, i, u, t.ids.len(), u.ids.len(), m - 1, n);
             }
@@ -903,7 +903,7 @@ mod regex_lite_vm {
     {
         if m > lo {
             pend_step(p, s, i, h, t, z, u, f, lo, m - 1, b, c, n);
-            if !regex_lite_char::inside(s, m - 1) && acc(p, s, p.start, m - 1, n) && c > m - 1 {
+            if !regex_lite_char::amid(s, m - 1) && acc(p, s, p.start, m - 1, n) && c > m - 1 {
                 cross(p, s, i, h, t, z, u, f, t.ids.len(), m - 1, n);
             }
         }

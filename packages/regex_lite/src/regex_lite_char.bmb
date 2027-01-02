@@ -2,7 +2,7 @@
 mod regex_lite_char {
     #[summary("Where the next character begins; one behind the end at the end")]
     #[effects(pure)]
-    #[uses(gap, hop, inside, wide)]
+    #[uses(amid, gap, hop, inside, wide)]
     fn after(s: &[u8], i: usize) -> (h: usize)
         requires i <= s.len(), s.len() < 4294967296,
         ensures i < s.len() ==> h == hop(s, i) && h <= s.len(), i < h && h <= s.len() + 1, gap(s, i + 1, h),
@@ -11,6 +11,11 @@ mod regex_lite_char {
             return i + 1;
         }
         i + width(s, i)
+    }
+
+    #[summary("Byte i is one of a character begun up to three bytes before it. One that goes on with nothing is a character of its own")]
+    spec fn amid(s: &[u8], i: usize) -> bool {
+        inside(s, i) && (1 <= i && i < hop(s, i - 1) || 2 <= i && i < hop(s, i - 2) || 3 <= i && i < hop(s, i - 3))
     }
 
     #[summary("The character at i")]
@@ -44,7 +49,7 @@ mod regex_lite_char {
     }
 
     spec fn gap(s: &[u8], a: usize, b: usize) -> bool {
-        forall|k: usize| a <= k && k < b ==> #[trigger] inside(s, k)
+        forall|k: usize| a <= k && k < b ==> #[trigger] amid(s, k)
     }
 
     #[effects(pure)]
@@ -70,6 +75,18 @@ mod regex_lite_char {
     #[summary("Byte i goes on with a character begun before it")]
     spec fn inside(s: &[u8], i: usize) -> bool {
         0 <= i && i < s.len() && 128 <= s[i] && s[i] < 192
+    }
+
+    #[effects(pure)]
+    #[uses(amid, hop, inside, wide)]
+    fn is_amid(s: &[u8], i: usize) -> (r: bool)
+        requires s.len() < 4294967296,
+        ensures r == amid(s, i),
+    {
+        if !goes_on(s, i) {
+            return false;
+        }
+        i >= 1 && width(s, i - 1) > 1 || i >= 2 && width(s, i - 2) > 2 || i >= 3 && width(s, i - 3) > 3
     }
 
     #[summary("An ASCII character is the byte it is written as")]

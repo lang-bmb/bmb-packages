@@ -21,13 +21,14 @@ mod main {
             about(path, "the file is too long");
             return false;
         }
-        let w: sd_swap::Swapped = match sd_swap::swap(r, s.as_slice(), t, o.limit) {
+        let v: Vec<regex_lite::Span> = sd_swap::spans(r, s.as_slice(), o.limit);
+        if v.len() == 0 {
+            return true;
+        }
+        let w: sd_swap::Swapped = match sd_swap::swap_at(r, s.as_slice(), t, o.limit, v) {
             None => { about(path, "the new text did not pass its check"); return false; },
             Some(y) => y,
         };
-        if w.spans.len() == 0 {
-            return true;
-        }
         if o.preview {
             if o.rest.len() > 3 {
                 print_str("----- FILE ");
@@ -60,7 +61,12 @@ mod main {
             tell("the input is too long");
             return false;
         }
-        match sd_swap::swap(r, s.as_slice(), t, o.limit) {
+        let v: Vec<regex_lite::Span> = sd_swap::spans(r, s.as_slice(), o.limit);
+        if v.len() == 0 {
+            print_bytes(s.as_slice());
+            return true;
+        }
+        match sd_swap::swap_at(r, s.as_slice(), t, o.limit, v) {
             None => { tell("the new text did not pass its check"); false },
             Some(w) => { print_bytes(w.text.as_slice()); true },
         }

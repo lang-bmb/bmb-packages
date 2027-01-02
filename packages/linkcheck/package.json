@@ -1,6 +1,6 @@
 {
   "name": "linkcheck",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "summary": "A program that finds the links in Markdown files that lead to no file, or to no heading of it; it reads the disk and no net",
   "licence": "MIT",
   "units": ["main", "linkcheck_page", "linkcheck_path"],
