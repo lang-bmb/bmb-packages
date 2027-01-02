@@ -24,7 +24,9 @@ def is_number(x):
     return bool(NUMBER.match(x)) and x != "-0" and sum(c.isdigit() for c in x) <= 15
 
 
-def text(x):
+def text(x, cell=True):
+    if cell:
+        x = re.sub("_(?=x[0-9a-fA-F]{4}_)", "_x005F_", x)
     for a, b in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ('"', "&quot;"), ("'", "&apos;"), ("\r", "&#13;")):
         x = x.replace(a, b)
     return x
@@ -62,7 +64,7 @@ def name(b):
     good = good and len(x.encode("utf-16-le")) // 2 <= 31 and "\ufffd" not in x
     return ("yes" if good else "no") + '''
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="''' + text(x).replace("\n", "&#10;").replace("\t", "&#9;") + '''" sheetId="1" r:id="rId1"/></sheets></workbook>'''
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="''' + text(x, False).replace("\n", "&#10;").replace("\t", "&#9;") + '''" sheetId="1" r:id="rId1"/></sheets></workbook>'''
 
 
 def long(b):

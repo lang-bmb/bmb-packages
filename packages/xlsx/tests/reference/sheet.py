@@ -1,7 +1,8 @@
 """What xlsx2csv is to print, worked out with Python's own zip, XML and CSV modules.
 
     sheet.py FILE [SHEET]     a sheet of an .xlsx file as CSV
-    sheet.py                  the XML of a sheet, a byte 0 and the XML of the shared texts on the standard input
+    sheet.py                  the XML of a sheet, of the shared texts, of the styles and of the book on the
+                              standard input, with a byte 0 between them
 """
 import csv
 import io
@@ -9,6 +10,8 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+
+import date
 
 
 class Wrong(Exception):
@@ -37,11 +40,53 @@ def gather(e, w):
     return out, found
 
 
+def decoded(t):
+    """_x000D_ is the character of this number; two of them are one character when they are its halves."""
+    out, i = "", 0
+    number = re.compile("_x([0-9a-fA-F]{4})_")
+    while i < len(t):
+        m = number.match(t, i)
+        c = int(m[1], 16) if m else None
+        n = number.match(t, m.end()) if m else None
+        if m and 0xD800 <= c < 0xDC00 and n and 0xDC00 <= int(n[1], 16) < 0xE000:
+            out, i = out + chr((c - 0xD800) * 1024 + int(n[1], 16) - 0xDC00 + 0x10000), n.end()
+        elif m and not 0xD800 <= c < 0xE000:
+            out, i = out + chr(c), m.end()
+        else:
+            out, i = out + t[i], i + 1
+    return out
+
+
 def strings(x):
-    return [gather(e, "t")[0] for e in ET.fromstring(x).iter() if name(e) == "si"]
+    return [decoded(gather(e, "t")[0]) for e in ET.fromstring(x).iter() if name(e) == "si"]
 
 
-def cells(x, shared):
+def looks(x):
+    """How each style of the book shows a number."""
+    top = ET.fromstring(x)
+    own, out = {}, []
+    for e in top.iter():
+        if name(e) == "numFmts":
+            for f in e.iter():
+                n = attribute(f, "numFmtId") or ""
+                if name(f) == "numFmt" and re.fullmatch("[0-9]{1,9}", n):
+                    own.setdefault(int(n), date.look(attribute(f, "formatCode") or ""))
+    for e in top.iter():
+        if name(e) == "cellXfs":
+            for f in e.iter():
+                if name(f) == "xf":
+                    n = attribute(f, "numFmtId") or ""
+                    n = int(n) if re.fullmatch("[0-9]{1,9}", n) else 0
+                    out.append(own[n] if n in own else date.look("\x02%d" % n))
+    return out
+
+
+def is_late(x):
+    e = next((e for e in ET.fromstring(x).iter() if name(e) == "workbookPr"), None)
+    return e is not None and attribute(e, "date1904") in ("1", "true")
+
+
+def cells(x, shared, styles=(), late=False):
     row = col = 0
     last = (0, 0)
     for e in ET.fromstring(x).iter():
@@ -73,14 +118,19 @@ def cells(x, shared):
                 v = shared[int(v)]
             elif t == "b":
                 v = "TRUE" if v == "1" else "FALSE"
+            elif t not in (None, "n"):
+                v = decoded(v)
+            elif re.fullmatch("[0-9]{1,9}", attribute(e, "s") or ""):
+                i = int(attribute(e, "s"))
+                v = date.text(v, styles[i] if i < len(styles) else None, late) or v
             if (row, col) <= last:
                 raise Wrong
             last = (row, col)
             yield row, col, v
 
 
-def table(x, shared):
-    v = list(cells(x, shared))
+def table(*a):
+    v = list(cells(*a))
     if not v:
         return ""
     rows, cols = v[-1][0], max(c for _, c, _ in v)
@@ -111,7 +161,13 @@ def book(file, which=""):
     e = sheets[names.index(which) if which in names else int(which or 1) - 1]
     q = next(path(p, r.get("Target")) for r in relations(p) if r.get("Id") == attribute(e, "id"))
     s = typed(p, "sharedStrings")
-    return table(z.read(q), strings(z.read(s)) if s in z.namelist() else [])
+    k = typed(p, "styles")
+    return table(
+        z.read(q),
+        strings(z.read(s)) if s in z.namelist() else [],
+        looks(z.read(k)) if k in z.namelist() else [],
+        is_late(z.read(p)),
+    )
 
 
 def main():
@@ -119,14 +175,18 @@ def main():
         if len(sys.argv) > 1:
             out = book(*sys.argv[1:])
         else:
-            x, _, s = sys.stdin.buffer.read().partition(b"\0")
-            try:
-                shared = strings(s)
-            except ET.ParseError:
-                shared = []
-            v = list(cells(x, shared))
+            x, s, k, b = (sys.stdin.buffer.read().split(b"\0") + [b""] * 3)[:4]
+
+            def given(f, x, else_):
+                try:
+                    return f(x)
+                except ET.ParseError:
+                    return else_
+
+            a = x, given(strings, s, []), given(looks, k, []), given(is_late, b, False)
+            v = list(cells(*a))
             large = bool(v) and v[-1][0] * max(c for _, c, _ in v) > 1000000  # as tests/driver.bmb has it
-            out = "nothing\n" if large else table(x, shared) or "nothing\n"
+            out = "nothing\n" if large else table(*a) or "nothing\n"
     except Wrong:
         out = "wrong\n"
     sys.stdout.buffer.write(out.encode())

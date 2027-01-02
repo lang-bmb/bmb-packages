@@ -7,7 +7,7 @@ mod write {
     {
         let t: xlsx_sheet::Strings = xlsx_sheet::Strings { data: Vec::new(), ends: Vec::new() };
         match quick_xml::document(s) {
-            Ok(d) => match xlsx_sheet::sheet(s, &d, &t) { Ok(x) => { if x.cols > 0 && x.rows * x.cols <= 2000000 { let c: csv::Table = xlsx_grid::table(x.data.as_slice(), x.cells.as_slice(), x.rows, x.cols); print_str(std::utf8::from_utf8_lossy(csv::write(&c, 44).as_slice()).as_str()); } }, Err(w) => print_str("wrong\n"), },
+            Ok(d) => match xlsx_sheet::sheet(s, &d, &t, &xlsx_date::Looks { of: Vec::new(), late: false }) { Ok(x) => { if x.cols > 0 && x.rows * x.cols <= 2000000 { let c: csv::Table = xlsx_grid::table(x.data.as_slice(), x.cells.as_slice(), x.rows, x.cols); print_str(std::utf8::from_utf8_lossy(csv::write(&c, 44).as_slice()).as_str()); } }, Err(w) => print_str("wrong\n"), },
             Err(f) => print_str("no XML\n"),
         }
     }

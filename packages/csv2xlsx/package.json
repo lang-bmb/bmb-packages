@@ -9,7 +9,7 @@
     "packages": {
       "csv": { "path": "../csv", "version": "0.2.1" },
       "inflate": { "path": "../inflate", "version": "0.1.1" },
-      "xlsx": { "path": "../xlsx", "version": "0.1.1" },
+      "xlsx": { "path": "../xlsx", "version": "0.2.0" },
       "zip": { "path": "../zip", "version": "0.1.0" }
     }
   },

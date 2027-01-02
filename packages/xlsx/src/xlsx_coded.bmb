@@ -1,0 +1,99 @@
+#[summary("Characters that a text of the format writes by their number, as _x000D_")]
+mod xlsx_coded {
+    #[summary("The value of the four digits of base 16 that stand between _x and _ at i; none when nothing of this form stands there")]
+    #[effects(pure)]
+    fn at(v: &[u8], i: usize) -> (r: Option<u32>)
+        ensures match r { None => true, Some(c) => i + 7 <= v.len() && v[i] == 95 && c <= 65535, },
+    {
+        if i >= v.len() || v.len() - i < 7 || v[i] != 95 || v[i + 1] != 120 || v[i + 6] != 95 {
+            return None;
+        }
+        let mut c: u32 = 0;
+        for k in i + 2..i + 6
+            invariant i + 7 <= v.len(), c < 65536, k == i + 2 ==> c == 0, k == i + 3 ==> c < 16, k == i + 4 ==> c < 256, k == i + 5 ==> c < 4096,
+        {
+            let b: u8 = v[k];
+            if 48 <= b && b <= 57 {
+                c = c * 16 + (b - 48) as u32;
+            } else if 65 <= b && b <= 70 {
+                c = c * 16 + (b - 55) as u32;
+            } else if 97 <= b && b <= 102 {
+                c = c * 16 + (b - 87) as u32;
+            } else {
+                return None;
+            }
+        }
+        Some(c)
+    }
+
+    #[effects(pure)]
+    fn is_at(v: &[u8], i: usize) -> bool {
+        match at(v, i) {
+            None => false,
+            Some(c) => true,
+        }
+    }
+
+    #[summary("The first n bytes of v and w are the same")]
+    spec fn starts_alike(v: &[u8], w: &[u8], n: usize) -> bool {
+        forall|i: usize| i < n ==> #[trigger] w[i] == v[i]
+    }
+
+    #[summary("Puts the characters in the place of their numbers in what stands in the output from `from` on. Two halves of a character stand for it; one alone stays as it is written")]
+    #[effects(alloc)]
+    #[uses(quick_xml_ref::put_as, starts_alike)]
+    fn read(out: &mut Vec<u8>, from: usize) -> ()
+        requires from <= out.len(),
+        ensures from <= out.len(), from <= old(out).len(), starts_alike(old(out).as_slice(), out.as_slice(), from),
+    {
+        let mut i: usize = from;
+        while i < out.len() && !is_at(out.as_slice(), i)
+            invariant i <= out.len(), from <= i,
+            decreases out.len() - i,
+        {
+            i = i + 1;
+        }
+        if i >= out.len() {
+            return;
+        }
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(&out[i..out.len()]);
+        out.truncate(i);
+        let mut k: usize = 0;
+        while k < v.len()
+            invariant from <= out.len(), from <= old(out).len(), starts_alike(old(out).as_slice(), out.as_slice(), from),
+            decreases if k < v.len() { v.len() - k } else { 0 },
+        {
+            let mut step: usize = 1;
+            match at(v.as_slice(), k) {
+                None => out.push(v[k]),
+                Some(c) => {
+                    let low: u32 = match at(v.as_slice(), k + 7) { None => 0, Some(e) => e, };
+                    if 55296 <= c && c < 56320 && 56320 <= low && low < 57344 {
+                        quick_xml_ref::put(out, (c - 55296) * 1024 + (low - 56320) + 65536);
+                        step = 14;
+                    } else if 55296 <= c && c < 57344 {
+                        out.push(95);
+                    } else {
+                        quick_xml_ref::put(out, c);
+                        step = 7;
+                    }
+                },
+            }
+            k = k + step;
+        }
+    }
+
+    #[summary("The text with the number of a _ in its place where it would else begin a character that is written by its number")]
+    #[effects(alloc)]
+    fn written(v: &[u8]) -> Vec<u8> {
+        let mut out: Vec<u8> = Vec::new();
+        for i in 0..v.len() {
+            match at(v, i) {
+                None => out.push(v[i]),
+                Some(c) => out.extend_from_slice(b"_x005F_"),
+            }
+        }
+        out
+    }
+}

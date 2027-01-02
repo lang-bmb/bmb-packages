@@ -1,7 +1,7 @@
 #[summary("The cells of a sheet, and the texts that the sheets of a book share, read from their XML")]
 mod xlsx_sheet {
-    #[summary("How the value of a cell is written: a place in the shared texts, 0 or 1, text in the cell itself, or as it stands")]
-    enum Kind { Shared, Bool, Inline, Plain }
+    #[summary("How the value of a cell is written: a place in the shared texts, 0 or 1, text in the cell itself, a number, or as it stands")]
+    enum Kind { Shared, Bool, Inline, Number, Plain }
 
     #[summary("The cells of a sheet with the bytes of their texts, and how many rows and columns hold them")]
     struct Sheet { data: Vec<u8>, cells: Vec<xlsx_grid::Cell>, rows: usize, cols: usize }
@@ -9,15 +9,16 @@ mod xlsx_sheet {
     #[summary("Texts one behind the other, and where each ends")]
     struct Strings { data: Vec<u8>, ends: Vec<usize> }
 
-    #[summary("Adds the cell whose events are from a to b, when it has a value; false when the value or the place is wrong")]
+    #[summary("Adds the cell whose events are from a to b, when it has a value, a number with the look `how`; false when the value or the place is wrong")]
     #[effects(alloc)]
-    #[uses(good)]
-    fn add(s: &[u8], d: &quick_xml::Document, a: usize, b: usize, k: &Kind, t: &Strings, x: &mut Sheet, row: usize, col: usize) -> bool
+    #[uses(good, starts_alike)]
+    fn add(s: &[u8], d: &quick_xml::Document, a: usize, b: usize, k: &Kind, how: &xlsx_date::Look, late: bool, t: &Strings, x: &mut Sheet, row: usize, col: usize) -> bool
         requires b <= d.events.len(), d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904, good(x), row < 1048576, col < 16384,
         ensures good(x),
     {
         let from: usize = x.data.len();
         let r: Option<bool> = value(s, d, a, b, k, t, &mut x.data);
+        shown(k, how, late, from, &mut x.data);
         proof {
             more(old(x).data.as_slice(), x.data.as_slice(), x.cells.as_slice());
         }
@@ -140,8 +141,8 @@ mod xlsx_sheet {
         requires e.name <= e.end, e.end <= s.len(), s.len() < 4611686018427387904,
     {
         match attribute(s, e, b"t") {
-            None => Kind::Plain,
-            Some(v) => if std::bytes::eq(v.as_slice(), b"s") { Kind::Shared } else if std::bytes::eq(v.as_slice(), b"b") { Kind::Bool } else if std::bytes::eq(v.as_slice(), b"inlineStr") { Kind::Inline } else { Kind::Plain },
+            None => Kind::Number,
+            Some(v) => if std::bytes::eq(v.as_slice(), b"n") { Kind::Number } else if std::bytes::eq(v.as_slice(), b"s") { Kind::Shared } else if std::bytes::eq(v.as_slice(), b"b") { Kind::Bool } else if std::bytes::eq(v.as_slice(), b"inlineStr") { Kind::Inline } else { Kind::Plain },
         }
     }
 
@@ -262,7 +263,7 @@ mod xlsx_sheet {
     #[summary("The cells of a sheet that hold a value; or, when something is wrong, where in the text the cell or row begins that is")]
     #[effects(alloc)]
     #[uses(good, quick_xml::read)]
-    fn sheet(s: &[u8], d: &quick_xml::Document, t: &Strings) -> (r: Result<Sheet, usize>)
+    fn sheet(s: &[u8], d: &quick_xml::Document, t: &Strings, looks: &xlsx_date::Looks) -> (r: Result<Sheet, usize>)
         requires d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
         ensures match r { Ok(x) => good(&x), Err(w) => true, },
     {
@@ -299,7 +300,7 @@ mod xlsx_sheet {
                 col = c.col + 1;
                 let m: usize = d.mates[k];
                 if m > k && m < d.events.len() {
-                    if !add(s, d, k + 1, m, &kind(s, &d.events[k]), t, &mut y, c.row, c.col) {
+                    if !add(s, d, k + 1, m, &kind(s, &d.events[k]), &styled(s, &d.events[k], looks), looks.late, t, &mut y, c.row, c.col) {
                         return Err(d.events[k].at);
                     }
                     k = m;
@@ -308,6 +309,33 @@ mod xlsx_sheet {
             k = k + 1;
         }
         Ok(y)
+    }
+
+    #[summary("Writes the number that stands in the data from `from` on as the moment that it stands for, when it has the look of one")]
+    #[effects(alloc)]
+    fn shown(k: &Kind, how: &xlsx_date::Look, late: bool, from: usize, out: &mut Vec<u8>) -> ()
+        requires from <= out.len(),
+        ensures from <= out.len(), from <= old(out).len(), starts_alike(old(out).as_slice(), out.as_slice(), from),
+    {
+        let number: bool = match k {
+            Kind::Shared => false,
+            Kind::Bool => false,
+            Kind::Inline => false,
+            Kind::Number => true,
+            Kind::Plain => false,
+        };
+        if !number {
+            return;
+        }
+        match xlsx_date::text(&out[from..out.len()], how, late) {
+            None => {},
+            Some(t) => { out.truncate(from); out.extend_from_slice(t.as_slice()); },
+        }
+    }
+
+    #[summary("The first n bytes of v and w are the same")]
+    spec fn starts_alike(v: &[u8], w: &[u8], n: usize) -> bool {
+        forall|i: usize| i < n ==> #[trigger] w[i] == v[i]
     }
 
     #[summary("The texts of a book that its cells share")]
@@ -328,7 +356,9 @@ mod xlsx_sheet {
             if opens(&d.events[k]) && is(s, &d.events[k], b"si") {
                 let m: usize = d.mates[k];
                 if m > k && m < d.events.len() {
+                    let from: usize = x.data.len();
                     gather(s, d, k + 1, m, b"t", &mut x.data);
+                    xlsx_coded::read(&mut x.data, from);
                     k = m;
                 }
                 let n: usize = x.data.len();
@@ -339,17 +369,30 @@ mod xlsx_sheet {
         x
     }
 
+    #[summary("The look that the attribute s of the cell e leads to")]
+    #[effects(alloc)]
+    fn styled(s: &[u8], e: &quick_xml::Event, looks: &xlsx_date::Looks) -> xlsx_date::Look
+        requires e.name <= e.end, e.end <= s.len(), s.len() < 4611686018427387904,
+    {
+        match attribute(s, e, b"s") {
+            None => xlsx_date::Look::Number,
+            Some(v) => match number(v.as_slice()) { None => xlsx_date::Look::Number, Some(i) => if i < looks.of.len() { looks.of[i] } else { xlsx_date::Look::Number }, },
+        }
+    }
+
     #[summary("Puts the value of the cell whose events are from a to b behind the output; false when it has none")]
     #[effects(alloc)]
     fn value(s: &[u8], d: &quick_xml::Document, a: usize, b: usize, t: &Kind, x: &Strings, out: &mut Vec<u8>) -> (r: Option<bool>)
         requires b <= d.events.len(), d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
         ensures old(out).len() <= out.len(),
     {
+        let begun: usize = out.len();
         match t {
             Kind::Shared => { let mut v: Vec<u8> = Vec::new(); if !gather(s, d, a, b, b"v", &mut v) { return Some(false); } match number(v.as_slice()) { None => None, Some(i) => if share(x, i, out) { Some(true) } else { None }, } },
             Kind::Bool => { let mut w: Vec<u8> = Vec::new(); let has: bool = gather(s, d, a, b, b"v", &mut w); if has && std::bytes::eq(w.as_slice(), b"1") { out.extend_from_slice(b"TRUE"); } else if has { out.extend_from_slice(b"FALSE"); } Some(has) },
-            Kind::Inline => Some(gather(s, d, a, b, b"t", out)),
-            Kind::Plain => Some(gather(s, d, a, b, b"v", out)),
+            Kind::Inline => { let r1: bool = gather(s, d, a, b, b"t", out); xlsx_coded::read(out, begun); Some(r1) },
+            Kind::Number => Some(gather(s, d, a, b, b"v", out)),
+            Kind::Plain => { let r2: bool = gather(s, d, a, b, b"v", out); xlsx_coded::read(out, begun); Some(r2) },
         }
     }
 }

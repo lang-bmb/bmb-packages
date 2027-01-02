@@ -3,6 +3,9 @@ mod xlsx_book {
     #[summary("A sheet: its name, and the relation that says which file holds it")]
     struct Listed { name: Vec<u8>, id: Vec<u8> }
 
+    #[summary("The number of a format of the book, and its look")]
+    struct Numbered { n: usize, look: xlsx_date::Look }
+
     #[summary("The place of the sheet that w names: by its name, or by its number from 1 on; the first when w is empty")]
     #[effects(pure)]
     fn chosen(v: &[Listed], w: &[u8]) -> (r: Option<usize>)
@@ -36,6 +39,69 @@ mod xlsx_book {
             }
         }
         true
+    }
+
+    #[summary("Whether the days of the book count from 1904, and not from 1900")]
+    #[effects(alloc)]
+    #[uses(quick_xml::read)]
+    fn is_late(s: &[u8], d: &quick_xml::Document) -> bool
+        requires quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+    {
+        for k in 0..d.events.len()
+            invariant quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+        {
+            proof {
+                quick_xml::is_event_at(s, d.events.as_slice(), k);
+            }
+            if xlsx_sheet::opens(&d.events[k]) && xlsx_sheet::is(s, &d.events[k], b"workbookPr") {
+                let v: Vec<u8> = or_none(xlsx_sheet::attribute(s, &d.events[k], b"date1904"));
+                return std::bytes::eq(v.as_slice(), b"1") || std::bytes::eq(v.as_slice(), b"true");
+            }
+        }
+        false
+    }
+
+    #[summary("How the styles of a book show a number, in the order in which cells name them")]
+    #[effects(alloc)]
+    #[uses(quick_xml::read)]
+    fn looks(s: &[u8], d: &quick_xml::Document) -> Vec<xlsx_date::Look>
+        requires d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+    {
+        let mut own: Vec<Numbered> = Vec::new();
+        let mut v: Vec<xlsx_date::Look> = Vec::new();
+        let mut formats: usize = 0;
+        let mut styles: usize = 0;
+        for k in 0..d.events.len()
+            invariant d.mates.len() == d.events.len(), quick_xml::read(s, d.events.as_slice(), s.len()), s.len() < 4611686018427387904,
+        {
+            proof {
+                quick_xml::is_event_at(s, d.events.as_slice(), k);
+            }
+            if xlsx_sheet::opens(&d.events[k]) {
+                if xlsx_sheet::is(s, &d.events[k], b"numFmts") {
+                    formats = d.mates[k];
+                } else if xlsx_sheet::is(s, &d.events[k], b"cellXfs") {
+                    styles = d.mates[k];
+                } else if k < formats && xlsx_sheet::is(s, &d.events[k], b"numFmt") {
+                    match xlsx_sheet::number(or_none(xlsx_sheet::attribute(s, &d.events[k], b"numFmtId")).as_slice()) {
+                        None => {},
+                        Some(n) => own.push(Numbered { n: n, look: xlsx_date::look(or_none(xlsx_sheet::attribute(s, &d.events[k], b"formatCode")).as_slice()) }),
+                    }
+                } else if k < styles && xlsx_sheet::is(s, &d.events[k], b"xf") {
+                    v.push(numbered(own.as_slice(), or_none(xlsx_sheet::attribute(s, &d.events[k], b"numFmtId")).as_slice()));
+                }
+            }
+        }
+        v
+    }
+
+    #[summary("The look of the format with the number that v writes: of the book's own, or the one that the format has without being said")]
+    #[effects(pure)]
+    fn numbered(own: &[Numbered], v: &[u8]) -> xlsx_date::Look {
+        match xlsx_sheet::number(v) {
+            None => xlsx_date::Look::Number,
+            Some(n) => { for k in 0..own.len() { if own[k].n == n { return own[k].look; } } xlsx_date::built_in(n) },
+        }
     }
 
     #[effects(alloc)]

@@ -1,0 +1,320 @@
+#[summary("Dates and times: which formats of a book show a number as one, and the text of the moment that a number stands for")]
+mod xlsx_date {
+    #[summary("How a format shows a number: as it is, as a date or a time of the day, or as a length of time")]
+    enum Look { Number, Moment, Span }
+
+    #[summary("The looks of the styles of a book in order, and whether its days count from 1904")]
+    struct Looks { of: Vec<Look>, late: bool }
+
+    #[summary("Days, and thousandths of a second of the day behind them")]
+    struct Stamp { days: usize, ms: usize }
+
+    #[summary("The look of the format with this number, when the book does not say what the format is")]
+    #[effects(pure)]
+    fn built_in(n: usize) -> Look {
+        if n == 46 {
+            return Look::Span;
+        }
+        if 14 <= n && n <= 22 || 27 <= n && n <= 36 || n == 45 || n == 47 || 50 <= n && n <= 58 {
+            return Look::Moment;
+        }
+        Look::Number
+    }
+
+    #[summary("The text of the day that is n days after 1899-12-30, as 2027-01-02; nothing when it is none of the years 0 to 9999")]
+    #[effects(alloc)]
+    #[uses(calendar::day_number, calendar::day_of, calendar::is_date, calendar::unix_day, goes_on, has_two, names_day, pair)]
+    fn day(out: &mut Vec<u8>, n: usize) -> (r: bool)
+        requires n <= 3000000,
+        ensures r ==> names_day(out.as_slice(), old(out).len(), n - 25569), !r ==> out.len() == old(out).len(),
+    {
+        let d: calendar::CalendarDate = match calendar::Date::from_julian_day((n + 2415019) as i32) {
+            Ok(a) => a.to_calendar_date(),
+            Err(why) => return false,
+        };
+        if d.year < 0 || d.year > 9999 || d.day > 99 {
+            return false;
+        }
+        let y: usize = d.year as usize;
+        let m: usize = d.month.number() as usize;
+        two(out, y / 100);
+        two(out, y % 100);
+        out.push(45);
+        two(out, m);
+        out.push(45);
+        two(out, d.day as usize);
+        true
+    }
+
+    #[summary("The digits of a number behind one another: the digit i, or 0 where there is none")]
+    #[effects(pure)]
+    fn digit(v: &[u8], i: i64) -> (r: usize)
+        ensures r <= 9,
+    {
+        if i >= 0 && i < v.len() as i64 && 48 <= v[i as usize] && v[i as usize] <= 57 {
+            (v[i as usize] - 48) as usize
+        } else {
+            0
+        }
+    }
+
+    #[summary("w is v with more behind it")]
+    spec fn goes_on(v: &[u8], w: &[u8]) -> bool {
+        v.len() <= w.len() && (forall|i: usize| i < v.len() ==> #[trigger] w[i] == v[i])
+    }
+
+    #[summary("The two digits at a")]
+    spec fn has_two(v: &[u8], a: usize, n: i64) -> bool {
+        a + 2 <= v.len() && 48 <= v[a] && v[a] <= 57 && 48 <= v[a + 1] && v[a + 1] <= 57 && pair(v, a) == n
+    }
+
+    #[summary("The look of a format code such as yyyy-mm-dd, by its first part: what stands in quotes, behind a \\, _ or *, or in brackets says nothing, but [h], [m] and [s] are lengths of time")]
+    #[effects(pure)]
+    fn look(f: &[u8]) -> Look {
+        let mut found: bool = false;
+        let mut i: usize = 0;
+        while i < f.len()
+            decreases if i < f.len() { f.len() - i } else { 0 },
+        {
+            let c: u8 = f[i];
+            if c == 59 {
+                i = f.len();
+            } else if c == 92 || c == 95 || c == 42 {
+                i = i + 2;
+            } else if c == 34 || c == 91 {
+                let end: u8 = if c == 34 {
+                    34
+                } else {
+                    93
+                };
+                let mut j: usize = i + 1;
+                while j < f.len() && f[j] != end
+                    invariant i < j, j <= f.len(),
+                    decreases f.len() - j,
+                {
+                    j = j + 1;
+                }
+                if c == 91 && j > i + 1 && timed(f, i + 1, j) {
+                    return Look::Span;
+                }
+                i = j + 1;
+            } else {
+                found = found || c == 100 || c == 68 || c == 109 || c == 77 || c == 121 || c == 89 || c == 104 || c == 72 || c == 115 || c == 83;
+                i = i + 1;
+            }
+        }
+        if found {
+            Look::Moment
+        } else {
+            Look::Number
+        }
+    }
+
+    #[summary("The ten bytes at a are year, month and day of the date u days after 1970-01-01")]
+    spec fn names_day(v: &[u8], a: usize, u: i64) -> bool {
+        v.len() == a + 10 && has_two(v, a, pair(v, a)) && has_two(v, a + 2, pair(v, a + 2)) && v[a + 4] == 45 && has_two(v, a + 5, pair(v, a + 5)) && v[a + 7] == 45 && has_two(v, a + 8, pair(v, a + 8)) && calendar::unix_day(pair(v, a) * 100 + pair(v, a + 2), pair(v, a + 5), pair(v, a + 8)) == u
+    }
+
+    #[summary("The bytes at a are the hours, and the minutes and seconds of these thousandths of a second; then a point and three digits when some are left")]
+    spec fn names_time(v: &[u8], a: usize, hours: usize, ms: usize) -> bool {
+        has_two(v, a, hours) && v[a + 2] == 58 && has_two(v, a + 3, ms / 60000) && v[a + 5] == 58 && has_two(v, a + 6, ms / 1000 % 60) && (if ms % 1000 == 0 { v.len() == a + 8 } else { v.len() == a + 12 && v[a + 8] == 46 && 48 <= v[a + 9] && v[a + 9] <= 57 && has_two(v, a + 10, ms % 1000 - (v[a + 9] - 48) * 100) })
+    }
+
+    #[summary("What the two digits at a say")]
+    spec fn pair(v: &[u8], a: usize) -> i64 {
+        (v[a] - 48) * 10 + v[a + 1] - 48
+    }
+
+    #[summary("The exponent of a number, from -99 to 99")]
+    #[effects(pure)]
+    fn power(v: &[u8], from: usize) -> (r: Option<i64>)
+        ensures match r { None => true, Some(e) => -99 <= e && e <= 99, },
+    {
+        let a: usize = if from < v.len() && (v[from] == 43 || v[from] == 45) {
+            from + 1
+        } else {
+            from
+        };
+        if a >= v.len() || v.len() - a > 2 {
+            return None;
+        }
+        let mut e: i64 = 0;
+        for k in a..v.len()
+            invariant 0 <= e, a < v.len(), v.len() - a <= 2, k - a == 0 ==> e == 0, k - a == 1 ==> e <= 9, k - a == 2 ==> e <= 99,
+        {
+            if v[k] < 48 || v[k] > 57 {
+                return None;
+            }
+            e = e * 10 + (v[k] - 48) as i64;
+        }
+        if a > from && v[from] == 45 {
+            Some(-e)
+        } else {
+            Some(e)
+        }
+    }
+
+    #[summary("The six digits from i on as one number")]
+    #[effects(pure)]
+    fn six(d: &[u8], i: i64) -> (r: usize)
+        requires -1000 <= i, i <= 1000,
+        ensures r < 1000000,
+    {
+        digit(d, i) * 100000 + digit(d, i + 1) * 10000 + digit(d, i + 2) * 1000 + digit(d, i + 3) * 100 + digit(d, i + 4) * 10 + digit(d, i + 5)
+    }
+
+    #[summary("The days and the time that the decimal number v stands for, to the nearest thousandth of a second by its first 15 decimals; none when it is negative, no number, or 3000000 days or more")]
+    #[effects(alloc)]
+    fn stamp(v: &[u8]) -> (r: Option<Stamp>)
+        ensures match r { None => true, Some(t) => t.days <= 3000000 && t.ms < 86400000, },
+    {
+        if v.len() > 100 {
+            return None;
+        }
+        let mut d: Vec<u8> = Vec::new();
+        let mut point: i64 = -1;
+        let mut i: usize = 0;
+        while i < v.len() && v[i] != 69 && v[i] != 101
+            invariant v.len() <= 100, i <= v.len(), d.len() <= i, -1 <= point, point <= i,
+            decreases v.len() - i,
+        {
+            if v[i] == 46 && point < 0 {
+                point = d.len() as i64;
+            } else if 48 <= v[i] && v[i] <= 57 {
+                d.push(v[i]);
+            } else {
+                return None;
+            }
+            i = i + 1;
+        }
+        if d.len() == 0 {
+            return None;
+        }
+        if point < 0 {
+            point = d.len() as i64;
+        }
+        if i < v.len() {
+            match power(v, i + 1) {
+                None => return None,
+                Some(e) => { point = point + e; },
+            }
+        }
+        let mut days: usize = 0;
+        let whole: usize = if point > 0 {
+            point as usize
+        } else {
+            0
+        };
+        for k in 0..whole
+            invariant days <= 2999999, whole <= 200,
+        {
+            days = days * 10 + digit(d.as_slice(), k as i64);
+            if days > 2999999 {
+                return None;
+            }
+        }
+        let ms: usize = (six(d.as_slice(), point) * 864000000000 + (six(d.as_slice(), point + 6) * 1000 + six(d.as_slice(), point + 12) / 1000) * 864 + 5000000000) / 10000000000;
+        if ms >= 86400000 {
+            return Some(Stamp { days: days + 1, ms: 0 });
+        }
+        Some(Stamp { days: days, ms: ms })
+    }
+
+    #[summary("The text of the moment or the length of time that the number v stands for under this look, in a book that counts from 1900 or from 1904; none when it stays a number")]
+    #[effects(alloc)]
+    fn text(v: &[u8], k: &Look, late: bool) -> Option<Vec<u8>> {
+        let mut out: Vec<u8> = Vec::new();
+        let span: bool = match k {
+            Look::Number => return None,
+            Look::Moment => false,
+            Look::Span => true,
+        };
+        let t: Stamp = match stamp(v) {
+            None => return None,
+            Some(y) => y,
+        };
+        let hours: usize = t.ms / 3600000;
+        if span {
+            let all: usize = t.days * 24 + hours;
+            if all < 100 {
+                time(&mut out, all, t.ms % 3600000);
+                return Some(out);
+            }
+            let mut w: String = String::new();
+            std::num::push_u64(&mut w, all as u64);
+            out.extend_from_slice(w.as_bytes());
+            let mut rest: Vec<u8> = Vec::new();
+            time(&mut rest, 0, t.ms % 3600000);
+            out.extend_from_slice(&rest[2..rest.len()]);
+            return Some(out);
+        }
+        if t.days > 0 {
+            if t.days == 60 && !late || t.days > 2990000 {
+                return None;
+            }
+            let n: usize = if late {
+                t.days + 1462
+            } else if t.days < 60 {
+                t.days + 1
+            } else {
+                t.days
+            };
+            if !day(&mut out, n) {
+                return None;
+            }
+            if t.ms == 0 {
+                return Some(out);
+            }
+            out.push(32);
+        }
+        time(&mut out, hours, t.ms % 3600000);
+        Some(out)
+    }
+
+    #[summary("Puts the time of the day behind the output, as 09:30:00, with the thousandths when there are some")]
+    #[effects(alloc)]
+    #[uses(goes_on, has_two, names_time, pair)]
+    fn time(out: &mut Vec<u8>, hours: usize, ms: usize) -> ()
+        requires ms < 3600000, hours < 100,
+        ensures names_time(out.as_slice(), old(out).len(), hours, ms),
+    {
+        two(out, hours);
+        out.push(58);
+        two(out, ms / 60000);
+        out.push(58);
+        two(out, ms / 1000 % 60);
+        let rest: usize = ms % 1000;
+        if rest > 0 {
+            out.push(46);
+            out.push((48 + rest / 100) as u8);
+            two(out, rest % 100);
+        }
+    }
+
+    #[summary("Whether the bytes from a to b are all h, all m or all s")]
+    #[effects(pure)]
+    fn timed(f: &[u8], a: usize, b: usize) -> bool
+        requires a < b, b <= f.len(),
+    {
+        let c: u8 = f[a] | 32;
+        for k in a..b
+            invariant a <= k, b <= f.len(),
+        {
+            if f[k] | 32 != c {
+                return false;
+            }
+        }
+        c == 104 || c == 109 || c == 115
+    }
+
+    #[summary("Puts the two digits of n behind the output")]
+    #[effects(alloc)]
+    #[uses(goes_on, has_two, pair)]
+    fn two(out: &mut Vec<u8>, n: usize) -> ()
+        requires n <= 99,
+        ensures out.len() == old(out).len() + 2, has_two(out.as_slice(), old(out).len(), n), goes_on(old(out).as_slice(), out.as_slice()),
+    {
+        out.push((48 + n / 10) as u8);
+        out.push((48 + n % 10) as u8);
+    }
+}

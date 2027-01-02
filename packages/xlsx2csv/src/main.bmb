@@ -5,7 +5,7 @@ mod main {
 
     #[effects(alloc, io, nondet)]
     #[uses(inflate_bits::small, sound, zip::named)]
-    fn book(file: &str, s: &[u8], d: &zip::Directory, v: &[zip::Entry], which: &[u8]) -> ()
+    fn book(file: &str, s: &[u8], d: &zip::Directory, v: &[zip::Entry], which: &[u8], dated: bool) -> ()
         requires zip::named(v, s.len()), inflate_bits::small(s), d.base <= d.from, d.from <= s.len(),
     {
         let top: Option<Part> = part(file, s, d, v, b"_rels/.rels");
@@ -13,10 +13,11 @@ mod main {
             None => { end(file, "this is no .xlsx file"); return; },
             Some(y) => y,
         };
-        let list: Vec<xlsx_book::Listed> = match part(file, s, d, v, p.as_slice()) {
+        let whole: Part = match part(file, s, d, v, p.as_slice()) {
             None => { end(file, "this is no .xlsx file"); return; },
-            Some(b) => xlsx_book::sheets(b.x.as_slice(), &b.d),
+            Some(b) => b,
         };
+        let list: Vec<xlsx_book::Listed> = xlsx_book::sheets(whole.x.as_slice(), &whole.d);
         let rel: Option<Part> = part(file, s, d, v, xlsx_book::relations(p.as_slice()).as_slice());
         let i: usize = match xlsx_book::chosen(list.as_slice(), which) {
             None => { end(file, "there is no such sheet"); return; },
@@ -30,9 +31,16 @@ mod main {
             None => xlsx_sheet::Strings { data: Vec::new(), ends: Vec::new() },
             Some(h) => match part(file, s, d, v, h.as_slice()) { None => xlsx_sheet::Strings { data: Vec::new(), ends: Vec::new() }, Some(c) => xlsx_sheet::strings(c.x.as_slice(), &c.d), },
         };
+        let mut looks: xlsx_date::Looks = xlsx_date::Looks { of: Vec::new(), late: xlsx_book::is_late(whole.x.as_slice(), &whole.d) };
+        if dated {
+            match led(p.as_slice(), &rel, b"Type", b"/styles", false) {
+                None => {},
+                Some(j) => match part(file, s, d, v, j.as_slice()) { None => {}, Some(l) => { looks.of = xlsx_book::looks(l.x.as_slice(), &l.d); }, },
+            }
+        }
         match part(file, s, d, v, q.as_slice()) {
             None => end(file, "the sheet is missing"),
-            Some(m) => match xlsx_sheet::sheet(m.x.as_slice(), &m.d, &t) { Ok(x) => show(file, &x), Err(w) => end(file, "a cell of the sheet is wrong, or stands out of order"), },
+            Some(m) => match xlsx_sheet::sheet(m.x.as_slice(), &m.d, &t, &looks) { Ok(x) => show(file, &x), Err(w) => end(file, "a cell of the sheet is wrong, or stands out of order"), },
         }
     }
 
@@ -61,12 +69,17 @@ mod main {
     #[effects(alloc, io, nondet)]
     fn main() -> () {
         let args: Vec<String> = std::env::args();
-        if args.len() < 2 || args.len() > 3 || std::str::starts_with(args[1].as_str(), "-") {
-            print_str("usage: xlsx2csv FILE [SHEET]\nPrints a sheet of an .xlsx file as CSV: the first, or the one with this name or number.\n");
+        let first: usize = if args.len() > 1 && std::bytes::eq(args[1].as_bytes(), b"-n") {
+            2
+        } else {
+            1
+        };
+        if args.len() <= first || args.len() > first + 2 || std::str::starts_with(args[first].as_str(), "-") {
+            print_str("usage: xlsx2csv [-n] FILE [SHEET]\nPrints a sheet of an .xlsx file as CSV: the first, or the one with this name or number.\nA date is printed as 2027-01-02 09:30:00, and with -n as the number that the file holds.\n");
             std::process::exit(2);
             return;
         }
-        let file: String = String::from(args[1].as_str());
+        let file: String = String::from(args[first].as_str());
         let s: Vec<u8> = match std::fs::read(file.as_str()) {
             Ok(y) => y,
             Err(e) => { end(file.as_str(), e.message.as_str()); return; },
@@ -83,12 +96,12 @@ mod main {
             Ok(u) => u,
             Err(w2) => { end(file.as_str(), "the archive is damaged"); return; },
         };
-        let which: String = if args.len() == 3 {
-            String::from(args[2].as_str())
+        let which: String = if args.len() == first + 2 {
+            String::from(args[first + 1].as_str())
         } else {
             String::new()
         };
-        book(file.as_str(), s.as_slice(), &d, v.as_slice(), which.as_bytes());
+        book(file.as_str(), s.as_slice(), &d, v.as_slice(), which.as_bytes(), first == 1);
     }
 
     #[summary("Reads the file p of the archive; none when there is none, and the program ends when it is no XML")]

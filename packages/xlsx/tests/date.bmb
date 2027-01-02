@@ -1,0 +1,49 @@
+#[summary("Reads questions with a byte 0 behind each: 0 or 4 for the epoch, a format code or a byte 2 and the number of a format, a byte 1, and a number; prints for each the text of the moment, or a dash when it stays a number")]
+mod date {
+    #[effects(alloc)]
+    fn answer(q: &[u8], out: &mut Vec<u8>) -> () {
+        let mut e: usize = 0;
+        while e < q.len() && q[e] != 1
+            invariant e <= q.len(),
+            decreases q.len() - e,
+        {
+            e = e + 1;
+        }
+        if e == 0 || e >= q.len() {
+            return;
+        }
+        let k: xlsx_date::Look = if e > 1 && q[1] == 2 {
+            match xlsx_sheet::number(&q[2..e]) {
+                None => xlsx_date::Look::Number,
+                Some(n) => xlsx_date::built_in(n),
+            }
+        } else {
+            xlsx_date::look(&q[1..e])
+        };
+        match xlsx_date::text(&q[e + 1..q.len()], &k, q[0] == 52) {
+            None => out.push(45),
+            Some(t) => out.extend_from_slice(t.as_slice()),
+        }
+        out.push(10);
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(w) => { std::process::exit(2); },
+        }
+        let mut out: Vec<u8> = Vec::new();
+        let mut from: usize = 0;
+        for i in 0..x.len()
+            invariant from <= i,
+        {
+            if x[i] == 0 {
+                answer(&x[from..i], &mut out);
+                from = i + 1;
+            }
+        }
+        print_str(std::utf8::from_utf8_lossy(out.as_slice()).as_str());
+    }
+}

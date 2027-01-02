@@ -23,7 +23,7 @@ mod xlsx_write {
             out.extend_from_slice(b"</v></c>");
         } else {
             out.extend_from_slice(b"\" t=\"inlineStr\"><is><t xml:space=\"preserve\">");
-            out.extend_from_slice(quick_xml_escape::escape(v, false).as_slice());
+            out.extend_from_slice(quick_xml_escape::escape(xlsx_coded::written(v).as_slice(), false).as_slice());
             out.extend_from_slice(b"</t></is></c>");
         }
     }

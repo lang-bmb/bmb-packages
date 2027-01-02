@@ -4,10 +4,10 @@ Nothing was ported. It stands on [`zip`](../zip), which reads the archive that a
 
 ## What it does
 
-`xlsx2csv FILE [SHEET]` prints a sheet as CSV: the first, or the one that has this name, or this number from 1 on.
+`xlsx2csv [-n] FILE [SHEET]` prints a sheet as CSV: the first, or the one that has this name, or this number from 1 on.
 
 - The files in the archive are found as the format says: from `_rels/.rels` to the book, and by the relations of the book to the sheet and to the texts that the cells share.
-- What a cell is printed as is said in [`xlsx`](../xlsx/ORIGIN.md): its value as the file writes it, so a date is the number of its day.
+- What a cell is printed as is said in [`xlsx`](../xlsx/ORIGIN.md): its value as the file writes it, and a date as `2027-01-02`. With `-n` a date is the number that the file holds.
 - It ends with 0, or with 2 and a message when the file can not be read or the sheet is wrong. More than 100,000,000 fields are refused.
 
 ## Contracts
