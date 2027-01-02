@@ -189,3 +189,15 @@ for _ in range(300):
     t = ''.join(Q.choice(A) for _ in range(Q.choice([6, 30, 120])))
     p = Q.choice(['[a-z]', '(?-u:\\w)', '.', '[a-zA-Z_ ]']) + ''.join(Q.choice(W) for _ in range(Q.randrange(1, 5)))
     case(Q.sample(['-n', '-o', '-v', '-c', '-i'], Q.randrange(0, 3)) + ['-e', p], t)
+
+# Two bytes side by side that every match has, looked for before the rest of the pattern
+Q = random.Random(128)
+A = ['a', 'e', 'Z', '1', '2', '9', ' ', ' ', '-', ':', '_', '\n', '한', 'é']
+W = ['(?-u:\\w)+', '(?-u:\\w)', '.*', '[a-z]+', '[0-9]+', '[0-9]', '[0-9]{2}', '(?:[0-9]+ )+', ' ', '(?:[0-9]|Z)', '(?: [0-9])+', '(?:[0-9][A-Z]|[0-9]-)', '[0-9]?', '-']
+for _ in range(300):
+    t = ''.join(Q.choice(A) for _ in range(Q.choice([6, 30, 80, 200])))
+    p = ''.join(Q.choice(W) for _ in range(Q.randrange(1, 5)))
+    a = Q.sample(['-n', '-o', '-v', '-c', '-i'], Q.randrange(0, 3))
+    if '-o' in a:
+        t = ''.join(c for c in t if c.isascii())
+    case(a + ['-e', p], t)
