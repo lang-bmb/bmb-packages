@@ -1,13 +1,16 @@
 #[summary("The text of a Markdown document as the document.xml of a .docx file")]
 mod md2docx_write {
-    #[summary("What is written: the XML, the text that it has to be read as, and where the links lead. Then what the next words are: bold, slanted and struck out when more than 0, and in how many links; the link at `linked` has a tag")]
-    struct Out { xml: Vec<u8>, text: Vec<u8>, links: Vec<String>, bold: usize, slant: usize, struck: usize, deep: usize, linked: usize }
+    #[summary("A picture that stands in the file: the address that the text gives it, and how many pixels wide and high it is")]
+    struct Known { to: String, width: usize, height: usize }
+
+    #[summary("What is written: the XML, the text that it has to be read as, and where the links lead. Then what the next words are: bold, slanted and struck out when more than 0, and in how many links; the link at `linked` has a tag. Then the addresses of the images, those that stand in the file, and when the link at `hidden` is one of them, what it is said to show")]
+    struct Out { xml: Vec<u8>, text: Vec<u8>, links: Vec<String>, bold: usize, slant: usize, struck: usize, deep: usize, linked: usize, asked: Vec<String>, known: Vec<Known>, hidden: usize, shown: usize, alt: Vec<u8> }
 
     #[summary("How many lists and quotes a block is inside of")]
     struct Place { lists: usize, quotes: usize }
 
     #[summary("The XML of the document and where its links lead, or none when it would be read as another text; no document is known for which it is")]
-    struct Written { xml: Vec<u8>, text: Vec<u8>, links: Vec<String> }
+    struct Written { xml: Vec<u8>, text: Vec<u8>, links: Vec<String>, asked: Vec<String> }
 
     #[effects(alloc)]
     fn block(o: &mut Out, d: &commonmark_blocks::Document, k: usize) -> ()
@@ -52,10 +55,10 @@ mod md2docx_write {
 
     #[summary("The Markdown text t, read with the tables, strikes and tasks of GitHub")]
     #[effects(alloc)]
-    fn document(d: &commonmark_blocks::Document) -> (r: Option<Written>)
+    fn document(d: &commonmark_blocks::Document, known: Vec<Known>) -> (r: Option<Written>)
         ensures match r { None => true, Some(w) => is_read(w.xml.as_slice(), w.text.as_slice()), },
     {
-        let mut o: Out = Out { xml: Vec::new(), text: Vec::new(), links: Vec::new(), bold: 0, slant: 0, struck: 0, deep: 0, linked: 0 };
+        let mut o: Out = Out { xml: Vec::new(), text: Vec::new(), links: Vec::new(), bold: 0, slant: 0, struck: 0, deep: 0, linked: 0, asked: Vec::new(), known: known, hidden: 0, shown: 0, alt: Vec::new() };
         raw(&mut o, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>");
         for k in 1..d.blocks.len() {
             block(&mut o, d, k);
@@ -64,13 +67,26 @@ mod md2docx_write {
         if !read(o.xml.as_slice(), o.text.as_slice()) {
             return None;
         }
-        Some(Written { xml: o.xml, text: o.text, links: o.links })
+        Some(Written { xml: o.xml, text: o.text, links: o.links, asked: o.asked })
     }
 
     #[effects(alloc)]
     fn end(o: &mut Out) -> () {
         raw(o, "</w:p>");
         o.text.push(10);
+    }
+
+    #[summary("Which of v has the address, their number when none has")]
+    #[effects(pure)]
+    fn find(v: &[Known], to: &str) -> (r: usize)
+        ensures r <= v.len(),
+    {
+        for i in 0..v.len() {
+            if std::bytes::eq(v[i].to.as_bytes(), to.as_bytes()) {
+                return i;
+            }
+        }
+        v.len()
     }
 
     #[summary("The inside of the text t")]
@@ -123,6 +139,10 @@ mod md2docx_write {
     #[effects(alloc)]
     fn leave(o: &mut Out) -> () {
         if o.deep > 0 {
+            if o.deep == o.hidden {
+                o.hidden = 0;
+                picture(o);
+            }
             if o.deep == o.linked {
                 raw(o, "</w:hyperlink>");
                 o.linked = 0;
@@ -173,6 +193,18 @@ mod md2docx_write {
             return;
         }
         o.deep = o.deep + 1;
+        if o.hidden > 0 {
+            return;
+        }
+        if commonmark::is_image(&p.sort) {
+            o.asked.push(String::from(p.text.as_str()));
+            if find(o.known.as_slice(), p.text.as_str()) < o.known.len() {
+                o.hidden = o.deep;
+                o.alt = Vec::new();
+                o.shown = find(o.known.as_slice(), p.text.as_str());
+                return;
+            }
+        }
         if o.linked > 0 || p.text.len() == 0 || p.text.as_bytes()[0] == 35 || commonmark_safe::program(p.text.as_bytes(), 0) {
             return;
         }
@@ -196,6 +228,47 @@ mod md2docx_write {
     #[effects(pure)]
     fn options() -> commonmark::Options {
         commonmark::Options { safe: false, tables: true, strikes: true, tasks: true }
+    }
+
+    #[summary("The picture that was asked for, 96 pixels an inch and no wider than the page")]
+    #[effects(alloc)]
+    fn picture(o: &mut Out) -> () {
+        if o.shown >= o.known.len() {
+            return;
+        }
+        let i: u64 = o.shown as u64;
+        let w: u64 = o.known[o.shown].width as u64;
+        let h: u64 = o.known[o.shown].height as u64;
+        let fits: bool = w < 602 || w > 2147483647 || h > 2147483647;
+        let cx: u64 = if fits {
+            w % 602 * 9525
+        } else {
+            5731510
+        };
+        let cy: u64 = if fits {
+            h % 2147483648 * 9525
+        } else {
+            5731510 * h / w
+        };
+        raw(o, "<w:r><w:drawing><wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"><wp:extent cx=\"");
+        std::bytes::push_u64(&mut o.xml, cx);
+        raw(o, "\" cy=\"");
+        std::bytes::push_u64(&mut o.xml, cy);
+        raw(o, "\"/><wp:docPr id=\"");
+        let n: u64 = o.asked.len() as u64;
+        std::bytes::push_u64(&mut o.xml, n);
+        raw(o, "\" name=\"Picture\" descr=\"");
+        let alt: Vec<u8> = std::mem::replace(&mut o.alt, Vec::new());
+        for k in 0..alt.len() {
+            letter(&mut o.xml, alt.as_slice(), k);
+        }
+        raw(o, "\"/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"Picture\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"P");
+        std::bytes::push_u64(&mut o.xml, i);
+        raw(o, "\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"");
+        std::bytes::push_u64(&mut o.xml, cx);
+        raw(o, "\" cy=\"");
+        std::bytes::push_u64(&mut o.xml, cy);
+        raw(o, "\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>");
     }
 
     #[effects(pure)]
@@ -435,6 +508,10 @@ mod md2docx_write {
     #[summary("Ends a line inside of a paragraph")]
     #[effects(alloc)]
     fn turn(o: &mut Out) -> () {
+        if o.hidden > 0 {
+            o.alt.push(32);
+            return;
+        }
         raw(o, "<w:r><w:br/></w:r>");
         o.text.push(10);
     }
@@ -443,6 +520,10 @@ mod md2docx_write {
     #[effects(alloc)]
     fn words(o: &mut Out, t: &[u8], code: bool) -> () {
         if t.len() == 0 {
+            return;
+        }
+        if o.hidden > 0 {
+            o.alt.extend_from_slice(t);
             return;
         }
         raw(o, "<w:r>");

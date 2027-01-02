@@ -10,16 +10,28 @@ mod main {
         std::process::exit(2);
     }
 
-    #[summary("The file of the text")]
-    #[effects(alloc)]
-    fn file(t: &[u8]) -> Option<Vec<u8>> {
+    #[summary("The file of the text, with the pictures that stand where it says, seen from the folder of `from`")]
+    #[effects(alloc, io, nondet)]
+    fn file(t: &[u8], from: &str) -> Option<Vec<u8>> {
         let u: String = std::utf8::from_utf8_lossy(t);
         let s: Vec<u8> = commonmark::lines(u.as_bytes());
         let d: commonmark_blocks::Document = commonmark_blocks::parse(s.as_slice(), true);
-        match md2docx_write::document(&d) {
-            None => None,
-            Some(w) => md2docx_parts::file(&d, w.xml.as_slice(), w.links.as_slice()),
+        let w: md2docx_write::Written = md2docx_write::document(&d, Vec::new())?;
+        let mut known: Vec<md2docx_write::Known> = Vec::new();
+        let mut data: Vec<Vec<u8>> = Vec::new();
+        for i in 0..w.asked.len() {
+            if md2docx_write::find(known.as_slice(), w.asked[i].as_str()) == known.len() {
+                match picture(w.asked[i].as_str(), from) {
+                    None => {},
+                    Some(p) => { match png::open(p.as_slice()) { Ok(f) => { known.push(md2docx_write::Known { to: String::from(w.asked[i].as_str()), width: f.head.width, height: f.head.height }); data.push(p); }, Err(e) => {}, } },
+                }
+            }
         }
+        if known.len() == 0 {
+            return md2docx_parts::file(&d, w.xml.as_slice(), w.links.as_slice(), data.as_slice());
+        }
+        let v: md2docx_write::Written = md2docx_write::document(&d, known)?;
+        md2docx_parts::file(&d, v.xml.as_slice(), v.links.as_slice(), data.as_slice())
     }
 
     #[effects(alloc, io, nondet)]
@@ -34,9 +46,40 @@ mod main {
             Ok(y) => y,
             Err(e) => { end(a[1].as_str(), e.message.as_str()); return; },
         };
-        match file(t.as_slice()) {
+        match file(t.as_slice(), a[1].as_str()) {
             None => end(a[2].as_str(), "the document is too large"),
             Some(z) => match std::fs::write_new(a[2].as_str(), z.as_slice()) { Ok(w) => {}, Err(f) => end(a[2].as_str(), f.message.as_str()), },
+        }
+    }
+
+    #[summary("What the file at the address holds, when it is none of the web and can be read")]
+    #[effects(alloc, io, nondet)]
+    fn picture(to: &str, from: &str) -> Option<Vec<u8>> {
+        let t: Vec<u8> = percent_encoding::percent_decode(to.as_bytes());
+        if t.len() == 0 || t[0] == 47 {
+            return None;
+        }
+        match std::bytes::find(to.as_bytes(), b":") {
+            None => {},
+            Some(k) => { return None; },
+        }
+        let mut n: usize = from.len();
+        while n > 0 && from.as_bytes()[n - 1] != 47
+            invariant n <= from.len(),
+            decreases n,
+        {
+            n = n - 1;
+        }
+        let mut p: Vec<u8> = Vec::new();
+        for i in 0..n
+            invariant n <= from.len(),
+        {
+            p.push(from.as_bytes()[i]);
+        }
+        p.extend_from_slice(t.as_slice());
+        match String::from_utf8(p) {
+            Ok(x) => match std::fs::read(x.as_str()) { Ok(y) => Some(y), Err(e) => None, },
+            Err(z) => None,
         }
     }
 }

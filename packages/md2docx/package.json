@@ -10,12 +10,14 @@
       "commonmark": { "path": "../commonmark", "version": "0.1.0" },
       "document_text": { "path": "../document_text", "version": "0.1.0" },
       "inflate": { "path": "../inflate", "version": "0.1.1" },
+      "percent_encoding": { "path": "../percent_encoding", "version": "0.2.0" },
+      "png": { "path": "../png", "version": "0.1.0" },
       "quick_xml": { "path": "../quick_xml", "version": "0.1.2" },
       "zip": { "path": "../zip", "version": "0.1.0" }
     }
   },
   "tests": [
-    { "units": ["driver"], "cases": ["cases.txt", "xml.txt"], "format": "args|stdin|stdout" }
+    { "units": ["driver"], "cases": ["cases.txt", "xml.txt", "pictures.txt"], "format": "args|stdin|stdout" }
   ],
   "bin": {
     "md2docx": "main"

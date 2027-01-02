@@ -1,4 +1,4 @@
-#[summary("Prints the text of the document that the Markdown text at the input becomes, without white space, or its XML with an argument; none when there is none")]
+#[summary("Prints the text of the document that the Markdown text at the input becomes, without white space, or its XML with an argument, in which the addresses small.png and wide.png are pictures when it is `pictures`; none when there is none")]
 mod driver {
     #[effects(alloc, io, nondet)]
     fn main() -> () {
@@ -12,7 +12,12 @@ mod driver {
         let s: Vec<u8> = commonmark::lines(u.as_bytes());
         let d: commonmark_blocks::Document = commonmark_blocks::parse(s.as_slice(), true);
         let mut o: Vec<u8> = Vec::new();
-        match md2docx_write::document(&d) {
+        let mut known: Vec<md2docx_write::Known> = Vec::new();
+        if a.len() > 1 && a[1] == "pictures" {
+            known.push(md2docx_write::Known { to: String::from("small.png"), width: 601, height: 20 });
+            known.push(md2docx_write::Known { to: String::from("wide.png"), width: 1204, height: 100 });
+        }
+        match md2docx_write::document(&d, known) {
             None => o.extend_from_slice(b"none"),
             Some(w) => { if a.len() > 1 { o.extend_from_slice(w.xml.as_slice()); } else { squeeze(&mut o, w.text.as_slice()); } },
         }
