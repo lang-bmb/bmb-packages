@@ -29,7 +29,7 @@ from cases import W, field, of_docx  # noqa: E402
 MAIN = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 LINKS = "http://schemas.openxmlformats.org/package/2006/relationships"
-HEAD = f'xmlns:w="{MAIN}" xmlns:r="{OFFICE}"'
+HEAD = f'xmlns:w="{MAIN}" xmlns:r="{OFFICE}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
 DOCUMENT, STYLES, LISTS, LEADS = "word/document.xml", "word/styles.xml", "word/numbering.xml", "word/_rels/document.xml.rels"
 
 
@@ -168,6 +168,9 @@ MORE = [
     [para("<w:del><w:r><w:delText>gone</w:delText></w:r></w:del><w:ins>" + run("new") + "</w:ins>" + "<w:r><w:tab/><w:t>x</w:t><w:br/><w:t>y</w:t><w:noBreakHyphen/><w:cr/></w:r>")],
     [para('<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' + run("7") + '<w:r><w:fldChar w:fldCharType="end"/></w:r>')],
     ["<w:tbl><w:tr>" + "<w:tc>" + para(run("a")) + para(run("b|")) + "</w:tc><w:tc>" + para(run("c", "<w:b/>")) + "</w:tc></w:tr><w:tr><w:tc><w:tcPr><w:gridSpan w:val=\"2\"/></w:tcPr>" + para(run("wide")) + "</w:tc></w:tr></w:tbl>" + para(run("after"))],
+    [para(run("one"), '<w:pStyle w:val="Q"/>') + para(run("two"), '<w:pStyle w:val="Q"/>') + para(run("three")), style("Q", "Quote")],
+    [para("<w:r><w:drawing><wp:inline><wp:docPr id='1' name='n' descr='a [small] one'/><a:blip r:embed='P'/></wp:inline></w:drawing></w:r>" + run("!") + "<w:r><w:drawing><wp:docPr id='2' title='t'/><a:blip r:embed='none'/></w:drawing></w:r>"),
+     "", '<Relationship Id="O" Target="other"/><Relationship Id="P" Type="x/image" Target="media/a b.png"/>'],
     [para("") + para("")], ["<w:sectPr/>"],
 ]
 
@@ -195,12 +198,13 @@ def main():
                 print("looks", i, m, sep="\n    ", file=sys.stderr)
             if i % (count // 100) == 0:
                 case(parts, m, not doubted)
-    for body, *styles in MORE:
-        parts = [f"<w:document {HEAD}><w:body>{body}</w:body></w:document>".encode(), f"<w:styles {HEAD}>{''.join(styles)}</w:styles>".encode(), b"", b""]
+    for body, styles, leads in ((*x, "", "")[:3] for x in MORE):
+        parts = [f"<w:document {HEAD}><w:body>{body}</w:body></w:document>".encode(), f"<w:styles {HEAD}>{styles}</w:styles>".encode(), b"", f'<Relationships xmlns="{LINKS}">{leads}</Relationships>'.encode()]
         with tempfile.TemporaryDirectory() as d:
             with zipfile.ZipFile(d + "/a.docx", "w") as z:
                 z.writestr(DOCUMENT, parts[0])
                 z.writestr(STYLES, parts[1])
+                z.writestr(LEADS, parts[3])
             m = read(programs[0], d + "/a.docx")
         print("more", m, file=sys.stderr)
         case(parts, m)
