@@ -22,21 +22,23 @@ mod qr_code {
 
     #[summary("The text as a code of the smallest version that has room for it at the level, or none when none has; the level is raised as far as the version allows")]
     #[effects(alloc)]
-    #[uses(is_code, qr_code_table::is_kind)]
+    #[uses(is_best, is_code, is_small, qr_code_table::is_kind)]
     fn encode(t: &[u8], level: usize) -> (r: Option<Code>)
         requires level < 4,
-        ensures match r { None => true, Some(c) => is_code(&c, t, level), },
+        ensures match r { None => true, Some(c) => is_code(&c, t, level) && is_best(&c, t, level), },
     {
         if t.len() > 10000 {
             return None;
         }
         let m: u8 = qr_code_text::kind(t);
-        for v in 1..41 {
+        for v in 1..41
+            invariant m == qr_code_text::kind(t), is_small(t, m, v, level),
+        {
             let n: usize = v as usize;
             if holds(t, m, n, level) {
                 let mut best: usize = level;
                 while best < 3 && holds(t, m, n, best + 1)
-                    invariant level <= best, best < 4,
+                    invariant level <= best, best < 4, holds(t, m, n, best),
                     decreases 3 - best,
                 {
                     best = best + 1;
@@ -64,6 +66,11 @@ mod qr_code {
         m <= qr_code_table::room(version, level) * 8
     }
 
+    #[summary("The text has room in the version at the level; it has none in a smaller version at the level asked for, nor in this one at the next level")]
+    spec fn is_best(c: &Code, t: &[u8], level: usize) -> bool {
+        holds(t, qr_code_text::kind(t), c.version, c.level) && (c.level == 3 || !holds(t, qr_code_text::kind(t), c.version, c.level + 1)) && is_small(t, qr_code_text::kind(t), c.version, level)
+    }
+
     spec fn is_code(c: &Code, t: &[u8], level: usize) -> bool {
         1 <= c.version && c.version <= 40 && level <= c.level && c.level < 4 && c.mask < 8 && c.grid.size == 4 * c.version + 17 && is_read(&c.grid, t)
     }
@@ -78,6 +85,10 @@ mod qr_code {
 
     spec fn is_same(a: &[u8], b: &[u8]) -> bool {
         a.len() == b.len() && std::bytes::prefix(a, b)
+    }
+
+    spec fn is_small(t: &[u8], kind: u8, n: usize, level: usize) -> bool {
+        forall|v: usize| 1 <= v && v < n ==> !#[trigger] holds(t, kind, v, level)
     }
 
     #[effects(alloc)]

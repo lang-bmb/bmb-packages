@@ -24,8 +24,9 @@
 - **What is written is read back** (`qr_code::is_read`): `qr_code_read::text` gives the text that was put in, from the squares alone. `encode` reads the squares that it made before it gives them; it gives none when it reads something else. No text is known for which this happens.
 - **The code mends** (`qr_code_mend::is_whole`): each block of words, as a polynomial over the field of 256 numbers, is 0 at the first powers of 2, as many as there are words that mend it. That is what a reader uses to find and mend what is lost. `cut` gives no block for which this does not hold.
 - The version is one of the 40, the squares are as many as it has, and the level is at least the one asked for (`qr_code::is_code`).
+- **No smaller version has room** (`qr_code::is_best`): the text has room in the version at the level, in no smaller one at the level asked for, and in this one at no higher level. Room is what `holds` counts: the bits of the text, its length and its kind against the words of the version.
 
-**Not proved.** That the version is the smallest, that the squares which every code has are where the standard puts them, and that the mask is the one which is easiest to read: these are compared with the origin. 24 functions, most of them about single squares, have a contract without an `ensures`.
+**Not proved.** That a text which has room gets a code, that the squares which every code has are where the standard puts them, and that the mask is the one which is easiest to read: these are compared with the origin. 24 functions, most of them about single squares, have a contract without an `ensures`.
 
 **Proof cost** (the compiler of 2027-01-02, Z3 4.15.4): 61 definitions, 886 obligations, total rlimit 3,327,711, the largest single query 416,109.
 
