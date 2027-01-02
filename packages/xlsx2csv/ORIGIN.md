@@ -15,7 +15,7 @@ Nothing was ported. It stands on [`zip`](../zip), which reads the archive that a
 - That every cell stands in its row and its column and every other field is empty is the contract of `xlsx_grid::table`, and that the CSV is read back as the same table that of `csv::write`.
 - Without a contract are `book`, `end`, `led`, `main` and `show`; `part` says that the events it gives are those of its text.
 
-**What the proof costs.** 6 definitions, 78 obligations, rlimit 467,739 (the largest query 32,279), all proved.
+**What the proof costs.** 6 definitions, 92 obligations, rlimit 611,213 (the largest query 32,279), all proved.
 
 ## Tests
 
