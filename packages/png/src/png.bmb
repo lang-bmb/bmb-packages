@@ -1,0 +1,199 @@
+#[summary("PNG images (ISO/IEC 15948): what a file says of its picture, and the picture")]
+mod png {
+    #[summary("What a file holds: where its parts are, what it says of the picture, and the packed data")]
+    struct File { parts: Vec<usize>, head: Head, packed: Vec<u8> }
+
+    #[summary("Width and height in pixels, the bits of a sample, and the colour type: 0 grey, 2 red, green and blue, 3 a number in the palette, 4 grey and alpha, 6 red, green, blue and alpha")]
+    struct Head { width: usize, height: usize, depth: u8, colour: u8, laced: bool }
+
+    #[summary("The lines as they are packed, and the picture: its lines from the top, each of whole bytes, the samples from the left and a sample of 16 bits with its high byte first")]
+    struct Picture { lines: Vec<u8>, data: Vec<u8> }
+
+    enum Reason { Chunks(png_chunks::Reason), Head, Critical, Data(inflate::Reason), Laced, Filter, Size }
+
+    #[effects(pure)]
+    #[uses(is_depth)]
+    fn depth_is(depth: u8, colour: u8) -> (r: bool)
+        ensures r == is_depth(depth, colour),
+    {
+        if colour == 0 {
+            depth == 1 || depth == 2 || depth == 4 || depth == 8 || depth == 16
+        } else if colour == 3 {
+            depth == 1 || depth == 2 || depth == 4 || depth == 8
+        } else {
+            (colour == 2 || colour == 4 || colour == 6) && (depth == 8 || depth == 16)
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_head, is_said)]
+    fn head(s: &[u8]) -> (r: Option<Head>)
+        requires s.len() >= 33,
+        ensures match r { None => true, Some(h) => is_said(s, &h), },
+    {
+        let w: u32 = png_chunks::four_at(s, 16);
+        let y: u32 = png_chunks::four_at(s, 20);
+        if png_chunks::four_at(s, 8) != 13 || png_chunks::four_at(s, 12) != 1229472850 || w == 0 || w > 2147483647 || y == 0 || y > 2147483647 || !depth_is(s[24], s[25]) || s[26] != 0 || s[27] != 0 || s[28] > 1 {
+            return None;
+        }
+        Some(Head { width: w as usize, height: y as usize, depth: s[24], colour: s[25], laced: s[28] == 1 })
+    }
+
+    spec fn is_depth(depth: u8, colour: u8) -> bool {
+        if colour == 0 {
+            depth == 1 || depth == 2 || depth == 4 || depth == 8 || depth == 16
+        } else if colour == 3 {
+            depth == 1 || depth == 2 || depth == 4 || depth == 8
+        } else {
+            (colour == 2 || colour == 4 || colour == 6) && (depth == 8 || depth == 16)
+        }
+    }
+
+    spec fn is_head(h: &Head) -> bool {
+        is_depth(h.depth, h.colour) && 1 <= h.width && h.width <= 2147483647 && 1 <= h.height && h.height <= 2147483647
+    }
+
+    spec fn is_opened(s: &[u8], f: &File) -> bool {
+        png_chunks::is_file(s, f.parts.as_slice()) && is_said(s, &f.head) && png_chunks::is_joined(s, f.parts.as_slice(), f.parts.len(), f.packed.as_slice(), f.packed.len())
+    }
+
+    spec fn is_picture(h: &Head, packed: &[u8], p: &Picture) -> bool {
+        is_unpacked(packed, p.lines.as_slice(), room(h)) && is_shown(h, p.lines.as_slice(), p.data.as_slice())
+    }
+
+    #[summary("The first part is named IHDR and says h")]
+    spec fn is_said(s: &[u8], h: &Head) -> bool {
+        png_chunks::four(s, 8) == 13 && png_chunks::four(s, 12) == 1229472850 && png_chunks::four(s, 16) == h.width && png_chunks::four(s, 20) == h.height && s[24] == h.depth && s[25] == h.colour && s[26] == 0 && s[27] == 0 && s[28] == (if h.laced { 1 } else { 0 }) && is_head(h)
+    }
+
+    spec fn is_shown(h: &Head, lines: &[u8], data: &[u8]) -> bool {
+        lines.len() == room(h) && data.len() + h.height == lines.len() && png_filter::is_lines(lines, lines.len(), data, data.len(), stride(h), step(h))
+    }
+
+    spec fn is_unpacked(packed: &[u8], lines: &[u8], max: usize) -> bool {
+        match inflate::zlibbed(packed, max) {
+            inflate::Got::Done(q, o) => o == inflate::all(lines),
+            inflate::Got::Fail(w, u) => false,
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(is_opened, png_chunks::is_told)]
+    fn open(s: &[u8]) -> (r: Result<File, Reason>)
+        ensures match r { Ok(f) => is_opened(s, &f), Err(w) => true, },
+    {
+        match png_chunks::chunks(s) {
+            Ok(v) => { if s.len() < 33 { return Err(Reason::Head); } match head(s) { None => Err(Reason::Head), Some(h) => { let p: Vec<u8> = png_chunks::packed(s, v.as_slice()); Ok(File { parts: v, head: h, packed: p }) }, } },
+            Err(c) => Err(Reason::Chunks(c)),
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(is_head, is_picture, is_shown, png_filter::is_picture, room)]
+    fn picture(h: &Head, packed: &[u8]) -> (r: Result<Picture, Reason>)
+        requires is_head(h),
+        ensures match r { Ok(p) => is_picture(h, packed, &p), Err(w) => true, },
+    {
+        if h.laced {
+            return Err(Reason::Laced);
+        }
+        match room_of(h) {
+            None => Err(Reason::Size),
+            Some(n) => { let lines: Vec<u8> = unpack(packed, n)?; if lines.len() != n { return Err(Reason::Size); } match png_filter::unfilter(lines.as_slice(), h.height, stride_of(h), step_of(h)) { None => Err(Reason::Filter), Some(d) => Ok(Picture { lines: lines, data: d }), } },
+        }
+    }
+
+    #[summary("Bytes of all lines, each with its filter's number")]
+    spec fn room(h: &Head) -> i64 {
+        png_filter::total(h.height, stride(h) + 1)
+    }
+
+    #[summary("None when the lines are more than 10^18 bytes")]
+    #[effects(pure)]
+    #[uses(room)]
+    fn room_of(h: &Head) -> (r: Option<usize>)
+        requires is_head(h),
+        ensures match r { None => true, Some(n) => n == room(h) && n <= 1000000000000000000, },
+    {
+        let w: usize = stride_of(h) + 1;
+        if h.height > 1000000000000000000 / w {
+            return None;
+        }
+        proof {
+            png_filter::total_is(h.height, w);
+        }
+        Some(h.height * w)
+    }
+
+    #[summary("Samples of a pixel")]
+    spec fn samples(colour: u8) -> usize {
+        if colour == 2 {
+            3
+        } else if colour == 4 {
+            2
+        } else if colour == 6 {
+            4
+        } else {
+            1
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(samples)]
+    fn samples_of(colour: u8) -> (r: usize)
+        ensures r == samples(colour), 1 <= r, r <= 4,
+    {
+        if colour == 2 {
+            3
+        } else if colour == 4 {
+            2
+        } else if colour == 6 {
+            4
+        } else {
+            1
+        }
+    }
+
+    #[summary("Bytes of a pixel, 1 for less than one")]
+    spec fn step(h: &Head) -> i64 {
+        (samples(h.colour) * h.depth + 7) / 8
+    }
+
+    #[effects(pure)]
+    #[uses(is_depth, is_head, samples, step)]
+    fn step_of(h: &Head) -> (r: usize)
+        requires is_head(h),
+        ensures r == step(h), 1 <= r, r <= 8,
+    {
+        (samples_of(h.colour) * h.depth as usize + 7) / 8
+    }
+
+    #[summary("Bytes of a line")]
+    spec fn stride(h: &Head) -> i64 {
+        (h.width * (samples(h.colour) * h.depth) + 7) / 8
+    }
+
+    #[effects(pure)]
+    #[uses(is_depth, is_head, stride)]
+    fn stride_of(h: &Head) -> (r: usize)
+        requires is_head(h),
+        ensures r == stride(h), 1 <= r, r <= 20000000000,
+    {
+        let bits: usize = samples_of(h.colour) * h.depth as usize;
+        (h.width * bits + 7) / 8
+    }
+
+    #[effects(alloc)]
+    #[uses(inflate::answers, is_unpacked)]
+    fn unpack(packed: &[u8], max: usize) -> (r: Result<Vec<u8>, Reason>)
+        ensures match r { Ok(v) => is_unpacked(packed, v.as_slice(), max), Err(w) => true, },
+    {
+        if packed.len() > 576460752303423488 {
+            return Err(Reason::Size);
+        }
+        match inflate::decompress_to_vec_zlib_with_limit(packed, max) {
+            Ok(v) => Ok(v),
+            Err(e) => Err(Reason::Data(e.status)),
+        }
+    }
+}

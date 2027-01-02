@@ -1,0 +1,107 @@
+#[summary("Writing PNG images, proved to be read back by the unit png as the picture that was put in")]
+mod png_write {
+    #[effects(alloc)]
+    #[uses(is_like, is_read, png::is_opened, png::is_said)]
+    fn check(s: &[u8], h: &png::Head, d: &[u8]) -> (r: bool)
+        ensures r ==> is_read(s, h, d),
+    {
+        match png::open(s) {
+            Ok(f) => { if f.head.width != h.width || f.head.height != h.height || f.head.depth != h.depth || f.head.colour != h.colour || f.head.laced != h.laced { return false; } match png::picture(&f.head, f.packed.as_slice()) { Ok(p) => same(p.data.as_slice(), d), Err(w) => false, } },
+            Err(u) => false,
+        }
+    }
+
+    #[summary("The picture d as a file: its lines from the top, each of whole bytes, as in `png::Picture`. A palette is written when it has bytes, three for each colour, and has to be there for the colour type 3. None when d is not as long as h says, or too long for one part")]
+    #[effects(alloc)]
+    #[uses(png::is_head, png_zlib::is_zlib)]
+    fn encode(h: &png::Head, palette: &[u8], d: &[u8]) -> (r: Option<Vec<u8>>)
+        ensures match r { None => true, Some(s) => is_read(s.as_slice(), h, d), },
+    {
+        if h.laced || h.width == 0 || h.width > 2147483647 || h.height == 0 || h.height > 2147483647 || !png::depth_is(h.depth, h.colour) || palette.len() > 768 || palette.len() % 3 != 0 || h.colour == 3 && palette.len() == 0 {
+            return None;
+        }
+        let w: usize = png::stride_of(h);
+        if d.len() > 2000000000 || d.len() / w != h.height || d.len() % w != 0 {
+            return None;
+        }
+        proof {
+            png_filter::total_is(h.height, w);
+        }
+        let lines: Vec<u8> = png_filter::filter(d, h.height, w, png::step_of(h));
+        if lines.len() > 4294967294 {
+            return None;
+        }
+        let z: Vec<u8> = png_zlib::compress(lines.as_slice());
+        if z.len() > 2147483647 {
+            return None;
+        }
+        let mut out: Vec<u8> = Vec::new();
+        out.extend_from_slice(&png_chunks::MARK[0..8]);
+        let mut a: Vec<u8> = Vec::new();
+        four(&mut a, h.width as u32);
+        four(&mut a, h.height as u32);
+        a.push(h.depth);
+        a.push(h.colour);
+        a.push(0);
+        a.push(0);
+        a.push(0);
+        part(&mut out, 1229472850, a.as_slice());
+        if palette.len() > 0 {
+            part(&mut out, 1347179589, palette);
+        }
+        part(&mut out, png_chunks::PACKED, z.as_slice());
+        part(&mut out, png_chunks::END, b"");
+        if check(out.as_slice(), h, d) {
+            Some(out)
+        } else {
+            None
+        }
+    }
+
+    #[effects(alloc)]
+    fn four(out: &mut Vec<u8>, n: u32) -> ()
+        ensures out.len() == old(out).len() + 4,
+    {
+        out.push((n / 16777216) as u8);
+        out.push((n / 65536 % 256) as u8);
+        out.push((n / 256 % 256) as u8);
+        out.push((n % 256) as u8);
+    }
+
+    spec fn is_like(a: &png::Head, b: &png::Head) -> bool {
+        a.width == b.width && a.height == b.height && a.depth == b.depth && a.colour == b.colour && a.laced == b.laced
+    }
+
+    #[summary("The file s is read as a picture with the head h and the lines d")]
+    spec fn is_read(s: &[u8], h: &png::Head, d: &[u8]) -> bool {
+        match png::open(s) {
+            Ok(f) => is_like(&f.head, h) && (match png::picture(&f.head, f.packed.as_slice()) { Ok(p) => is_same(p.data.as_slice(), d), Err(w) => false, }),
+            Err(u) => false,
+        }
+    }
+
+    spec fn is_same(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && png_filter::is_same(a, b, a.len())
+    }
+
+    #[summary("A part named `name` with the bytes d")]
+    #[effects(alloc)]
+    fn part(out: &mut Vec<u8>, name: u32, d: &[u8]) -> ()
+        requires d.len() <= 2147483647,
+    {
+        four(out, d.len() as u32);
+        let a: usize = out.len();
+        four(out, name);
+        out.extend_from_slice(d);
+        let c: u32 = std::crc32::checksum(&out[a..out.len()]);
+        four(out, c);
+    }
+
+    #[effects(pure)]
+    #[uses(is_same, png_filter::is_same, std::bytes::eq_result, std::bytes::same, std::bytes::same_upto)]
+    fn same(a: &[u8], b: &[u8]) -> (r: bool)
+        ensures r ==> is_same(a, b),
+    {
+        std::bytes::eq(a, b)
+    }
+}

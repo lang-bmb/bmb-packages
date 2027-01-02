@@ -1,0 +1,490 @@
+#[summary("The five filters of PNG (ISO/IEC 15948 §9): what a line of filtered bytes stands for, both ways")]
+mod png_filter {
+    #[summary("The guess for the byte at i of the line of v from s")]
+    #[effects(pure)]
+    #[uses(guessed, since)]
+    fn ahead(v: &[u8], kind: u8, s: usize, i: usize, w: usize, n: usize) -> (r: u8)
+        requires kind <= 4, i < w, 1 <= n, n <= 8, w <= 1000000000000, s + i <= v.len(),
+        ensures r == guessed(kind, v, s, i, w, n),
+    {
+        let o: usize = s + i;
+        let p: u8 = if i >= n {
+            v[o - n]
+        } else {
+            0
+        };
+        let q: u8 = if o >= w {
+            v[o - w]
+        } else {
+            0
+        };
+        let c: u8 = if i >= n && o >= w + n {
+            v[o - w - n]
+        } else {
+            0
+        };
+        predict(kind, p, q, c)
+    }
+
+    spec fn apart(a: i64, b: i64) -> i64 {
+        if a < b {
+            b - a
+        } else {
+            a - b
+        }
+    }
+
+    #[summary("The filter that leaves the least, as the origin chooses: of two that leave the same the later of 2, 1, 3 and 4")]
+    #[effects(pure)]
+    fn best(v: &[u8], s: usize, w: usize, n: usize) -> (r: u8)
+        requires 1 <= n, n <= 8, w <= 1000000000000, s + w <= v.len(),
+        ensures 1 <= r, r <= 4,
+    {
+        let up: u64 = cost(v, 2, s, w, n);
+        if up == 0 {
+            return 2;
+        }
+        let sub: u64 = cost(v, 1, s, w, n);
+        if sub == 0 {
+            return 1;
+        }
+        let mean: u64 = cost(v, 3, s, w, n);
+        if mean == 0 {
+            return 3;
+        }
+        let paeth: u64 = cost(v, 4, s, w, n);
+        if paeth <= up && paeth <= sub && paeth <= mean {
+            4
+        } else if mean <= up && mean <= sub {
+            3
+        } else if sub <= up {
+            1
+        } else {
+            2
+        }
+    }
+
+    #[summary("How far the line from s is from zeros when `kind` filters it: the sum of its bytes, each as far from 0 as it is round the 256")]
+    #[effects(pure)]
+    fn cost(v: &[u8], kind: u8, s: usize, w: usize, n: usize) -> (r: u64)
+        requires kind <= 4, 1 <= n, n <= 8, w <= 1000000000000, s + w <= v.len(),
+        ensures r <= w * 128,
+    {
+        let mut t: u64 = 0;
+        let mut i: usize = 0;
+        while i < w
+            invariant i <= w, t <= i * 128,
+            decreases w - i,
+        {
+            let x: u8 = v[s + i].wrapping_sub(ahead(v, kind, s, i, w, n));
+            t = t + (if x < 128 { x } else { 255 - x + 1 }) as u64;
+            i = i + 1;
+        }
+        t
+    }
+
+    #[summary("The lines of v, each w bytes, filtered")]
+    #[effects(alloc)]
+    #[uses(is_before, is_lines, total)]
+    fn filter(v: &[u8], h: usize, w: usize, n: usize) -> (r: Vec<u8>)
+        requires 1 <= n, n <= 8, 1 <= w, w <= 1000000000000, v.len() <= 100000000000000000, total(h, w) == v.len(),
+        ensures r.len() == v.len() + h, is_lines(r.as_slice(), r.len(), v, v.len(), w, n),
+    {
+        let mut raw: Vec<u8> = Vec::new();
+        let mut s: usize = 0;
+        let mut y: usize = 0;
+        while y < h
+            invariant y <= h, s == total(y, w), s <= v.len(), raw.len() == s + y, y <= s, is_lines(raw.as_slice(), raw.len(), v, s, w, n),
+            decreases h - y,
+        {
+            proof {
+                room(y, h, w);
+            }
+            line(&mut raw, v, s, w, n);
+            s = s + w;
+            y = y + 1;
+        }
+        raw
+    }
+
+    #[summary("What the filter `kind` guesses for a byte from the one at the left, the one above and the one left of that")]
+    spec fn guess(kind: u8, a: i64, b: i64, c: i64) -> i64 {
+        if kind == 0 {
+            0
+        } else if kind == 1 {
+            a
+        } else if kind == 2 {
+            b
+        } else if kind == 3 {
+            (a + b) / 2
+        } else {
+            nearest(a, b, c)
+        }
+    }
+
+    #[uses(apart, guess, nearest)]
+    proof fn guess_byte(kind: u8, a: i64, b: i64, c: i64)
+        requires 0 <= a, a <= 255, 0 <= b, b <= 255, 0 <= c, c <= 255,
+        ensures 0 <= guess(kind, a, b, c), guess(kind, a, b, c) <= 255,
+    {}
+
+    #[summary("The bytes around the one at i of the line from s: of the pixel at the left (n bytes before), of the line above (w bytes before), and of both")]
+    spec fn guessed(kind: u8, v: &[u8], s: usize, i: usize, w: usize, n: usize) -> i64 {
+        guess(kind, if n <= i { since(v, s + i - n) } else { 0 }, if w <= s + i { since(v, s + i - w) } else { 0 }, if n <= i && w + n <= s + i { since(v, s + i - w - n) } else { 0 })
+    }
+
+    #[summary("A guess is a byte, and comes from the bytes before")]
+    #[uses(guessed, is_same, since)]
+    proof fn guessed_same(kind: u8, x: &[u8], y: &[u8], s: usize, i: usize, w: usize, n: usize)
+        requires is_same(x, y, s + i), 1 <= n, 1 <= w, s + i <= 1000000000000000000, w <= 1000000000000, n <= 8,
+        ensures guessed(kind, x, s, i, w, n) == guessed(kind, y, s, i, w, n), 0 <= guessed(kind, x, s, i, w, n), guessed(kind, x, s, i, w, n) <= 255,
+    {
+        guess_byte(kind, if n <= i { since(x, s + i - n) } else { 0 }, if w <= s + i { since(x, s + i - w) } else { 0 }, if n <= i && w + n <= s + i { since(x, s + i - w - n) } else { 0 });
+    }
+
+    #[summary("Adds the filtered byte of the one at i of the line of v from s, whose filter's number is at raw[a]")]
+    #[effects(alloc)]
+    #[uses(is_before, is_off, is_part, stands)]
+    fn hide(raw: &mut Vec<u8>, v: &[u8], a: usize, s: usize, i: usize, w: usize, n: usize) -> ()
+        requires i < w, 1 <= n, n <= 8, w <= 1000000000000, s + w <= v.len(), a <= 1000000000000000000, a + 1 + i == raw.len(), is_part(raw.as_slice(), a, v, s, i, w, n),
+        ensures raw.len() == old(raw).len() + 1, is_before(old(raw).as_slice(), raw.as_slice()), is_part(raw.as_slice(), a, v, s, i + 1, w, n),
+    {
+        let g: u8 = ahead(v, raw[a], s, i, w, n);
+        raw.push(v[s + i].wrapping_sub(g));
+        proof {
+            part_grown(old(raw).as_slice(), raw.as_slice(), a, v, s, i, w, n);
+        }
+    }
+
+    #[summary("The line of v from s, filtered by `kind`, behind what raw has")]
+    #[effects(alloc)]
+    #[uses(is_before, is_part)]
+    fn hide_line(raw: &mut Vec<u8>, v: &[u8], kind: u8, s: usize, w: usize, n: usize) -> ()
+        requires kind <= 4, 1 <= n, n <= 8, w <= 1000000000000, s + w <= v.len(), raw.len() <= 1000000000000000000,
+        ensures raw.len() == old(raw).len() + w + 1, is_before(old(raw).as_slice(), raw.as_slice()), is_part(raw.as_slice(), old(raw).len(), v, s, w, w, n),
+    {
+        let a: usize = raw.len();
+        raw.push(kind);
+        let mut i: usize = 0;
+        while i < w
+            invariant i <= w, a == old(raw).len(), raw.len() == a + 1 + i, is_before(old(raw).as_slice(), raw.as_slice()), is_part(raw.as_slice(), a, v, s, i, w, n),
+            decreases w - i,
+        {
+            hide(raw, v, a, s, i, w, n);
+            i = i + 1;
+        }
+    }
+
+    spec fn is_bad(raw: &[u8], a: usize) -> bool {
+        a < raw.len() && raw[a] > 4
+    }
+
+    #[summary("b is a and more")]
+    spec fn is_before(a: &[u8], b: &[u8]) -> bool {
+        a.len() <= b.len() && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
+    }
+
+    #[summary("The first a bytes of raw are lines, each a filter's number and w bytes, and stand for the first s bytes of v, lines of w bytes; a pixel has n bytes")]
+    spec fn is_lines(raw: &[u8], a: usize, v: &[u8], s: usize, w: usize, n: usize) -> bool
+        decreases s,
+    {
+        if s == 0 || w == 0 {
+            a == 0 && s == 0
+        } else {
+            w < a && w <= s && is_lines(raw, a - w - 1, v, s - w, w, n) && is_part(raw, a - w - 1, v, s - w, w, w, n)
+        }
+    }
+
+    #[summary("x is the filtered byte of y where the filter guesses g")]
+    spec fn is_off(x: i64, g: i64, y: i64) -> bool {
+        y == x + g || y == x + g - 256
+    }
+
+    #[summary("The first i bytes behind the filter's number at raw[a] stand for those of the line of v from s")]
+    spec fn is_part(raw: &[u8], a: usize, v: &[u8], s: usize, i: usize, w: usize, n: usize) -> bool {
+        a + i < raw.len() && s + i <= v.len() && raw[a] <= 4 && (forall|k: usize| k < i ==> #[trigger] stands(raw, a, v, s, k, w, n))
+    }
+
+    #[summary("None when one of the h lines begins with no filter's number")]
+    spec fn is_picture(raw: &[u8], h: usize, w: usize, n: usize, r: &Option<Vec<u8>>) -> bool {
+        match r {
+            None => exists|y: usize| y < h && #[trigger] is_bad(raw, total(y, w + 1)),
+            Some(v) => v.len() + h == raw.len() && is_lines(raw, raw.len(), v.as_slice(), v.len(), w, n),
+        }
+    }
+
+    #[summary("x and y begin with the same s bytes")]
+    spec fn is_same(x: &[u8], y: &[u8], s: usize) -> bool {
+        s <= x.len() && s <= y.len() && (forall|k: usize| k < s ==> #[trigger] x[k] == y[k])
+    }
+
+    #[effects(alloc)]
+    #[uses(is_lines)]
+    fn line(raw: &mut Vec<u8>, v: &[u8], s: usize, w: usize, n: usize) -> ()
+        requires 1 <= n, n <= 8, 1 <= w, w <= 1000000000000, s + w <= v.len(), raw.len() <= 1000000000000000000, is_lines(raw.as_slice(), raw.len(), v, s, w, n),
+        ensures raw.len() == old(raw).len() + w + 1, is_lines(raw.as_slice(), raw.len(), v, s + w, w, n),
+    {
+        let kind: u8 = best(v, s, w, n);
+        hide_line(raw, v, kind, s, w, n);
+        proof {
+            lines_grown(old(raw).as_slice(), raw.as_slice(), old(raw).len(), v, s, w, n);
+        }
+    }
+
+    #[summary("Lines still stand for what they did when more is put behind them")]
+    #[uses(is_lines)]
+    proof fn lines_grown(raw: &[u8], more: &[u8], a: usize, v: &[u8], s: usize, w: usize, n: usize)
+        requires is_lines(raw, a, v, s, w, n), is_before(raw, more), 1 <= w,
+        ensures is_lines(more, a, v, s, w, n),
+        decreases s,
+    {
+        if s > 0 {
+            lines_grown(raw, more, a - w - 1, v, s - w, w, n);
+            part_grown(raw, more, a - w - 1, v, s - w, w, w, n);
+        }
+    }
+
+    #[uses(is_lines)]
+    proof fn lines_kept(raw: &[u8], a: usize, x: &[u8], v: &[u8], s: usize, w: usize, n: usize)
+        requires is_lines(raw, a, x, s, w, n), is_before(x, v), 1 <= n, 1 <= w,
+        ensures is_lines(raw, a, v, s, w, n),
+        decreases s,
+    {
+        if s > 0 {
+            lines_kept(raw, a - w - 1, x, v, s - w, w, n);
+            part_kept(raw, a - w - 1, x, v, s - w, w, w, n);
+        }
+    }
+
+    #[uses(is_lines)]
+    proof fn lines_next(raw: &[u8], a: usize, v: &[u8], s: usize, w: usize, n: usize)
+        requires is_lines(raw, a, v, s, w, n), is_part(raw, a, v, s, w, w, n), 1 <= w,
+        ensures is_lines(raw, a + w + 1, v, s + w, w, n),
+    {}
+
+    #[summary("Filtered lines stand for one picture only")]
+    #[uses(is_lines, is_same)]
+    proof fn lines_one(raw: &[u8], a: usize, x: &[u8], y: &[u8], s: usize, w: usize, n: usize)
+        requires is_lines(raw, a, x, s, w, n), is_lines(raw, a, y, s, w, n), 1 <= n, n <= 8, 1 <= w, w <= 1000000000000, s <= 1000000000000000000,
+        ensures is_same(x, y, s),
+        decreases s,
+    {
+        if s > 0 {
+            lines_one(raw, a - w - 1, x, y, s - w, w, n);
+            part_one(raw, a - w - 1, x, y, s - w, w, w, n);
+        }
+    }
+
+    #[summary("PaethPredictor (§9.4): the one of left, up and corner that is nearest to left + up - corner, the first of them when two are as near")]
+    spec fn nearest(a: i64, b: i64, c: i64) -> i64 {
+        if apart(b, c) <= apart(a, c) && apart(b, c) <= apart(a + b, c + c) {
+            a
+        } else if apart(a, c) <= apart(a + b, c + c) {
+            b
+        } else {
+            c
+        }
+    }
+
+    #[uses(is_before, is_part, stands)]
+    proof fn part_grown(raw: &[u8], more: &[u8], a: usize, v: &[u8], s: usize, i: usize, w: usize, n: usize)
+        requires is_part(raw, a, v, s, i, w, n), is_before(raw, more),
+        ensures is_part(more, a, v, s, i, w, n),
+    {}
+
+    #[summary("What stood for the first i bytes of a line still does when more is put behind them")]
+    #[uses(guessed, is_before, is_part, since, stands)]
+    proof fn part_kept(raw: &[u8], a: usize, x: &[u8], v: &[u8], s: usize, i: usize, w: usize, n: usize)
+        requires is_part(raw, a, x, s, i, w, n), is_before(x, v), 1 <= n, 1 <= w,
+        ensures is_part(raw, a, v, s, i, w, n),
+    {}
+
+    #[summary("A line stands for one line only")]
+    #[uses(is_off, is_part, is_same, stands)]
+    proof fn part_one(raw: &[u8], a: usize, x: &[u8], y: &[u8], s: usize, i: usize, w: usize, n: usize)
+        requires is_part(raw, a, x, s, i, w, n), is_part(raw, a, y, s, i, w, n), is_same(x, y, s), 1 <= n, n <= 8, 1 <= w, w <= 1000000000000, s + i <= 1000000000000000000,
+        ensures is_same(x, y, s + i),
+        decreases i,
+    {
+        if i > 0 {
+            part_one(raw, a, x, y, s, i - 1, w, n);
+            guessed_same(raw[a], x, y, s, i - 1, w, n);
+            assert(stands(raw, a, x, s, i - 1, w, n));
+            assert(stands(raw, a, y, s, i - 1, w, n));
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(apart, guess, nearest)]
+    fn predict(kind: u8, a: u8, b: u8, c: u8) -> (r: u8)
+        requires kind <= 4,
+        ensures r == guess(kind, a, b, c),
+    {
+        if kind == 0 {
+            return 0;
+        }
+        if kind == 1 {
+            return a;
+        }
+        if kind == 2 {
+            return b;
+        }
+        if kind == 3 {
+            return ((a as u32 + b as u32) / 2) as u8;
+        }
+        let x: i32 = a as i32;
+        let y: i32 = b as i32;
+        let z: i32 = c as i32;
+        let pa: i32 = if y < z {
+            z - y
+        } else {
+            y - z
+        };
+        let pb: i32 = if x < z {
+            z - x
+        } else {
+            x - z
+        };
+        let pc: i32 = if x + y < z + z {
+            z + z - x - y
+        } else {
+            x + y - z - z
+        };
+        if pa <= pb && pa <= pc {
+            a
+        } else if pb <= pc {
+            b
+        } else {
+            c
+        }
+    }
+
+    #[summary("Line y of h ends within them, and the numbers of the filters take as much as there are lines")]
+    #[uses(total)]
+    proof fn room(y: usize, h: usize, w: usize)
+        requires y < h,
+        ensures 0 <= total(y, w), total(y, w) + w <= total(h, w), total(y + 1, w) == total(y, w) + w,
+        decreases h,
+    {
+        if y + 1 < h {
+            room(y, h - 1, w);
+        } else if y > 0 {
+            room(y - 1, y, w);
+        }
+    }
+
+    #[summary("The byte at k of v, 0 behind the end")]
+    spec fn since(v: &[u8], k: usize) -> i64 {
+        if k < v.len() {
+            v[k]
+        } else {
+            0
+        }
+    }
+
+    spec fn stands(raw: &[u8], a: usize, v: &[u8], s: usize, k: usize, w: usize, n: usize) -> bool {
+        a + 1 + k < raw.len() && s + k < v.len() && is_off(raw[a + 1 + k], guessed(raw[a], v, s, k, w, n), v[s + k])
+    }
+
+    #[summary("h lines of w bytes")]
+    spec fn total(h: usize, w: usize) -> i64
+        decreases h,
+    {
+        if h == 0 {
+            0
+        } else {
+            total(h - 1, w) + w
+        }
+    }
+
+    #[uses(total)]
+    proof fn total_is(h: usize, w: usize)
+        ensures total(h, w) == h * w,
+        decreases h,
+    {
+        if h > 0 {
+            total_is(h - 1, w);
+        }
+    }
+
+    #[summary("Adds the next byte of the line from s, which raw has from a")]
+    #[effects(alloc)]
+    #[uses(guessed, is_before, is_off, is_part, since, stands)]
+    fn undo(v: &mut Vec<u8>, raw: &[u8], a: usize, s: usize, w: usize, n: usize) -> ()
+        requires s <= v.len(), v.len() - s < w, 1 <= n, n <= 8, w <= 1000000000000, a <= 1000000000000000000, a + w < raw.len(), is_part(raw, a, v.as_slice(), s, v.len() - s, w, n),
+        ensures v.len() == old(v).len() + 1, is_before(old(v).as_slice(), v.as_slice()), is_part(raw, a, v.as_slice(), s, v.len() - s, w, n),
+    {
+        let o: usize = v.len();
+        let i: usize = o - s;
+        let p: u8 = if i >= n {
+            v[o - n]
+        } else {
+            0
+        };
+        let q: u8 = if o >= w {
+            v[o - w]
+        } else {
+            0
+        };
+        let c: u8 = if i >= n && o >= w + n {
+            v[o - w - n]
+        } else {
+            0
+        };
+        let g: u8 = predict(raw[a], p, q, c);
+        v.push(raw[a + 1 + i].wrapping_add(g));
+        proof {
+            part_kept(raw, a, old(v).as_slice(), v.as_slice(), s, i, w, n);
+        }
+    }
+
+    #[summary("One line more of the picture")]
+    #[effects(alloc)]
+    #[uses(is_before, is_part)]
+    fn undo_line(v: &mut Vec<u8>, raw: &[u8], a: usize, w: usize, n: usize) -> ()
+        requires 1 <= n, n <= 8, 1 <= w, w <= 1000000000000, a <= 1000000000000000000, a + w < raw.len(), raw[a] <= 4, is_lines(raw, a, v.as_slice(), v.len(), w, n), v.len() <= 1000000000000000000,
+        ensures v.len() == old(v).len() + w, is_lines(raw, a + w + 1, v.as_slice(), v.len(), w, n),
+    {
+        let s: usize = v.len();
+        while v.len() - s < w
+            invariant s == old(v).len(), s <= v.len(), v.len() - s <= w, is_before(old(v).as_slice(), v.as_slice()), is_part(raw, a, v.as_slice(), s, v.len() - s, w, n),
+            decreases w - (v.len() - s),
+        {
+            undo(v, raw, a, s, w, n);
+        }
+        proof {
+            lines_kept(raw, a, old(v).as_slice(), v.as_slice(), s, w, n);
+            lines_next(raw, a, v.as_slice(), s, w, n);
+        }
+    }
+
+    #[summary("The picture that raw stands for, or none when a filter's number is not one")]
+    #[effects(alloc)]
+    #[uses(is_bad, is_lines, is_picture, total)]
+    fn unfilter(raw: &[u8], h: usize, w: usize, n: usize) -> (r: Option<Vec<u8>>)
+        requires 1 <= n, n <= 8, 1 <= w, w <= 1000000000000, total(h, w + 1) == raw.len(), raw.len() <= 1000000000000000000,
+        ensures is_picture(raw, h, w, n, &r),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        let mut y: usize = 0;
+        while y < h
+            invariant y <= h, a == total(y, w + 1), a <= raw.len(), v.len() + y == a, is_lines(raw, a, v.as_slice(), v.len(), w, n),
+            decreases h - y,
+        {
+            proof {
+                room(y, h, w + 1);
+            }
+            if raw[a] > 4 {
+                proof {
+                    assert(is_bad(raw, total(y, w + 1)));
+                }
+                return None;
+            }
+            undo_line(&mut v, raw, a, w, n);
+            a = a + w + 1;
+            y = y + 1;
+        }
+        Some(v)
+    }
+}

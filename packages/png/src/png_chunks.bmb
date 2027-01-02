@@ -1,0 +1,295 @@
+#[summary("The parts of a PNG file (ISO/IEC 15948 §5): which there are, and the packed data of the picture put together")]
+mod png_chunks {
+    const END: u32 = 1229278788;
+    const MARK: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+    const PACKED: u32 = 1229209940;
+
+    enum Reason { Signature, Ended, Checksum }
+
+    #[effects(alloc)]
+    #[uses(are_chunks, is_only, is_open, is_row)]
+    fn add(s: &[u8], v: &mut Vec<usize>, i: usize) -> ()
+        requires is_row(s, v.as_slice(), i), is_chunk(s, i), is_open(s, v.as_slice()),
+        ensures is_row(s, v.as_slice(), behind(s, i)), v.len() == old(v).len() + 1, v[v.len() - 1] == i, four(s, i + 4) != END ==> is_open(s, v.as_slice()), is_only(s, v.as_slice()),
+    {
+        v.push(i);
+    }
+
+    spec fn are_chunks(s: &[u8], v: &[usize]) -> bool {
+        forall|k: usize| k < v.len() ==> is_chunk(s, #[trigger] v[k])
+    }
+
+    spec fn behind(s: &[u8], i: usize) -> usize {
+        i + 12 + four(s, i)
+    }
+
+    #[summary("The bytes of part k")]
+    #[effects(alloc)]
+    #[uses(are_chunks, is_body, is_chunk, is_file)]
+    fn body(s: &[u8], v: &[usize], k: usize) -> (r: Vec<u8>)
+        requires is_file(s, v), k < v.len(),
+        ensures r.len() == four(s, v[k]), is_body(s, v[k], r.as_slice(), 0),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        put(s, v[k] + 8, four_at(s, v[k]) as usize, &mut out);
+        out
+    }
+
+    #[uses(four, is_body, is_put, std::bytes::prefix)]
+    proof fn body_kept(s: &[u8], i: usize, a: &[u8], b: &[u8], o: usize)
+        requires is_body(s, i, a, o), std::bytes::prefix(a, b),
+        ensures is_body(s, i, b, o),
+    {}
+
+    #[effects(pure)]
+    #[uses(is_chunk, is_sealed, is_sum, std::crc32::checksum_of)]
+    fn chunk(s: &[u8], i: usize) -> (r: Option<Reason>)
+        requires i <= s.len(),
+        ensures (r == None) == is_chunk(s, i),
+    {
+        if s.len() - i < 12 {
+            return Some(Reason::Ended);
+        }
+        let n: usize = four_at(s, i) as usize;
+        if s.len() - i - 12 < n {
+            return Some(Reason::Ended);
+        }
+        if std::crc32::checksum(&s[i + 4..i + 8 + n]) != four_at(s, i + 8 + n) {
+            return Some(Reason::Checksum);
+        }
+        None
+    }
+
+    #[summary("Where each part of the file begins")]
+    #[effects(alloc)]
+    #[uses(are_chunks, behind, four, is_chunk, is_file, is_open, is_row, is_told, is_whole)]
+    fn chunks(s: &[u8]) -> (r: Result<Vec<usize>, Reason>)
+        ensures is_told(s, &r),
+    {
+        if !signed(s) {
+            return Err(Reason::Signature);
+        }
+        let mut v: Vec<usize> = Vec::new();
+        let mut i: usize = 8;
+        loop
+            invariant i <= s.len(), is_signed(s), is_row(s, v.as_slice(), i), is_open(s, v.as_slice()), is_whole(s, 8) == is_whole(s, i),
+            decreases s.len() - i,
+        {
+            match chunk(s, i) {
+                None => {},
+                Some(w) => { return Err(w); },
+            }
+            add(s, &mut v, i);
+            if four_at(s, i + 4) == END {
+                return Ok(v);
+            }
+            i = i + 12 + four_at(s, i) as usize;
+        }
+    }
+
+    #[summary("Which part is the first with the name, given as the number of its four bytes")]
+    #[effects(pure)]
+    #[uses(are_chunks, is_chunk, is_file, is_found, is_none)]
+    fn find(s: &[u8], v: &[usize], name: u32) -> (r: Option<usize>)
+        requires is_file(s, v),
+        ensures is_found(s, v, name, r),
+    {
+        let mut k: usize = 0;
+        while k < v.len()
+            invariant k <= v.len(), is_none(s, v, k, name),
+            decreases v.len() - k,
+        {
+            if four_at(s, v[k] + 4) == name {
+                return Some(k);
+            }
+            k = k + 1;
+        }
+        None
+    }
+
+    spec fn four(s: &[u8], i: usize) -> usize {
+        s[i] * 16777216 + s[i + 1] * 65536 + s[i + 2] * 256 + s[i + 3]
+    }
+
+    #[effects(pure)]
+    #[uses(four)]
+    fn four_at(s: &[u8], i: usize) -> (r: u32)
+        requires i + 4 <= s.len(),
+        ensures r == four(s, i),
+    {
+        s[i] as u32 * 16777216 + s[i + 1] as u32 * 65536 + s[i + 2] as u32 * 256 + s[i + 3] as u32
+    }
+
+    #[summary("The bytes of the part at i are those of out from o on")]
+    spec fn is_body(s: &[u8], i: usize, out: &[u8], o: usize) -> bool {
+        i + 8 <= s.len() && is_put(s, i + 8, out, o, four(s, i))
+    }
+
+    #[summary("There is a part at i: its length, its name, as many bytes, and the CRC-32 of name and bytes")]
+    spec fn is_chunk(s: &[u8], i: usize) -> bool {
+        i + 12 <= s.len() && i + 12 + four(s, i) <= s.len() && is_sealed(s, i, four(s, i))
+    }
+
+    #[summary("v are the places of all parts of the file s, of which the last and no other is named IEND")]
+    spec fn is_file(s: &[u8], v: &[usize]) -> bool {
+        is_signed(s) && v.len() > 0 && are_chunks(s, v) && is_row(s, v, behind(s, v[v.len() - 1])) && four(s, v[v.len() - 1] + 4) == END && is_only(s, v)
+    }
+
+    spec fn is_found(s: &[u8], v: &[usize], name: u32, r: Option<usize>) -> bool {
+        match r {
+            None => is_none(s, v, v.len(), name),
+            Some(k) => k < v.len() && four(s, v[k] + 4) == name && is_none(s, v, k, name),
+        }
+    }
+
+    #[summary("The bytes of the parts named IDAT among the first k of v are the first n bytes of out")]
+    spec fn is_joined(s: &[u8], v: &[usize], k: usize, out: &[u8], n: usize) -> bool
+        decreases k,
+    {
+        if k == 0 {
+            n == 0
+        } else if four(s, v[k - 1] + 4) == PACKED {
+            four(s, v[k - 1]) <= n && is_body(s, v[k - 1], out, n - four(s, v[k - 1])) && is_joined(s, v, k - 1, out, n - four(s, v[k - 1]))
+        } else {
+            is_joined(s, v, k - 1, out, n)
+        }
+    }
+
+    #[summary("None of the first n parts has the name")]
+    spec fn is_none(s: &[u8], v: &[usize], n: usize, name: u32) -> bool {
+        forall|k: usize| k < n ==> four(s, #[trigger] v[k] + 4) != name
+    }
+
+    #[summary("None of the parts before the last is named IEND")]
+    spec fn is_only(s: &[u8], v: &[usize]) -> bool {
+        forall|k: usize| k + 1 < v.len() ==> four(s, #[trigger] v[k] + 4) != END
+    }
+
+    #[summary("None of the parts so far is the last")]
+    spec fn is_open(s: &[u8], v: &[usize]) -> bool {
+        forall|k: usize| k < v.len() ==> four(s, #[trigger] v[k] + 4) != END
+    }
+
+    #[summary("The n bytes of s from i on are those of out from o on")]
+    spec fn is_put(s: &[u8], i: usize, out: &[u8], o: usize, n: usize) -> bool {
+        i + n <= s.len() && o + n <= out.len() && (forall|k: usize| o <= k && k < o + n ==> #[trigger] out[k] == s[k - o + i])
+    }
+
+    #[summary("v are the places of the first parts, one behind the other from the eighth byte on, and i is where the next one begins")]
+    spec fn is_row(s: &[u8], v: &[usize], i: usize) -> bool {
+        (if v.len() == 0 { i == 8 } else { v[0] == 8 && i == behind(s, v[v.len() - 1]) }) && are_chunks(s, v) && (forall|k: usize| 0 < k && k < v.len() ==> #[trigger] v[k] == behind(s, v[k - 1]))
+    }
+
+    spec fn is_sealed(s: &[u8], i: usize, n: usize) -> bool {
+        is_sum(&s[i + 4..i + 8 + n], four(s, i + 8 + n))
+    }
+
+    spec fn is_signed(s: &[u8]) -> bool {
+        8 <= s.len() && (forall|k: usize| k < 8 ==> #[trigger] s[k] == MARK[k])
+    }
+
+    spec fn is_sum(t: &[u8], c: u32) -> bool {
+        c == !std::crc32::run(0xffffffff, t, t.len())
+    }
+
+    spec fn is_told(s: &[u8], r: &Result<Vec<usize>, Reason>) -> bool {
+        match r {
+            Ok(v) => is_file(s, v.as_slice()),
+            Err(w) => !is_signed(s) || !is_whole(s, 8),
+        }
+    }
+
+    #[summary("There are parts from i on up to one named IEND")]
+    #[uses(behind)]
+    spec fn is_whole(s: &[u8], i: usize) -> bool
+        decreases s.len() - i,
+    {
+        if !is_chunk(s, i) || behind(s, i) <= i || behind(s, i) > s.len() {
+            false
+        } else if four(s, i + 4) == END {
+            true
+        } else {
+            is_whole(s, behind(s, i))
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(are_chunks, is_body, is_chunk, is_joined)]
+    fn join_next(s: &[u8], v: &[usize], k: usize, out: &mut Vec<u8>) -> ()
+        requires k < v.len(), are_chunks(s, v), is_joined(s, v, k, out.as_slice(), out.len()),
+        ensures is_joined(s, v, k + 1, out.as_slice(), out.len()),
+    {
+        if four_at(s, v[k] + 4) != PACKED {
+            return;
+        }
+        put(s, v[k] + 8, four_at(s, v[k]) as usize, out);
+        proof {
+            joined_kept(s, v, k, old(out).as_slice(), out.as_slice(), old(out).len());
+        }
+    }
+
+    #[uses(is_joined)]
+    proof fn joined_kept(s: &[u8], v: &[usize], k: usize, a: &[u8], b: &[u8], n: usize)
+        requires is_joined(s, v, k, a, n), std::bytes::prefix(a, b),
+        ensures is_joined(s, v, k, b, n),
+        decreases k,
+    {
+        if k > 0 {
+            if four(s, v[k - 1] + 4) == PACKED {
+                joined_kept(s, v, k - 1, a, b, n - four(s, v[k - 1]));
+                body_kept(s, v[k - 1], a, b, n - four(s, v[k - 1]));
+            } else {
+                joined_kept(s, v, k - 1, a, b, n);
+            }
+        }
+    }
+
+    #[summary("The packed data of the picture: the bytes of the parts named IDAT, in order")]
+    #[effects(alloc)]
+    #[uses(is_file, is_joined)]
+    fn packed(s: &[u8], v: &[usize]) -> (r: Vec<u8>)
+        requires is_file(s, v),
+        ensures is_joined(s, v, v.len(), r.as_slice(), r.len()),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let mut k: usize = 0;
+        while k < v.len()
+            invariant k <= v.len(), is_joined(s, v, k, out.as_slice(), out.len()),
+            decreases v.len() - k,
+        {
+            join_next(s, v, k, &mut out);
+            k = k + 1;
+        }
+        out
+    }
+
+    #[effects(alloc)]
+    #[uses(is_put, std::bytes::prefix)]
+    fn put(s: &[u8], i: usize, n: usize, out: &mut Vec<u8>) -> ()
+        requires i + n <= s.len(),
+        ensures out.len() == old(out).len() + n, is_put(s, i, out.as_slice(), old(out).len(), n), std::bytes::prefix(old(out).as_slice(), out.as_slice()),
+    {
+        out.extend_from_slice(&s[i..i + n]);
+    }
+
+    #[effects(pure)]
+    #[uses(is_signed)]
+    fn signed(s: &[u8]) -> (r: bool)
+        ensures r == is_signed(s),
+    {
+        if s.len() < 8 {
+            return false;
+        }
+        let mut k: usize = 0;
+        while k < 8
+            invariant k <= 8, forall|j: usize| j < k ==> #[trigger] s[j] == MARK[j],
+            decreases 8 - k,
+        {
+            if s[k] != MARK[k] {
+                return false;
+            }
+            k = k + 1;
+        }
+        true
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "png",
+  "version": "0.1.0",
+  "summary": "Reading and writing PNG images in memory: the parts of a file with their checksums, and the picture, proved to be the one that the filtered lines stand for; what is written is read back as what was put in",
+  "licence": "MIT",
+  "units": ["png", "png_chunks", "png_filter", "png_write", "png_zlib"],
+  "deps": { "std": ["bytes", "crc32"], "packages": { "deflate": { "path": "../deflate", "version": "0.3.0" }, "inflate": { "path": "../inflate", "version": "0.1" } } },
+  "origin": {
+    "crate": "png",
+    "version": "0.18.1",
+    "repository": "https://github.com/image-rs/image-png",
+    "commit": "2a3f980245e3ae38b82ade96533e7b450e8477bb",
+    "licence": "MIT OR Apache-2.0"
+  },
+  "tests": [{ "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }]
+}

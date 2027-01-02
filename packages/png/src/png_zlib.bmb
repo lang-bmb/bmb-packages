@@ -1,0 +1,53 @@
+#[summary("Writing zlib data (RFC 1950) in memory, proved to be read back by the unit inflate as what was put in")]
+mod png_zlib {
+    #[summary("The data d as one zlib stream")]
+    #[effects(alloc)]
+    #[uses(deflate::holds, deflate_bits::written, inflate::total, inflate_bits::small)]
+    fn compress(d: &[u8]) -> (r: Vec<u8>)
+        requires d.len() <= 4294967294,
+        ensures is_zlib(r.as_slice(), d), r.len() <= 6 * d.len() + 650,
+    {
+        let mut out: Vec<u8> = Vec::new();
+        out.push(120);
+        out.push(1);
+        let a: deflate::Block = deflate::append(&mut out, d);
+        finish(&mut out, d, &a);
+        out
+    }
+
+    #[summary("Writes the checksum behind the compressed data")]
+    #[effects(alloc)]
+    #[uses(deflate::holds, deflate::read_as, deflate_bits::written, inflate::header, inflate::summed, inflate::total, inflate::whole, inflate::zlibbed, inflate_bits::small, inflate_huffman::at, is_zlib, std::bytes::same_upto)]
+    fn finish(out: &mut Vec<u8>, d: &[u8], a: &deflate::Block) -> ()
+        requires 2 <= out.len(), out.len() <= 144115188075855872, out[0] == 120, out[1] == 1, deflate::holds(out.as_slice(), 2, d, a), deflate_bits::written(out.as_slice(), deflate::end(2, a)),
+        ensures is_zlib(out.as_slice(), d), out.len() == old(out).len() + 4,
+    {
+        put_big(out, inflate::adler32(d));
+        proof {
+            deflate::holds_on(old(out).as_slice(), out.as_slice(), 2, d, a);
+            deflate::reads_back(out.as_slice(), 2, d, a, d.len());
+            assert(inflate::blocks(out.as_slice(), 16, &inflate_huffman::Seq::Nil, d.len()) == inflate::Got::Done(deflate::end(2, a), inflate::all(d)));
+            assert(inflate::whole(deflate::end(2, a)) / 8 == old(out).len());
+        }
+    }
+
+    #[summary("s is read as d")]
+    spec fn is_zlib(s: &[u8], d: &[u8]) -> bool {
+        match inflate::zlibbed(s, d.len()) {
+            inflate::Got::Done(q, o) => o == inflate::all(d),
+            inflate::Got::Fail(w, u) => false,
+        }
+    }
+
+    #[summary("Appends n as four bytes, the highest first")]
+    #[effects(alloc)]
+    #[uses(inflate::big, inflate_huffman::at, std::bytes::same_upto)]
+    fn put_big(out: &mut Vec<u8>, n: u32) -> ()
+        ensures out.len() == old(out).len() + 4, std::bytes::same_upto(out.as_slice(), old(out).as_slice(), old(out).len()), inflate::big(out.as_slice(), old(out).len()) == n,
+    {
+        out.push((n / 16777216) as u8);
+        out.push((n / 65536 % 256) as u8);
+        out.push((n / 256 % 256) as u8);
+        out.push((n % 256) as u8);
+    }
+}

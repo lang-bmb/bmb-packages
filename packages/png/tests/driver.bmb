@@ -1,0 +1,141 @@
+#[summary("`read` with a file in hexadecimal prints its width, height, depth, colour type, and the picture in hexadecimal, or why there is none. `write W H DEPTH COLOUR` with a picture in hexadecimal prints the filtered lines of the file made of it, `file W H DEPTH COLOUR` the file")]
+mod driver {
+    #[summary("The bytes that the digits from a to b state")]
+    #[effects(alloc)]
+    fn bytes(x: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires a <= b, b <= x.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let mut i: usize = a;
+        while b - i >= 2
+            invariant a <= i, i <= b, b <= x.len(),
+            decreases b - i,
+        {
+            v.push(digit(x[i]) * 16 + digit(x[i + 1]));
+            i = i + 2;
+        }
+        v
+    }
+
+    #[effects(pure)]
+    fn digit(c: u8) -> (r: u8)
+        ensures r < 16,
+    {
+        if 48 <= c && c <= 57 {
+            c - 48
+        } else if 97 <= c && c <= 102 {
+            c - 87
+        } else {
+            0
+        }
+    }
+
+    #[effects(alloc)]
+    fn filtered(out: &mut String, f: &png::File) -> ()
+        requires png::is_head(&f.head),
+    {
+        match picture(f) {
+            Ok(p) => hex(out, p.lines.as_slice()),
+            Err(e) => out.push_str("no picture"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn hex(out: &mut String, d: &[u8]) -> () {
+        let mut t: Vec<u8> = Vec::new();
+        for i in 0..d.len() {
+            t.push(nibble(d[i] / 16));
+            t.push(nibble(d[i] % 16));
+        }
+        match String::from_utf8(t) {
+            Ok(h) => out.push_str(h.as_str()),
+            Err(e) => out.push_str("?"),
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(png::is_opened, png::is_said)]
+    fn lines(out: &mut String, s: &[u8]) -> () {
+        match png::open(s) {
+            Ok(f) => filtered(out, &f),
+            Err(w) => out.push_str("no file"),
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let d: Vec<u8> = bytes(x.as_slice(), 0, x.len());
+        let mut out: String = String::new();
+        if args.len() < 6 {
+            read(&mut out, d.as_slice());
+        } else {
+            let h: png::Head = png::Head { width: number(&args[2]), height: number(&args[3]), depth: (number(&args[4]) % 256) as u8, colour: (number(&args[5]) % 256) as u8, laced: false };
+            write(&mut out, &h, d.as_slice(), std::bytes::eq(args[1].as_bytes(), b"file"));
+        }
+        print_str(out.as_str());
+    }
+
+    #[effects(pure)]
+    fn nibble(d: u8) -> u8
+        requires d < 16,
+    {
+        if d < 10 {
+            48 + d
+        } else {
+            87 + d
+        }
+    }
+
+    #[effects(alloc)]
+    fn number(a: &String) -> usize {
+        match std::num::parse_u64(a.as_str()) {
+            None => 0,
+            Some(n) => n as usize,
+        }
+    }
+
+    #[effects(alloc)]
+    #[uses(png::is_opened, png::is_said)]
+    fn picture(f: &png::File) -> Result<png::Picture, png::Reason>
+        requires png::is_head(&f.head),
+    {
+        png::picture(&f.head, f.packed.as_slice())
+    }
+
+    #[effects(alloc)]
+    #[uses(png::is_opened, png::is_said)]
+    fn read(out: &mut String, s: &[u8]) -> () {
+        match png::open(s) {
+            Ok(f) => shown(out, &f),
+            Err(w) => out.push_str("none"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn shown(out: &mut String, f: &png::File) -> ()
+        requires png::is_head(&f.head),
+    {
+        match picture(f) {
+            Ok(p) => { std::num::push_u64(out, f.head.width as u64); out.push(' '); std::num::push_u64(out, f.head.height as u64); out.push(' '); std::num::push_u64(out, f.head.depth as u64); out.push(' '); std::num::push_u64(out, f.head.colour as u64); out.push(' '); hex(out, p.data.as_slice()); },
+            Err(e) => out.push_str("none"),
+        }
+    }
+
+    #[effects(alloc)]
+    fn write(out: &mut String, h: &png::Head, d: &[u8], whole: bool) -> () {
+        let mut p: Vec<u8> = Vec::new();
+        if h.colour == 3 {
+            p.resize(768, 7);
+        }
+        match png_write::encode(h, p.as_slice(), d) {
+            None => out.push_str("none"),
+            Some(s) => { if whole { hex(out, s.as_slice()); } else { lines(out, s.as_slice()); } },
+        }
+    }
+}
