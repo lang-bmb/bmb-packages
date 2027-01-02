@@ -3,8 +3,8 @@ mod ripgrep_many {
     #[summary("With more texts than this the lines are looked at one by one")]
     const MOST: usize = 10000;
 
-    #[summary("What to pass over lines by: many texts looked for at once when many is set, else the one of the sieve. few looks for the same texts one by one, when they are few. open says that the one pattern is looked for in all lines at once, by the sweep if there is one")]
-    struct Guide { many: bool, all: aho_corasick::Finder, one: ripgrep_sieve::Sieve, just: bool, who: Vec<usize>, few: Vec<memchr_text::Finder>, open: bool, sweep: Option<regex_lite_sweep::Sweep> }
+    #[summary("What to pass over lines by: many texts looked for at once when many is set, else the one of the sieve. few looks for the same texts one by one, when they are few. open says that the one pattern is looked for in all lines at once, by the sweep if there is one; loose that the one in form is, which is the pattern without its looks. edge tells whether a line has the one pattern, when that looks at places")]
+    struct Guide { many: bool, all: aho_corasick::Finder, one: ripgrep_sieve::Sieve, just: bool, who: Vec<usize>, few: Vec<memchr_text::Finder>, open: bool, sweep: Option<regex_lite_sweep::Sweep>, loose: bool, form: Vec<regex_lite::Regex>, edge: Option<regex_lite_dash::Dash> }
 
     #[summary("Where the line begins that may have a match, and there which text stands and where")]
     struct Spot { line: usize, at: usize, text: usize }
@@ -44,7 +44,6 @@ mod ripgrep_many {
     }
 
     #[effects(alloc)]
-    #[uses(fits)]
     fn either(rs: &[regex_lite::Regex], f: aho_corasick::Finder, t: ripgrep_sieve::Sieve) -> (w: Guide)
         requires ripgrep::ready(rs), aho_corasick::ready(&f), f.kind == aho_corasick::Kind::First, ripgrep_sieve::fits(rs, &t),
         ensures fits(rs, &w),
@@ -53,7 +52,10 @@ mod ripgrep_many {
             let who: Vec<usize> = givers(rs, f.texts.as_slice());
             let just: bool = who.len() == f.texts.len();
             let few: Vec<memchr_text::Finder> = ripgrep_few::finders(f.texts.as_slice());
-            Guide { many: true, all: f, one: t, just: just, who: who, few: few, open: false, sweep: None }
+            proof {
+                severals(rs, &f, few.as_slice(), just, who.as_slice());
+            }
+            together(rs, f, t, few, just, who)
         } else {
             lone(rs, t)
         }
@@ -61,7 +63,7 @@ mod ripgrep_many {
 
     #[summary("The guide was made for these patterns")]
     spec fn fits(rs: &[regex_lite::Regex], w: &Guide) -> bool {
-        (w.open ==> ripgrep_open::fits(rs) && ripgrep_open::sweeps(rs, &w.sweep)) && (if w.many { all_want(rs, &w.all) && (w.few.len() > 0 ==> ripgrep_few::fit(w.few.as_slice(), w.all.texts.as_slice())) && (w.just ==> all_given(rs, w.all.texts.as_slice(), w.who.as_slice(), w.all.texts.len())) } else { ripgrep_sieve::fits(rs, &w.one) && (w.just ==> rs.len() > 0 && regex_lite_just::given(rs[0].prog.ranges.as_slice(), &rs[0].re, w.one.finder.text.as_slice(), w.one.fold)) })
+        (w.open ==> ripgrep_open::fits(rs) && ripgrep_open::sweeps(rs, &w.sweep)) && ripgrep_open::edged(rs, &w.edge) && (w.loose ==> ripgrep_open::freed(rs, w.form.as_slice()) && ripgrep_open::sweeps(w.form.as_slice(), &w.sweep)) && (if w.many { several(rs, &w.all, w.few.as_slice(), w.just, w.who.as_slice()) } else { ripgrep_sieve::fits(rs, &w.one) && (w.just ==> rs.len() > 0 && regex_lite_just::given(rs[0].prog.ranges.as_slice(), &rs[0].re, w.one.finder.text.as_slice(), w.one.fold)) })
     }
 
     #[uses(clear_to, ripgrep_few::clear, ripgrep_few::empty)]
@@ -206,15 +208,25 @@ mod ripgrep_many {
     }
 
     #[effects(alloc)]
-    #[uses(fits)]
+    #[uses(fits, several)]
     fn lone(rs: &[regex_lite::Regex], t: ripgrep_sieve::Sieve) -> (w: Guide)
         requires ripgrep::ready(rs), ripgrep_sieve::fits(rs, &t),
         ensures fits(rs, &w),
     {
         let just: bool = t.on && rs.len() > 0 && t.finder.text.len() < 4294967296 && regex_lite_just::gives(rs[0].prog.ranges.as_slice(), &rs[0].re, t.finder.text.as_slice(), t.fold);
         let open: bool = !(t.on && t.finder.text.len() >= 3) && !just && ripgrep_open::serves(rs);
-        let sweep: Option<regex_lite_sweep::Sweep> = ripgrep_open::sweep(rs, open);
-        Guide { many: false, all: aho_corasick::Finder { texts: Vec::new(), col: Vec::new(), wide: 0, next: Vec::new(), nodes: Vec::new(), kind: aho_corasick::Kind::First, quick: Vec::new(), first: Vec::new() }, one: t, just: just, who: Vec::new(), few: Vec::new(), open: open, sweep: sweep }
+        let form: Vec<regex_lite::Regex> = if open || just || t.on && t.finder.text.len() >= 3 {
+            Vec::new()
+        } else {
+            ripgrep_open::loosen(rs)
+        };
+        let loose: bool = form.len() > 0;
+        let sweep: Option<regex_lite_sweep::Sweep> = if loose {
+            ripgrep_open::sweep(form.as_slice(), true)
+        } else {
+            ripgrep_open::sweep(rs, open)
+        };
+        Guide { many: false, all: aho_corasick::Finder { texts: Vec::new(), col: Vec::new(), wide: 0, next: Vec::new(), nodes: Vec::new(), kind: aho_corasick::Kind::First, quick: Vec::new(), first: Vec::new() }, one: t, just: just, who: Vec::new(), few: Vec::new(), open: open, sweep: sweep, loose: loose, form: form, edge: ripgrep_open::edge(rs) }
     }
 
     spec fn miss(rs: &[regex_lite::Regex], l: &[u8], h: usize) -> bool {
@@ -276,7 +288,7 @@ mod ripgrep_many {
 
     #[summary("The beginning of the first line from a on that may have a match, or the end of s")]
     #[effects(pure)]
-    #[uses(aho_corasick::found, aho_corasick::right, all_want, before, fits, ripgrep_few::solid, ripgrep_sieve::bare, solid, stood)]
+    #[uses(aho_corasick::found, aho_corasick::right, all_want, before, fits, ripgrep_few::solid, ripgrep_sieve::bare, several, solid, stood)]
     fn pass(rs: &[regex_lite::Regex], s: &[u8], a: usize, w: &Guide) -> (r: Spot)
         requires ripgrep::ready(rs), s.len() < 4294967296, fits(rs, w), w.many || w.one.on, a < s.len(), ripgrep::start(s, a),
         ensures a <= r.line, r.line <= s.len(), r.line < s.len() ==> ripgrep::start(s, r.line) && r.line <= r.at && stood(w, s, r.at, r.text), ripgrep_sieve::bare(rs, s, a, r.line),
@@ -335,6 +347,17 @@ mod ripgrep_many {
         true
     }
 
+    #[summary("The texts of which each match must have one, and what goes with them")]
+    spec fn several(rs: &[regex_lite::Regex], f: &aho_corasick::Finder, few: &[memchr_text::Finder], just: bool, who: &[usize]) -> bool {
+        all_want(rs, f) && (few.len() > 0 ==> ripgrep_few::fit(few, f.texts.as_slice())) && (just ==> all_given(rs, f.texts.as_slice(), who, f.texts.len()))
+    }
+
+    #[uses(several)]
+    proof fn severals(rs: &[regex_lite::Regex], f: &aho_corasick::Finder, few: &[memchr_text::Finder], just: bool, who: &[usize])
+        requires all_want(rs, f), few.len() > 0 ==> ripgrep_few::fit(few, f.texts.as_slice()), just ==> all_given(rs, f.texts.as_slice(), who, f.texts.len()),
+        ensures several(rs, f, few, just, who),
+    {}
+
     #[summary("None of the texts is empty")]
     spec fn solid(f: &aho_corasick::Finder) -> bool {
         forall|n: usize| n < f.texts.len() ==> #[trigger] f.texts[n].len() > 0
@@ -361,7 +384,7 @@ mod ripgrep_many {
 
     #[summary("Whether what was found is enough to know that the line a..b has a match")]
     #[effects(pure)]
-    #[uses(all_given, fits, is_way, stood)]
+    #[uses(all_given, fits, is_way, several, stood)]
     fn tells(rs: &[regex_lite::Regex], s: &[u8], a: usize, b: usize, w: &Guide, x: &Spot) -> (y: bool)
         requires s.len() < 4294967296, fits(rs, w), a <= b, b <= s.len(), a <= x.at, stood(w, s, x.at, x.text),
         ensures y ==> ripgrep::any(rs, &s[a..b], true),
@@ -386,6 +409,15 @@ mod ripgrep_many {
             told(rs, 0, s, a, b, w.one.finder.text.as_slice(), w.one.fold, x.at);
         }
         true
+    }
+
+    #[effects(alloc)]
+    #[uses(fits)]
+    fn together(rs: &[regex_lite::Regex], f: aho_corasick::Finder, t: ripgrep_sieve::Sieve, few: Vec<memchr_text::Finder>, just: bool, who: Vec<usize>) -> (w: Guide)
+        requires ripgrep::ready(rs), several(rs, &f, few.as_slice(), just, who.as_slice()),
+        ensures fits(rs, &w),
+    {
+        Guide { many: true, all: f, one: t, just: just, who: who, few: few, open: false, sweep: None, loose: false, form: Vec::new(), edge: ripgrep_open::edge(rs) }
     }
 
     #[summary("The line a..b has a match, since a text stands in it that is a way of a pattern")]

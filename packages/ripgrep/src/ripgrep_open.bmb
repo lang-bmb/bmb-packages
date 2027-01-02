@@ -3,8 +3,64 @@ mod ripgrep_open {
     #[summary("Where the line begins, and the match in the text that it was found by")]
     struct Seen { line: usize, from: usize, to: usize }
 
+    #[summary("The table for the one pattern, when it looks at places")]
+    #[effects(alloc)]
+    #[uses(edged, regex_lite::ready, regex_lite_dash::fits, ripgrep::ready)]
+    fn edge(rs: &[regex_lite::Regex]) -> (e: Option<regex_lite_dash::Dash>)
+        requires ripgrep::ready(rs),
+        ensures edged(rs, &e),
+    {
+        if rs.len() != 1 {
+            return None;
+        }
+        proof {
+            assert(regex_lite::ready(&rs[0]));
+        }
+        regex_lite_dash::made(&rs[0].prog)
+    }
+
+    spec fn edged(rs: &[regex_lite::Regex], e: &Option<regex_lite_dash::Dash>) -> bool {
+        rs.len() == 1 ==> regex_lite_dash::fits(&rs[0].prog, e)
+    }
+
     spec fn fits(rs: &[regex_lite::Regex]) -> bool {
         rs.len() == 1 && regex_lite_part::blind(&rs[0].re)
+    }
+
+    #[summary("form is the one pattern without its looks, and can be looked for in all lines at once")]
+    spec fn freed(rs: &[regex_lite::Regex], form: &[regex_lite::Regex]) -> bool {
+        rs.len() == 1 && form.len() == 1 && fits(form) && ripgrep::ready(form) && regex_lite_loose::from(&rs[0], &form[0])
+    }
+
+    spec fn has_edge(e: &Option<regex_lite_dash::Dash>) -> bool {
+        match e {
+            None => false,
+            Some(x) => true,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(has_edge)]
+    fn is_edged(e: &Option<regex_lite_dash::Dash>) -> (y: bool)
+        ensures y == has_edge(e),
+    {
+        match e {
+            None => false,
+            Some(x) => true,
+        }
+    }
+
+    #[summary("Whether the line has a match, by the table when there is one")]
+    #[effects(alloc)]
+    #[uses(edged, ripgrep::any, ripgrep::ready)]
+    fn is_match(rs: &[regex_lite::Regex], e: &Option<regex_lite_dash::Dash>, l: &[u8]) -> (y: bool)
+        requires ripgrep::ready(rs), edged(rs, e), l.len() < 4294967296,
+        ensures ripgrep::any(rs, l, y),
+    {
+        if rs.len() != 1 {
+            return ripgrep::is_match(rs, l);
+        }
+        regex_lite_dash::is_match(&rs[0], e, l)
     }
 
     #[summary("No line that begins in a..b has a match, when none begins from a up to z and each of those lines ends before z")]
@@ -26,6 +82,50 @@ mod ripgrep_open {
         }
     }
 
+    #[summary("The pattern without its looks, when it can be looked for in all lines at once; else nothing")]
+    #[effects(alloc)]
+    #[uses(fits, freed, regex_lite_loose::made_from, ripgrep::ready)]
+    fn loosen(rs: &[regex_lite::Regex]) -> (v: Vec<regex_lite::Regex>)
+        ensures v.len() > 0 ==> freed(rs, v.as_slice()) && ripgrep::ready(v.as_slice()),
+    {
+        let mut form: Vec<regex_lite::Regex> = Vec::new();
+        if rs.len() != 1 {
+            return form;
+        }
+        match regex_lite_loose::made(&rs[0]) {
+            None => form,
+            Some(x) => { form.push(x); if serves(form.as_slice()) { form } else { Vec::new() } },
+        }
+    }
+
+    #[summary("A line without a match of the looser pattern has none of the pattern")]
+    #[uses(freed, ripgrep::any, ripgrep::start, ripgrep_sieve::bare)]
+    proof fn looser(rs: &[regex_lite::Regex], form: &[regex_lite::Regex], s: &[u8], a: usize, b: usize)
+        requires s.len() < 4294967296, freed(rs, form), 0 <= a, a <= b, b <= s.len(), ripgrep_sieve::bare(form, s, a, b),
+        ensures ripgrep_sieve::bare(rs, s, a, b),
+        decreases b - a,
+    {
+        if a < b {
+            looser(rs, form, s, a, b - 1);
+            if ripgrep::start(s, b - 1) {
+                ripgrep::reach(s, b - 1);
+                looser_line(rs, form, &s[b - 1..ripgrep::stop(s, b - 1)]);
+            }
+        }
+    }
+
+    #[uses(freed, regex_lite_loose::from)]
+    proof fn looser_line(rs: &[regex_lite::Regex], form: &[regex_lite::Regex], l: &[u8])
+        requires l.len() < 4294967296, freed(rs, form), fits(form), ripgrep::any(form, l, false),
+        ensures ripgrep::any(rs, l, false),
+    {
+        unhit(form, l, 0);
+        unfound(form, l, 0);
+        regex_lite_loose::free(rs[0].prog.ranges.as_slice(), form[0].prog.ranges.as_slice(), &rs[0].re, l, 0, l.len() + 1);
+        ripgrep_sieve::no_hit(rs, 0, l);
+        only(rs, l);
+    }
+
     #[summary("The line that begins at x has no match, when none begins from a up to m, where the line ends")]
     #[uses(fits, regex_lite::free, regex_lite_part::cut, ripgrep::any, ripgrep::start)]
     proof fn one(rs: &[regex_lite::Regex], s: &[u8], a: usize, x: usize, m: usize)
@@ -36,6 +136,12 @@ mod ripgrep_open {
         regex_lite_part::free(rs[0].prog.ranges.as_slice(), &rs[0].re, s, a, m, x, ripgrep::stop(s, x), ripgrep::stop(s, x) - x + 1);
         ripgrep_sieve::no_hit(rs, 0, &s[x..ripgrep::stop(s, x)]);
     }
+
+    #[uses(ripgrep::any)]
+    proof fn only(rs: &[regex_lite::Regex], l: &[u8])
+        requires rs.len() == 1, regex_lite::hit(&rs[0], l, false),
+        ensures ripgrep::any(rs, l, false),
+    {}
 
     #[summary("The beginning of the first line from a on that has a match in the text, or the end of s: no line before it has one")]
     #[effects(alloc)]
@@ -122,4 +228,16 @@ mod ripgrep_open {
         }
         true
     }
+
+    #[uses(regex_lite::free, regex_lite::hit)]
+    proof fn unfound(rs: &[regex_lite::Regex], l: &[u8], k: usize)
+        requires k < rs.len(), regex_lite::hit(&rs[k], l, false),
+        ensures regex_lite::free_of(rs[k].prog.ranges.as_slice(), &rs[k].re, l, 0, l.len() + 1),
+    {}
+
+    #[uses(ripgrep::any)]
+    proof fn unhit(rs: &[regex_lite::Regex], l: &[u8], k: usize)
+        requires k < rs.len(), ripgrep::any(rs, l, false),
+        ensures regex_lite::hit(&rs[k], l, false),
+    {}
 }

@@ -201,3 +201,18 @@ for _ in range(300):
     if '-o' in a:
         t = ''.join(c for c in t if c.isascii())
     case(a + ['-e', p], t)
+
+# Patterns that look at places (`^`, `$`, `\b`, -w, -x): a table tells whether a line has a match
+Q = random.Random(129)
+A = ['a', 'e', 'f', 'i', 'q', '1', '2', ' ', ' ', '_', ':', '\n', '\n', 'Z', '한', 'é']
+W = ['(?-u:\\w)+', '(?-u:\\w)', '.*', '.', '[a-z]+', '[0-9]+', '[0-9]?', ' ', 'if', 'q', '_', '[A-Z]', '(?:a|q1)', '(?:[0-9]+ )+', ' *', '(a|e_)']
+for _ in range(300):
+    t = ''.join(Q.choice(A) for _ in range(Q.choice([6, 30, 80, 200])))
+    L = ['^', '$', '(?-u:\\b)', '(?-u:\\b)', '(?-u:\\B)']
+    p = Q.choice(['', '', '^']) + ''.join(Q.choice(L) if Q.random() < .3 else Q.choice(W) for _ in range(Q.randrange(1, 6))) + Q.choice(['', '', '$'])
+    a = Q.sample(['-n', '-o', '-v', '-c', '-i'], Q.randrange(0, 3)) + Q.choice([[], [], ['-w'], ['-x']])
+    if '-o' in a or '-w' in a or 'B' in p:
+        t = ''.join(c for c in t if c.isascii())
+    if '-o' in a:
+        t += '\n'
+    case(a + ['-e', p], t)

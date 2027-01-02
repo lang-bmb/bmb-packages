@@ -73,6 +73,19 @@ mod ripgrep {
         }
     }
 
+    #[summary("What is left to spend on passing over lines, after one that passed over n bytes")]
+    #[effects(pure)]
+    fn gained(worth: usize, n: usize) -> (r: usize)
+        requires worth <= 65536,
+        ensures r <= 65536,
+    {
+        if n > 65536 - worth {
+            65536
+        } else {
+            worth + n
+        }
+    }
+
     #[uses(listed, longer)]
     proof fn here(v: &[Line], w: &[Line])
         requires longer(v, w), 0 <= w[v.len()].from, w[v.len()].from < 4294967296,
@@ -237,7 +250,7 @@ mod ripgrep {
 
     #[summary("What `choose` gives, with the sieve made before: it passes over what cannot match")]
     #[effects(alloc)]
-    #[uses(right, row, start, told)]
+    #[uses(right, ripgrep_many::fits, ripgrep_many::several, ripgrep_open::freed, row, start, told)]
     fn sift(rs: &[regex_lite::Regex], s: &[u8], c: &Choice, w: &ripgrep_many::Guide) -> (v: Vec<Line>)
         requires ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w),
         ensures right(rs, s, c.invert, v.as_slice()), c.numbered ==> told(s, v.as_slice()), v.len() <= c.limit, v.len() < c.limit ==> done(rs, s, c.invert, v.as_slice(), s.len()), v.len() > 0 ==> done(rs, s, c.invert, v.as_slice(), v[v.len() - 1].to),
@@ -245,11 +258,13 @@ mod ripgrep {
         let mut u: Vec<Line> = Vec::new();
         let mut a: usize = 0;
         let mut n: usize = 1;
+        let quick: bool = ripgrep_open::is_edged(&w.edge);
+        let mut worth: usize = 65536;
         proof {
             none(rs, s, c.invert, u.as_slice());
         }
         while a < s.len() && u.len() < c.limit
-            invariant ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w), a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && (c.numbered ==> n == row(s, a)), c.numbered ==> told(s, u.as_slice()), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
+            invariant ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w), worth <= 65536, a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && (c.numbered ==> n == row(s, a)), c.numbered ==> told(s, u.as_slice()), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
             decreases s.len() + 1 - a,
         {
             let mut met: bool = false;
@@ -264,7 +279,19 @@ mod ripgrep {
                     n = n + ripgrep_sieve::rows(s, a, m1);
                 }
                 a = m1;
-            } else if (w.many || w.one.on) && !c.invert {
+            } else if w.loose && !c.invert && worth >= 512 {
+                let z2: ripgrep_open::Seen = ripgrep_open::pass(w.form.as_slice(), &w.sweep, s, a);
+                let m2: usize = z2.line;
+                proof {
+                    ripgrep_open::looser(rs, w.form.as_slice(), s, a, m2);
+                    passed(rs, s, u.as_slice(), a, m2);
+                }
+                if c.numbered {
+                    n = n + ripgrep_sieve::rows(s, a, m2);
+                }
+                worth = gained(worth - 512, m2 - a);
+                a = m2;
+            } else if (w.many || w.one.on) && !c.invert && (!quick || worth >= 512) {
                 let x: ripgrep_many::Spot = ripgrep_many::pass(rs, s, a, w);
                 let m: usize = x.line;
                 if m < s.len() {
@@ -276,11 +303,16 @@ mod ripgrep {
                 if c.numbered {
                     n = n + ripgrep_sieve::rows(s, a, m);
                 }
+                if quick {
+                    worth = gained(worth - 512, m - a);
+                }
                 a = m;
+            } else if worth < 512 {
+                worth = worth + 32;
             }
             if a < s.len() {
                 let b: usize = end(s, a);
-                let y: bool = met || z.line < s.len() && ripgrep_open::tells(rs, s, a, b, &z) || is_match(rs, &s[a..b]);
+                let y: bool = met || z.line < s.len() && ripgrep_open::tells(rs, s, a, b, &z) || ripgrep_open::is_match(rs, &w.edge, &s[a..b]);
                 if y != c.invert {
                     put(rs, s, c, &mut u, Line { from: a, to: b, number: n });
                 } else {

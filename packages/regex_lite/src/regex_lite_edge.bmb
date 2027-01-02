@@ -1,0 +1,932 @@
+#[summary("Whether a line has a match, told in one pass by a table, for a pattern that looks at places (`^`, `$`, `\\b`)")]
+mod regex_lite_edge {
+    #[summary("The table. ids has the states, each the instructions that the attempts so far are at; kinds the looks of the pattern, at most three. turn has 8 for each state: the state after the looks that are true at the place, where a number q has the look j when its bit j is set. hit says that one of the state matches. next has, 128 for each state, the state after an ASCII character, far those after each class of the others, and both have the start too; 255 where there is no state. cuts is where the classes begin")]
+    struct Edge { ids: Vec<Vec<usize>>, kinds: Vec<u32>, turn: Vec<u8>, hit: Vec<bool>, next: Vec<u8>, far: Vec<Vec<u8>>, cuts: Vec<usize> }
+
+    #[summary("The number q has the looks that are true at i")]
+    spec fn agrees(s: &[u8], i: usize, v: &[u32], q: usize) -> bool {
+        forall|j: usize| j < v.len() ==> #[trigger] regex_lite_vm::looks(s, i, v[j]) == bit(q, j)
+    }
+
+    #[uses(regex_lite_auto::alive, within)]
+    proof fn alive_in(p: &regex_lite_vm::Prog, s: &[u8], t: &[usize], u: &[usize], i: usize, n: usize, m: usize)
+        requires within(t, u, m), regex_lite_auto::alive(p, s, t, i, n, m),
+        ensures regex_lite_auto::alive(p, s, u, i, n, u.len()),
+        decreases m,
+    {
+        if regex_lite_vm::acc(p, s, t[m - 1], i, n) {
+            regex_lite_auto::alive_at(p, s, u, t[m - 1], i, n, u.len());
+        } else {
+            alive_in(p, s, t, u, i, n, m - 1);
+        }
+    }
+
+    spec fn all_settled(p: &regex_lite_vm::Prog, v: &[u32], q: usize, t: &[usize], h: bool, m: usize) -> bool
+        decreases m,
+    {
+        m <= 0 || all_settled(p, v, q, t, h, m - 1) && settled(p, v, q, t, t[m - 1], h)
+    }
+
+    #[summary("The first state stands at the beginning")]
+    #[uses(came, come, good, regex_lite_auto::among, regex_lite_auto::cover, regex_lite_vm::reach, stands)]
+    proof fn begun(p: &regex_lite_vm::Prog, w: &Edge, s: &[u8], n: usize)
+        requires regex_lite_vm::formed(p), good(p, w),
+        ensures stands(p, s, w.ids[0].as_slice(), 0, n),
+    {
+        assert(regex_lite_vm::reach(p, s, p.insts.len(), p.start, 0, p.start, 0, 1));
+        assert(came(p, s, p.start, 0, 1, 1));
+        assert(come(p, s, w.ids[0].as_slice(), 0, 1, 1, 0));
+    }
+
+    spec fn bit(q: usize, j: usize) -> bool {
+        if j == 0 {
+            q % 2 == 1
+        } else if j == 1 {
+            q / 2 % 2 == 1
+        } else {
+            q / 4 % 2 == 1
+        }
+    }
+
+    #[summary("An attempt that began before f has come to x")]
+    spec fn came(p: &regex_lite_vm::Prog, s: &[u8], x: usize, i: usize, n: usize, f: usize) -> bool
+        decreases f,
+    {
+        f > 0 && (regex_lite_vm::reach(p, s, p.insts.len(), p.start, f - 1, x, i, n) || came(p, s, x, i, n, f - 1))
+    }
+
+    #[uses(came)]
+    proof fn came_more(p: &regex_lite_vm::Prog, s: &[u8], x: usize, i: usize, n: usize, w: usize, f: usize, g: usize)
+        requires regex_lite_vm::formed(p), f <= g, g <= s.len() + 1, s.len() < 4294967296, 0 <= n, n <= w, came(p, s, x, i, n, f),
+        ensures came(p, s, x, i, w, g),
+        decreases g,
+    {
+        if f < g {
+            came_more(p, s, x, i, n, w, f, g - 1);
+        } else if regex_lite_vm::reach(p, s, p.insts.len(), p.start, f - 1, x, i, n) {
+            regex_lite_vm::reach_more(p, s, p.insts.len(), p.start, f - 1, x, i, n, w);
+        } else {
+            came_more(p, s, x, i, n, w, f - 1, g - 1);
+        }
+    }
+
+    #[uses(came)]
+    proof fn came_on(p: &regex_lite_vm::Prog, s: &[u8], x: usize, i: usize, y: usize, j: usize, n: usize, f: usize)
+        requires regex_lite_vm::formed(p), 0 <= i, i <= s.len(), f <= i + 1, 0 <= n, n < 18446744073709551615, came(p, s, x, i, n, f), regex_lite_vm::edge(p, s, p.insts.len(), x, i, y, j),
+        ensures came(p, s, y, j, n + 1, f),
+        decreases f,
+    {
+        if regex_lite_vm::reach(p, s, p.insts.len(), p.start, f - 1, x, i, n) {
+            regex_lite_vm::reach_on(p, s, p.insts.len(), p.start, f - 1, x, i, y, j, n);
+        } else {
+            came_on(p, s, x, i, y, j, n, f - 1);
+        }
+    }
+
+    #[summary("What goes on to a match from x in t at i does so from u behind the character, when none in t matches")]
+    #[uses(regex_lite_auto::sends, regex_lite_vm::acc, regex_lite_vm::formed, regex_lite_vm::names, settled)]
+    proof fn carry(p: &regex_lite_vm::Prog, s: &[u8], v: &[u32], q: usize, t: &[usize], c: usize, u: &[usize], x: usize, i: usize, j: usize, k: usize, n: usize)
+        requires regex_lite_vm::formed(p), i < s.len(), agrees(s, i, v, q), regex_lite_char::code(s, i) == c, j == regex_lite_char::hop(s, i), all_settled(p, v, q, t, false, t.len()), regex_lite_auto::all_send(p, t, c, u, t.len()), regex_lite_auto::among(t, x, t.len()), regex_lite_vm::acc(p, s, x, i, k), k <= n,
+        ensures regex_lite_auto::alive(p, s, u, j, n, u.len()),
+        decreases k,
+    {
+        regex_lite_char::hops(s, i);
+        settled_at(p, v, q, t, false, x, t.len());
+        regex_lite_auto::send_at(p, t, c, u, x, t.len());
+        regex_lite_vm::names_at(p, x);
+        match p.insts[x] {
+            regex_lite_vm::Inst::Set(a, b, y) => { regex_lite_vm::more(p, s, y, j, k - 1, n); regex_lite_auto::alive_at(p, s, u, y, j, n, u.len()); },
+            regex_lite_vm::Inst::Look(o, y) => { sees_it(s, i, v, q, o, v.len()); carry(p, s, v, q, t, c, u, y, i, j, k - 1, n); },
+            regex_lite_vm::Inst::Split(a, b) => { if regex_lite_vm::acc(p, s, a, i, k - 1) { carry(p, s, v, q, t, c, u, a, i, j, k - 1, n); } else { carry(p, s, v, q, t, c, u, b, i, j, k - 1, n); } },
+            regex_lite_vm::Inst::Fail => {},
+            regex_lite_vm::Inst::Match => {},
+        }
+    }
+
+    #[uses(regex_lite_auto::alive)]
+    proof fn carry_all(p: &regex_lite_vm::Prog, s: &[u8], v: &[u32], q: usize, t: &[usize], c: usize, u: &[usize], i: usize, j: usize, n: usize, m: usize)
+        requires regex_lite_vm::formed(p), i < s.len(), agrees(s, i, v, q), regex_lite_char::code(s, i) == c, j == regex_lite_char::hop(s, i), all_settled(p, v, q, t, false, t.len()), regex_lite_auto::all_send(p, t, c, u, t.len()), m <= t.len(), regex_lite_auto::alive(p, s, t, i, n, m), 0 <= n,
+        ensures regex_lite_auto::alive(p, s, u, j, n, u.len()),
+        decreases m,
+    {
+        if regex_lite_vm::acc(p, s, t[m - 1], i, n) {
+            regex_lite_auto::among_it(t, m - 1, t.len());
+            carry(p, s, v, q, t, c, u, t[m - 1], i, j, n, n);
+        } else {
+            carry_all(p, s, v, q, t, c, u, i, j, n, m - 1);
+        }
+    }
+
+    #[summary("Each of the first m was come to")]
+    spec fn come(p: &regex_lite_vm::Prog, s: &[u8], t: &[usize], i: usize, n: usize, f: usize, m: usize) -> bool
+        decreases m,
+    {
+        m <= 0 || come(p, s, t, i, n, f, m - 1) && came(p, s, t[m - 1], i, n, f)
+    }
+
+    #[uses(regex_lite_auto::among)]
+    proof fn come_among(p: &regex_lite_vm::Prog, s: &[u8], t: &[usize], i: usize, n: usize, f: usize, x: usize, m: usize)
+        requires m <= t.len(), come(p, s, t, i, n, f, t.len()), regex_lite_auto::among(t, x, m),
+        ensures came(p, s, x, i, n, f),
+        decreases m,
+    {
+        if t[m - 1] == x {
+            come_at(p, s, t, i, n, f, m - 1, t.len());
+        } else {
+            come_among(p, s, t, i, n, f, x, m - 1);
+        }
+    }
+
+    #[uses(come)]
+    proof fn come_at(p: &regex_lite_vm::Prog, s: &[u8], t: &[usize], i: usize, n: usize, f: usize, k: usize, m: usize)
+        requires 0 <= k, k < m, m <= t.len(), come(p, s, t, i, n, f, m),
+        ensures came(p, s, t[k], i, n, f),
+        decreases m,
+    {
+        if k < m - 1 {
+            come_at(p, s, t, i, n, f, k, m - 1);
+        }
+    }
+
+    #[uses(come, landed)]
+    proof fn come_landed(p: &regex_lite_vm::Prog, s: &[u8], t: &[usize], c: usize, u: &[usize], i: usize, n: usize, m: usize)
+        requires regex_lite_vm::formed(p), 0 <= i, i < s.len(), s.len() < 4294967296, 0 <= n, n < 9223372036854775808, c == regex_lite_char::code(s, i), m <= u.len(), come(p, s, t, i, n, i + 1, t.len()), landed(p, t, c, u, m),
+        ensures come(p, s, u, regex_lite_char::hop(s, i), n + 1, regex_lite_char::hop(s, i) + 1, m),
+        decreases m,
+    {
+        regex_lite_char::hops(s, i);
+        if m > 0 {
+            come_landed(p, s, t, c, u, i, n, m - 1);
+            if u[m - 1] == p.start {
+                started(p, s, regex_lite_char::hop(s, i) + 1, n + 1);
+            } else {
+                lands_came(p, s, t, c, u[m - 1], i, n, i + 1, t.len());
+                came_more(p, s, u[m - 1], regex_lite_char::hop(s, i), n + 1, n + 1, i + 1, regex_lite_char::hop(s, i) + 1);
+            }
+        }
+    }
+
+    #[uses(come)]
+    proof fn come_more(p: &regex_lite_vm::Prog, s: &[u8], t: &[usize], i: usize, n: usize, w: usize, f: usize, g: usize, m: usize)
+        requires regex_lite_vm::formed(p), f <= g, g <= s.len() + 1, s.len() < 4294967296, 0 <= n, n <= w, come(p, s, t, i, n, f, m),
+        ensures come(p, s, t, i, w, g, m),
+        decreases m,
+    {
+        if m > 0 {
+            come_more(p, s, t, i, n, w, f, g, m - 1);
+            came_more(p, s, t[m - 1], i, n, w, f, g);
+        }
+    }
+
+    #[summary("What a state was come to, the state after the looks was too, a step later for each entry")]
+    #[uses(come, grew)]
+    proof fn come_turned(p: &regex_lite_vm::Prog, s: &[u8], v: &[u32], q: usize, t: &[usize], u: &[usize], i: usize, n: usize, f: usize, m: usize)
+        requires regex_lite_vm::formed(p), 0 <= i, i <= s.len(), f <= i + 1, s.len() < 4294967296, 0 <= n, n < 9223372036854775808, m <= u.len(), u.len() <= 64, agrees(s, i, v, q), come(p, s, t, i, n, f, t.len()), grew(p, t, v, q, u, m),
+        ensures come(p, s, u, i, n + m, f, m),
+        decreases m,
+    {
+        if m > 0 {
+            come_turned(p, s, v, q, t, u, i, n, f, m - 1);
+            if regex_lite_auto::among(t, u[m - 1], t.len()) {
+                come_among(p, s, t, i, n, f, u[m - 1], t.len());
+                came_more(p, s, u[m - 1], i, n, n + m, f, f);
+            } else {
+                sprung_came(p, s, v, q, u, u[m - 1], i, n + m - 1, f, m - 1, m - 1);
+            }
+            come_more(p, s, u, i, n + m - 1, n + m, f, f, m - 1);
+        }
+    }
+
+    #[uses(far_row, far_to, good)]
+    proof fn far_at(p: &regex_lite_vm::Prog, w: &Edge, k: usize, c: usize)
+        requires good(p, w), 0 <= k, k < w.ids.len(), 0 <= c, c < w.cuts.len(), w.far[k][c] != 255,
+        ensures w.far[k][c] < w.ids.len(), sent(p, w.cuts.as_slice(), w.ids.as_slice(), k, 128 + c, w.far[k][c]),
+    {
+        assert(w.far[k].len() == w.cuts.len());
+    }
+
+    spec fn far_row(p: &regex_lite_vm::Prog, g: &[usize], d: &[Vec<usize>], k: usize, x: &[u8], n: usize) -> bool {
+        forall|o: usize| o < n ==> #[trigger] x[o] == 255 || x[o] < d.len() && sent(p, g, d, k, 128 + o, x[o])
+    }
+
+    spec fn far_to(p: &regex_lite_vm::Prog, g: &[usize], d: &[Vec<usize>], x: &[Vec<u8>], n: usize) -> bool {
+        forall|k: usize| k < n ==> #[trigger] x[k].len() == g.len() && far_row(p, g, d, k, x[k].as_slice(), g.len())
+    }
+
+    spec fn fits(p: &regex_lite_vm::Prog, w: &Option<Edge>) -> bool {
+        match w {
+            None => true,
+            Some(x) => good(p, x),
+        }
+    }
+
+    spec fn good(p: &regex_lite_vm::Prog, w: &Edge) -> bool {
+        regex_lite_class::cut(p.ranges.as_slice(), w.cuts.as_slice()) && 0 < w.ids.len() && w.ids.len() <= 255 && w.kinds.len() <= 3 && w.hit.len() == w.ids.len() && w.turn.len() == 8 * w.ids.len() && w.next.len() == 128 * w.ids.len() && w.far.len() == w.ids.len() && w.ids[0].len() == 1 && w.ids[0][0] == p.start && turns(p, w.kinds.as_slice(), w.ids.as_slice(), w.hit.as_slice(), w.turn.as_slice(), w.turn.len()) && near(p, w.cuts.as_slice(), w.ids.as_slice(), w.next.as_slice(), w.next.len()) && far_to(p, w.cuts.as_slice(), w.ids.as_slice(), w.far.as_slice(), w.far.len())
+    }
+
+    #[summary("Each of the first m of u is in t, or an entry before it forks to it or looks at a place, truly, and goes on there")]
+    spec fn grew(p: &regex_lite_vm::Prog, t: &[usize], v: &[u32], q: usize, u: &[usize], m: usize) -> bool
+        decreases m,
+    {
+        m <= 0 || grew(p, t, v, q, u, m - 1) && (regex_lite_auto::among(t, u[m - 1], t.len()) || sprung(p, v, q, u, u[m - 1], m - 1))
+    }
+
+    #[summary("The entries of t and what they lead to without a character where the looks of q are true")]
+    #[effects(alloc)]
+    fn grown(p: &regex_lite_vm::Prog, v: &[u32], q: usize, t: &[usize]) -> Vec<usize>
+        requires v.len() <= 3,
+    {
+        let mut u: Vec<usize> = Vec::new();
+        for j in 0..t.len() {
+            u.push(t[j]);
+        }
+        let mut k: usize = 0;
+        while k < u.len() && k < 65
+            decreases 65 - k,
+        {
+            if u[k] < p.insts.len() {
+                match p.insts[u[k]] {
+                    regex_lite_vm::Inst::Set(a, b, y) => {},
+                    regex_lite_vm::Inst::Look(o, y) => { if is_seen(v, q, o) && !regex_lite_auto::is_among(u.as_slice(), y) { u.push(y); } },
+                    regex_lite_vm::Inst::Split(a, b) => { if !regex_lite_auto::is_among(u.as_slice(), a) { u.push(a); } if !regex_lite_auto::is_among(u.as_slice(), b) { u.push(b); } },
+                    regex_lite_vm::Inst::Fail => {},
+                    regex_lite_vm::Inst::Match => {},
+                }
+            }
+            k = k + 1;
+        }
+        u
+    }
+
+    #[effects(pure)]
+    fn has_match(p: &regex_lite_vm::Prog, t: &[usize]) -> bool {
+        for k in 0..t.len() {
+            if t[k] < p.insts.len() {
+                let m: bool = match p.insts[t[k]] {
+                    regex_lite_vm::Inst::Set(a, b, y) => false,
+                    regex_lite_vm::Inst::Look(o, y) => false,
+                    regex_lite_vm::Inst::Split(a, b) => false,
+                    regex_lite_vm::Inst::Fail => false,
+                    regex_lite_vm::Inst::Match => true,
+                };
+                if m {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    #[uses(came, regex_lite::begins, regex_lite::hit, regex_lite::matches)]
+    proof fn hits(r: &regex_lite::Regex, s: &[u8], x: usize, i: usize, n: usize, f: usize)
+        requires regex_lite::ready(r), s.len() < 4294967296, f <= i + 1, i <= s.len(), 0 <= n, n < 9223372036854775808, x < r.prog.insts.len(), regex_lite_vm::matches_at(&r.prog, x), came(&r.prog, s, x, i, n, f),
+        ensures regex_lite::hit(r, s, true),
+        decreases f,
+    {
+        if regex_lite_vm::reach(&r.prog, s, r.prog.insts.len(), r.prog.start, f - 1, x, i, n) {
+            matched(r, s, f - 1, x, i, n);
+            regex_lite::longer(r.prog.ranges.as_slice(), &r.re, s, f - 1, f - 1, i);
+            assert(regex_lite::begins(r, s, f - 1, f - 1));
+        } else {
+            hits(r, s, x, i, n, f - 1);
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(far_row)]
+    fn is_far(p: &regex_lite_vm::Prog, m: &[Vec<bool>], w: &Edge, k: usize) -> (r: bool)
+        requires regex_lite_vm::formed(p), regex_lite_class::cut(p.ranges.as_slice(), w.cuts.as_slice()), regex_lite_auto::masks(p, w.cuts.as_slice(), m), k < w.ids.len(), k < w.far.len(),
+        ensures r ==> w.far[k].len() == w.cuts.len() && far_row(p, w.cuts.as_slice(), w.ids.as_slice(), k, w.far[k].as_slice(), w.cuts.len()),
+    {
+        if w.far[k].len() != w.cuts.len() {
+            return false;
+        }
+        for o in 0..w.cuts.len()
+            invariant regex_lite_vm::formed(p), regex_lite_class::cut(p.ranges.as_slice(), w.cuts.as_slice()), regex_lite_auto::masks(p, w.cuts.as_slice(), m), k < w.ids.len(), k < w.far.len(), w.far[k].len() == w.cuts.len(), far_row(p, w.cuts.as_slice(), w.ids.as_slice(), k, w.far[k].as_slice(), o),
+        {
+            let y: usize = w.far[k][o] as usize;
+            if y != 255 && (y >= w.ids.len() || !is_sent(p, w.cuts.as_slice(), m, w.ids.as_slice(), k, 128 + o, y)) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("Whether the table is true to the instructions, whoever made it")]
+    #[effects(pure)]
+    #[uses(far_row, far_to, good, near, turns)]
+    fn is_good(p: &regex_lite_vm::Prog, m: &[Vec<bool>], w: &Edge) -> (r: bool)
+        requires regex_lite_vm::formed(p), regex_lite_class::cut(p.ranges.as_slice(), w.cuts.as_slice()), regex_lite_auto::masks(p, w.cuts.as_slice(), m),
+        ensures r ==> good(p, w),
+    {
+        let n: usize = w.ids.len();
+        if n == 0 || n > 255 || w.kinds.len() > 3 || w.hit.len() != n || w.turn.len() != 8 * n || w.next.len() != 128 * n || w.far.len() != n || w.ids[0].len() != 1 || w.ids[0][0] != p.start {
+            return false;
+        }
+        for o in 0..8 * n
+            invariant n == w.ids.len(), n <= 255, w.kinds.len() <= 3, w.hit.len() == n, w.turn.len() == 8 * n, turns(p, w.kinds.as_slice(), w.ids.as_slice(), w.hit.as_slice(), w.turn.as_slice(), o),
+        {
+            let z: usize = w.turn[o] as usize;
+            if z != 255 && (z >= n || !is_turned(p, w.kinds.as_slice(), w.ids.as_slice(), w.hit.as_slice(), o / 8, o % 8, z)) {
+                return false;
+            }
+        }
+        for o1 in 0..128 * n
+            invariant n == w.ids.len(), n <= 255, w.next.len() == 128 * n, regex_lite_vm::formed(p), regex_lite_class::cut(p.ranges.as_slice(), w.cuts.as_slice()), regex_lite_auto::masks(p, w.cuts.as_slice(), m), near(p, w.cuts.as_slice(), w.ids.as_slice(), w.next.as_slice(), o1),
+        {
+            let y: usize = w.next[o1] as usize;
+            if y != 255 && (y >= n || !is_sent(p, w.cuts.as_slice(), m, w.ids.as_slice(), o1 / 128, o1 % 128, y)) {
+                return false;
+            }
+        }
+        for k in 0..n
+            invariant n == w.ids.len(), n <= 255, w.far.len() == n, regex_lite_vm::formed(p), regex_lite_class::cut(p.ranges.as_slice(), w.cuts.as_slice()), regex_lite_auto::masks(p, w.cuts.as_slice(), m), far_to(p, w.cuts.as_slice(), w.ids.as_slice(), w.far.as_slice(), k),
+        {
+            if !is_far(p, m, w, k) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(known)]
+    fn is_known(v: &[u32], k: u32) -> (y: bool)
+        ensures y == known(v, k, v.len()),
+    {
+        let mut o: bool = false;
+        for j in 0..v.len()
+            invariant o == known(v, k, j),
+        {
+            o = o || v[j] == k;
+        }
+        o
+    }
+
+    #[effects(pure)]
+    #[uses(bit, sees)]
+    fn is_seen(v: &[u32], q: usize, k: u32) -> (y: bool)
+        requires v.len() <= 3,
+        ensures y == sees(v, q, k, v.len()),
+    {
+        let mut o: bool = false;
+        for j in 0..v.len()
+            invariant v.len() <= 3, o == sees(v, q, k, j),
+        {
+            let b: usize = if j == 0 {
+                q
+            } else if j == 1 {
+                q / 2
+            } else {
+                q / 4
+            };
+            o = o || v[j] == k && b % 2 == 1;
+        }
+        o
+    }
+
+    #[effects(pure)]
+    #[uses(landed, sent)]
+    fn is_sent(p: &regex_lite_vm::Prog, g: &[usize], m: &[Vec<bool>], d: &[Vec<usize>], k: usize, c: usize, y: usize) -> (r: bool)
+        requires regex_lite_vm::formed(p), regex_lite_class::cut(p.ranges.as_slice(), g), regex_lite_auto::masks(p, g, m), k < d.len(), y < d.len(), c < 128 + g.len(),
+        ensures r ==> sent(p, g, d, k, c, y),
+    {
+        if d[y].len() > 64 || !regex_lite_auto::is_among(d[y].as_slice(), p.start) || !regex_lite_auto::is_sent(p, g, m, d[k].as_slice(), c, d[y].as_slice()) {
+            return false;
+        }
+        for j in 0..d[y].len()
+            invariant regex_lite_vm::formed(p), regex_lite_class::cut(p.ranges.as_slice(), g), regex_lite_auto::masks(p, g, m), k < d.len(), y < d.len(), c < 128 + g.len(), landed(p, d[k].as_slice(), regex_lite_class::rep(g, c), d[y].as_slice(), j),
+        {
+            if d[y][j] != p.start && !regex_lite_auto::is_landed(p, g, m, d[k].as_slice(), c, d[y][j]) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[effects(pure)]
+    #[uses(opens, regex_lite_auto::forks, sprung)]
+    fn is_sprung(p: &regex_lite_vm::Prog, v: &[u32], q: usize, u: &[usize], y: usize, m: usize) -> (o: bool)
+        requires v.len() <= 3, m <= u.len(),
+        ensures o == sprung(p, v, q, u, y, m),
+    {
+        let mut a: bool = false;
+        for j in 0..m
+            invariant v.len() <= 3, m <= u.len(), a == sprung(p, v, q, u, y, j),
+        {
+            let b: bool = u[j] < p.insts.len() && (match p.insts[u[j]] { regex_lite_vm::Inst::Set(c, d, t) => false, regex_lite_vm::Inst::Look(k, t) => y == t && is_seen(v, q, k), regex_lite_vm::Inst::Split(c, d) => y == c || y == d, regex_lite_vm::Inst::Fail => false, regex_lite_vm::Inst::Match => false, });
+            a = a || b;
+        }
+        a
+    }
+
+    #[effects(pure)]
+    #[uses(all_settled, grew, regex_lite_vm::matches_at, settled, turned, wins)]
+    fn is_turned(p: &regex_lite_vm::Prog, v: &[u32], d: &[Vec<usize>], h: &[bool], k: usize, q: usize, z: usize) -> (y: bool)
+        requires v.len() <= 3, k < d.len(), z < d.len(), h.len() == d.len(),
+        ensures y ==> turned(p, v, d, h, k, q, z),
+    {
+        if d[z].len() > 64 || !is_within(d[k].as_slice(), d[z].as_slice()) {
+            return false;
+        }
+        let mut won1: bool = false;
+        for j in 0..d[z].len()
+            invariant v.len() <= 3, k < d.len(), z < d.len(), h.len() == d.len(), grew(p, d[k].as_slice(), v, q, d[z].as_slice(), j), all_settled(p, v, q, d[z].as_slice(), h[z], j), won1 ==> wins(p, d[z].as_slice(), j),
+        {
+            let x: usize = d[z][j];
+            if x >= p.insts.len() || !regex_lite_auto::is_among(d[k].as_slice(), x) && !is_sprung(p, v, q, d[z].as_slice(), x, j) {
+                return false;
+            }
+            let b: bool = match p.insts[x] {
+                regex_lite_vm::Inst::Set(c, e, t) => true,
+                regex_lite_vm::Inst::Look(o, t) => is_known(v, o) && (!is_seen(v, q, o) || regex_lite_auto::is_among(d[z].as_slice(), t)),
+                regex_lite_vm::Inst::Split(c, e) => regex_lite_auto::is_among(d[z].as_slice(), c) && regex_lite_auto::is_among(d[z].as_slice(), e),
+                regex_lite_vm::Inst::Fail => true,
+                regex_lite_vm::Inst::Match => h[z],
+            };
+            if !b {
+                return false;
+            }
+            let c1: bool = match p.insts[x] {
+                regex_lite_vm::Inst::Set(c, e, t) => false,
+                regex_lite_vm::Inst::Look(o, t) => false,
+                regex_lite_vm::Inst::Split(c, e) => false,
+                regex_lite_vm::Inst::Fail => false,
+                regex_lite_vm::Inst::Match => true,
+            };
+            won1 = won1 || c1;
+        }
+        !h[z] || won1
+    }
+
+    #[effects(pure)]
+    #[uses(within)]
+    fn is_within(t: &[usize], u: &[usize]) -> (y: bool)
+        ensures y ==> within(t, u, t.len()),
+    {
+        for j in 0..t.len()
+            invariant within(t, u, j),
+        {
+            if !regex_lite_auto::is_among(u, t[j]) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("The place of the state, which is put behind the others if it is new; 255 when there is no room")]
+    #[effects(alloc)]
+    fn keep(d: &mut Vec<Vec<usize>>, t: Vec<usize>) -> u8 {
+        if t.len() > 64 {
+            return 255;
+        }
+        for k in 0..d.len() {
+            if regex_lite_auto::alike(d[k].as_slice(), t.as_slice()) {
+                return if k < 128 { k as u8 } else { 255 };
+            }
+        }
+        let n: usize = d.len();
+        if n >= 128 {
+            return 255;
+        }
+        d.push(t);
+        n as u8
+    }
+
+    #[summary("The looks of the program, each once; more than three are not told apart here")]
+    #[effects(alloc)]
+    fn kinds_of(p: &regex_lite_vm::Prog) -> Vec<u32> {
+        let mut v: Vec<u32> = Vec::new();
+        for k in 0..p.insts.len() {
+            match p.insts[k] {
+                regex_lite_vm::Inst::Set(a, b, t) => {},
+                regex_lite_vm::Inst::Look(o, t) => { if o < 12 && !is_known(v.as_slice(), o) { v.push(o); } },
+                regex_lite_vm::Inst::Split(a, b) => {},
+                regex_lite_vm::Inst::Fail => {},
+                regex_lite_vm::Inst::Match => {},
+            }
+        }
+        v
+    }
+
+    spec fn known(v: &[u32], k: usize, m: usize) -> bool
+        decreases m,
+    {
+        m > 0 && (v[m - 1] == k || known(v, k, m - 1))
+    }
+
+    #[summary("Each of the first m of u is the start, or one of t takes c to it")]
+    spec fn landed(p: &regex_lite_vm::Prog, t: &[usize], c: usize, u: &[usize], m: usize) -> bool
+        decreases m,
+    {
+        m <= 0 || landed(p, t, c, u, m - 1) && (u[m - 1] == p.start || regex_lite_auto::lands(p, t, c, u[m - 1], t.len()))
+    }
+
+    #[uses(regex_lite_auto::lands, regex_lite_auto::steps, regex_lite_vm::edge, regex_lite_vm::ends)]
+    proof fn lands_came(p: &regex_lite_vm::Prog, s: &[u8], t: &[usize], c: usize, y: usize, i: usize, n: usize, f: usize, m: usize)
+        requires regex_lite_vm::formed(p), 0 <= i, i < s.len(), f <= i + 1, 0 <= n, n < 18446744073709551615, c == regex_lite_char::code(s, i), m <= t.len(), come(p, s, t, i, n, f, t.len()), regex_lite_auto::lands(p, t, c, y, m),
+        ensures came(p, s, y, regex_lite_char::hop(s, i), n + 1, f),
+        decreases m,
+    {
+        regex_lite_char::hops(s, i);
+        if regex_lite_auto::steps(p, t[m - 1], c, y) {
+            come_at(p, s, t, i, n, f, m - 1, t.len());
+            came_on(p, s, t[m - 1], i, y, regex_lite_char::hop(s, i), n, f);
+        } else {
+            lands_came(p, s, t, c, y, i, n, f, m - 1);
+        }
+    }
+
+    #[summary("The table of a program that looks at places; none for one that does not, or when it takes too many looks or states")]
+    #[effects(alloc)]
+    #[uses(fits)]
+    fn made(p: &regex_lite_vm::Prog) -> (r: Option<Edge>)
+        requires regex_lite_vm::formed(p),
+        ensures fits(p, &r),
+    {
+        if p.insts.len() > 1024 {
+            return None;
+        }
+        let v: Vec<u32> = kinds_of(p);
+        if v.len() == 0 || v.len() > 3 {
+            return None;
+        }
+        let g: Vec<usize> = regex_lite_class::cuts(p.ranges.as_slice());
+        let m: Vec<Vec<bool>> = regex_lite_auto::masks_of(p, g.as_slice());
+        let mut d: Vec<Vec<usize>> = Vec::new();
+        let mut b: Vec<usize> = Vec::new();
+        b.push(p.start);
+        d.push(b);
+        let mut turn: Vec<u8> = Vec::new();
+        let mut hit: Vec<bool> = Vec::new();
+        let mut next: Vec<u8> = Vec::new();
+        let mut far: Vec<Vec<u8>> = Vec::new();
+        let mut k: usize = 0;
+        while k < d.len() && k < 128
+            invariant regex_lite_vm::formed(p), v.len() <= 3, regex_lite_class::cut(p.ranges.as_slice(), g.as_slice()), regex_lite_auto::masks(p, g.as_slice(), m.as_slice()),
+            decreases 128 - k,
+        {
+            for q in 0..8
+                invariant regex_lite_vm::formed(p), v.len() <= 3, k < 128,
+            {
+                if k < d.len() {
+                    let t: Vec<usize> = grown(p, v.as_slice(), q as usize, d[k].as_slice());
+                    turn.push(keep(&mut d, t));
+                }
+            }
+            let mut row: Vec<u8> = Vec::new();
+            let mut last: Vec<usize> = Vec::new();
+            let mut same: u8 = 255;
+            if k < d.len() {
+                hit.push(has_match(p, d[k].as_slice()));
+            }
+            for c in 0..128 + g.len()
+                invariant regex_lite_vm::formed(p), v.len() <= 3, regex_lite_class::cut(p.ranges.as_slice(), g.as_slice()), regex_lite_auto::masks(p, g.as_slice(), m.as_slice()), k < 128,
+            {
+                let mut u: Vec<usize> = Vec::new();
+                if k < d.len() {
+                    for j in 0..d[k].len()
+                        invariant regex_lite_vm::formed(p), regex_lite_class::cut(p.ranges.as_slice(), g.as_slice()), regex_lite_auto::masks(p, g.as_slice(), m.as_slice()), k < d.len(), c < 128 + g.len(),
+                    {
+                        match regex_lite_auto::goal(p, g.as_slice(), m.as_slice(), d[k][j], c) {
+                            None => {},
+                            Some(y) => { if !regex_lite_auto::is_among(u.as_slice(), y) { u.push(y); } },
+                        }
+                    }
+                }
+                if !regex_lite_auto::is_among(u.as_slice(), p.start) {
+                    u.push(p.start);
+                }
+                if c == 0 || !regex_lite_auto::alike(u.as_slice(), last.as_slice()) {
+                    same = keep(&mut d, regex_lite_sweep::sorted(u.as_slice()));
+                }
+                last = u;
+                if c < 128 {
+                    next.push(same);
+                } else {
+                    row.push(same);
+                }
+            }
+            far.push(row);
+            k = k + 1;
+        }
+        let w: Edge = Edge { ids: d, kinds: v, turn: turn, hit: hit, next: next, far: far, cuts: g };
+        if is_good(p, m.as_slice(), &w) {
+            Some(w)
+        } else {
+            None
+        }
+    }
+
+    #[summary("An attempt that came to an instruction that matches is a match")]
+    #[uses(regex_lite::ready, regex_lite_build::laid, regex_lite_build::okay, regex_lite_vm::matches_at)]
+    proof fn matched(r: &regex_lite::Regex, s: &[u8], f: usize, x: usize, i: usize, n: usize)
+        requires regex_lite::ready(r), s.len() < 4294967296, 0 <= f, f <= i, i <= s.len(), 0 <= n, n < 9223372036854775808, x < r.prog.insts.len(), regex_lite_vm::matches_at(&r.prog, x), regex_lite_vm::reach(&r.prog, s, r.prog.insts.len(), r.prog.start, f, x, i, n),
+        ensures regex_lite::matches(r, s, f, i),
+    {
+        regex_lite_build::no_match_off(&r.prog, &regex_lite_bare::strip(&r.re), r.bare, 0, x);
+        regex_lite_build::sound(&r.prog, s, r.prog.insts.len(), &regex_lite_bare::strip(&r.re), r.bare, 0, f, x, i, n);
+        regex_lite::right(r, s, f, f, x, i, n);
+    }
+
+    spec fn near(p: &regex_lite_vm::Prog, g: &[usize], d: &[Vec<usize>], x: &[u8], n: usize) -> bool {
+        forall|o: usize| o < n ==> #[trigger] x[o] == 255 || x[o] < d.len() && sent(p, g, d, o / 128, o % 128, x[o])
+    }
+
+    #[uses(good, near)]
+    proof fn near_at(p: &regex_lite_vm::Prog, w: &Edge, k: usize, c: usize)
+        requires good(p, w), 0 <= k, k < w.ids.len(), 0 <= c, c < 128, w.next[128 * k + c] != 255,
+        ensures w.next[128 * k + c] < w.ids.len(), sent(p, w.cuts.as_slice(), w.ids.as_slice(), k, c, w.next[128 * k + c]),
+    {
+        assert((128 * k + c) / 128 == k);
+        assert((128 * k + c) % 128 == c);
+    }
+
+    #[summary("The number that has the looks that are true at i")]
+    #[effects(pure)]
+    #[uses(agrees, bit)]
+    fn number(s: &[u8], i: usize, v: &[u32]) -> (q: usize)
+        requires i <= s.len(), v.len() <= 3,
+        ensures q < 8, agrees(s, i, v, q),
+    {
+        let a: usize = if v.len() > 0 && regex_lite_vm::look(s, i, v[0]) {
+            1
+        } else {
+            0
+        };
+        let b: usize = if v.len() > 1 && regex_lite_vm::look(s, i, v[1]) {
+            2
+        } else {
+            0
+        };
+        let c: usize = if v.len() > 2 && regex_lite_vm::look(s, i, v[2]) {
+            4
+        } else {
+            0
+        };
+        a + b + c
+    }
+
+    spec fn opens(p: &regex_lite_vm::Prog, v: &[u32], q: usize, x: usize, y: usize) -> bool {
+        x < p.insts.len() && (match p.insts[x] { regex_lite_vm::Inst::Set(a, b, t) => false, regex_lite_vm::Inst::Look(k, t) => y == t && sees(v, q, k, v.len()), regex_lite_vm::Inst::Split(a, b) => false, regex_lite_vm::Inst::Fail => false, regex_lite_vm::Inst::Match => false, })
+    }
+
+    #[uses(far_to, good)]
+    proof fn row_is(p: &regex_lite_vm::Prog, w: &Edge, k: usize)
+        requires good(p, w), 0 <= k, k < w.ids.len(),
+        ensures k < w.far.len(), w.far[k].len() == w.cuts.len(),
+    {}
+
+    #[uses(landed)]
+    proof fn same_landed(p: &regex_lite_vm::Prog, t: &[usize], c: usize, q: usize, u: &[usize], m: usize)
+        requires regex_lite_class::twin(p.ranges.as_slice(), c, q), regex_lite_vm::formed(p), 0 <= c, c < 4294967296, 0 <= q, q < 4294967296, landed(p, t, q, u, m),
+        ensures landed(p, t, c, u, m),
+        decreases m,
+    {
+        if m > 0 {
+            same_landed(p, t, c, q, u, m - 1);
+            regex_lite_auto::same_lands(p, t, c, q, u[m - 1], t.len());
+        }
+    }
+
+    #[uses(opens, regex_lite_vm::edge, regex_lite_vm::ends, regex_lite_vm::names)]
+    proof fn seen(p: &regex_lite_vm::Prog, s: &[u8], v: &[u32], q: usize, x: usize, y: usize, i: usize)
+        requires regex_lite_vm::formed(p), agrees(s, i, v, q), opens(p, v, q, x, y),
+        ensures regex_lite_vm::edge(p, s, p.insts.len(), x, i, y, i),
+    {
+        regex_lite_vm::names_at(p, x);
+        match p.insts[x] {
+            regex_lite_vm::Inst::Set(a, b, t) => {},
+            regex_lite_vm::Inst::Look(k, t) => { sees_true(s, i, v, q, k, v.len()); },
+            regex_lite_vm::Inst::Split(a, b) => {},
+            regex_lite_vm::Inst::Fail => {},
+            regex_lite_vm::Inst::Match => {},
+        }
+    }
+
+    #[summary("The look k is one of the first m, and q has it")]
+    spec fn sees(v: &[u32], q: usize, k: usize, m: usize) -> bool
+        decreases m,
+    {
+        m > 0 && (v[m - 1] == k && bit(q, m - 1) || sees(v, q, k, m - 1))
+    }
+
+    #[uses(agrees, known, sees)]
+    proof fn sees_it(s: &[u8], i: usize, v: &[u32], q: usize, k: usize, m: usize)
+        requires agrees(s, i, v, q), m <= v.len(), known(v, k, m), regex_lite_vm::looks(s, i, k),
+        ensures sees(v, q, k, m),
+        decreases m,
+    {
+        assert(regex_lite_vm::looks(s, i, v[m - 1]) == bit(q, m - 1));
+        if v[m - 1] != k {
+            sees_it(s, i, v, q, k, m - 1);
+        }
+    }
+
+    #[uses(agrees, sees)]
+    proof fn sees_true(s: &[u8], i: usize, v: &[u32], q: usize, k: usize, m: usize)
+        requires agrees(s, i, v, q), m <= v.len(), sees(v, q, k, m),
+        ensures regex_lite_vm::looks(s, i, k),
+        decreases m,
+    {
+        assert(regex_lite_vm::looks(s, i, v[m - 1]) == bit(q, m - 1));
+        if !(v[m - 1] == k && bit(q, m - 1)) {
+            sees_true(s, i, v, q, k, m - 1);
+        }
+    }
+
+    #[summary("State y is what state k goes to with the character c, and the start")]
+    spec fn sent(p: &regex_lite_vm::Prog, g: &[usize], d: &[Vec<usize>], k: usize, c: usize, y: usize) -> bool {
+        d[y].len() <= 64 && regex_lite_auto::among(d[y].as_slice(), p.start, d[y].len()) && regex_lite_auto::all_send(p, d[k].as_slice(), regex_lite_class::rep(g, c), d[y].as_slice(), d[k].len()) && landed(p, d[k].as_slice(), regex_lite_class::rep(g, c), d[y].as_slice(), d[y].len())
+    }
+
+    #[summary("t has what its entry x leads to where the looks of q are true; h says whether x matches")]
+    spec fn settled(p: &regex_lite_vm::Prog, v: &[u32], q: usize, t: &[usize], x: usize, h: bool) -> bool {
+        x < p.insts.len() && (match p.insts[x] { regex_lite_vm::Inst::Set(a, b, y) => true, regex_lite_vm::Inst::Look(k, y) => known(v, k, v.len()) && (sees(v, q, k, v.len()) ==> regex_lite_auto::among(t, y, t.len())), regex_lite_vm::Inst::Split(a, b) => regex_lite_auto::among(t, a, t.len()) && regex_lite_auto::among(t, b, t.len()), regex_lite_vm::Inst::Fail => true, regex_lite_vm::Inst::Match => h, })
+    }
+
+    #[uses(all_settled, regex_lite_auto::among)]
+    proof fn settled_at(p: &regex_lite_vm::Prog, v: &[u32], q: usize, t: &[usize], h: bool, x: usize, m: usize)
+        requires all_settled(p, v, q, t, h, m), regex_lite_auto::among(t, x, m),
+        ensures settled(p, v, q, t, x, h),
+        decreases m,
+    {
+        if t[m - 1] != x {
+            settled_at(p, v, q, t, h, x, m - 1);
+        }
+    }
+
+    #[summary("One of the first m of u forks to y, or looks at a place, truly, and goes on at y")]
+    spec fn sprung(p: &regex_lite_vm::Prog, v: &[u32], q: usize, u: &[usize], y: usize, m: usize) -> bool
+        decreases m,
+    {
+        m > 0 && (regex_lite_auto::forks(p, u[m - 1], y) || opens(p, v, q, u[m - 1], y) || sprung(p, v, q, u, y, m - 1))
+    }
+
+    #[summary("What the first h of u lead to without a character was come to")]
+    #[uses(opens, regex_lite_auto::forks, regex_lite_vm::edge, regex_lite_vm::ends, sprung)]
+    proof fn sprung_came(p: &regex_lite_vm::Prog, s: &[u8], v: &[u32], q: usize, u: &[usize], y: usize, i: usize, n: usize, f: usize, h: usize, m: usize)
+        requires regex_lite_vm::formed(p), 0 <= i, i <= s.len(), f <= i + 1, 0 <= n, n < 18446744073709551615, agrees(s, i, v, q), h <= m, m <= u.len(), come(p, s, u, i, n, f, m), sprung(p, v, q, u, y, h),
+        ensures came(p, s, y, i, n + 1, f),
+        decreases h,
+    {
+        if regex_lite_auto::forks(p, u[h - 1], y) || opens(p, v, q, u[h - 1], y) {
+            come_at(p, s, u, i, n, f, h - 1, m);
+            if opens(p, v, q, u[h - 1], y) {
+                seen(p, s, v, q, u[h - 1], y, i);
+            }
+            came_on(p, s, u[h - 1], i, y, i, n, f);
+        } else {
+            sprung_came(p, s, v, q, u, y, i, n, f, h - 1, m);
+        }
+    }
+
+    #[summary("State k holds at the place i: every attempt from before that goes on to a match is among it, and each of it was come to")]
+    spec fn stands(p: &regex_lite_vm::Prog, s: &[u8], t: &[usize], i: usize, n: usize) -> bool {
+        regex_lite_auto::among(t, p.start, t.len()) && t.len() <= 64 && regex_lite_auto::cover(p, s, 0, t, i, s.len() + 1, n, i) && come(p, s, t, i, 65 * i + 1, i + 1, t.len())
+    }
+
+    #[uses(regex_lite_auto::among, within)]
+    proof fn start_in(t: &[usize], u: &[usize], x: usize, m: usize)
+        requires within(t, u, m), regex_lite_auto::among(t, x, m),
+        ensures regex_lite_auto::among(u, x, u.len()),
+        decreases m,
+    {
+        if t[m - 1] != x {
+            start_in(t, u, x, m - 1);
+        }
+    }
+
+    #[uses(came)]
+    proof fn started(p: &regex_lite_vm::Prog, s: &[u8], f: usize, n: usize)
+        requires 0 < f, 0 <= n,
+        ensures came(p, s, p.start, f - 1, n, f),
+    {
+        stays(p, s, f - 1, n);
+    }
+
+    #[uses(regex_lite_vm::reach)]
+    proof fn stays(p: &regex_lite_vm::Prog, s: &[u8], j: usize, n: usize)
+        ensures regex_lite_vm::reach(p, s, p.insts.len(), p.start, j, p.start, j, n),
+    {}
+
+    #[summary("One character on")]
+    #[uses(sent, stands)]
+    proof fn step(p: &regex_lite_vm::Prog, h: &regex_lite_vm::Heads, s: &[u8], v: &[u32], g: &[usize], d: &[Vec<usize>], q: usize, z: usize, c: usize, y: usize, i: usize, n: usize)
+        requires regex_lite_vm::formed(p), regex_lite_vm::heads(p, h), regex_lite_class::cut(p.ranges.as_slice(), g), s.len() < 4294967296, 0 <= i, i < s.len(), 0 <= z, z < d.len(), 0 <= y, y < d.len(), 0 <= c, c < 128 + g.len(), 0 <= n, regex_lite_char::gap(s, i + 1, regex_lite_char::hop(s, i)), agrees(s, i, v, q), sent(p, g, d, z, c, y), regex_lite_class::twin(p.ranges.as_slice(), regex_lite_char::code(s, i), regex_lite_class::rep(g, c)), all_settled(p, v, q, d[z].as_slice(), false, d[z].len()), regex_lite_auto::among(d[z].as_slice(), p.start, d[z].len()), regex_lite_auto::cover(p, s, 0, d[z].as_slice(), i, s.len() + 1, n, i), come(p, s, d[z].as_slice(), i, 65 * i + 65, i + 1, d[z].len()),
+        ensures stands(p, s, d[y].as_slice(), regex_lite_char::hop(s, i), n),
+    {
+        regex_lite_char::code_is(s, i);
+        regex_lite_char::hops(s, i);
+        regex_lite_class::rep_is(p.ranges.as_slice(), g, c);
+        regex_lite_auto::same_send(p, d[z].as_slice(), regex_lite_char::code(s, i), regex_lite_class::rep(g, c), d[y].as_slice(), d[z].len());
+        same_landed(p, d[z].as_slice(), regex_lite_char::code(s, i), regex_lite_class::rep(g, c), d[y].as_slice(), d[y].len());
+        regex_lite_auto::cover_at(p, h, s, 0, d[z].as_slice(), i, s.len() + 1, n);
+        if regex_lite_auto::alive(p, s, d[z].as_slice(), i, n, d[z].len()) {
+            carry_all(p, s, v, q, d[z].as_slice(), regex_lite_char::code(s, i), d[y].as_slice(), i, regex_lite_char::hop(s, i), n, d[z].len());
+        }
+        regex_lite_auto::cover_on(p, s, 0, d[z].as_slice(), i, d[y].as_slice(), regex_lite_char::hop(s, i), s.len() + 1, s.len() + 1, n, i + 1);
+        regex_lite_auto::cover_gap(p, s, 0, d[y].as_slice(), regex_lite_char::hop(s, i), s.len() + 1, n, i + 1, regex_lite_char::hop(s, i));
+        come_landed(p, s, d[z].as_slice(), regex_lite_char::code(s, i), d[y].as_slice(), i, 65 * i + 65, d[y].len());
+        come_more(p, s, d[y].as_slice(), regex_lite_char::hop(s, i), 65 * i + 66, 65 * regex_lite_char::hop(s, i) + 1, regex_lite_char::hop(s, i) + 1, regex_lite_char::hop(s, i) + 1, d[y].len());
+    }
+
+    #[summary("At the end of the text nothing goes on from a state that does not match")]
+    #[uses(regex_lite_vm::acc, regex_lite_vm::formed, regex_lite_vm::names, settled)]
+    proof fn stops(p: &regex_lite_vm::Prog, s: &[u8], v: &[u32], q: usize, t: &[usize], x: usize, n: usize)
+        requires regex_lite_vm::formed(p), agrees(s, s.len(), v, q), all_settled(p, v, q, t, false, t.len()), regex_lite_auto::among(t, x, t.len()),
+        ensures !regex_lite_vm::acc(p, s, x, s.len(), n),
+        decreases n,
+    {
+        settled_at(p, v, q, t, false, x, t.len());
+        regex_lite_vm::names_at(p, x);
+        if n > 0 {
+            match p.insts[x] {
+                regex_lite_vm::Inst::Set(a, b, y) => {},
+                regex_lite_vm::Inst::Look(o, y) => { if regex_lite_vm::looks(s, s.len(), o) { sees_it(s, s.len(), v, q, o, v.len()); stops(p, s, v, q, t, y, n - 1); } },
+                regex_lite_vm::Inst::Split(a, b) => { stops(p, s, v, q, t, a, n - 1); stops(p, s, v, q, t, b, n - 1); },
+                regex_lite_vm::Inst::Fail => {},
+                regex_lite_vm::Inst::Match => {},
+            }
+        }
+    }
+
+    #[uses(regex_lite_auto::alive)]
+    proof fn stops_all(p: &regex_lite_vm::Prog, s: &[u8], v: &[u32], q: usize, t: &[usize], n: usize, m: usize)
+        requires regex_lite_vm::formed(p), agrees(s, s.len(), v, q), all_settled(p, v, q, t, false, t.len()), m <= t.len(),
+        ensures !regex_lite_auto::alive(p, s, t, s.len(), n, m),
+        decreases m,
+    {
+        if m > 0 {
+            regex_lite_auto::among_it(t, m - 1, t.len());
+            stops(p, s, v, q, t, t[m - 1], n);
+            stops_all(p, s, v, q, t, n, m - 1);
+        }
+    }
+
+    #[uses(good, turns)]
+    proof fn turn_at(p: &regex_lite_vm::Prog, w: &Edge, k: usize, q: usize)
+        requires good(p, w), 0 <= k, k < w.ids.len(), 0 <= q, q < 8, w.turn[8 * k + q] != 255,
+        ensures w.turn[8 * k + q] < w.ids.len(), turned(p, w.kinds.as_slice(), w.ids.as_slice(), w.hit.as_slice(), k, q, w.turn[8 * k + q]),
+    {
+        assert((8 * k + q) / 8 == k);
+        assert((8 * k + q) % 8 == q);
+    }
+
+    #[uses(stands, turned)]
+    proof fn turn_on(p: &regex_lite_vm::Prog, s: &[u8], v: &[u32], d: &[Vec<usize>], h: &[bool], k: usize, q: usize, z: usize, i: usize, n: usize)
+        requires regex_lite_vm::formed(p), s.len() < 4294967296, 0 <= i, i <= s.len(), 0 <= k, k < d.len(), 0 <= z, z < d.len(), h.len() == d.len(), agrees(s, i, v, q), turned(p, v, d, h, k, q, z), stands(p, s, d[k].as_slice(), i, n),
+        ensures regex_lite_auto::among(d[z].as_slice(), p.start, d[z].len()), regex_lite_auto::cover(p, s, 0, d[z].as_slice(), i, s.len() + 1, n, i), come(p, s, d[z].as_slice(), i, 65 * i + 65, i + 1, d[z].len()),
+    {
+        start_in(d[k].as_slice(), d[z].as_slice(), p.start, d[k].len());
+        if regex_lite_auto::alive(p, s, d[k].as_slice(), i, n, d[k].len()) {
+            alive_in(p, s, d[k].as_slice(), d[z].as_slice(), i, n, d[k].len());
+        }
+        regex_lite_auto::cover_on(p, s, 0, d[k].as_slice(), i, d[z].as_slice(), i, s.len() + 1, s.len() + 1, n, i);
+        come_turned(p, s, v, q, d[k].as_slice(), d[z].as_slice(), i, 65 * i + 1, i + 1, d[z].len());
+        come_more(p, s, d[z].as_slice(), i, 65 * i + 1 + d[z].len(), 65 * i + 65, i + 1, i + 1, d[z].len());
+    }
+
+    #[summary("State z is state k with what the looks of q lead to")]
+    spec fn turned(p: &regex_lite_vm::Prog, v: &[u32], d: &[Vec<usize>], h: &[bool], k: usize, q: usize, z: usize) -> bool {
+        d[z].len() <= 64 && within(d[k].as_slice(), d[z].as_slice(), d[k].len()) && grew(p, d[k].as_slice(), v, q, d[z].as_slice(), d[z].len()) && all_settled(p, v, q, d[z].as_slice(), h[z], d[z].len()) && (h[z] ==> wins(p, d[z].as_slice(), d[z].len()))
+    }
+
+    #[uses(turned)]
+    proof fn turned_is(p: &regex_lite_vm::Prog, v: &[u32], d: &[Vec<usize>], h: &[bool], k: usize, q: usize, z: usize)
+        requires turned(p, v, d, h, k, q, z),
+        ensures all_settled(p, v, q, d[z].as_slice(), h[z], d[z].len()), h[z] ==> wins(p, d[z].as_slice(), d[z].len()),
+    {}
+
+    spec fn turns(p: &regex_lite_vm::Prog, v: &[u32], d: &[Vec<usize>], h: &[bool], x: &[u8], n: usize) -> bool {
+        forall|o: usize| o < n ==> #[trigger] x[o] == 255 || x[o] < d.len() && turned(p, v, d, h, o / 8, o % 8, x[o])
+    }
+
+    #[summary("One of the first m matches")]
+    spec fn wins(p: &regex_lite_vm::Prog, t: &[usize], m: usize) -> bool
+        decreases m,
+    {
+        m > 0 && (t[m - 1] < p.insts.len() && regex_lite_vm::matches_at(p, t[m - 1]) || wins(p, t, m - 1))
+    }
+
+    #[summary("The first m of t are in u")]
+    spec fn within(t: &[usize], u: &[usize], m: usize) -> bool
+        decreases m,
+    {
+        m <= 0 || within(t, u, m - 1) && regex_lite_auto::among(u, t[m - 1], u.len())
+    }
+
+    #[uses(wins)]
+    proof fn won(r: &regex_lite::Regex, s: &[u8], t: &[usize], i: usize, n: usize, m: usize)
+        requires regex_lite::ready(r), s.len() < 4294967296, 0 <= i, i <= s.len(), 0 <= n, n < 9223372036854775808, m <= t.len(), come(&r.prog, s, t, i, n, i + 1, t.len()), wins(&r.prog, t, m),
+        ensures regex_lite::hit(r, s, true),
+        decreases m,
+    {
+        if t[m - 1] < r.prog.insts.len() && regex_lite_vm::matches_at(&r.prog, t[m - 1]) {
+            come_at(&r.prog, s, t, i, n, i + 1, m - 1, t.len());
+            hits(r, s, t[m - 1], i, n, i + 1);
+        } else {
+            won(r, s, t, i, n, m - 1);
+        }
+    }
+}
