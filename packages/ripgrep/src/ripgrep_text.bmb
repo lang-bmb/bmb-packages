@@ -1,27 +1,29 @@
 #[summary("One text looked through, and what is asked for written on a page")]
 mod ripgrep_text {
+    #[summary("What a text given in pieces had so far: its bytes `at`, the ends of its lines `rows`, the lines chosen `hits`, their matches `matches`, the place of its first zero byte, and what the page was before it")]
+    struct Run { at: usize, rows: usize, hits: usize, matches: usize, zero: Option<usize>, page: usize, any: bool }
+
     #[summary("The page written so far, whether something was found, and whether something failed")]
     struct State { page: ripgrep_show::Page, found: bool, failed: bool }
 
-    #[summary("Writes what is asked for of one text, whose first zero byte was at `z`, its length when it had none")]
-    #[effects(alloc)]
-    fn answer(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut State, name: &str, s: &[u8], named: bool, z: usize) -> ()
-        requires ripgrep::ready(rs), s.len() < 4294967296,
+    #[summary("A text cut after the end of a line has the lines of its two parts: each begins, ends and is numbered there as in the whole")]
+    #[uses(ripgrep::row, ripgrep::start, ripgrep::stop)]
+    proof fn apart(s: &[u8], e: usize, a: usize)
+        requires 0 < e, e <= s.len(), s[e - 1] == b'\n', a < s.len(),
+        ensures a < e ==> ripgrep::start(&s[0..e], a) == ripgrep::start(s, a) && ripgrep::stop(&s[0..e], a) == ripgrep::stop(s, a) && ripgrep::row(&s[0..e], a) == ripgrep::row(s, a), e <= a ==> ripgrep::start(&s[e..s.len()], a - e) == ripgrep::start(s, a) && e + ripgrep::stop(&s[e..s.len()], a - e) == ripgrep::stop(s, a) && ripgrep::row(s, e) + ripgrep::row(&s[e..s.len()], a - e) == ripgrep::row(s, a) + 1,
     {
-        let v: Vec<ripgrep::Line> = ripgrep::choose(rs, s, &ripgrep::Choice { invert: o.invert, limit: o.limit });
-        let any: bool = v.len() > 0;
-        match &o.mode {
-            ripgrep_args::Mode::Lines => { if any && z < s.len() { binary(st, name, named, z); } else { let l: ripgrep_show::Look = ripgrep_show::Look { before: lines_of(&o.before, o.around), after: lines_of(&o.after, o.around), named: named, numbered: o.numbered, only: o.only, by: ripgrep_swap::bytes(&o.by), invert: o.invert }; ripgrep_show::lines(&mut st.page, rs, s, v.as_slice(), o.invert, &l, name.as_bytes()); } },
-            ripgrep_args::Mode::Count => { number(st, name, named, if o.only && !o.invert { ripgrep_show::total(rs, s, v.as_slice(), o.invert) } else { v.len() }); },
-            ripgrep_args::Mode::CountMatches => { number(st, name, named, if o.invert { v.len() } else { ripgrep_show::total(rs, s, v.as_slice(), o.invert) }); },
-            ripgrep_args::Mode::With => { if any { path(st, name); } },
-            ripgrep_args::Mode::Without => { if !any { path(st, name); } return; },
-            ripgrep_args::Mode::Quiet => {},
-            ripgrep_args::Mode::Files => {},
+        if a < e {
+            ends(s, e, a);
+            counts(s, e, a);
+        } else {
+            ends_after(s, e, a);
+            counts_after(s, e, a);
         }
-        if any {
-            st.found = true;
-        }
+    }
+
+    #[effects(alloc)]
+    fn begin(st: &State) -> Run {
+        Run { at: 0, rows: 0, hits: 0, matches: 0, zero: None, page: st.page.bytes.len(), any: st.page.any }
     }
 
     #[effects(alloc)]
@@ -33,6 +35,42 @@ mod ripgrep_text {
         st.page.bytes.extend_from_slice(b"binary file matches (found \"\\0\" byte around offset ");
         std::bytes::push_u64(&mut st.page.bytes, z as u64);
         st.page.bytes.extend_from_slice(b")\n");
+    }
+
+    #[summary("Whether the matches are to be counted")]
+    #[effects(pure)]
+    fn counted(o: &ripgrep_args::Options) -> bool {
+        match &o.mode {
+            ripgrep_args::Mode::Lines => false,
+            ripgrep_args::Mode::Count => o.only && !o.invert,
+            ripgrep_args::Mode::CountMatches => !o.invert,
+            ripgrep_args::Mode::With => false,
+            ripgrep_args::Mode::Without => false,
+            ripgrep_args::Mode::Quiet => false,
+            ripgrep_args::Mode::Files => false,
+        }
+    }
+
+    #[uses(ripgrep::row)]
+    proof fn counts(s: &[u8], e: usize, a: usize)
+        requires a <= e, e <= s.len(),
+        ensures ripgrep::row(&s[0..e], a) == ripgrep::row(s, a),
+        decreases a,
+    {
+        if 0 < a {
+            counts(s, e, a - 1);
+        }
+    }
+
+    #[uses(ripgrep::row)]
+    proof fn counts_after(s: &[u8], e: usize, a: usize)
+        requires e <= a, a <= s.len(),
+        ensures ripgrep::row(s, e) + ripgrep::row(&s[e..s.len()], a - e) == ripgrep::row(s, a) + 1,
+        decreases a - e,
+    {
+        if e < a {
+            counts_after(s, e, a - 1);
+        }
     }
 
     #[summary("The text with each zero byte as the end of a line: so the origin reads a file that is no text")]
@@ -47,6 +85,76 @@ mod ripgrep_text {
             v.push(if s[k] == 0 { b'\n' } else { s[k] });
         }
         v
+    }
+
+    #[uses(ripgrep::stop)]
+    proof fn ends(s: &[u8], e: usize, a: usize)
+        requires a < e, e <= s.len(), s[e - 1] == b'\n',
+        ensures ripgrep::stop(&s[0..e], a) == ripgrep::stop(s, a),
+        decreases e - a,
+    {
+        if s[a] != b'\n' {
+            ends(s, e, a + 1);
+        }
+    }
+
+    #[uses(ripgrep::stop)]
+    proof fn ends_after(s: &[u8], e: usize, a: usize)
+        requires e <= a, a <= s.len(),
+        ensures e + ripgrep::stop(&s[e..s.len()], a - e) == ripgrep::stop(s, a),
+        decreases s.len() - a,
+    {
+        if a < s.len() && s[a] != b'\n' {
+            ends_after(s, e, a + 1);
+        }
+    }
+
+    #[summary("Writes what is asked for of the text whose pieces were given")]
+    #[effects(alloc)]
+    fn finish(o: &ripgrep_args::Options, st: &mut State, r: &Run, name: &str, named: bool, walked: bool) -> () {
+        let any: bool = r.hits > 0;
+        match &r.zero {
+            None => {},
+            Some(z) => { if r.page <= st.page.bytes.len() { st.page.bytes.truncate(r.page); } st.page.any = r.any; if walked { return; } match &o.mode { ripgrep_args::Mode::Lines => { if any { binary(st, name, named, *z); } }, ripgrep_args::Mode::Count => {}, ripgrep_args::Mode::CountMatches => {}, ripgrep_args::Mode::With => {}, ripgrep_args::Mode::Without => {}, ripgrep_args::Mode::Quiet => {}, ripgrep_args::Mode::Files => {}, } },
+        }
+        match &o.mode {
+            ripgrep_args::Mode::Lines => {},
+            ripgrep_args::Mode::Count => { number(st, name, named, if o.only && !o.invert { r.matches } else { r.hits }); },
+            ripgrep_args::Mode::CountMatches => { number(st, name, named, if o.invert { r.hits } else { r.matches }); },
+            ripgrep_args::Mode::With => { if any { path(st, name); } },
+            ripgrep_args::Mode::Without => { if !any { path(st, name); } return; },
+            ripgrep_args::Mode::Quiet => {},
+            ripgrep_args::Mode::Files => {},
+        }
+        if any {
+            st.found = true;
+        }
+    }
+
+    #[summary("Whether one line is enough")]
+    #[effects(pure)]
+    fn first(o: &ripgrep_args::Options) -> bool {
+        match &o.mode {
+            ripgrep_args::Mode::Lines => false,
+            ripgrep_args::Mode::Count => false,
+            ripgrep_args::Mode::CountMatches => false,
+            ripgrep_args::Mode::With => true,
+            ripgrep_args::Mode::Without => true,
+            ripgrep_args::Mode::Quiet => true,
+            ripgrep_args::Mode::Files => true,
+        }
+    }
+
+    #[summary("How much of a text is whole lines: up to its last end of a line")]
+    #[effects(pure)]
+    #[uses(memchr::among, memchr::found_back)]
+    fn lines_end(s: &[u8]) -> (e: usize)
+        ensures e <= s.len(), e > 0 ==> s[e - 1] == b'\n',
+    {
+        match memchr::memrchr(b'\n', s) {
+            None => 0,
+            Some(k) => k + 1,
+        }
     }
 
     #[summary("What `-A` or `-B` says, else what `-C` says")]
@@ -70,6 +178,12 @@ mod ripgrep_text {
         }
     }
 
+    #[summary("Whether the text may be given in pieces: not when lines around the chosen ones are asked for")]
+    #[effects(pure)]
+    fn parts(o: &ripgrep_args::Options) -> bool {
+        lines_of(&o.before, o.around) == 0 && lines_of(&o.after, o.around) == 0
+    }
+
     #[effects(alloc)]
     fn path(st: &mut State, p: &str) -> () {
         st.found = true;
@@ -77,24 +191,75 @@ mod ripgrep_text {
         st.page.bytes.push(b'\n');
     }
 
-    #[summary("Looks through one text and writes what is asked for")]
+    #[summary("Looks through the next piece of a text, which ends with a line or with the text, and says whether another one is of use")]
     #[effects(alloc)]
-    fn search(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], st: &mut State, name: &str, s: &[u8], named: bool, walked: bool) -> ()
-        requires ripgrep::ready(rs), s.len() < 4294967296,
+    fn piece(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, st: &mut State, r: &mut Run, name: &str, s: &[u8], named: bool, walked: bool) -> bool
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w), s.len() < 4294967296,
     {
         let z: usize = if o.text {
             s.len()
         } else {
             zero(s)
         };
-        if z < s.len() && walked {
+        if z < s.len() {
+            match &r.zero {
+                None => { r.zero = Some(r.at.saturating_add(z)); },
+                Some(y) => {},
+            }
+            if walked {
+                return false;
+            }
+            let u: Vec<u8> = cut(s);
+            take(o, rs, w, st, r, name, u.as_slice(), named);
+        } else {
+            take(o, rs, w, st, r, name, s, named);
+        }
+        r.at = r.at.saturating_add(s.len());
+        let clean: bool = match &r.zero {
+            None => true,
+            Some(y1) => false,
+        };
+        r.hits < o.limit && !(first(o) && r.hits > 0) || !o.text && clean && (walked || shown(o) && r.hits > 0)
+    }
+
+    #[summary("Whether the lines themselves are written")]
+    #[effects(pure)]
+    fn shown(o: &ripgrep_args::Options) -> bool {
+        match &o.mode {
+            ripgrep_args::Mode::Lines => true,
+            ripgrep_args::Mode::Count => false,
+            ripgrep_args::Mode::CountMatches => false,
+            ripgrep_args::Mode::With => false,
+            ripgrep_args::Mode::Without => false,
+            ripgrep_args::Mode::Quiet => false,
+            ripgrep_args::Mode::Files => false,
+        }
+    }
+
+    #[summary("The lines of a piece that are wanted, as many as are left to find")]
+    #[effects(alloc)]
+    fn take(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, st: &mut State, r: &mut Run, name: &str, s: &[u8], named: bool) -> ()
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w), s.len() < 4294967296,
+    {
+        if r.hits >= o.limit || first(o) && r.hits > 0 {
             return;
         }
-        if z < s.len() {
-            let u: Vec<u8> = cut(s);
-            answer(o, rs, st, name, u.as_slice(), named, z);
-        } else {
-            answer(o, rs, st, name, s, named, z);
+        let c: ripgrep::Choice = ripgrep::Choice { invert: o.invert, limit: if first(o) { 1 } else { o.limit - r.hits }, numbered: o.numbered };
+        let v: Vec<ripgrep::Line> = ripgrep::sift(rs, s, &c, w);
+        r.hits = r.hits.saturating_add(v.len());
+        if counted(o) {
+            r.matches = r.matches.saturating_add(ripgrep_show::total(rs, s, v.as_slice(), o.invert));
+        }
+        let clean: bool = match &r.zero {
+            None => true,
+            Some(y) => false,
+        };
+        if shown(o) && clean {
+            let l: ripgrep_show::Look = ripgrep_show::Look { before: lines_of(&o.before, o.around), after: lines_of(&o.after, o.around), named: named, numbered: o.numbered, rows: r.rows, only: o.only, by: ripgrep_swap::bytes(&o.by), invert: o.invert };
+            ripgrep_show::lines(&mut st.page, rs, s, v.as_slice(), o.invert, &l, name.as_bytes());
+        }
+        if o.numbered {
+            r.rows = r.rows.saturating_add(ripgrep_sieve::rows(s, 0, s.len()));
         }
     }
 

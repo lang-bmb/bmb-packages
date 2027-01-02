@@ -161,7 +161,15 @@ mod sd_swap {
         requires regex_lite::ready(r), s.len() < 4294967296,
         ensures match o { None => true, Some(w) => swapped(&w, r, s, t, n), },
     {
-        let v: Vec<regex_lite::Span> = spans(r, s, n);
+        swap_at(r, s, t, n, spans(r, s, n))
+    }
+
+    #[summary("`swap`, when the matches are known")]
+    #[effects(alloc)]
+    fn swap_at(r: &regex_lite::Regex, s: &[u8], t: &With, n: usize, v: Vec<regex_lite::Span>) -> (o: Option<Swapped>)
+        requires regex_lite::ready(r), s.len() < 4294967296, listed(v.as_slice(), r, s), enough(v.as_slice(), r, s, n),
+        ensures match o { None => true, Some(w) => swapped(&w, r, s, t, n), },
+    {
         let mut out: Vec<u8> = Vec::with_capacity(s.len());
         let mut ends: Vec<usize> = Vec::new();
         let mut goes: Vec<usize> = Vec::new();

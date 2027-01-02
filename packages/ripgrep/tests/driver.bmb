@@ -11,13 +11,20 @@ mod driver {
             Ok(x1) => x1,
             Err(m1) => { print_str("exit 2\n"); return; },
         };
-        let mut st: ripgrep_text::State = ripgrep_text::State { page: ripgrep_show::Page { bytes: Vec::new(), any: false }, found: false, failed: false };
+        let w: ripgrep_many::Guide = ripgrep_many::guide(rs.as_slice());
         let named: bool = match &o.named {
             None => false,
             Some(y) => *y,
         };
-        if t.len() < 4294967296 && o.limit > 0 {
-            ripgrep_text::search(&o, rs.as_slice(), &mut st, "<stdin>", t, named, false);
+        let st: ripgrep_text::State = page(&o, rs.as_slice(), &w, t, named, t.len());
+        if ripgrep_text::parts(&o) {
+            let pieces: usize = 8;
+            for k in 0..pieces {
+                let cut: ripgrep_text::State = page(&o, rs.as_slice(), &w, t, named, k);
+                if cut.found != st.found || !std::bytes::eq(cut.page.bytes.as_slice(), st.page.bytes.as_slice()) {
+                    print_str("in pieces it is another page\n");
+                }
+            }
         }
         print_bytes(st.page.bytes.as_slice());
         if st.found {
@@ -104,6 +111,39 @@ mod driver {
                 }
             }
         }
+    }
+
+    #[summary("The page of a text given in pieces, each to the end of the line that is `step` bytes on")]
+    #[effects(alloc)]
+    fn page(o: &ripgrep_args::Options, rs: &[regex_lite::Regex], w: &ripgrep_many::Guide, t: &[u8], named: bool, step: usize) -> ripgrep_text::State
+        requires ripgrep::ready(rs), ripgrep_many::fits(rs, w),
+    {
+        let mut st: ripgrep_text::State = ripgrep_text::State { page: ripgrep_show::Page { bytes: Vec::new(), any: false }, found: false, failed: false };
+        if t.len() < 4294967296 && o.limit > 0 {
+            let mut r: ripgrep_text::Run = ripgrep_text::begin(&st);
+            let mut a: usize = 0;
+            let mut more: bool = true;
+            while more && a < t.len()
+                invariant ripgrep::ready(rs), ripgrep_many::fits(rs, w), a <= t.len(), t.len() < 4294967296,
+                decreases t.len() - a,
+            {
+                let mut b: usize = if step < t.len() - a {
+                    a + step + 1
+                } else {
+                    t.len()
+                };
+                while b < t.len() && t[b - 1] != b'\n'
+                    invariant a < b, b <= t.len(),
+                    decreases t.len() - b,
+                {
+                    b = b + 1;
+                }
+                more = ripgrep_text::piece(o, rs, w, &mut st, &mut r, "<stdin>", &t[a..b], named, false);
+                a = b;
+            }
+            ripgrep_text::finish(o, &mut st, &r, "<stdin>", named, false);
+        }
+        st
     }
 
     #[effects(alloc)]

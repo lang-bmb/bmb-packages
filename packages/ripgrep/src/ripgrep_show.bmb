@@ -1,7 +1,7 @@
 #[summary("What is written for one text: its lines that were chosen, the lines around them, or the matches alone")]
 mod ripgrep_show {
-    #[summary("How to write. `before` and `after`: so many lines around each one; `named`, `numbered`: the name of the file and the number of the line in front; `only`: each match on a line of its own; `by`: what each match is written as, when that is not the match; `invert`: the lines chosen are those without a match")]
-    struct Look { before: usize, after: usize, named: bool, numbered: bool, only: bool, by: Option<Vec<u8>>, invert: bool }
+    #[summary("How to write. `before` and `after`: so many lines around each one; `named`, `numbered`: the name of the file and the number of the line in front, `rows` lines being before the text; `only`: each match on a line of its own; `by`: what each match is written as, when that is not the match; `invert`: the lines chosen are those without a match")]
+    struct Look { before: usize, after: usize, named: bool, numbered: bool, rows: usize, only: bool, by: Option<Vec<u8>>, invert: bool }
 
     #[summary("What is written so far, and whether it has a group of lines, so that a `--` stands before the next one")]
     struct Page { bytes: Vec<u8>, any: bool }
@@ -82,7 +82,7 @@ mod ripgrep_show {
             p.bytes.push(c);
         }
         if o.numbered {
-            std::bytes::push_u64(&mut p.bytes, n as u64);
+            std::bytes::push_u64(&mut p.bytes, n.saturating_add(o.rows) as u64);
             p.bytes.push(c);
         }
     }

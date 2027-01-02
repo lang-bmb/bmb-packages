@@ -1,9 +1,9 @@
 #[summary("The lines of a text that patterns match: what is chosen is matched, and nothing that is matched is left out")]
 mod ripgrep {
-    #[summary("How to choose. `invert`: the lines that no pattern matches; `limit`: stop after so many")]
-    struct Choice { invert: bool, limit: usize }
+    #[summary("How to choose. `invert`: the lines that no pattern matches; `limit`: stop after so many; `numbered`: tell their numbers")]
+    struct Choice { invert: bool, limit: usize, numbered: bool }
 
-    #[summary("A line that was chosen: the text from..to, without the end of the line, and its number, the first being 1")]
+    #[summary("A line that was chosen: the text from..to, without the end of the line, and its number, the first being 1, when that was asked for")]
     struct Line { from: usize, to: usize, number: usize }
 
     #[summary("Some pattern matches a part of t (yes), or none has a match that begins where a character begins (no)")]
@@ -27,7 +27,7 @@ mod ripgrep {
     #[effects(alloc)]
     fn choose(rs: &[regex_lite::Regex], s: &[u8], c: &Choice) -> (v: Vec<Line>)
         requires ready(rs), s.len() < 4294967296,
-        ensures right(rs, s, c.invert, v.as_slice()), v.len() <= c.limit, v.len() < c.limit ==> done(rs, s, c.invert, v.as_slice(), s.len()), v.len() > 0 ==> done(rs, s, c.invert, v.as_slice(), v[v.len() - 1].to),
+        ensures right(rs, s, c.invert, v.as_slice()), c.numbered ==> told(s, v.as_slice()), v.len() <= c.limit, v.len() < c.limit ==> done(rs, s, c.invert, v.as_slice(), s.len()), v.len() > 0 ==> done(rs, s, c.invert, v.as_slice(), v[v.len() - 1].to),
     {
         let w: ripgrep_many::Guide = ripgrep_many::guide(rs);
         sift(rs, s, c, &w)
@@ -146,14 +146,22 @@ mod ripgrep {
 
     #[uses(last, longer, right)]
     proof fn more_right(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &[Line], w: &[Line])
-        requires longer(v, w), s.len() < 4294967296, right(rs, s, invert, v), last(v, w[v.len()].from), 0 <= w[v.len()].from, w[v.len()].from < s.len(), start(s, w[v.len()].from), w[v.len()].to == stop(s, w[v.len()].from), w[v.len()].from <= w[v.len()].to, w[v.len()].to <= s.len(), w[v.len()].number == row(s, w[v.len()].from), any(rs, &s[w[v.len()].from..w[v.len()].to], !invert),
+        requires longer(v, w), s.len() < 4294967296, right(rs, s, invert, v), last(v, w[v.len()].from), 0 <= w[v.len()].from, w[v.len()].from < s.len(), start(s, w[v.len()].from), w[v.len()].to == stop(s, w[v.len()].from), w[v.len()].from <= w[v.len()].to, w[v.len()].to <= s.len(), any(rs, &s[w[v.len()].from..w[v.len()].to], !invert),
         ensures right(rs, s, invert, w),
     {
         if v.len() > 0 {
             known(rs, s, invert, v, v.len() - 1);
+            assert(w[v.len() - 1].to < w[v.len()].from);
         }
+        assert(forall|k: usize| k < v.len() ==> #[trigger] w[k].to == stop(s, w[k].from) && any(rs, &s[w[k].from..w[k].to], !invert));
         assert(w[v.len()].to == stop(s, w[v.len()].from));
     }
+
+    #[uses(longer, told)]
+    proof fn more_told(s: &[u8], v: &[Line], w: &[Line])
+        requires longer(v, w), told(s, v), w[v.len()].number == row(s, w[v.len()].from),
+        ensures told(s, w),
+    {}
 
     #[uses(memchr::among, memchr::first, memchr::without, stop)]
     proof fn no_end(s: &[u8], a: usize, b: usize)
@@ -182,14 +190,17 @@ mod ripgrep {
     #[summary("Takes the line, which is wanted")]
     #[effects(alloc)]
     #[uses(last, longer)]
-    fn put(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &mut Vec<Line>, l: Line) -> ()
-        requires l.from < s.len(), s.len() < 4294967296, start(s, l.from), l.to == stop(s, l.from), l.from <= l.to, l.to <= s.len(), l.number == row(s, l.from), any(rs, &s[l.from..l.to], !invert), right(rs, s, invert, v.as_slice()), done(rs, s, invert, v.as_slice(), l.from), last(v.as_slice(), l.from),
-        ensures v.len() == old(v).len() + 1, right(rs, s, invert, v.as_slice()), done(rs, s, invert, v.as_slice(), l.to + 1), last(v.as_slice(), l.to + 1),
+    fn put(rs: &[regex_lite::Regex], s: &[u8], c: &Choice, v: &mut Vec<Line>, l: Line) -> ()
+        requires l.from < s.len(), s.len() < 4294967296, start(s, l.from), l.to == stop(s, l.from), l.from <= l.to, l.to <= s.len(), c.numbered ==> l.number == row(s, l.from) && told(s, v.as_slice()), any(rs, &s[l.from..l.to], !c.invert), right(rs, s, c.invert, v.as_slice()), done(rs, s, c.invert, v.as_slice(), l.from), last(v.as_slice(), l.from),
+        ensures c.numbered ==> told(s, v.as_slice()), v.len() == old(v).len() + 1, right(rs, s, c.invert, v.as_slice()), done(rs, s, c.invert, v.as_slice(), l.to + 1), last(v.as_slice(), l.to + 1),
     {
         v.push(l);
         proof {
-            more_right(rs, s, invert, old(v).as_slice(), v.as_slice());
-            more_done(rs, s, invert, old(v).as_slice(), v.as_slice());
+            more_right(rs, s, c.invert, old(v).as_slice(), v.as_slice());
+            if c.numbered {
+                more_told(s, old(v).as_slice(), v.as_slice());
+            }
+            more_done(rs, s, c.invert, old(v).as_slice(), v.as_slice());
         }
     }
 
@@ -208,9 +219,9 @@ mod ripgrep {
         forall|k: usize| k < rs.len() ==> #[trigger] regex_lite::ready(&rs[k])
     }
 
-    #[summary("Each of v is a line of s with its number, after the one before it, and is wanted")]
+    #[summary("Each of v is a line of s after the one before it, and is wanted")]
     spec fn right(rs: &[regex_lite::Regex], s: &[u8], invert: bool, v: &[Line]) -> bool {
-        forall|k: usize| k < v.len() ==> v[k].from < s.len() && start(s, v[k].from) && #[trigger] v[k].to == stop(s, v[k].from) && v[k].from <= v[k].to && v[k].to <= s.len() && v[k].number == row(s, v[k].from) && any(rs, &s[v[k].from..v[k].to], !invert) && (k > 0 ==> v[k - 1].to < v[k].from)
+        forall|k: usize| k < v.len() ==> v[k].from < s.len() && start(s, v[k].from) && #[trigger] v[k].to == stop(s, v[k].from) && v[k].from <= v[k].to && v[k].to <= s.len() && any(rs, &s[v[k].from..v[k].to], !invert) && (k > 0 ==> v[k - 1].to < v[k].from)
     }
 
     #[summary("The number of the line in which the byte a is: 1 and the ends of lines before it")]
@@ -226,10 +237,10 @@ mod ripgrep {
 
     #[summary("What `choose` gives, with the sieve made before: it passes over what cannot match")]
     #[effects(alloc)]
-    #[uses(right, row, start)]
+    #[uses(right, row, start, told)]
     fn sift(rs: &[regex_lite::Regex], s: &[u8], c: &Choice, w: &ripgrep_many::Guide) -> (v: Vec<Line>)
         requires ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w),
-        ensures right(rs, s, c.invert, v.as_slice()), v.len() <= c.limit, v.len() < c.limit ==> done(rs, s, c.invert, v.as_slice(), s.len()), v.len() > 0 ==> done(rs, s, c.invert, v.as_slice(), v[v.len() - 1].to),
+        ensures right(rs, s, c.invert, v.as_slice()), c.numbered ==> told(s, v.as_slice()), v.len() <= c.limit, v.len() < c.limit ==> done(rs, s, c.invert, v.as_slice(), s.len()), v.len() > 0 ==> done(rs, s, c.invert, v.as_slice(), v[v.len() - 1].to),
     {
         let mut u: Vec<Line> = Vec::new();
         let mut a: usize = 0;
@@ -238,27 +249,29 @@ mod ripgrep {
             none(rs, s, c.invert, u.as_slice());
         }
         while a < s.len() && u.len() < c.limit
-            invariant ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w), a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && n == row(s, a), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
+            invariant ready(rs), s.len() < 4294967296, ripgrep_many::fits(rs, w), a <= s.len() + 1, n <= a + 1, a < s.len() ==> start(s, a) && (c.numbered ==> n == row(s, a)), c.numbered ==> told(s, u.as_slice()), right(rs, s, c.invert, u.as_slice()), done(rs, s, c.invert, u.as_slice(), a), u.len() <= c.limit, last(u.as_slice(), a),
             decreases s.len() + 1 - a,
         {
-            let mut told: bool = false;
+            let mut met: bool = false;
             if (w.many || w.one.on) && !c.invert {
                 let x: ripgrep_many::Spot = ripgrep_many::pass(rs, s, a, w);
                 let m: usize = x.line;
                 if m < s.len() {
-                    told = ripgrep_many::tells(rs, s, m, end(s, m), w, &x);
+                    met = ripgrep_many::tells(rs, s, m, end(s, m), w, &x);
                 }
                 proof {
                     passed(rs, s, u.as_slice(), a, m);
                 }
-                n = n + ripgrep_sieve::rows(s, a, m);
+                if c.numbered {
+                    n = n + ripgrep_sieve::rows(s, a, m);
+                }
                 a = m;
             }
             if a < s.len() {
                 let b: usize = end(s, a);
-                let y: bool = told || is_match(rs, &s[a..b]);
+                let y: bool = met || is_match(rs, &s[a..b]);
                 if y != c.invert {
-                    put(rs, s, c.invert, &mut u, Line { from: a, to: b, number: n });
+                    put(rs, s, c, &mut u, Line { from: a, to: b, number: n });
                 } else {
                     proof {
                         skip(rs, s, c.invert, u.as_slice(), a);
@@ -310,6 +323,11 @@ mod ripgrep {
         } else {
             a
         }
+    }
+
+    #[summary("Each of v has the number of its line")]
+    spec fn told(s: &[u8], v: &[Line]) -> bool {
+        forall|k: usize| k < v.len() ==> #[trigger] v[k].number == row(s, v[k].from)
     }
 
     #[summary("No line begins after a up to m")]

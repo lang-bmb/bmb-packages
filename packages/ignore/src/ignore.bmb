@@ -75,6 +75,9 @@ mod ignore {
         requires ready(r),
         ensures decides(r, s, dir, v),
     {
+        if r.lines.len() == 0 {
+            return None;
+        }
         let t: String = std::utf8::from_utf8_lossy(s);
         let c: Vec<char> = std::str::char_vec(t.as_str());
         let o: glob::Options = how();
