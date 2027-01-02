@@ -3,11 +3,27 @@ mod json_path_order {
     #[summary("What a comparison or a function looks at: nothing, a value of the text, a literal of the query, or a count")]
     enum Got { Nothing, Node(usize), Word(usize), Number(usize) }
 
+    #[summary("How many of the first n bytes begin a character")]
+    spec fn begun(s: &[u8], n: usize) -> usize
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else if s[n - 1] < 128 || s[n - 1] >= 192 {
+            begun(s, n - 1) + 1
+        } else {
+            begun(s, n - 1)
+        }
+    }
+
     #[summary("0 when a comes before b, 1 when they are the same, 2 when it comes behind")]
     #[effects(pure)]
-    fn bytes(a: &[u8], b: &[u8]) -> u8 {
+    fn bytes(a: &[u8], b: &[u8]) -> (r: u8)
+        ensures r == stand(a, b, 0), r <= 2,
+    {
         let mut i: usize = 0;
         while i < a.len() && i < b.len()
+            invariant i <= a.len(), i <= b.len(), stand(a, b, 0) == stand(a, b, i),
             decreases a.len() - i,
         {
             if a[i] != b[i] {
@@ -69,11 +85,13 @@ mod json_path_order {
     }
 
     #[effects(pure)]
-    fn characters(s: &[u8]) -> usize {
+    fn characters(s: &[u8]) -> (r: usize)
+        ensures r == begun(s, s.len()),
+    {
         let mut n: usize = 0;
         let mut i: usize = 0;
         while i < s.len()
-            invariant n <= i,
+            invariant i <= s.len(), n <= i, n == begun(s, i),
             decreases s.len() - i,
         {
             if s[i] < 128 || s[i] >= 192 {
@@ -86,23 +104,28 @@ mod json_path_order {
 
     #[summary("Whether a and b stand to one another as the operator o of `json_path_parse::Ask` says")]
     #[effects(alloc)]
-    fn compares(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], o: u8, a: &Got, b: &Got) -> bool
+    fn compares(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], o: u8, a: &Got, b: &Got) -> (r: bool)
         requires std::json::of_text(d, t), std::json::of_text(f, u),
+        ensures r == meets(o, order(d, t, f, u, a, b)),
     {
-        let r: u8 = order(d, t, f, u, a, b);
+        let n: u8 = order(d, t, f, u, a, b);
         if o == 0 {
-            r == 1
+            n == 1
         } else if o == 1 {
-            r != 1
+            n != 1
         } else if o == 2 {
-            r == 0
+            n == 0
         } else if o == 3 {
-            r <= 1
+            n <= 1
         } else if o == 4 {
-            r == 2
+            n == 2
         } else {
-            r == 1 || r == 2
+            n == 1 || n == 2
         }
+    }
+
+    spec fn first_held(d: &std::json::Doc, c: usize, e: usize, by: usize, v: &[usize], n: usize) -> bool {
+        forall|k: usize| k < n ==> #[trigger] v[k] == place(d, c, by, k) + by && v[k] < e
     }
 
     #[summary("RFC 9535 §2.4.6, §2.4.7: whether the pattern b (RFC 9485) is found in the text a, with `whole` as all of it")]
@@ -114,6 +137,11 @@ mod json_path_order {
             None => false,
             Some(s) => match text(d, t, f, u, b) { None => false, Some(p) => { let w: Vec<u8> = pattern(p.as_bytes(), whole); if w.len() >= 4294967296 || s.len() >= 4294967296 { return false; } match regex_lite::new(w.as_slice()) { Ok(r) => regex_lite::is_match(&r, s.as_bytes()), Err(e) => false, } }, },
         }
+    }
+
+    #[summary("v is the values from place c to e, each by places behind where its member begins (its name is there when by is 1)")]
+    spec fn held(d: &std::json::Doc, c: usize, e: usize, by: usize, v: &[usize]) -> bool {
+        first_held(d, c, e, by, v, v.len()) && place(d, c, by, v.len()) + by >= e
     }
 
     #[summary("Writes `\\x{..}` for a character")]
@@ -133,9 +161,10 @@ mod json_path_order {
 
     #[summary("The values that x holds; the names of an object stand before them")]
     #[effects(alloc)]
-    #[uses(std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
-    fn inner(d: &std::json::Doc, x: usize) -> Vec<usize>
+    #[uses(first_held, held, place, std::json::after, std::json::doc_sound, std::json::node_pos, std::json::nodes_in)]
+    fn inner(d: &std::json::Doc, x: usize) -> (r: Vec<usize>)
         requires x < d.nodes.len(),
+        ensures held(d, x + 1, d.nodes[x].next, if d.nodes[x].kind == 6 { 1 } else { 0 }, r.as_slice()),
     {
         let mut v: Vec<usize> = Vec::new();
         let e: usize = d.next(x);
@@ -146,7 +175,7 @@ mod json_path_order {
         };
         let mut c: usize = x + 1;
         while c < e && e - c > by
-            invariant x < c, c <= d.nodes.len(), e <= d.nodes.len(), by <= 1,
+            invariant x < c, c <= d.nodes.len(), e <= d.nodes.len(), by <= 1, c == place(d, x + 1, by, v.len()), first_held(d, x + 1, e, by, v.as_slice(), v.len()),
             decreases e - c,
         {
             v.push(c + by);
@@ -155,9 +184,30 @@ mod json_path_order {
         v
     }
 
+    #[summary("r is how long g is: the characters of a text, the members of an array or an object of the text, and nothing otherwise")]
+    spec fn is_length(r: &Got, d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], g: &Got) -> bool {
+        if kind_of(d, f, g) == 4 {
+            match text(d, t, f, u, g) {
+                None => *r == Got::Nothing,
+                Some(s) => *r == Got::Number(begun(s.as_bytes(), s.len())),
+            }
+        } else if kind_of(d, f, g) == 5 || kind_of(d, f, g) == 6 {
+            match g {
+                Got::Nothing => *r == Got::Nothing,
+                Got::Node(x) => *r == Got::Number(inner(d, *x).len()),
+                Got::Word(x) => *r == Got::Nothing,
+                Got::Number(n) => *r == Got::Nothing,
+            }
+        } else {
+            *r == Got::Nothing
+        }
+    }
+
     #[summary("As `std::json::Doc::kind`; 9 of nothing")]
     #[effects(pure)]
-    fn kind(d: &std::json::Doc, f: &std::json::Doc, g: &Got) -> u8 {
+    fn kind(d: &std::json::Doc, f: &std::json::Doc, g: &Got) -> (r: u8)
+        ensures r == kind_of(d, f, g),
+    {
         match g {
             Got::Nothing => 9,
             Got::Node(x) => if *x < d.nodes.len() { d.kind(*x) } else { 9 },
@@ -166,10 +216,20 @@ mod json_path_order {
         }
     }
 
+    spec fn kind_of(d: &std::json::Doc, f: &std::json::Doc, g: &Got) -> u8 {
+        match g {
+            Got::Nothing => 9,
+            Got::Node(x) => if *x < d.nodes.len() { d.nodes[*x].kind } else { 9 },
+            Got::Word(x) => if *x < f.nodes.len() { f.nodes[*x].kind } else { 9 },
+            Got::Number(n) => 3,
+        }
+    }
+
     #[summary("RFC 9535 §2.4.4: of a text its characters, of an array or an object its members")]
     #[effects(alloc)]
-    fn length(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], g: &Got) -> Got
+    fn length(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], g: &Got) -> (r: Got)
         requires std::json::of_text(d, t), std::json::of_text(f, u),
+        ensures is_length(&r, d, t, f, u, g),
     {
         let k: u8 = kind(d, f, g);
         if k == 4 {
@@ -183,6 +243,23 @@ mod json_path_order {
             Got::Node(x) => if *x < d.nodes.len() { let v: Vec<usize> = inner(d, *x); Got::Number(v.len()) } else { Got::Nothing },
             Got::Word(x) => Got::Nothing,
             Got::Number(n) => Got::Nothing,
+        }
+    }
+
+    #[summary("Whether what `order` says is what the operator o asks: ==, !=, <, <=, > and >= from 0 on")]
+    spec fn meets(o: u8, n: u8) -> bool {
+        if o == 0 {
+            n == 1
+        } else if o == 1 {
+            n != 1
+        } else if o == 2 {
+            n == 0
+        } else if o == 3 {
+            n == 0 || n == 1
+        } else if o == 4 {
+            n == 2
+        } else {
+            n == 1 || n == 2
         }
     }
 
@@ -204,7 +281,10 @@ mod json_path_order {
 
     #[summary("As `bytes`, by the value")]
     #[effects(pure)]
-    fn numbers(a: &json_patch_same::Number, b: &json_patch_same::Number) -> u8 {
+    #[uses(stand_by_size, too_large)]
+    fn numbers(a: &json_patch_same::Number, b: &json_patch_same::Number) -> (r: u8)
+        ensures r == stand_by_value(a, b),
+    {
         let n: usize = a.digits.len();
         let m: usize = b.digits.len();
         if n == 0 && m == 0 {
@@ -240,8 +320,10 @@ mod json_path_order {
 
     #[summary("As `bytes`; 3 when neither comes before the other and they are not the same")]
     #[effects(alloc)]
-    fn order(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], a: &Got, b: &Got) -> u8
+    #[uses(same_or_none, stand_as_numbers, stand_as_texts, std::json::doc_sound)]
+    fn order(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], a: &Got, b: &Got) -> (r: u8)
         requires std::json::of_text(d, t), std::json::of_text(f, u),
+        ensures r == stand_as(d, t, f, u, a, b),
     {
         let k: u8 = kind(d, f, a);
         if k != kind(d, f, b) {
@@ -305,6 +387,113 @@ mod json_path_order {
         w
     }
 
+    #[summary("Where the k-th member begins of those from place c on, each of by places and then its value")]
+    spec fn place(d: &std::json::Doc, c: usize, by: usize, k: usize) -> usize
+        decreases k,
+    {
+        if k == 0 {
+            c
+        } else {
+            d.nodes[place(d, c, by, k - 1) + by].next
+        }
+    }
+
+    #[summary("Two arrays or objects of the text are the same or have no order")]
+    spec fn same_or_none(d: &std::json::Doc, t: &[u8], a: &Got, b: &Got) -> u8 {
+        match a {
+            Got::Nothing => 3,
+            Got::Node(x) => match b { Got::Nothing => 3, Got::Node(y) => if json_patch_same::same(d, t, *x, d, t, *y) { 1 } else { 3 }, Got::Word(y) => 3, Got::Number(c) => 3, },
+            Got::Word(x) => 3,
+            Got::Number(c) => 3,
+        }
+    }
+
+    #[summary("Where a stands to b from byte i on, in the order of bytes: 0 before, 1 the same, 2 behind")]
+    spec fn stand(a: &[u8], b: &[u8], i: usize) -> u8
+        decreases a.len() - i,
+    {
+        if i >= a.len() {
+            if i >= b.len() {
+                1
+            } else {
+                0
+            }
+        } else if i >= b.len() {
+            2
+        } else if a[i] < b[i] {
+            0
+        } else if a[i] > b[i] {
+            2
+        } else {
+            stand(a, b, i + 1)
+        }
+    }
+
+    #[summary("Where a stands to b as RFC 9535 §2.3.5.2.2 has it: 0 before, 1 the same, 2 behind, 3 none of these. Values of two kinds have no order; numbers stand by their value and texts by their bytes")]
+    spec fn stand_as(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], a: &Got, b: &Got) -> u8 {
+        if kind_of(d, f, a) != kind_of(d, f, b) {
+            3
+        } else if kind_of(d, f, a) == 3 {
+            stand_as_numbers(&number(d, t, f, u, a), &number(d, t, f, u, b))
+        } else if kind_of(d, f, a) == 4 {
+            stand_as_texts(&text(d, t, f, u, a), &text(d, t, f, u, b))
+        } else if kind_of(d, f, a) < 3 || kind_of(d, f, a) == 9 {
+            1
+        } else {
+            same_or_none(d, t, a, b)
+        }
+    }
+
+    spec fn stand_as_numbers(a: &Option<json_patch_same::Number>, b: &Option<json_patch_same::Number>) -> u8 {
+        match a {
+            None => 3,
+            Some(m) => match b { None => 3, Some(n) => stand_by_value(m, n), },
+        }
+    }
+
+    spec fn stand_as_texts(a: &Option<String>, b: &Option<String>) -> u8 {
+        match a {
+            None => 3,
+            Some(v) => match b { None => 3, Some(w) => stand(v.as_bytes(), w.as_bytes(), 0), },
+        }
+    }
+
+    #[summary("Where a without its sign stands to b without its: by how many digits are before the point, then by the digits")]
+    spec fn stand_by_size(a: &json_patch_same::Number, b: &json_patch_same::Number) -> u8 {
+        if a.power + a.digits.len() < b.power + b.digits.len() {
+            0
+        } else if a.power + a.digits.len() > b.power + b.digits.len() {
+            2
+        } else {
+            stand(a.digits.as_slice(), b.digits.as_slice(), 0)
+        }
+    }
+
+    #[summary("Where the number a stands to b, as `stand`; 3 when they are too large. No digits are zero, whose sign says nothing")]
+    spec fn stand_by_value(a: &json_patch_same::Number, b: &json_patch_same::Number) -> u8 {
+        if a.digits.len() == 0 && b.digits.len() == 0 {
+            1
+        } else if a.digits.len() == 0 {
+            if b.minus {
+                2
+            } else {
+                0
+            }
+        } else if b.digits.len() == 0 || a.minus != b.minus {
+            if a.minus {
+                0
+            } else {
+                2
+            }
+        } else if too_large(a, b) {
+            3
+        } else if a.minus {
+            2 - stand_by_size(a, b)
+        } else {
+            stand_by_size(a, b)
+        }
+    }
+
     #[effects(alloc)]
     fn text(d: &std::json::Doc, t: &[u8], f: &std::json::Doc, u: &[u8], g: &Got) -> Option<String>
         requires std::json::of_text(d, t), std::json::of_text(f, u),
@@ -315,5 +504,10 @@ mod json_path_order {
             Got::Word(x) => if *x < f.nodes.len() { f.string_value(u, *x) } else { None },
             Got::Number(n) => None,
         }
+    }
+
+    #[summary("The numbers are too long, or their powers of ten too large, to be compared")]
+    spec fn too_large(a: &json_patch_same::Number, b: &json_patch_same::Number) -> bool {
+        a.digits.len() > 1152921504606846975 || b.digits.len() > 1152921504606846975 || a.power > 4000000000000000000 || b.power > 4000000000000000000 || a.power < 0 - 4000000000000000000 || b.power < 0 - 4000000000000000000
     }
 }
