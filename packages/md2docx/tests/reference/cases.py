@@ -222,6 +222,7 @@ MORE = [
     b"\n".join(b"  " * i + b"- " + bytes([97 + i]) for i in range(18)),
     b"> " * 20 + b"deep\n",
     b"\n".join(b"   " * i + b"%d. n" % (i + 3) for i in range(11)),
+    b"x <b>y</b> <!-- z -->\n",
     b"[a](javascript:x) [b](#c) [d]() ![e](javascript:y) [![f](g)](h) [i *j*](k)\n",
     b"***a** b* ~~c **d** e~~ ~f~ __g__h `i`\n\n###### six\n\n7. ## two\n",
     b"```rust\n\n  a\n\tb\n\n```\n\n    c\n\n    d\n\n***\n<div>\n<p>\n</div>\n",
