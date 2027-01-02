@@ -1,0 +1,22 @@
+{
+  "name": "docx2md",
+  "version": "0.1.0",
+  "summary": "A program that writes the text of a .docx file as Markdown: headings, lists, tables, links, bold and slanted letters",
+  "licence": "MIT",
+  "units": ["main", "docx2md_heard", "docx2md_line", "docx2md_parts", "docx2md_text"],
+  "deps": {
+    "std": ["bytes", "str", "utf8"],
+    "packages": {
+      "commonmark": { "path": "../commonmark", "version": "0.1.0" },
+      "inflate": { "path": "../inflate", "version": "0.1.1" },
+      "quick_xml": { "path": "../quick_xml", "version": "0.1.2" },
+      "zip": { "path": "../zip", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "docx2md": "main"
+  }
+}

@@ -263,4 +263,5 @@ def main():
         print(f"{same} of {asked} are the same", file=sys.stderr)
 
 
-main()
+if __name__ == "__main__":
+    main()

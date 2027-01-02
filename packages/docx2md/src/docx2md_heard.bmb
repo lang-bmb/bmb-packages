@@ -1,0 +1,247 @@
+#[summary("How a line of Markdown is read: its letters, how each looks, and where it leads")]
+mod docx2md_heard {
+    #[summary("The letters without blanks (a line feed is none), how each looks, and the letters at which a link begins or ends; where those links lead, a 0 behind each")]
+    struct Heard { text: Vec<u8>, looks: Vec<u8>, turns: Vec<usize>, leads: Vec<u8> }
+
+    #[summary("How the letters look that come now: how many marks for bold, slanted and struck are open")]
+    struct Open { bold: usize, slant: usize, struck: usize }
+
+    spec fn are_turns(a: &[usize], b: &[usize]) -> bool {
+        forall|i: usize| i < a.len() ==> #[trigger] a[i] == b[i]
+    }
+
+    #[summary("How the Markdown is read by the rules of CommonMark and GitHub: as a paragraph, or with `inside` as what stands in a heading or a cell. Something else than one paragraph gives a letter 0")]
+    #[effects(alloc)]
+    fn heard(md: &[u8], inside: bool, cell: bool) -> Heard {
+        let mut h: Heard = nothing();
+        let d: commonmark_blocks::Document = commonmark_blocks::parse(&md[0..if inside { 0 } else { md.len() }], true);
+        let mut t: Vec<u8> = Vec::new();
+        if inside {
+            t = if cell {
+                uncelled(md)
+            } else {
+                docx2md_parts::copy(md)
+            };
+        } else if d.blocks.len() == 2 && commonmark::code(&d, 1) == 80 {
+            t = docx2md_parts::copy(d.blocks[1].text.as_slice());
+        } else if 0 < md.len() {
+            letter(&mut h, 0, 0);
+        }
+        let mut n: usize = t.len();
+        while 0 < n && t[n - 1] == 10
+            invariant n <= t.len(),
+            decreases n,
+        {
+            n = n - 1;
+        }
+        let v: Vec<commonmark_inlines::Piece> = commonmark_inlines::parse(&d, &t[0..n], true);
+        let mut o: Open = Open { bold: 0, slant: 0, struck: 0 };
+        for i in 0..v.len() {
+            piece(&mut h, &mut o, &v[i]);
+        }
+        h
+    }
+
+    #[summary("The Markdown is read as the letters that the line has, blanks left out")]
+    spec fn is_read(md: &[u8], line: &docx2md_line::Line, links: &[docx2md_parts::Lead], inside: bool, cell: bool) -> bool {
+        is_same(&heard(md, inside, cell), &meant(line, links))
+    }
+
+    #[summary("The same letters, looking the same, with the same links at the same places")]
+    spec fn is_same(a: &Heard, b: &Heard) -> bool {
+        std::bytes::prefix(a.text.as_slice(), b.text.as_slice()) && a.text.len() == b.text.len() && std::bytes::prefix(a.looks.as_slice(), b.looks.as_slice()) && a.looks.len() == b.looks.len() && std::bytes::prefix(a.leads.as_slice(), b.leads.as_slice()) && a.leads.len() == b.leads.len() && a.turns.len() == b.turns.len() && are_turns(a.turns.as_slice(), b.turns.as_slice())
+    }
+
+    #[summary("The link that was open ends here, and the next begins")]
+    #[effects(alloc)]
+    fn lead(h: &mut Heard, links: &[docx2md_parts::Lead], was: usize, now: usize) -> () {
+        if was != now {
+            if 0 < was && was <= links.len() {
+                turn(h);
+            }
+            if 0 < now && now <= links.len() {
+                turn(h);
+                h.leads.push(if links[now - 1].picture { 1 } else { 2 });
+                h.leads.extend_from_slice(docx2md_line::address(links[now - 1].to.as_slice()).as_slice());
+                h.leads.push(0);
+            }
+        }
+    }
+
+    #[effects(alloc)]
+    fn letter(h: &mut Heard, c: u8, look: u8) -> () {
+        if c != 32 && c != 9 {
+            h.text.push(c);
+            h.looks.push(if c == 10 { 0 } else { look });
+        }
+    }
+
+    #[effects(alloc)]
+    fn letters(h: &mut Heard, t: &[u8], look: u8) -> () {
+        for i in 0..t.len() {
+            letter(h, t[i], look);
+        }
+    }
+
+    #[effects(alloc)]
+    fn link(h: &mut Heard, p: &commonmark_inlines::Piece, what: u8) -> () {
+        turn(h);
+        h.leads.push(what);
+        h.leads.extend_from_slice(p.text.as_bytes());
+        h.leads.push(0);
+    }
+
+    #[effects(pure)]
+    fn look(o: &Open) -> u8 {
+        (if 0 < o.bold { 1 } else { 0 }) | (if 0 < o.slant { 2 } else { 0 }) | (if 0 < o.struck { 4 } else { 0 })
+    }
+
+    #[summary("A mark begins or ends: 1 is slanted, 2 bold, another struck")]
+    #[effects(pure)]
+    fn mark(o: &mut Open, what: u8, up: bool) -> () {
+        if what == 1 {
+            o.slant = step(o.slant, up);
+        } else if what == 2 {
+            o.bold = step(o.bold, up);
+        } else {
+            o.struck = step(o.struck, up);
+        }
+    }
+
+    #[summary("The letters of a line as they are in the document. Blanks at its ends are left out, and links around nothing but those")]
+    #[effects(alloc)]
+    fn meant(l: &docx2md_line::Line, links: &[docx2md_parts::Lead]) -> Heard {
+        let mut h: Heard = nothing();
+        let mut link: usize = 0;
+        let n: usize = docx2md_line::end(l.text.as_slice());
+        for k in 0..l.spans.len() {
+            let x: docx2md_line::Span = l.spans[k];
+            if x.from == x.to {
+                lead(&mut h, links, link, x.link);
+                link = x.link;
+            }
+            for i in x.from..x.to {
+                if i < n && i < l.text.len() && (0 < h.text.len() || !docx2md_line::is_blank(l.text[i])) {
+                    lead(&mut h, links, link, x.link);
+                    link = x.link;
+                    letter(&mut h, l.text[i], x.look);
+                }
+            }
+        }
+        lead(&mut h, links, link, 0);
+        h
+    }
+
+    #[effects(alloc)]
+    fn nothing() -> Heard {
+        Heard { text: Vec::new(), looks: Vec::new(), turns: Vec::new(), leads: Vec::new() }
+    }
+
+    #[summary("What a piece of the line says")]
+    #[effects(alloc)]
+    fn piece(h: &mut Heard, o: &mut Open, p: &commonmark_inlines::Piece) -> () {
+        match p.sort {
+            commonmark_inlines::Sort::Text => { letters(h, p.text.as_bytes(), look(o)); },
+            commonmark_inlines::Sort::Code => { letters(h, p.text.as_bytes(), look(o) | 8); },
+            commonmark_inlines::Sort::Html => { word(h, o, p.text.as_bytes()); },
+            commonmark_inlines::Sort::Soft => { letter(h, 0, 0); },
+            commonmark_inlines::Sort::Hard => { letter(h, 10, 0); },
+            commonmark_inlines::Sort::Link => { link(h, p, 2); },
+            commonmark_inlines::Sort::Image => { link(h, p, 1); },
+            commonmark_inlines::Sort::End => { turn(h); },
+            commonmark_inlines::Sort::Run => { run(h, o, p); },
+        }
+    }
+
+    #[summary("Whether the Markdown is read as the line")]
+    #[effects(alloc)]
+    #[uses(are_turns, is_read, is_same, std::bytes::eq_result, std::bytes::prefix, std::bytes::same, std::bytes::same_upto)]
+    fn reads(md: &[u8], line: &docx2md_line::Line, links: &[docx2md_parts::Lead], inside: bool, cell: bool) -> (r: bool)
+        ensures r ==> is_read(md, line, links, inside, cell),
+    {
+        let a: Heard = heard(md, inside, cell);
+        let b: Heard = meant(line, links);
+        if a.turns.len() != b.turns.len() {
+            return false;
+        }
+        for i in 0..a.turns.len()
+            invariant a.turns.len() == b.turns.len(), forall|j: usize| j < i ==> #[trigger] a.turns[j] == b.turns[j],
+        {
+            if a.turns[i] != b.turns[i] {
+                return false;
+            }
+        }
+        std::bytes::eq(a.text.as_slice(), b.text.as_slice()) && std::bytes::eq(a.looks.as_slice(), b.looks.as_slice()) && std::bytes::eq(a.leads.as_slice(), b.leads.as_slice())
+    }
+
+    #[effects(alloc)]
+    fn run(h: &mut Heard, o: &mut Open, p: &commonmark_inlines::Piece) -> () {
+        for i in 0..p.shut.len() {
+            mark(o, p.shut[i], false);
+        }
+        for i in 0..p.left {
+            letter(h, p.mark, look(o));
+        }
+        for i in 0..p.open.len() {
+            mark(o, p.open[i], true);
+        }
+    }
+
+    #[effects(pure)]
+    fn step(n: usize, up: bool) -> usize {
+        if up {
+            if n < 18446744073709551615 {
+                n + 1
+            } else {
+                n
+            }
+        } else if 0 < n {
+            n - 1
+        } else {
+            0
+        }
+    }
+
+    #[summary("A link begins here, or ends")]
+    #[effects(alloc)]
+    fn turn(h: &mut Heard) -> () {
+        let n: usize = h.text.len();
+        h.turns.push(n);
+    }
+
+    #[summary("A text in a cell of a table as it is read there: a backslash before `|` goes")]
+    #[effects(alloc)]
+    fn uncelled(t: &[u8]) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        for i in 0..t.len() {
+            if t[i] != 92 || i + 1 == t.len() || t[i + 1] != 124 {
+                v.push(t[i]);
+            }
+        }
+        v
+    }
+
+    #[summary("Words in angle brackets: those that `docx2md_line` writes are known, others are letters")]
+    #[effects(alloc)]
+    fn word(h: &mut Heard, o: &mut Open, t: &[u8]) -> () {
+        if std::bytes::eq(t, b"<strong>") {
+            mark(o, 2, true);
+        } else if std::bytes::eq(t, b"</strong>") {
+            mark(o, 2, false);
+        } else if std::bytes::eq(t, b"<em>") {
+            mark(o, 1, true);
+        } else if std::bytes::eq(t, b"</em>") {
+            mark(o, 1, false);
+        } else if std::bytes::eq(t, b"<del>") {
+            mark(o, 3, true);
+        } else if std::bytes::eq(t, b"</del>") {
+            mark(o, 3, false);
+        } else if std::bytes::eq(t, b"<br>") {
+            letter(h, 10, 0);
+        } else {
+            for i in 0..t.len() {
+                letter(h, t[i], 16);
+            }
+        }
+    }
+}

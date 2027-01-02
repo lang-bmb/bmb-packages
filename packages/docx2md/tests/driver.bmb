@@ -1,0 +1,49 @@
+#[summary("Prints the Markdown of the document whose XML is at the input: behind it, each after a zero byte, the styles, the lists and where links lead. A `?` at the end says that a line may be read otherwise")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let zero: usize = 0;
+        let mut p: docx2md_text::Parts = docx2md_text::Parts { styles: Vec::new(), lists: docx2md_parts::Lists { made: Vec::new(), levels: Vec::new(), own: Vec::new() }, leads: Vec::new() };
+        for i in zero..3 {
+            let k: usize = i + 1;
+            let v: Vec<u8> = part(x.as_slice(), k);
+            if v.len() > 1000000000 {
+                return;
+            }
+            match quick_xml::document(v.as_slice()) {
+                Ok(t) => { if k == 1 { p.styles = docx2md_parts::styles(v.as_slice(), &t); } else if k == 2 { p.lists = docx2md_parts::lists(v.as_slice(), &t); } else { p.leads = docx2md_parts::leads(v.as_slice(), &t); } },
+                Err(w) => {},
+            }
+        }
+        let b: Vec<u8> = part(x.as_slice(), 0);
+        if b.len() > 1000000000 {
+            return;
+        }
+        match quick_xml::document(b.as_slice()) {
+            Ok(d) => { let m: docx2md_text::Made = docx2md_text::markdown(b.as_slice(), &d, &p); print_str(std::utf8::from_utf8_lossy(m.md.as_slice()).as_str()); if !m.sound { print_str("?"); } },
+            Err(w) => print_str("no XML"),
+        }
+    }
+
+    #[summary("The part n of t, without its zero byte; nothing when there are fewer")]
+    #[effects(alloc)]
+    fn part(t: &[u8], n: usize) -> Vec<u8> {
+        let mut o: Vec<u8> = Vec::new();
+        let mut k: usize = 0;
+        for i in 0..t.len()
+            invariant k <= i,
+        {
+            if t[i] == 0 {
+                k = k + 1;
+            } else if k == n {
+                o.push(t[i]);
+            }
+        }
+        o
+    }
+}
