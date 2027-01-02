@@ -1,0 +1,529 @@
+#[summary("Two bytes side by side that every match has, each in a band of ASCII: a space and a digit for `\\w+ \\d+`. A search goes to the next such place, and back from there to the last byte that no match has")]
+mod regex_lite_duo {
+    #[summary("A band of ASCII characters")]
+    struct Band { lo: u8, hi: u8 }
+
+    #[summary("The bands: from `a` to `b` the one byte, from `c` to `d` the one after it; and for each ASCII character whether no range of the pattern has it")]
+    struct Duo { a: u8, b: u8, c: u8, d: u8, bars: Vec<bool> }
+
+    spec fn at(x: &Duo, s: &[u8], k: usize) -> bool {
+        0 <= k && k + 1 < s.len() && x.a <= s[k] && s[k] <= x.b && x.c <= s[k + 1] && s[k + 1] <= x.d
+    }
+
+    #[summary("How far back from p a match that holds p can begin: behind the last byte before it that no match has, or at l")]
+    #[effects(pure)]
+    fn back(x: &Duo, s: &[u8], l: usize, p: usize) -> (r: usize)
+        requires x.bars.len() == 128, l <= p, p <= s.len(),
+        ensures l <= r, r <= p, r == l || s[r - 1] < 128 && x.bars[s[r - 1]],
+    {
+        let mut b: usize = p;
+        while b > l && (s[b - 1] >= 128 || !x.bars[s[b - 1] as usize])
+            invariant x.bars.len() == 128, l <= b, b <= p, p <= s.len(),
+            decreases b,
+        {
+            b = b - 1;
+        }
+        b
+    }
+
+    #[uses(lie, regex_lite_vm::in_set)]
+    proof fn banded(g: &[regex_lite_vm::Range], x: usize, y: usize, lo: u8, hi: u8, c: u32)
+        requires 0 <= x, regex_lite_vm::in_set(g, x, y, c), lie(g, x, y, lo, hi),
+        ensures lo <= c, c <= hi,
+        decreases y - x,
+    {
+        if !(g[x].lo <= c && c <= g[x].hi) {
+            banded(g, x + 1, y, lo, hi, c);
+        }
+    }
+
+    #[effects(alloc)]
+    fn beside(p: Option<Band>, q: Option<Band>) -> Option<Duo> {
+        match p {
+            None => None,
+            Some(x) => match q { None => None, Some(y) => Some(Duo { a: x.lo, b: x.hi, c: y.lo, d: y.hi, bars: Vec::new() }), },
+        }
+    }
+
+    #[effects(pure)]
+    fn better(p: Option<Duo>, q: Option<Duo>) -> Option<Duo> {
+        let f: bool = match &p {
+            None => false,
+            Some(x) => match &q { None => true, Some(y) => share(x) <= share(y), },
+        };
+        if f {
+            p
+        } else {
+            q
+        }
+    }
+
+    #[summary("No place from l on and before p has the two bytes")]
+    spec fn clear(x: &Duo, s: &[u8], l: usize, p: usize) -> bool {
+        forall|k: usize| l <= k && k < p ==> !#[trigger] at(x, s, k)
+    }
+
+    #[summary("The band of what every match of e begins with, or ends with")]
+    #[effects(pure)]
+    fn edge(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, end: bool) -> Option<Band>
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => None,
+            regex_lite_re::Re::Set(x, y) => span(g, *x, *y),
+            regex_lite_re::Re::Look(k) => None,
+            regex_lite_re::Re::Cat(u, v) => if end { edge(g, &**v, end) } else { edge(g, &**u, end) },
+            regex_lite_re::Re::Alt(u, v) => over(edge(g, &**u, end), edge(g, &**v, end)),
+            regex_lite_re::Re::Plus(w, r) => edge(g, &**r, end),
+            regex_lite_re::Re::Star(w, r) => None,
+        }
+    }
+
+    #[summary("The first match at lo or after")]
+    #[effects(alloc)]
+    #[uses(good, regex_lite::found_any, regex_lite::ready, regex_lite_auto::near)]
+    fn find(r: &regex_lite::Regex, c: &Duo, w: &regex_lite_auto::Auto, s: &[u8], lo: usize) -> (a: Option<regex_lite::Span>)
+        requires regex_lite::ready(r), good(r.prog.ranges.as_slice(), &r.re, c), regex_lite_auto::good(&r.prog, w), lo <= s.len(), s.len() < 4294967296,
+        ensures regex_lite::found_any(r, s, lo, a),
+    {
+        let mut l: usize = lo;
+        let mut over: usize = 0;
+        proof {
+            regex_lite::clear_none(r, s, lo);
+        }
+        while l <= s.len()
+            invariant regex_lite::ready(r), good(r.prog.ranges.as_slice(), &r.re, c), regex_lite_auto::good(&r.prog, w), lo <= l, l <= s.len() + 1, s.len() < 4294967296, regex_lite::free(r, s, lo, l),
+            decreases s.len() + 1 - l,
+        {
+            let p: usize = next(c, s, l);
+            if p == s.len() {
+                proof {
+                    unheld(r, c, s, l, s.len() + 1, s.len() + 1, s.len());
+                    regex_lite::free_join(r, s, lo, l, s.len() + 1);
+                }
+                return None;
+            }
+            let b: usize = back(c, s, l, p);
+            proof {
+                unheld(r, c, s, l, b, b, p);
+                regex_lite::free_join(r, s, lo, l, b);
+            }
+            let t: regex_lite_auto::Near = regex_lite_auto::search_near(&r.prog, &r.heads, w, s, b, p, over, 4 * (p - lo) + 256, regex_lite::plenty());
+            match t.found {
+                None => {},
+                Some(m) => { let u: regex_lite::Span = regex_lite::met(r, s, b, m); proof { regex_lite::found_from(r, s, lo, b, Some(u)); } return Some(u); },
+            }
+            if !t.told {
+                let z: Option<regex_lite::Span> = regex_lite::seek(r, s, b);
+                proof {
+                    regex_lite::found_from(r, s, lo, b, z);
+                }
+                return z;
+            }
+            proof {
+                regex_lite::clear(r, s, b, t.next);
+                regex_lite::free_join(r, s, lo, b, t.next);
+            }
+            over = t.over;
+            l = t.next;
+        }
+        None
+    }
+
+    #[summary("Every match of e begins with a byte from lo to hi")]
+    spec fn first(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, lo: u8, hi: u8) -> bool
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(x, y) => within(g, *x, *y, lo, hi),
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => first(g, &**u, lo, hi),
+            regex_lite_re::Re::Alt(u, v) => first(g, &**u, lo, hi) && first(g, &**v, lo, hi),
+            regex_lite_re::Re::Plus(w, r) => first(g, &**r, lo, hi),
+            regex_lite_re::Re::Star(w, r) => false,
+        }
+    }
+
+    spec fn fits(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, x: &Option<Duo>) -> bool {
+        match x {
+            None => true,
+            Some(y) => good(g, e, y),
+        }
+    }
+
+    spec fn good(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, x: &Duo) -> bool {
+        x.b < 128 && x.d < 128 && x.a <= x.b && x.c <= x.d && has(g, e, x) && x.bars.len() == 128 && regex_lite_core::barring(g, x.bars.as_slice(), 128) && regex_lite_build::fits(e, g.len())
+    }
+
+    #[summary("Every match of e has the two bytes")]
+    spec fn has(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, x: &Duo) -> bool
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(y, z) => false,
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => has(g, &**u, x) || has(g, &**v, x) || last(g, &**u, x.a, x.b) && first(g, &**v, x.c, x.d),
+            regex_lite_re::Re::Alt(u, v) => has(g, &**u, x) && has(g, &**v, x),
+            regex_lite_re::Re::Plus(w, r) => has(g, &**r, x),
+            regex_lite_re::Re::Star(w, r) => false,
+        }
+    }
+
+    #[summary("Somewhere in s[i..j] the two bytes stand")]
+    spec fn holds(x: &Duo, s: &[u8], i: usize, j: usize) -> bool {
+        exists|k: usize| i <= k && k + 1 < j && #[trigger] at(x, s, k)
+    }
+
+    #[effects(pure)]
+    #[uses(first)]
+    fn is_first(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, lo: u8, hi: u8) -> (t: bool)
+        ensures t == first(g, e, lo, hi),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(x, y) => is_within(g, *x, *y, lo, hi),
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => is_first(g, &**u, lo, hi),
+            regex_lite_re::Re::Alt(u, v) => is_first(g, &**u, lo, hi) && is_first(g, &**v, lo, hi),
+            regex_lite_re::Re::Plus(w, r) => is_first(g, &**r, lo, hi),
+            regex_lite_re::Re::Star(w, r) => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(has)]
+    fn is_had(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, x: &Duo) -> (t: bool)
+        ensures t == has(g, e, x),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(y, z) => false,
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => is_had(g, &**u, x) || is_had(g, &**v, x) || is_last(g, &**u, x.a, x.b) && is_first(g, &**v, x.c, x.d),
+            regex_lite_re::Re::Alt(u, v) => is_had(g, &**u, x) && is_had(g, &**v, x),
+            regex_lite_re::Re::Plus(w, r) => is_had(g, &**r, x),
+            regex_lite_re::Re::Star(w, r) => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(last)]
+    fn is_last(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, lo: u8, hi: u8) -> (t: bool)
+        ensures t == last(g, e, lo, hi),
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(x, y) => is_within(g, *x, *y, lo, hi),
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => is_last(g, &**v, lo, hi),
+            regex_lite_re::Re::Alt(u, v) => is_last(g, &**u, lo, hi) && is_last(g, &**v, lo, hi),
+            regex_lite_re::Re::Plus(w, r) => is_last(g, &**r, lo, hi),
+            regex_lite_re::Re::Star(w, r) => false,
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(lie, within)]
+    fn is_within(g: &[regex_lite_vm::Range], x: usize, y: usize, lo: u8, hi: u8) -> (r: bool)
+        ensures r == within(g, x, y, lo, hi),
+    {
+        if y > g.len() || x >= y {
+            return false;
+        }
+        for k in x..y
+            invariant y <= g.len(), x < y, lie(g, x, k, lo, hi),
+        {
+            if g[k].lo < lo as u32 || g[k].hi > hi as u32 {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[summary("Every match of e ends with a byte from lo to hi")]
+    spec fn last(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, lo: u8, hi: u8) -> bool
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(x, y) => within(g, *x, *y, lo, hi),
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => last(g, &**v, lo, hi),
+            regex_lite_re::Re::Alt(u, v) => last(g, &**u, lo, hi) && last(g, &**v, lo, hi),
+            regex_lite_re::Re::Plus(w, r) => last(g, &**r, lo, hi),
+            regex_lite_re::Re::Star(w, r) => false,
+        }
+    }
+
+    #[summary("A character of ranges that lie in ASCII is one byte of theirs")]
+    #[uses(regex_lite_char::code, regex_lite_char::hop, regex_lite_char::inside, regex_lite_char::wide, within)]
+    proof fn letter(g: &[regex_lite_vm::Range], x: usize, y: usize, lo: u8, hi: u8, s: &[u8], i: usize)
+        requires hi < 128, 0 <= i, i < s.len(), 0 <= x, regex_lite_vm::in_set(g, x, y, regex_lite_char::code(s, i)),
+        ensures within(g, x, y, lo, hi) ==> lo <= s[i] && s[i] <= hi && regex_lite_char::hop(s, i) == i + 1,
+    {
+        if within(g, x, y, lo, hi) {
+            banded(g, x, y, lo, hi, regex_lite_char::code(s, i));
+        }
+    }
+
+    spec fn lie(g: &[regex_lite_vm::Range], x: usize, y: usize, lo: u8, hi: u8) -> bool {
+        forall|q: usize| x <= q && q < y ==> lo <= #[trigger] g[q].lo && g[q].hi <= hi
+    }
+
+    #[summary("The two bytes to go by, none when there are none or they are met too often to be worth it")]
+    #[effects(alloc)]
+    #[uses(fits, good)]
+    fn made(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re) -> (x: Option<Duo>)
+        requires regex_lite_build::fits(e, g.len()),
+        ensures fits(g, e, &x),
+    {
+        match pick(g, e) {
+            None => None,
+            Some(y) => { if y.a > y.b || y.c > y.d || y.b >= 128 || y.d >= 128 || share(&y) > 10000 { return None; } let z: Duo = Duo { a: y.a, b: y.b, c: y.c, d: y.d, bars: regex_lite_core::bars(g) }; if is_had(g, e, &z) { Some(z) } else { None } },
+        }
+    }
+
+    #[summary("How many of the 32 places from i on have the two bytes")]
+    #[effects(pure)]
+    #[uses(at, clear)]
+    fn many(x: &Duo, s: &[u8], i: usize) -> (r: u8)
+        requires i + 32 < s.len(), x.a <= x.b, x.c <= x.d,
+        ensures r <= 32, r == 0 ==> clear(x, s, i, i + 32),
+    {
+        let a: u8 = x.a;
+        let v: u8 = x.b - x.a;
+        let c: u8 = x.c;
+        let w: u8 = x.d - x.c;
+        let mut n: u8 = 0;
+        let z: usize = 32;
+        for k in 0..z
+            invariant z == 32, n <= k, n == 0 ==> clear(x, s, i, i + k), a == x.a, v == x.b - x.a, c == x.c, w == x.d - x.c, x.a <= x.b, x.c <= x.d, i + 32 < s.len(),
+        {
+            let p: u8 = if s[i + k].wrapping_sub(a) <= v {
+                1
+            } else {
+                0
+            };
+            let q: u8 = if s[i + k + 1].wrapping_sub(c) <= w {
+                1
+            } else {
+                0
+            };
+            if p + q == 2 {
+                n = n + 1;
+            }
+        }
+        n
+    }
+
+    #[summary("The next place from l on that has the two bytes, or the end of s")]
+    #[effects(pure)]
+    #[uses(at, clear)]
+    fn next(x: &Duo, s: &[u8], l: usize) -> (p: usize)
+        requires l <= s.len(), x.a <= x.b, x.c <= x.d,
+        ensures l <= p, p <= s.len(), clear(x, s, l, p),
+    {
+        let mut j: usize = l;
+        while s.len() - j > 32 && many(x, s, j) == 0
+            invariant l <= j, j <= s.len(), x.a <= x.b, x.c <= x.d, clear(x, s, l, j),
+            decreases s.len() - j,
+        {
+            j = j + 32;
+        }
+        while j < s.len() && (s.len() - j < 2 || s[j] < x.a || x.b < s[j] || s[j + 1] < x.c || x.d < s[j + 1])
+            invariant l <= j, j <= s.len(), clear(x, s, l, j),
+            decreases s.len() - j,
+        {
+            j = j + 1;
+        }
+        j
+    }
+
+    #[summary("How often, in a thousand bytes of most texts, one from lo to hi is met. Only the speed depends on it")]
+    #[effects(pure)]
+    fn often(lo: u8, hi: u8) -> (r: usize)
+        ensures r <= 20000,
+    {
+        let mut n: usize = 0;
+        let e: usize = hi as usize + 1;
+        for k in lo as usize..e
+            invariant e <= 256, n <= 70 * k,
+        {
+            let c: u8 = memchr_text::common(k as u8);
+            n = n + (if c == 5 { 70 } else if c == 4 { 40 } else if c == 3 { 15 } else if c == 2 { 4 } else { 1 });
+        }
+        n
+    }
+
+    #[effects(pure)]
+    fn over(p: Option<Band>, q: Option<Band>) -> Option<Band> {
+        match p {
+            None => None,
+            Some(x) => match q { None => None, Some(y) => Some(Band { lo: if x.lo < y.lo { x.lo } else { y.lo }, hi: if x.hi > y.hi { x.hi } else { y.hi } }), },
+        }
+    }
+
+    #[summary("The rarest two bytes that are thought to be in every match. That they are is not promised: ask `is_had`")]
+    #[effects(alloc)]
+    fn pick(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re) -> Option<Duo>
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => None,
+            regex_lite_re::Re::Set(x, y) => None,
+            regex_lite_re::Re::Look(k) => None,
+            regex_lite_re::Re::Cat(u, v) => better(better(pick(g, &**u), pick(g, &**v)), beside(edge(g, &**u, true), edge(g, &**v, false))),
+            regex_lite_re::Re::Alt(u, v) => None,
+            regex_lite_re::Re::Plus(w, r) => pick(g, &**r),
+            regex_lite_re::Re::Star(w, r) => None,
+        }
+    }
+
+    #[effects(pure)]
+    fn share(x: &Duo) -> (r: usize)
+        ensures r <= 400000000,
+    {
+        often(x.a, x.b) * often(x.c, x.d)
+    }
+
+    #[effects(pure)]
+    fn span(g: &[regex_lite_vm::Range], x: usize, y: usize) -> Option<Band> {
+        if y > g.len() || x >= y {
+            return None;
+        }
+        let mut lo: u32 = g[x].lo;
+        let mut hi: u32 = g[x].hi;
+        for k in x..y
+            invariant y <= g.len(),
+        {
+            if g[k].lo < lo {
+                lo = g[k].lo;
+            }
+            if g[k].hi > hi {
+                hi = g[k].hi;
+            }
+        }
+        if lo > hi || hi >= 128 {
+            return None;
+        }
+        Some(Band { lo: lo as u8, hi: hi as u8 })
+    }
+
+    #[uses(first, has, last, regex_lite_build::fits, regex_lite_re::m, told)]
+    proof fn tells(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, x: &Duo, s: &[u8], i: usize, j: usize)
+        requires x.b < 128, x.d < 128, regex_lite_build::fits(e, g.len()), regex_lite_re::m(g, e, s, i, j),
+        ensures told(g, e, x, s, i, j),
+        decreases regex_lite_re::deep(e) * 8589934592,
+    {
+        match e {
+            regex_lite_re::Re::Empty => {},
+            regex_lite_re::Re::Set(y, z) => { letter(g, *y, *z, x.a, x.b, s, i); letter(g, *y, *z, x.c, x.d, s, i); },
+            regex_lite_re::Re::Look(k) => {},
+            regex_lite_re::Re::Cat(a, b) => { regex_lite_re::deep_is(&**a); regex_lite_re::deep_is(&**b); tells_cat(g, &**a, &**b, x, s, i, i, j); },
+            regex_lite_re::Re::Alt(a, b) => { regex_lite_re::deep_is(&**a); regex_lite_re::deep_is(&**b); if regex_lite_re::m(g, &**a, s, i, j) { tells(g, &**a, x, s, i, j); } else { tells(g, &**b, x, s, i, j); } },
+            regex_lite_re::Re::Plus(w, r) => { regex_lite_re::deep_is(&**r); tells_round(g, &**r, x, s, i, i, j); },
+            regex_lite_re::Re::Star(w, r) => {},
+        }
+    }
+
+    #[uses(at, holds, regex_lite_re::cats, regex_lite_re::m, told)]
+    proof fn tells_cat(g: &[regex_lite_vm::Range], a: &regex_lite_re::Re, b: &regex_lite_re::Re, x: &Duo, s: &[u8], i: usize, k: usize, j: usize)
+        requires x.b < 128, x.d < 128, regex_lite_build::fits(a, g.len()), regex_lite_build::fits(b, g.len()), 0 <= i, j < 4294967296, regex_lite_re::cats(g, a, b, s, i, k, j),
+        ensures first(g, a, x.c, x.d) ==> i < j && x.c <= s[i] && s[i] <= x.d, last(g, b, x.a, x.b) ==> i < j && x.a <= s[j - 1] && s[j - 1] <= x.b, has(g, a, x) || has(g, b, x) || last(g, a, x.a, x.b) && first(g, b, x.c, x.d) ==> holds(x, s, i, j),
+        decreases (regex_lite_re::deep(a) + regex_lite_re::deep(b)) * 8589934592 + (j - k) + 1,
+    {
+        regex_lite_re::deep_is(a);
+        regex_lite_re::deep_is(b);
+        if regex_lite_re::m(g, a, s, i, k) && regex_lite_re::m(g, b, s, k, j) {
+            tells(g, a, x, s, i, k);
+            tells(g, b, x, s, k, j);
+            if last(g, a, x.a, x.b) && first(g, b, x.c, x.d) {
+                assert(at(x, s, k - 1));
+            }
+            wider(x, s, i, k, i, j);
+            wider(x, s, k, j, i, j);
+        } else {
+            tells_cat(g, a, b, x, s, i, k + 1, j);
+        }
+    }
+
+    #[uses(regex_lite_re::m, regex_lite_re::rounds, told)]
+    proof fn tells_round(g: &[regex_lite_vm::Range], r: &regex_lite_re::Re, x: &Duo, s: &[u8], i: usize, k: usize, j: usize)
+        requires x.b < 128, x.d < 128, regex_lite_build::fits(r, g.len()), 0 <= i, j < 4294967296, regex_lite_re::rounds(g, r, s, i, k, j),
+        ensures told(g, r, x, s, i, j),
+        decreases regex_lite_re::deep(r) * 8589934592 + (j - k) + (j - i) + 1,
+    {
+        regex_lite_re::deep_is(r);
+        if regex_lite_re::m(g, r, s, i, k) && (k == j || i < k && regex_lite_re::rounds(g, r, s, k, k, j)) {
+            tells(g, r, x, s, i, k);
+            if k < j {
+                tells_round(g, r, x, s, k, k, j);
+                wider(x, s, i, k, i, j);
+            }
+        } else {
+            tells_round(g, r, x, s, i, k + 1, j);
+        }
+    }
+
+    #[summary("What is known of a match of e from what is known of e")]
+    spec fn told(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, x: &Duo, s: &[u8], i: usize, j: usize) -> bool {
+        (first(g, e, x.c, x.d) ==> i < j && x.c <= s[i] && s[i] <= x.d) && (last(g, e, x.a, x.b) ==> i < j && x.a <= s[j - 1] && s[j - 1] <= x.b) && (has(g, e, x) ==> holds(x, s, i, j))
+    }
+
+    #[uses(regex_lite::begins, regex_lite::begins_of)]
+    proof fn unbegun(r: &regex_lite::Regex, c: &Duo, s: &[u8], l: usize, i: usize, k: usize, b: usize, p: usize)
+        requires good(r.prog.ranges.as_slice(), &r.re, c), 0 <= l, l <= i, i < b, i <= k, p == s.len() || b <= p && s[b - 1] < 128 && c.bars[s[b - 1]], clear(c, s, l, p),
+        ensures !regex_lite::begins(r, s, i, k),
+        decreases s.len() - k,
+    {
+        if k <= s.len() {
+            if k < s.len() {
+                unbegun(r, c, s, l, i, k + 1, b, p);
+            }
+            if regex_lite::matches(r, s, i, k) {
+                unmatched(r, c, s, l, i, k, b, p);
+            }
+        }
+    }
+
+    #[summary("No match begins from l to m, which is not behind b")]
+    #[uses(regex_lite::free, regex_lite::free_of)]
+    proof fn unheld(r: &regex_lite::Regex, c: &Duo, s: &[u8], l: usize, m: usize, b: usize, p: usize)
+        requires good(r.prog.ranges.as_slice(), &r.re, c), 0 <= l, m <= b, b == l || p == s.len() || b <= p && s[b - 1] < 128 && c.bars[s[b - 1]], clear(c, s, l, p),
+        ensures regex_lite::free(r, s, l, m),
+        decreases m,
+    {
+        if m > l {
+            unheld(r, c, s, l, m - 1, b, p);
+            unbegun(r, c, s, l, m - 1, m - 1, b, p);
+        }
+    }
+
+    #[summary("No match is at i before b: it would have the two bytes, from p on, and so the byte before b, which none has")]
+    #[uses(clear, good, holds, regex_lite::matches, regex_lite_core::clean, told)]
+    proof fn unmatched(r: &regex_lite::Regex, c: &Duo, s: &[u8], l: usize, i: usize, k: usize, b: usize, p: usize)
+        requires good(r.prog.ranges.as_slice(), &r.re, c), 0 <= l, l <= i, i < b, i <= k, k <= s.len(), p == s.len() || b <= p && s[b - 1] < 128 && c.bars[s[b - 1]], clear(c, s, l, p),
+        ensures !regex_lite::matches(r, s, i, k),
+    {
+        if regex_lite::matches(r, s, i, k) {
+            tells(r.prog.ranges.as_slice(), &r.re, c, s, i, k);
+            regex_lite_core::cleaned(r.prog.ranges.as_slice(), &r.re, c.bars.as_slice(), s, i, k);
+        }
+    }
+
+    #[uses(holds)]
+    proof fn wider(x: &Duo, s: &[u8], a: usize, b: usize, i: usize, j: usize)
+        requires i <= a, b <= j,
+        ensures holds(x, s, a, b) ==> holds(x, s, i, j),
+    {}
+
+    #[summary("Each range x..y of g lies from lo to hi, and there is one")]
+    spec fn within(g: &[regex_lite_vm::Range], x: usize, y: usize, lo: u8, hi: u8) -> bool {
+        x < y && y <= g.len() && lie(g, x, y, lo, hi)
+    }
+}
