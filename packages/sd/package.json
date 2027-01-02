@@ -1,6 +1,6 @@
 {
   "name": "sd",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "summary": "A program that replaces what a pattern matches in files, proved to change nothing outside the matches and to pass over none",
   "licence": "MIT",
   "units": ["main", "sd_args", "sd_swap"],
@@ -9,7 +9,7 @@
     "packages": {
       "lexopt": { "path": "../lexopt", "version": "0.1.0" },
       "memchr": { "path": "../memchr", "version": "0.1.0" },
-      "regex_lite": { "path": "../regex_lite", "version": "0.9.0" },
+      "regex_lite": { "path": "../regex_lite", "version": "0.10.0" },
       "rewrite_file": { "path": "../rewrite_file", "version": "0.1.0" }
     }
   },

@@ -103,7 +103,7 @@ mod regex_lite_need {
             regex_lite_re::Re::Empty => None,
             regex_lite_re::Re::Set(x, y) => None,
             regex_lite_re::Re::Look(k) => None,
-            regex_lite_re::Re::Cat(a, b) => { let p: Option<Vec<u8>> = find(g, &**a, f); let q: Option<Vec<u8>> = find(g, &**b, f); if size(&p) >= size(&q) { p } else { q } },
+            regex_lite_re::Re::Cat(a, b) => { let p: Option<Vec<u8>> = find(g, &**a, f); let q: Option<Vec<u8>> = find(g, &**b, f); if size(&p) + 1 >= size(&q) && size(&p) > 0 { p } else { q } },
             regex_lite_re::Re::Alt(a, b) => None,
             regex_lite_re::Re::Plus(x2, r) => find(g, &**r, f),
             regex_lite_re::Re::Star(x2, r) => None,
@@ -380,10 +380,12 @@ mod regex_lite_need {
     }
 
     #[effects(pure)]
-    fn size(w: &Option<Vec<u8>>) -> usize {
+    fn size(w: &Option<Vec<u8>>) -> (r: usize)
+        ensures r <= 384,
+    {
         match w {
             None => 0,
-            Some(v) => v.len(),
+            Some(v) => worth(v.as_slice()),
         }
     }
 
@@ -467,4 +469,21 @@ mod regex_lite_need {
         requires has(s, a, b, w, f), i <= a, b <= j,
         ensures has(s, i, j, w, f),
     {}
+
+    #[summary("How well a search goes by the text: more for each byte, and the more the rarer it is. Only the speed depends on it")]
+    #[effects(pure)]
+    fn worth(v: &[u8]) -> (r: usize)
+        ensures v.len() > 0 ==> r > 0, r <= 384,
+    {
+        let mut n: usize = 0;
+        for k in 0..v.len()
+            invariant n <= 6 * k, n <= 384, k > 0 ==> n > 0,
+        {
+            if k < 64 {
+                let c: usize = memchr_text::common(v[k]) as usize;
+                n = n + (if v[k] >= 128 { 1 } else if c == 0 { 5 } else { 6 - c });
+            }
+        }
+        n
+    }
 }

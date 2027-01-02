@@ -39,6 +39,15 @@ mod regex_lite_core {
         w
     }
 
+    #[summary("Whether the text that every match has is better to go by than the one with which every match begins")]
+    #[effects(pure)]
+    fn beats(c: &Option<Core>, l: &Option<regex_lite_lead::Lead>) -> bool {
+        match c {
+            None => false,
+            Some(x) => match l { None => true, Some(y) => !y.whole && regex_lite_need::worth(x.finder.text.as_slice()) > regex_lite_need::worth(y.finder.text.as_slice()) + 1, },
+        }
+    }
+
     #[summary("No byte of s[i..j] is one that v bars")]
     spec fn clean(v: &[bool], s: &[u8], i: usize, j: usize) -> bool {
         forall|q: usize| i <= q && q < j ==> #[trigger] s[q] >= 128 || !v[s[q]]
@@ -195,7 +204,7 @@ mod regex_lite_core {
     {
         match regex_lite_need::needle_of(g, e) {
             None => None,
-            Some(w) => { if w.fold || w.text.len() > 1048576 || w.text.len() == 1 && w.text[0] == b' ' { return None; } let f: memchr_text::Finder = memchr_text::finder(w.text.as_slice()); proof { regex_lite_copy::alike(g, e, w.text.as_slice(), f.text.as_slice(), false); } Some(Core { finder: f, bars: bars(g) }) },
+            Some(w) => { if w.fold || w.text.len() > 1048576 || regex_lite_need::worth(w.text.as_slice()) < 2 { return None; } let f: memchr_text::Finder = memchr_text::finder(w.text.as_slice()); proof { regex_lite_copy::alike(g, e, w.text.as_slice(), f.text.as_slice(), false); } Some(Core { finder: f, bars: bars(g) }) },
         }
     }
 

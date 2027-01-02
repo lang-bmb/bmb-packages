@@ -466,7 +466,16 @@ mod regex_lite {
         let au: Option<regex_lite_auto::Auto> = regex_lite_auto::made(&pr);
         let le: Option<regex_lite_lead::Lead> = regex_lite_lead::made(pr.ranges.as_slice(), &re);
         let co: Option<regex_lite_core::Core> = regex_lite_core::made(pr.ranges.as_slice(), &re);
-        Regex { re: re, prog: pr, heads: hs, auto: au, lead: le, core: co, bare: b, first: a, at_start: y, pairs: w, groups: n, names: named(t, names, &y2) }
+        let tabled: bool = match &au {
+            None => false,
+            Some(x) => true,
+        };
+        let le1: Option<regex_lite_lead::Lead> = if tabled && regex_lite_core::beats(&co, &le) {
+            None
+        } else {
+            le
+        };
+        Regex { re: re, prog: pr, heads: hs, auto: au, lead: le1, core: co, bare: b, first: a, at_start: y, pairs: w, groups: n, names: named(t, names, &y2) }
     }
 
     #[summary("The text with every match replaced by t, where $1, $name, ${1} and ${name} stand for what a group matched and $$ for $")]
