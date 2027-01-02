@@ -1,0 +1,259 @@
+#[summary("Writing ZIP archives in memory: what is written is read again, and given only when it holds what was asked for")]
+mod zip_write {
+    #[summary("A file of an archive, or a directory when its name ends with a /")]
+    struct Item { name: Vec<u8>, data: Vec<u8> }
+
+    #[summary("Behind the local header of an entry and its data, what the directory has to say of it")]
+    struct Put { flags: u32, method: u32, crc: u32, packed: usize, start: usize }
+
+    #[effects(alloc)]
+    fn add(out: &mut Vec<u8>, m: &Item) -> Put {
+        let start: usize = out.len();
+        let crc: u32 = std::crc32::checksum(m.data.as_slice());
+        let flags: u32 = if is_text(m.name.as_slice()) {
+            2048
+        } else {
+            0
+        };
+        let mut b: Vec<u8> = Vec::new();
+        if m.data.len() <= 4294967294 {
+            b = deflate::compress(m.data.as_slice());
+        }
+        let method: u32 = if b.len() < m.data.len() && b.len() > 0 {
+            8
+        } else {
+            0
+        };
+        let packed: usize = if method == 8 {
+            b.len()
+        } else {
+            m.data.len()
+        };
+        four(out, 67324752);
+        two(out, 20);
+        let p: Put = Put { flags: flags, method: method, crc: crc, packed: packed, start: start };
+        both(out, &p, m);
+        out.extend_from_slice(m.name.as_slice());
+        if method == 8 {
+            out.extend_from_slice(b.as_slice());
+        } else {
+            out.extend_from_slice(m.data.as_slice());
+        }
+        p
+    }
+
+    #[summary("The archive of the files, each packed with deflate when that is shorter, and the same files always give the same bytes. It is read again before it is given: nothing is given for what an archive without ZIP64 does not hold (4 GiB, 65535 files, a name of 64 KiB)")]
+    #[effects(alloc)]
+    fn archive(v: &[Item]) -> (r: Option<Vec<u8>>)
+        ensures match r { None => true, Some(s) => holds(s.as_slice(), v), },
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let mut list: Vec<u8> = Vec::new();
+        for i in 0..v.len() {
+            let p: Put = add(&mut out, &v[i]);
+            line(&mut list, &p, &v[i]);
+        }
+        let at: usize = out.len();
+        out.extend_from_slice(list.as_slice());
+        four(&mut out, 101010256);
+        four(&mut out, 0);
+        two(&mut out, low(v.len()));
+        two(&mut out, low(v.len()));
+        four(&mut out, low(list.len()));
+        four(&mut out, low(at));
+        two(&mut out, 0);
+        if check(out.as_slice(), v) {
+            Some(out)
+        } else {
+            None
+        }
+    }
+
+    #[summary("What the header of an entry and its line of the directory have in common: how it is packed, the first day that the format knows, the sizes, and no more than a name")]
+    #[effects(alloc)]
+    fn both(out: &mut Vec<u8>, p: &Put, m: &Item) -> () {
+        two(out, p.flags);
+        two(out, p.method);
+        two(out, 0);
+        two(out, 33);
+        four(out, p.crc);
+        four(out, low(p.packed));
+        four(out, low(m.data.len()));
+        two(out, low(m.name.len()));
+        two(out, 0);
+    }
+
+    #[effects(alloc)]
+    #[uses(holds, inflate_bits::small, listed)]
+    fn check(s: &[u8], v: &[Item]) -> (r: bool)
+        ensures r ==> holds(s, v),
+    {
+        if s.len() > 576460752303423488 {
+            return false;
+        }
+        let d: zip::Directory = match zip::directory(s) {
+            Ok(x) => x,
+            Err(w) => { return false; },
+        };
+        if d.count != v.len() as u64 {
+            return false;
+        }
+        let mut at: usize = d.from;
+        for k in 0..v.len()
+            invariant d.from <= at, at <= d.to, listed(s, &d, v, at, k) ==> listed(s, &d, v, d.from, 0),
+        {
+            match zip::entry(s, &d, at) {
+                Ok(o) => { match o { None => { return false; }, Some(m) => { if !is_same(s, &d, &m, &v[k]) { return false; } at = m.next; }, } },
+                Err(e) => { return false; },
+            }
+        }
+        at == d.to
+    }
+
+    #[effects(alloc)]
+    fn four(out: &mut Vec<u8>, n: u32) -> () {
+        two(out, n & 65535);
+        two(out, n >> 16);
+    }
+
+    #[summary("The archive s is read as the files v, in their order: each has its name and its data")]
+    spec fn holds(s: &[u8], v: &[Item]) -> bool {
+        inflate_bits::small(s) && (match zip::opened(s) { Ok(d) => d.count == v.len() && listed(s, &d, v, d.from, 0), Err(w) => false, })
+    }
+
+    #[summary("Whether the entry is the file")]
+    #[effects(alloc)]
+    #[uses(kept, same_item, std::bytes::eq_result, zip::told)]
+    fn is_same(s: &[u8], d: &zip::Directory, m: &zip::Entry, v: &Item) -> (r: bool)
+        requires inflate_bits::small(s), d.base <= d.from, d.from <= s.len(), m.name <= m.name_to, m.name_to <= s.len(),
+        ensures r ==> same_item(s, d, m, v),
+    {
+        let n: Vec<u8> = zip::name(s, m);
+        if !std::bytes::eq(n.as_slice(), v.name.as_slice()) {
+            return false;
+        }
+        proof {
+            same_name(n.as_slice(), v.name.as_slice(), &s[m.name..m.name_to]);
+        }
+        match zip::read(s, d, m) {
+            Ok(b) => { if !std::bytes::eq(b.as_slice(), v.data.as_slice()) { return false; } proof { same_kept(s, d, m, b.as_slice(), v.data.as_slice()); } true },
+            Err(f) => false,
+        }
+    }
+
+    #[summary("A name that needs the mark of UTF-8, and is")]
+    #[effects(pure)]
+    fn is_text(n: &[u8]) -> bool {
+        for i in 0..n.len() {
+            if n[i] > 127 {
+                return std::utf8::is_valid(n);
+            }
+        }
+        false
+    }
+
+    #[summary("What is stored for the entry gives the bytes a")]
+    spec fn kept(s: &[u8], d: &zip::Directory, m: &zip::Entry, a: &[u8]) -> bool {
+        match zip::stored(s, d, m) {
+            Ok(p) => zip::gives(&s[p.from..p.to], m.method, m.size, m.crc, a),
+            Err(w) => false,
+        }
+    }
+
+    #[summary("Writes the line of the directory")]
+    #[effects(alloc)]
+    fn line(out: &mut Vec<u8>, p: &Put, m: &Item) -> () {
+        four(out, 33639248);
+        two(out, 20);
+        two(out, 20);
+        both(out, p, m);
+        two(out, 0);
+        two(out, 0);
+        two(out, 0);
+        four(out, if m.name.len() > 0 && m.name[m.name.len() - 1] == 47 { 16 } else { 0 });
+        four(out, low(p.start));
+        out.extend_from_slice(m.name.as_slice());
+    }
+
+    #[summary("The entries from `at` on are the files from the k-th on, and no more")]
+    spec fn listed(s: &[u8], d: &zip::Directory, v: &[Item], at: usize, k: usize) -> bool
+        decreases v.len() - k,
+    {
+        if k >= v.len() {
+            at == d.to
+        } else {
+            match zip::entry_of(s, d, at) {
+                Ok(o) => match o { None => false, Some(m) => same_item(s, d, &m, &v[k]) && listed(s, d, v, m.next, k + 1), },
+                Err(w) => false,
+            }
+        }
+    }
+
+    #[summary("The number for four bytes; one that is too large is written wrong, and found when the archive is read")]
+    #[effects(pure)]
+    fn low(n: usize) -> u32 {
+        (n % 4294967296) as u32
+    }
+
+    #[summary("What is stored gives the bytes b when it gives the same bytes a")]
+    #[uses(inflate::all, std::bytes::prefix, std::bytes::same, std::bytes::same_upto, std::crc32::checksum_of, zip::gives, zip::inflated, zip::is_sealed)]
+    proof fn same_given(t: &[u8], m: &zip::Entry, a: &[u8], b: &[u8])
+        requires std::bytes::same(a, b), zip::gives(t, m.method, m.size, m.crc, a),
+        ensures zip::gives(t, m.method, m.size, m.crc, b),
+    {
+        same_seq(a, b, a.len());
+        same_run(a, b, a.len());
+    }
+
+    #[summary("m is an entry with the name and the data of v")]
+    spec fn same_item(s: &[u8], d: &zip::Directory, m: &zip::Entry, v: &Item) -> bool {
+        v.name.len() == m.name_to - m.name && std::bytes::prefix(v.name.as_slice(), &s[m.name..m.name_to]) && m.flags % 2 == 0 && kept(s, d, m, v.data.as_slice())
+    }
+
+    #[uses(kept, zip::span, zip::stored, zip::two)]
+    proof fn same_kept(s: &[u8], d: &zip::Directory, m: &zip::Entry, a: &[u8], b: &[u8])
+        requires d.from <= s.len(), std::bytes::same(a, b), kept(s, d, m, a),
+        ensures kept(s, d, m, b),
+    {
+        match zip::stored(s, d, m) {
+            Ok(p) => { same_given(&s[p.from..p.to], m, a, b); },
+            Err(w) => {},
+        }
+    }
+
+    #[uses(std::bytes::prefix, std::bytes::same, std::bytes::same_upto)]
+    proof fn same_name(a: &[u8], b: &[u8], t: &[u8])
+        requires std::bytes::same(a, b), std::bytes::prefix(a, t),
+        ensures b.len() == a.len(), std::bytes::prefix(b, t),
+    {}
+
+    #[summary("Bytes that are alike have one checksum")]
+    #[uses(std::bytes::prefix, std::crc32::run)]
+    proof fn same_run(a: &[u8], b: &[u8], n: usize)
+        requires n <= a.len(), a.len() == b.len(), std::bytes::prefix(a, b),
+        ensures std::crc32::run(0xffffffff, a, n) == std::crc32::run(0xffffffff, b, n),
+        decreases n,
+    {
+        if n > 0 {
+            same_run(a, b, n - 1);
+        }
+    }
+
+    #[summary("Bytes that are alike are one sequence")]
+    #[uses(inflate_huffman::at, inflate_huffman::seq, std::bytes::prefix)]
+    proof fn same_seq(a: &[u8], b: &[u8], n: usize)
+        requires n <= a.len(), a.len() == b.len(), std::bytes::prefix(a, b),
+        ensures inflate_huffman::seq(a, n) == inflate_huffman::seq(b, n),
+        decreases n,
+    {
+        if n > 0 {
+            same_seq(a, b, n - 1);
+        }
+    }
+
+    #[effects(alloc)]
+    fn two(out: &mut Vec<u8>, n: u32) -> () {
+        out.push((n & 255) as u8);
+        out.push((n >> 8 & 255) as u8);
+    }
+}

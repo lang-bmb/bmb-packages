@@ -1,10 +1,10 @@
 {
   "name": "zip",
   "version": "0.1.0",
-  "summary": "Reading ZIP archives in memory: the directory, its entries in order with ZIP64 sizes, and the data of an entry, stored or deflate, proved to be what the archive holds with the size and the CRC-32 that it says",
+  "summary": "Reading and writing ZIP archives in memory: the directory, its entries in order with ZIP64 sizes, and the data of an entry, stored or deflate, proved to be what the archive holds with the size and the CRC-32 that it says; what is written is read back as what was put in",
   "licence": "MIT",
-  "units": ["zip"],
-  "deps": { "std": ["bytes", "crc32"], "packages": { "inflate": { "path": "../inflate", "version": "0.1" } } },
+  "units": ["zip", "zip_write"],
+  "deps": { "std": ["bytes", "crc32", "utf8"], "packages": { "deflate": { "path": "../deflate", "version": "0.3.0" }, "inflate": { "path": "../inflate", "version": "0.1" } } },
   "origin": {
     "crate": "zip",
     "version": "9.10.1",
@@ -13,6 +13,7 @@
     "licence": "MIT"
   },
   "tests": [
-    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" },
+    { "units": ["write"], "cases": ["write.txt"], "format": "args|stdin|stdout" }
   ]
 }

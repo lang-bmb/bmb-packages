@@ -1,0 +1,19 @@
+{
+  "name": "zip_pack",
+  "version": "0.1.0",
+  "summary": "The program zip: packs files and directories into a new ZIP archive, the same files always into the same bytes",
+  "licence": "MIT",
+  "units": ["main"],
+  "deps": {
+    "std": ["bytes", "str", "utf8"],
+    "packages": {
+      "inflate": { "path": "../inflate", "version": "0.1.1" },
+      "tar": { "path": "../tar", "version": "0.1.1" },
+      "zip": { "path": "../zip", "version": "0.1.0" }
+    }
+  },
+  "tests": [],
+  "bin": {
+    "zip": "main"
+  }
+}

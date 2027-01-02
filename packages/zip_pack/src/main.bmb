@@ -1,0 +1,118 @@
+#[summary("Packs files and directories into a ZIP archive that is not there yet. The same files give the same archive. It ends with 0 when all are in it, and with 2, and no archive, when one can not be read or named")]
+mod main {
+    #[effects(alloc)]
+    fn below(d: &str, name: &str) -> String {
+        let mut s: String = String::from(d);
+        if !std::str::ends_with(d, "/") {
+            s.push_str("/");
+        }
+        s.push_str(name);
+        s
+    }
+
+    #[effects(alloc)]
+    fn bytes(t: &str) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(t.as_bytes());
+        v
+    }
+
+    #[summary("Puts what is at the path p into v, with all that is below it; false when something can not be read")]
+    #[effects(alloc, io, nondet)]
+    fn gather(v: &mut Vec<zip_write::Item>, p: &str, fuel: usize) -> bool
+        decreases fuel,
+    {
+        let m: std::fs::Metadata = match std::fs::symlink_metadata(p) {
+            Ok(x) => x,
+            Err(e) => { tell(p, e.message.as_str()); return false; },
+        };
+        if m.is_dir {
+            if fuel == 0 {
+                tell(p, "the directories are too deep");
+                return false;
+            }
+            let l: Vec<String> = match std::fs::read_dir(p) {
+                Ok(y) => y,
+                Err(f) => { tell(p, f.message.as_str()); return false; },
+            };
+            if p != "." {
+                v.push(zip_write::Item { name: bytes(below(p, "").as_str()), data: Vec::new() });
+            }
+            let mut all: bool = true;
+            for i in 0..l.len() {
+                let q: String = if p == "." {
+                    String::from(l[i].as_str())
+                } else {
+                    below(p, l[i].as_str())
+                };
+                if !gather(v, q.as_str(), fuel - 1) {
+                    all = false;
+                }
+            }
+            return all;
+        }
+        if !m.is_file {
+            tell(p, "left out: neither a file nor a directory");
+            return true;
+        }
+        match std::fs::read(p) {
+            Ok(b) => { v.push(zip_write::Item { name: bytes(p), data: b }); true },
+            Err(g) => { tell(p, g.message.as_str()); false },
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let a: Vec<String> = std::env::args();
+        if a.len() < 3 || std::str::starts_with(a[1].as_str(), "-") {
+            print_str("usage: zip ARCHIVE PATH..\nPacks the files, and the directories with all that is below them, into a new ZIP archive.\nA PATH leads down from the directory where the program runs: no /x and no ../x.\n");
+            return;
+        }
+        let mut v: Vec<zip_write::Item> = Vec::new();
+        let mut all: bool = true;
+        for i in 2..a.len() {
+            if !tar::is_inside(a[i].as_bytes()) {
+                tell(a[i].as_str(), "the name leads out of the directory");
+                all = false;
+            } else if !gather(&mut v, plain(a[i].as_bytes()).as_str(), 200) {
+                all = false;
+            }
+        }
+        if !all {
+            std::process::exit(2);
+        }
+        match zip_write::archive(v.as_slice()) {
+            None => { tell(a[1].as_str(), "more than a ZIP archive without ZIP64 holds"); std::process::exit(2); },
+            Some(s) => { match std::fs::write_new(a[1].as_str(), s.as_slice()) { Ok(u) => {}, Err(e) => { tell(a[1].as_str(), e.message.as_str()); std::process::exit(2); }, } },
+        }
+    }
+
+    #[summary("The path without ./ before it and / behind it")]
+    #[effects(alloc)]
+    fn plain(p: &[u8]) -> String {
+        let mut i: usize = 0;
+        while p.len() - i > 2 && p[i] == 46 && p[i + 1] == 47
+            invariant i <= p.len(),
+            decreases p.len() - i,
+        {
+            i = i + 2;
+        }
+        let mut e: usize = p.len();
+        while e > i + 1 && p[e - 1] == 47
+            invariant i <= e, e <= p.len(),
+            decreases e,
+        {
+            e = e - 1;
+        }
+        std::utf8::from_utf8_lossy(&p[i..e])
+    }
+
+    #[effects(alloc, io)]
+    fn tell(what: &str, m: &str) -> () {
+        eprint_str("zip: ");
+        eprint_str(what);
+        eprint_str(": ");
+        eprint_str(m);
+        eprint_str("\n");
+    }
+}

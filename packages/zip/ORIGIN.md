@@ -15,8 +15,9 @@
 | `ZipFile::name_raw`, `compression`, `crc32`, `size`, `compressed_size` | `name` and the fields of `Entry` |
 | `ZipArchive::by_index` and reading to the end | `read(s, &d, &entry)` |
 | `ZipFile::data_start` | `body`, which also says where the data ends |
+| `ZipWriter` | `zip_write::archive(files)` (`src/zip_write.bmb`) |
 
-Data that is stored as it is and deflate are read. Writing, encryption and the other methods are not ported. The size of an entry is known before its data is read (`size`), and `read` never makes more than that.
+Data that is stored as it is and deflate are read and written. Encryption and the other methods are not ported, nor is ZIP64 written. The size of an entry is known before its data is read (`size`), and `read` never makes more than that.
 
 ## Contracts
 
@@ -24,13 +25,15 @@ Data that is stored as it is and deflate are read. Writing, encryption and the o
 - `entries` gives the entries as `entry_of` reads each, one behind the other from the directory's beginning to its end, as many as the archive says; otherwise the first thing that is wrong.
 - `read` gives the data only when it has the size and the CRC-32 that the directory says, and it is then what `inflate`'s specification of deflate gives for the bytes that are stored, or those bytes themselves. An error says which of the steps failed, and holds the bytes that came before it.
 
+- `zip_write::archive` gives an archive only when `holds` is true of it: read by the specification above, it has as many entries as there were files, and each has the name and gives the data of its file, in their order. This is proved by reading: `check` goes through what was written with `directory`, `entry` and `read` and says whether it is what was asked for, and its answer is proved. So nothing has to be proved of the writing itself. `add`, `both`, `four`, `is_text`, `line`, `low` and `two` have no contract, a mistake in them gives `None` and no wrong archive, and that `None` does not come up is a thing to test. It costs reading once what was written.
+
 Every position is proved to lie inside of the file, whatever the file holds.
 
 **What the contracts do not say.** A name is given as its bytes. Whether it stays inside of a directory must be asked before a file is written under it: `tar::is_inside` does that, and a `\` in a name is a separator on some systems.
 
-**What the proof costs.** 20 definitions, 232 obligations, rlimit 4,191,126 (the largest query 508,278), all proved.
+**What the proof costs.** 36 definitions, 318 obligations, rlimit 4,687,018 (the largest query 508,278), all proved.
 
-**Wrong versions.** Of the 230 one-place changes `bmb mutate` makes, 40 were drawn: the proof refuses every one.
+**Wrong versions.** Of the 230 one-place changes `bmb mutate` makes, 40 were drawn: the proof refuses every one. Of `zip_write` 12 were drawn: the proof refuses 2, and the cases find the other 10, as is meant there: a wrong writing gives `None`.
 
 ## Differences
 
@@ -46,5 +49,6 @@ An archive in the ZIP64 form with something before it is read; the origin refuse
 ## Tests
 
 - `tests/cases.txt`: 141 archives from Python's `zipfile`, half of them with one or two bytes changed, added or cut off, and some with a field of the directory changed.
+- `tests/write.txt`: 50 archives that `zip_write` makes of names and data. Python read each of them, and 400 more, as what was put in, and the origin read 200 as the port does, but for entries of one name.
 - `tests/reference` prints what the origin reads, from files or from the lines of the standard input. On 446 archives found on a machine (Java, Python, Go's own tests), with 101,380 entries, 445 are read alike, name, method, size, CRC-32 and data. The other one is from Go's tests, with a directory whose size is wrong, which the port refuses.
 - Of 750 archives that `zipfile` made, with a comment, ZIP64 sizes, a data descriptor or something before them, 740 are read alike, and the other 10 are the ZIP64 ones above.
