@@ -1,0 +1,17 @@
+# a directory, a line end and the name of an entry | the path, or none. Read by hand
+|d\na/b.txt|d/a/b.txt
+|d\n|none
+|d\n/etc/x|none
+|d\n../x|none
+|d\na/../../x|none
+|d\na/..|none
+|d\n..a/b..|d/..a/b..
+|d\na\\b|none
+|d\ndir/|d/dir/ directory
+|/abs/d\nx|/abs/d/x
+|d\na//b|d/a//b
+|d\n./x|d/./x
+|d\ncaf\xc3\xa9|d/caf\xc3\xa9
+|d\nbad\xff|none
+|d\na\x00b|none
+|.\n...|./...

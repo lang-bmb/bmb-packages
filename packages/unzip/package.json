@@ -1,0 +1,21 @@
+{
+  "name": "unzip",
+  "version": "0.1.0",
+  "summary": "A program that lists, tests and unpacks ZIP archives, and writes nothing outside of the directory it is given and over no file that is there",
+  "licence": "MIT",
+  "units": ["main", "unzip_path"],
+  "deps": {
+    "std": ["bytes", "num", "str", "utf8"],
+    "packages": {
+      "inflate": { "path": "../inflate", "version": "0.1.1" },
+      "tar": { "path": "../tar", "version": "0.1.1" },
+      "zip": { "path": "../zip", "version": "0.1.0" }
+    }
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ],
+  "bin": {
+    "unzip": "main"
+  }
+}

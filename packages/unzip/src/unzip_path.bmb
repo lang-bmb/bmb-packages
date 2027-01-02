@@ -1,0 +1,38 @@
+#[summary("Where an entry of an archive goes: a name that leads out of the directory goes nowhere")]
+mod unzip_path {
+    #[summary("Whether a name is one that a directory ends with a /")]
+    #[effects(pure)]
+    fn is_directory(name: &[u8]) -> (r: bool)
+        ensures r == (0 < name.len() && name[name.len() - 1] == 47),
+    {
+        name.len() > 0 && name[name.len() - 1] == 47
+    }
+
+    #[summary("The path of the entry below the directory `to`; nothing when the name leads out of it, has a \\ or is not UTF-8")]
+    #[effects(alloc)]
+    #[uses(std::bytes::prefix, under)]
+    fn path(to: &str, name: &[u8]) -> (r: Option<String>)
+        ensures match r { None => true, Some(p) => tar::stays(name) && under(to.as_bytes(), name, p.as_bytes()), },
+    {
+        if !tar::is_inside(name) {
+            return None;
+        }
+        match std::bytes::find(name, b"\\") {
+            None => {},
+            Some(i) => { return None; },
+        }
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(to.as_bytes());
+        v.push(47);
+        v.extend_from_slice(name);
+        match String::from_utf8(v) {
+            Ok(s) => Some(s),
+            Err(e) => None,
+        }
+    }
+
+    #[summary("p is the directory `to`, a / and the name, and nothing else")]
+    spec fn under(to: &[u8], name: &[u8], p: &[u8]) -> bool {
+        p.len() == to.len() + 1 + name.len() && (forall|i: usize| i < p.len() ==> #[trigger] p[i] == (if i < to.len() { to[i] } else if i == to.len() { 47 } else { name[i - to.len() - 1] }))
+    }
+}

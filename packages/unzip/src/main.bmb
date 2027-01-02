@@ -1,0 +1,168 @@
+#[summary("Lists, tests or unpacks a ZIP archive. It ends with 0 when all went well, with 1 when an entry was not as the archive says or did not go to its place, and with 2 when the archive can not be read")]
+mod main {
+    #[summary("What is asked for: `l` lists, `t` tests, `x` unpacks into the directory `to`")]
+    struct Options { does: u8, file: String, to: String }
+
+    #[effects(alloc, io, nondet)]
+    fn end(m: &str, e: &str) -> () {
+        tell(m, e);
+        std::process::exit(2);
+    }
+
+    #[effects(alloc, io, nondet)]
+    #[uses(inflate_bits::small, zip::named)]
+    fn main() -> () {
+        let o: Options = match options(std::env::args()) {
+            None => { print_str("usage: unzip [-l | -t] ARCHIVE [DIRECTORY]\nUnpacks the ZIP archive into DIRECTORY (.), and writes over no file that is there.\n  -l  only list the entries: size, packed size and name\n  -t  only test that each entry can be read and is as the archive says\n"); return; },
+            Some(x) => x,
+        };
+        let s: Vec<u8> = match std::fs::read(o.file.as_str()) {
+            Ok(y) => y,
+            Err(e) => { end(o.file.as_str(), e.message.as_str()); return; },
+        };
+        if s.len() > 576460752303423488 {
+            end(o.file.as_str(), "the archive is too large");
+            return;
+        }
+        let d: zip::Directory = match zip::directory(s.as_slice()) {
+            Ok(z) => z,
+            Err(w) => { end(o.file.as_str(), why(&w).as_str()); return; },
+        };
+        let v: Vec<zip::Entry> = match zip::entries(s.as_slice(), &d) {
+            Ok(u) => u,
+            Err(f) => { end(o.file.as_str(), why(&f).as_str()); return; },
+        };
+        let mut lost: usize = 0;
+        for i in 0..v.len() {
+            if !one(&o, s.as_slice(), &d, &v[i]) {
+                lost = lost.wrapping_add(1);
+            }
+        }
+        if lost > 0 {
+            std::process::exit(1);
+        }
+    }
+
+    #[summary("Does one entry, and says whether all went well")]
+    #[effects(alloc, io, nondet)]
+    #[uses(inflate_bits::small)]
+    fn one(o: &Options, s: &[u8], d: &zip::Directory, m: &zip::Entry) -> bool
+        requires m.name <= m.name_to, m.name_to <= s.len(), d.base <= d.from, d.from <= s.len(), inflate_bits::small(s),
+    {
+        let n: Vec<u8> = zip::name(s, m);
+        let t: String = shown(n.as_slice());
+        if o.does == 108 {
+            let mut l: String = String::new();
+            std::num::push_u64(&mut l, m.size);
+            l.push_str("\t");
+            std::num::push_u64(&mut l, m.packed);
+            l.push_str("\t");
+            l.push_str(t.as_str());
+            l.push_str("\n");
+            print_str(l.as_str());
+            return true;
+        }
+        let p: String = match unzip_path::path(o.to.as_str(), n.as_slice()) {
+            None => { tell(t.as_str(), "the name leads out of the directory, or is no text"); return false; },
+            Some(x) => x,
+        };
+        let b: Vec<u8> = match zip::read(s, d, m) {
+            Ok(y) => y,
+            Err(f) => { tell(t.as_str(), why(&f.why).as_str()); return false; },
+        };
+        if o.does == 116 {
+            return true;
+        }
+        put(t.as_str(), p.as_str(), b.as_slice(), unzip_path::is_directory(n.as_slice()))
+    }
+
+    #[summary("What the arguments ask for; nothing when they are not understood")]
+    #[effects(alloc)]
+    fn options(a: Vec<String>) -> Option<Options> {
+        let mut does: u8 = 120;
+        let mut i: usize = 1;
+        if a.len() > 1 && a[1].as_str() == "-l" {
+            does = 108;
+            i = 2;
+        } else if a.len() > 1 && a[1].as_str() == "-t" {
+            does = 116;
+            i = 2;
+        }
+        if i >= a.len() || a.len() - i > 2 || std::str::starts_with(a[i].as_str(), "-") {
+            return None;
+        }
+        let to: String = if i + 1 < a.len() {
+            String::from(a[i + 1].as_str())
+        } else {
+            String::from(".")
+        };
+        Some(Options { does: does, file: String::from(a[i].as_str()), to: to })
+    }
+
+    #[summary("The directory that the path is in")]
+    #[effects(alloc)]
+    fn parent(p: &[u8]) -> String {
+        let mut n: usize = p.len();
+        while n > 0 && p[n - 1] != 47
+            invariant n <= p.len(),
+            decreases n,
+        {
+            n = n - 1;
+        }
+        std::utf8::from_utf8_lossy(&p[0..n])
+    }
+
+    #[summary("Puts an entry at its path, where nothing may be but a directory for a directory")]
+    #[effects(alloc, io, nondet)]
+    fn put(t: &str, p: &str, b: &[u8], dir: bool) -> bool {
+        let up: String = if dir {
+            String::from(p)
+        } else {
+            parent(p.as_bytes())
+        };
+        match std::fs::create_dir_all(up.as_str()) {
+            Ok(u) => {},
+            Err(e) => { tell(t, e.message.as_str()); return false; },
+        }
+        if dir {
+            return true;
+        }
+        match std::fs::write_new(p, b) {
+            Ok(w) => true,
+            Err(f) => { tell(t, f.message.as_str()); false },
+        }
+    }
+
+    #[summary("The name as it is shown: what would steer a terminal is a ?")]
+    #[effects(alloc)]
+    fn shown(n: &[u8]) -> String {
+        let mut v: Vec<u8> = Vec::new();
+        for i in 0..n.len() {
+            v.push(if n[i] < 32 || n[i] == 127 { 63 } else { n[i] });
+        }
+        std::utf8::from_utf8_lossy(v.as_slice())
+    }
+
+    #[effects(alloc, io)]
+    fn tell(what: &str, m: &str) -> () {
+        eprint_str("unzip: ");
+        eprint_str(what);
+        eprint_str(": ");
+        eprint_str(m);
+        eprint_str("\n");
+    }
+
+    #[effects(alloc)]
+    fn why(e: &zip::Error) -> String {
+        match e {
+            zip::Error::Absent => String::from("this is no ZIP archive"),
+            zip::Error::Body(r) => String::from("the packed data is damaged"),
+            zip::Error::Checksum => String::from("the data has another checksum than the archive says"),
+            zip::Error::End => String::from("the end of the archive is damaged"),
+            zip::Error::Header => String::from("the directory of the archive is damaged"),
+            zip::Error::Locked => String::from("the entry is encrypted"),
+            zip::Error::Method => String::from("the entry is packed in a way that is not known here"),
+            zip::Error::Place => String::from("the data is not where the archive says"),
+        }
+    }
+}

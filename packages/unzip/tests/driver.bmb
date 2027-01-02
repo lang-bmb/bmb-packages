@@ -1,0 +1,26 @@
+#[summary("Reads a directory, a line end and the name of an entry, and prints the path that the entry goes to, or none")]
+mod driver {
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let mut i: usize = 0;
+        while i < s.len() && s[i] != 10
+            invariant i <= s.len(),
+            decreases s.len() - i,
+        {
+            i = i + 1;
+        }
+        if i == s.len() {
+            return;
+        }
+        let d: String = std::utf8::from_utf8_lossy(&s[0..i]);
+        match unzip_path::path(d.as_str(), &s[i + 1..s.len()]) {
+            None => { print_str("none"); },
+            Some(p) => { print_str(p.as_str()); if unzip_path::is_directory(&s[i + 1..s.len()]) { print_str(" directory"); } },
+        }
+    }
+}
