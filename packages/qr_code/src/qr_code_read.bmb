@@ -1,0 +1,77 @@
+#[summary("Reading the squares of a QR code that nothing has damaged")]
+mod qr_code_read {
+    #[summary("The level and the mask that the squares say, each of the 32 when its bits are all there")]
+    #[effects(pure)]
+    #[uses(qr_code_grid::is_grid)]
+    fn format(g: &qr_code_grid::Grid) -> (r: Option<usize>)
+        requires qr_code_grid::is_grid(g),
+        ensures match r { None => true, Some(n) => n < 32, },
+    {
+        let mut v: u32 = 0;
+        for i in 0..15 {
+            let k: usize = 14 - i as usize;
+            let on: bool = if k < 6 {
+                qr_code_grid::dark(g, 8, k)
+            } else if k < 8 {
+                qr_code_grid::dark(g, 8, k + 1)
+            } else if k == 8 {
+                qr_code_grid::dark(g, 7, 8)
+            } else {
+                qr_code_grid::dark(g, 14 - k, 8)
+            };
+            v = v % 65536 * 2 + (if on { 1 } else { 0 });
+        }
+        for j in 0..32 {
+            if qr_code_grid::format(j as usize / 8, j as usize % 8) == v {
+                return Some(j as usize);
+            }
+        }
+        None
+    }
+
+    #[summary("The text that the code says, or none when it is not one")]
+    #[effects(alloc)]
+    #[uses(qr_code_grid::is_grid, qr_code_table::is_kind)]
+    fn text(g: &qr_code_grid::Grid) -> Option<Vec<u8>> {
+        if g.size < 21 || g.size > 177 || g.size % 4 != 1 {
+            return None;
+        }
+        let version: usize = (g.size - 17) / 4;
+        match format(g) {
+            None => None,
+            Some(n) => match qr_code_words::plan(version, n / 8) { None => None, Some(p) => match unwoven(g, n % 8, &p) { None => None, Some(w) => if w.len() <= 3706 { qr_code_text::text(w.as_slice(), version) } else { None }, }, },
+        }
+    }
+
+    #[effects(alloc)]
+    fn unwoven(g: &qr_code_grid::Grid, mask: usize, p: &qr_code_words::Plan) -> Option<Vec<u8>>
+        requires qr_code_grid::is_grid(g), qr_code_words::is_plan(p),
+    {
+        let w: Vec<u8> = words(g, mask);
+        qr_code_words::unwoven(w.as_slice(), p)
+    }
+
+    #[summary("The words on the squares, with the mask taken off")]
+    #[effects(alloc)]
+    #[uses(qr_code_grid::is_grid)]
+    fn words(g: &qr_code_grid::Grid, mask: usize) -> Vec<u8>
+        requires qr_code_grid::is_grid(g),
+    {
+        let p: Vec<usize> = qr_code_grid::places(g);
+        let mut b: Vec<bool> = Vec::new();
+        for i in 0..p.len() {
+            if g.size > 0 {
+                let x: usize = p[i] % g.size;
+                let y: usize = p[i] / g.size;
+                b.push(y <= 200 && qr_code_grid::dark(g, x, y) != qr_code_grid::turns(mask, x, y));
+            }
+        }
+        let mut v: Vec<u8> = Vec::new();
+        for j in 0..b.len() / 8 {
+            if j <= 100000 {
+                v.push(qr_code_text::eight(b.as_slice(), j * 8));
+            }
+        }
+        v
+    }
+}

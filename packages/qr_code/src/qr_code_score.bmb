@@ -1,0 +1,108 @@
+#[summary("How hard the squares of a QR code are to read, by which the mask is chosen (ISO/IEC 18004 §7.8.3)")]
+mod qr_code_score {
+    #[summary("The lengths of the last seven runs, the last one first, in a code of the size")]
+    struct Runs { size: u64, last: [u64; 7] }
+
+    #[effects(pure)]
+    fn add(r: &mut Runs, n: u64) -> ()
+        ensures r.size == old(r).size,
+    {
+        let m: u64 = if r.last[0] == 0 {
+            n.wrapping_add(r.size)
+        } else {
+            n
+        };
+        let mut k: usize = 6;
+        while k > 0
+            invariant k <= 6, r.size == old(r).size,
+            decreases k,
+        {
+            r.last[k] = r.last[k - 1];
+            k = k - 1;
+        }
+        r.last[0] = m;
+    }
+
+    #[summary("How often the runs look like the large squares: 1, 1, 3, 1, 1 with four light before or behind")]
+    #[effects(pure)]
+    fn alike(r: &Runs) -> u64 {
+        let n: u64 = r.last[1];
+        if n == 0 || n > 1000 || r.last[2] != n || r.last[3] != n * 3 || r.last[4] != n || r.last[5] != n {
+            return 0;
+        }
+        (if r.last[0] >= n * 4 && r.last[6] >= n { 1 } else { 0 }) + (if r.last[6] >= n * 4 && r.last[0] >= n { 1 } else { 0 })
+    }
+
+    #[summary("The points of one line or column")]
+    #[effects(pure)]
+    fn line(g: &qr_code_grid::Grid, k: usize, across: bool) -> u64
+        requires qr_code_grid::is_grid(g),
+    {
+        let mut sum: u64 = 0;
+        let mut on: bool = false;
+        let mut n: u64 = 0;
+        let mut r: Runs = Runs { size: g.size as u64, last: [0; 7] };
+        for i in 0..g.size {
+            let c: bool = if across {
+                qr_code_grid::dark(g, i, k)
+            } else {
+                qr_code_grid::dark(g, k, i)
+            };
+            if c == on {
+                n = n.wrapping_add(1);
+                if n == 5 {
+                    sum = sum.wrapping_add(3);
+                } else if n > 5 {
+                    sum = sum.wrapping_add(1);
+                }
+            } else {
+                add(&mut r, n);
+                if !on {
+                    sum = sum.wrapping_add(alike(&r).wrapping_mul(40));
+                }
+                on = c;
+                n = 1;
+            }
+        }
+        if on {
+            add(&mut r, n);
+            n = 0;
+        }
+        n = n.wrapping_add(r.size);
+        add(&mut r, n);
+        sum.wrapping_add(alike(&r).wrapping_mul(40))
+    }
+
+    #[effects(pure)]
+    #[uses(qr_code_grid::is_grid)]
+    fn score(g: &qr_code_grid::Grid) -> u64
+        requires qr_code_grid::is_grid(g),
+    {
+        let n: usize = g.size;
+        let mut sum: u64 = 0;
+        let mut on: u64 = 0;
+        for k in 0..n {
+            sum = sum.wrapping_add(line(g, k, true)).wrapping_add(line(g, k, false));
+            for i in 0..n {
+                let c: bool = qr_code_grid::dark(g, i, k);
+                if c {
+                    on = on.wrapping_add(1);
+                }
+                if i + 1 < n && k + 1 < n && c == qr_code_grid::dark(g, i + 1, k) && c == qr_code_grid::dark(g, i, k + 1) && c == qr_code_grid::dark(g, i + 1, k + 1) {
+                    sum = sum.wrapping_add(3);
+                }
+            }
+        }
+        let all: u64 = (n * n) as u64;
+        if all == 0 || on > all {
+            return sum;
+        }
+        let far: u64 = if on * 20 < all * 10 {
+            all * 10 - on * 20
+        } else {
+            on * 20 - all * 10
+        };
+        let t: u64 = (far + all - 1) / all;
+        sum.wrapping_add((if t > 0 { t - 1 } else { 0 }).wrapping_mul(10))
+    }
+}

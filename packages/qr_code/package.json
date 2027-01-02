@@ -1,0 +1,16 @@
+{
+  "name": "qr_code",
+  "version": "0.1.0",
+  "summary": "QR codes: a text as a square of dark and light squares, proved to be read back as that text and to hold the words that mend it",
+  "licence": "MIT",
+  "units": ["qr_code", "qr_code_grid", "qr_code_mend", "qr_code_read", "qr_code_score", "qr_code_table", "qr_code_text", "qr_code_words"],
+  "deps": { "std": ["bytes"], "packages": {} },
+  "origin": {
+    "crate": "qrcodegen",
+    "version": "1.8.0",
+    "repository": "https://github.com/nayuki/QR-Code-generator",
+    "commit": "720f62bddb7226106071d4728c292cb1df519ceb",
+    "licence": "MIT"
+  },
+  "tests": [{ "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }]
+}

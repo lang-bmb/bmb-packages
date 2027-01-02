@@ -1,0 +1,324 @@
+#[summary("The squares of a QR code: those that every code of a version has, the order of the others, and the masks (ISO/IEC 18004 §6.3, 7.7, 7.8)")]
+mod qr_code_grid {
+    #[summary("The squares line by line from the top: 1 is dark and 0 light, and 2 more when the square is not for words")]
+    struct Grid { size: usize, cells: Vec<u8> }
+
+    #[summary("How far x is from y")]
+    #[effects(pure)]
+    fn apart(x: usize, y: usize) -> (r: usize)
+        ensures r <= x || r <= y,
+    {
+        if x < y {
+            y - x
+        } else {
+            x - y
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_grid)]
+    fn at(g: &Grid, x: usize, y: usize) -> u8
+        requires is_grid(g),
+    {
+        if x < g.size && y < g.size && y * 177 < 100000 && y * g.size + x < g.cells.len() {
+            g.cells[y * g.size + x]
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    fn bit(v: u32, k: usize) -> bool {
+        k < 32 && v >> k as u32 & 1 == 1
+    }
+
+    #[summary("Whether the square is dark; outside it is not")]
+    #[effects(pure)]
+    fn dark(g: &Grid, x: usize, y: usize) -> bool
+        requires is_grid(g),
+    {
+        at(g, x, y) % 2 == 1
+    }
+
+    #[summary("The squares that every code of the version has")]
+    #[effects(alloc)]
+    #[uses(is_grid)]
+    fn empty(version: usize) -> (r: Grid)
+        requires 1 <= version, version <= 40,
+        ensures is_grid(&r), r.size == version * 4 + 17,
+    {
+        let n: usize = version * 4 + 17;
+        let mut c: Vec<u8> = Vec::new();
+        c.resize(n * n, 0);
+        let mut g: Grid = Grid { size: n, cells: c };
+        for i in 0..n
+            invariant g.size == n,
+        {
+            fix(&mut g, 6, i, i % 2 == 0);
+            fix(&mut g, i, 6, i % 2 == 0);
+        }
+        rings(&mut g, 3, 3, 4, 2);
+        rings(&mut g, n - 4, 3, 4, 2);
+        rings(&mut g, 3, n - 4, 4, 2);
+        let v: Vec<usize> = lines(version);
+        for a in 0..v.len()
+            invariant g.size == n,
+        {
+            for b in 0..v.len()
+                invariant g.size == n,
+            {
+                let corner: bool = a + 1 == v.len() && b + 1 == v.len() || a == 0 && b + 1 == v.len() || a + 1 == v.len() && b == 0;
+                if !corner && v[a] <= 200 && v[b] <= 200 {
+                    rings(&mut g, v[a], v[b], 2, 1);
+                }
+            }
+        }
+        put_format(&mut g, 0);
+        if version >= 7 {
+            put_stamp(&mut g, stamp(version));
+        }
+        g
+    }
+
+    #[summary("A square that is not for words")]
+    #[effects(pure)]
+    fn fix(g: &mut Grid, x: usize, y: usize, on: bool) -> ()
+        requires is_grid(g),
+        ensures g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+    {
+        put(g, x, y, if on { 3 } else { 2 });
+    }
+
+    #[summary("The fifteen bits that say the level and the mask, with those that mend them")]
+    #[effects(pure)]
+    fn format(level: usize, mask: usize) -> (r: u32)
+        requires level < 4, mask < 8,
+        ensures r < 32768,
+    {
+        let d: u32 = (if level == 0 { 8 } else if level == 1 { 0 } else if level == 2 { 24 } else { 16 }) + mask as u32;
+        let mut m: u32 = d;
+        let mut k: usize = 0;
+        while k < 10
+            invariant m < 1024,
+            decreases 10 - k,
+        {
+            m = (if m * 2 >= 1024 { m * 2 ^ 1335 } else { m * 2 }) % 1024;
+            k = k + 1;
+        }
+        (d * 1024 + m ^ 21522) % 32768
+    }
+
+    spec fn is_grid(g: &Grid) -> bool {
+        g.size <= 177
+    }
+
+    #[summary("The lines on which the small squares stand, the last one first")]
+    #[effects(alloc)]
+    fn lines(version: usize) -> (r: Vec<usize>)
+        requires 1 <= version, version <= 40,
+    {
+        let mut v: Vec<usize> = Vec::new();
+        if version == 1 {
+            return v;
+        }
+        let n: usize = version / 7 + 2;
+        let step: usize = qr_code_table::APART[version - 1] as usize;
+        let mut x: usize = version * 4 + 10;
+        for k in 1..n {
+            v.push(x);
+            if step <= x {
+                x = x - step;
+            }
+        }
+        v.push(6);
+        v
+    }
+
+    #[summary("Where the squares for words are, in the order of the bits: in pairs of columns from the right, up and down in turn")]
+    #[effects(alloc)]
+    #[uses(is_grid)]
+    fn places(g: &Grid) -> (r: Vec<usize>)
+        requires is_grid(g),
+    {
+        let n: usize = g.size;
+        let mut v: Vec<usize> = Vec::new();
+        let mut right: usize = n;
+        while right >= 3
+            invariant right <= n, n == g.size,
+            decreases right,
+        {
+            let c: usize = if right == 7 {
+                5
+            } else if right < 7 {
+                right - 2
+            } else {
+                right - 1
+            };
+            for j in 0..n {
+                let y: usize = if (c + 1) / 2 % 2 == 0 {
+                    n - 1 - j
+                } else {
+                    j
+                };
+                for d in 0..2 {
+                    let x: usize = c - d as usize;
+                    if at(g, x, y) < 2 {
+                        v.push(y * n + x);
+                    }
+                }
+            }
+            right = right - 2;
+        }
+        v
+    }
+
+    #[effects(pure)]
+    #[uses(is_grid)]
+    fn put(g: &mut Grid, x: usize, y: usize, c: u8) -> ()
+        requires is_grid(g),
+        ensures g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+    {
+        if x < g.size && y < g.size && y * g.size + x < g.cells.len() {
+            let i: usize = y * g.size + x;
+            g.cells[i] = c;
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_grid)]
+    fn put_format(g: &mut Grid, v: u32) -> ()
+        requires is_grid(g), g.size >= 21,
+        ensures g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+    {
+        let n: usize = g.size;
+        for i in 0..15
+            invariant g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+        {
+            let k: usize = i as usize;
+            let on: bool = bit(v, k);
+            if k < 6 {
+                fix(g, 8, k, on);
+            } else if k < 8 {
+                fix(g, 8, k + 1, on);
+            } else if k == 8 {
+                fix(g, 7, 8, on);
+            } else {
+                fix(g, 14 - k, 8, on);
+            }
+            if k < 8 {
+                fix(g, n - 1 - k, 8, on);
+            } else {
+                fix(g, 8, n - 15 + k, on);
+            }
+        }
+        fix(g, 8, n - 8, true);
+    }
+
+    #[effects(pure)]
+    #[uses(is_grid)]
+    fn put_stamp(g: &mut Grid, v: u32) -> ()
+        requires is_grid(g), g.size >= 21,
+        ensures g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+    {
+        let n: usize = g.size;
+        for i in 0..18
+            invariant g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+        {
+            let k: usize = i as usize;
+            fix(g, n - 11 + k % 3, k / 3, bit(v, k));
+            fix(g, k / 3, n - 11 + k % 3, bit(v, k));
+        }
+    }
+
+    #[summary("Squares around x, y up to n away: dark but where they are `light` or n away, or only `light`")]
+    #[effects(pure)]
+    fn rings(g: &mut Grid, x: usize, y: usize, n: usize, light: usize) -> ()
+        requires is_grid(g), x <= 200, y <= 200, n <= 4,
+        ensures g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+    {
+        let s: usize = 2 * n + 1;
+        for j in 0..s
+            invariant g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+        {
+            for i in 0..s
+                invariant g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+            {
+                if x + i >= n && y + j >= n {
+                    let a: usize = apart(i, n);
+                    let b: usize = apart(j, n);
+                    let d: usize = if a < b {
+                        b
+                    } else {
+                        a
+                    };
+                    fix(g, x + i - n, y + j - n, d != light && d != 4);
+                }
+            }
+        }
+    }
+
+    #[summary("The eighteen bits that say the version, with those that mend them")]
+    #[effects(pure)]
+    fn stamp(version: usize) -> (r: u32)
+        requires version <= 40,
+        ensures r < 262144,
+    {
+        let mut m: u32 = version as u32;
+        let mut k: usize = 0;
+        while k < 12
+            invariant m < 4096,
+            decreases 12 - k,
+        {
+            m = (if m * 2 >= 4096 { m * 2 ^ 7973 } else { m * 2 }) % 4096;
+            k = k + 1;
+        }
+        version as u32 * 4096 + m
+    }
+
+    #[summary("Turns round the squares for words that the mask names; twice is not at all")]
+    #[effects(pure)]
+    #[uses(is_grid)]
+    fn turn(g: &mut Grid, mask: usize) -> ()
+        requires is_grid(g),
+        ensures g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+    {
+        let n: usize = g.size;
+        for y in 0..n
+            invariant g.size == n, g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+        {
+            for x in 0..n
+                invariant g.size == n, g.size == old(g).size, g.cells.len() == old(g).cells.len(),
+            {
+                let c: u8 = at(g, x, y);
+                if c < 2 && turns(mask, x, y) {
+                    put(g, x, y, 1 - c);
+                }
+            }
+        }
+    }
+
+    #[summary("Whether the mask turns the square round")]
+    #[effects(pure)]
+    fn turns(mask: usize, x: usize, y: usize) -> bool
+        requires x <= 200, y <= 200,
+    {
+        let p: usize = x * y;
+        if mask == 0 {
+            (x + y) % 2 == 0
+        } else if mask == 1 {
+            y % 2 == 0
+        } else if mask == 2 {
+            x % 3 == 0
+        } else if mask == 3 {
+            (x + y) % 3 == 0
+        } else if mask == 4 {
+            (x / 3 + y / 2) % 2 == 0
+        } else if mask == 5 {
+            p % 2 + p % 3 == 0
+        } else if mask == 6 {
+            (p % 2 + p % 3) % 2 == 0
+        } else {
+            ((x + y) % 2 + p % 3) % 2 == 0
+        }
+    }
+}

@@ -1,0 +1,135 @@
+#[summary("The words of a QR code cut into blocks that are mended one by one, and the order in which the blocks are written (ISO/IEC 18004 §7.6)")]
+mod qr_code_words {
+    #[summary("There are `many` blocks, the first `few` of them with `short` words for the text and the others with one more, and each with `spare` words that mend it")]
+    struct Plan { many: usize, few: usize, short: usize, spare: usize }
+
+    #[summary("Every block is whole: the words behind its text mend it")]
+    spec fn are_whole(b: &[Vec<u8>], e: usize) -> bool {
+        forall|k: usize| k < b.len() ==> #[trigger] qr_code_mend::is_whole(b[k].as_slice(), e)
+    }
+
+    #[summary("The words for the text as blocks")]
+    #[effects(alloc)]
+    #[uses(are_whole, is_plan)]
+    fn cut(w: &[u8], p: &Plan) -> (r: Option<Vec<Vec<u8>>>)
+        requires is_plan(p), w.len() <= 3706,
+        ensures match r { None => true, Some(b) => are_whole(b.as_slice(), p.spare), },
+    {
+        let d: Vec<u8> = qr_code_mend::divisor(p.spare);
+        let mut v: Vec<Vec<u8>> = Vec::new();
+        let mut a: usize = 0;
+        for k in 0..p.many
+            invariant a <= w.len(), are_whole(v.as_slice(), p.spare),
+        {
+            let n: usize = size(p, k);
+            if w.len() - a < n {
+                return None;
+            }
+            match qr_code_mend::mended(&w[a..a + n], d.as_slice()) {
+                None => { return None; },
+                Some(m) => { v.push(m); },
+            }
+            a = a + n;
+        }
+        Some(v)
+    }
+
+    spec fn is_plan(p: &Plan) -> bool {
+        1 <= p.many && p.many <= 255 && p.few <= p.many && p.short <= 3706 && p.spare <= 255
+    }
+
+    #[effects(pure)]
+    #[uses(is_plan, qr_code_table::is_kind)]
+    fn plan(version: usize, level: usize) -> (r: Option<Plan>)
+        requires qr_code_table::is_kind(version, level),
+        ensures match r { None => true, Some(p) => is_plan(&p), },
+    {
+        let n: usize = qr_code_table::blocks(version, level);
+        let e: usize = qr_code_table::spare(version, level);
+        let all: usize = qr_code_table::words(version);
+        if n == 0 || n > 255 || e > 255 || all > 3706 || all / n < e {
+            return None;
+        }
+        Some(Plan { many: n, few: n - all % n, short: all / n - e, spare: e })
+    }
+
+    #[summary("How many words for the text block k has")]
+    #[effects(pure)]
+    #[uses(is_plan)]
+    fn size(p: &Plan, k: usize) -> (r: usize)
+        requires is_plan(p),
+        ensures r <= 3707, r == p.short || r == p.short + 1,
+    {
+        if k < p.few {
+            p.short
+        } else {
+            p.short + 1
+        }
+    }
+
+    #[summary("The words of text that the written words are made of, or none when a block is not whole")]
+    #[effects(alloc)]
+    #[uses(is_plan)]
+    fn unwoven(w: &[u8], p: &Plan) -> Option<Vec<u8>>
+        requires is_plan(p),
+    {
+        let mut out: Vec<u8> = Vec::new();
+        for k in 0..p.many {
+            let n: usize = size(p, k);
+            let mut b: Vec<u8> = Vec::new();
+            for i in 0..n + p.spare {
+                let at: usize = if i < p.short {
+                    i * p.many + k
+                } else if i < n {
+                    if k < p.few {
+                        return None;
+                    }
+                    p.short * p.many + (k - p.few)
+                } else {
+                    p.short * p.many + (p.many - p.few) + (i - n) * p.many + k
+                };
+                if at >= w.len() {
+                    return None;
+                }
+                b.push(w[at]);
+            }
+            if !qr_code_mend::whole(b.as_slice(), p.spare) {
+                return None;
+            }
+            b.truncate(n);
+            out.extend_from_slice(b.as_slice());
+        }
+        Some(out)
+    }
+
+    #[effects(pure)]
+    fn word(b: &[Vec<u8>], k: usize, i: usize) -> u8 {
+        if k < b.len() && i < b[k].len() {
+            b[k][i]
+        } else {
+            0
+        }
+    }
+
+    #[summary("The words of the blocks in the order in which they are written: the first of each, the second of each, and so on, and then so those that mend")]
+    #[effects(alloc)]
+    #[uses(is_plan)]
+    fn woven(b: &[Vec<u8>], p: &Plan) -> Vec<u8>
+        requires is_plan(p),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        for i in 0..p.short + 1 {
+            for k in 0..p.many {
+                if i < size(p, k) {
+                    v.push(word(b, k, i));
+                }
+            }
+        }
+        for j in 0..p.spare {
+            for q in 0..p.many {
+                v.push(word(b, q, size(p, q) + j));
+            }
+        }
+        v
+    }
+}

@@ -1,0 +1,38 @@
+# Origin of the `qr_code` package
+
+## Source
+
+- Crate: `qrcodegen` 1.8.0 (crates.io).
+- Repository: <https://github.com/nayuki/QR-Code-generator>, commit `720f62bddb7226106071d4728c292cb1df519ceb` (from the crate's `.cargo_vcs_info.json`).
+- File read: `src/lib.rs`, all of it. The reading follows the standard (ISO/IEC 18004).
+- Licence of the origin: MIT. Its text, from the head of the file, is kept in [`LICENSE-MIT-origin`](LICENSE-MIT-origin). The port itself is under the repository's MIT licence.
+
+## What was ported
+
+| Origin (Rust) | Port (BMB) |
+| --- | --- |
+| `QrCode::encode_text`, `encode_binary` | `qr_code::encode(text, level)` |
+| `QrSegment::make_segments` and its three kinds | `qr_code_text::kind`, `words` |
+| `add_ecc_and_interleave` | `qr_code_words::cut`, `woven` |
+| `reed_solomon_*` | `qr_code_mend` |
+| `draw_*`, `apply_mask` | `qr_code_grid`, `qr_code::draw` |
+| `get_penalty_score` | `qr_code_score` |
+| nothing | `qr_code_read::text`: what an undamaged code says |
+
+## Contracts
+
+- **What is written is read back** (`qr_code::is_read`): `qr_code_read::text` gives the text that was put in, from the squares alone. `encode` reads the squares that it made before it gives them; it gives none when it reads something else. No text is known for which this happens.
+- **The code mends** (`qr_code_mend::is_whole`): each block of words, as a polynomial over the field of 256 numbers, is 0 at the first powers of 2, as many as there are words that mend it. That is what a reader uses to find and mend what is lost. `cut` gives no block for which this does not hold.
+- The version is one of the 40, the squares are as many as it has, and the level is at least the one asked for (`qr_code::is_code`).
+
+**Not proved.** That the version is the smallest, that the squares which every code has are where the standard puts them, and that the mask is the one which is easiest to read: these are compared with the origin. 24 functions, most of them about single squares, have a contract without an `ensures`.
+
+**Proof cost** (the compiler of 2027-01-02, Z3 4.15.4): 61 definitions, 886 obligations, total rlimit 3,327,711, the largest single query 416,109.
+
+## Comparison with the origin
+
+`tests/cases.txt` holds 256 texts and the origin's codes, made by `tests/reference`: digits, the 45 letters, printable text and any bytes, at each level, and lengths up to the largest version. 2,000 more were compared square by square, with all 40 versions and all 8 masks among them, and are the same. Another reader (the crate `rqrr`) was given four codes as PNG files and read the texts that were put in.
+
+## What was left out
+
+Choosing the version, the mask or the segments by hand, and Kanji and ECI segments. The reader takes only codes that nothing has damaged and of one segment.

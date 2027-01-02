@@ -1,0 +1,57 @@
+#[summary("The numbers that the standard gives for each of the 40 versions of a QR code (ISO/IEC 18004, tables 1 and 9)")]
+mod qr_code_table {
+    #[summary("How far the lines of the small squares are from each other (annex E)")]
+    const APART: [u8; 40] = [0, 12, 16, 20, 24, 28, 16, 18, 20, 22, 24, 26, 28, 20, 22, 24, 24, 26, 28, 28, 22, 24, 24, 26, 26, 28, 28, 24, 24, 26, 26, 26, 28, 28, 24, 26, 26, 26, 28, 28];
+    #[summary("How many blocks the words are cut into, 40 versions for each of the four levels L, M, Q and H")]
+    const BLOCKS: [u8; 160] = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81];
+    #[summary("How many words of each block are there to mend it")]
+    const SPARE: [u8; 160] = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
+    #[summary("How many words of eight bits a version holds")]
+    const WORDS: [u16; 40] = [26, 44, 70, 100, 134, 172, 196, 242, 292, 346, 404, 466, 532, 581, 655, 733, 815, 901, 991, 1085, 1156, 1258, 1364, 1474, 1588, 1706, 1828, 1921, 2051, 2185, 2323, 2465, 2611, 2761, 2876, 3034, 3196, 3362, 3532, 3706];
+
+    #[effects(pure)]
+    #[uses(is_kind)]
+    fn blocks(version: usize, level: usize) -> (r: usize)
+        requires is_kind(version, level),
+        ensures r == BLOCKS[level * 40 + version - 1],
+    {
+        BLOCKS[level * 40 + version - 1] as usize
+    }
+
+    spec fn is_kind(version: usize, level: usize) -> bool {
+        1 <= version && version <= 40 && level < 4
+    }
+
+    #[summary("How many words are left for the text")]
+    #[effects(pure)]
+    fn room(version: usize, level: usize) -> (r: usize)
+        requires is_kind(version, level),
+        ensures r <= 3706,
+    {
+        let n: usize = words(version);
+        let m: usize = blocks(version, level) * spare(version, level);
+        if m < n && n <= 3706 {
+            n - m
+        } else {
+            0
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(is_kind)]
+    fn spare(version: usize, level: usize) -> (r: usize)
+        requires is_kind(version, level),
+        ensures r == SPARE[level * 40 + version - 1],
+    {
+        SPARE[level * 40 + version - 1] as usize
+    }
+
+    #[effects(pure)]
+    #[uses(is_kind)]
+    fn words(version: usize) -> (r: usize)
+        requires is_kind(version, 0),
+        ensures r == WORDS[version - 1],
+    {
+        WORDS[version - 1] as usize
+    }
+}

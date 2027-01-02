@@ -1,0 +1,18 @@
+{
+  "name": "qr",
+  "version": "0.1.0",
+  "summary": "A program that writes a text as a QR code, in the terminal or as a PNG file; each pixel is proved to be that of its square",
+  "licence": "MIT",
+  "units": ["main", "qr_picture"],
+  "deps": {
+    "std": ["bytes", "str"],
+    "packages": {
+      "png": { "path": "../png", "version": "0.1.0" },
+      "qr_code": { "path": "../qr_code", "version": "0.1.0" }
+    }
+  },
+  "tests": [],
+  "bin": {
+    "qr": "main"
+  }
+}

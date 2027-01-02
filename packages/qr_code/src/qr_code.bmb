@@ -1,0 +1,154 @@
+#[summary("QR codes (ISO/IEC 18004): text as a square of dark and light squares, proved to be read back as that text")]
+mod qr_code {
+    #[summary("A code: its version from 1 to 40, its level (0 L, 1 M, 2 Q, 3 H), its mask from 0 to 7, and its squares")]
+    struct Code { version: usize, level: usize, mask: usize, grid: qr_code_grid::Grid }
+
+    #[summary("Puts the words on the squares")]
+    #[effects(alloc)]
+    fn draw(g: &mut qr_code_grid::Grid, w: &[u8]) -> ()
+        requires qr_code_grid::is_grid(g),
+        ensures g.size == old(g).size,
+    {
+        let p: Vec<usize> = qr_code_grid::places(g);
+        for i in 0..p.len()
+            invariant g.size == old(g).size,
+        {
+            if i / 8 < w.len() && p[i] < g.cells.len() {
+                let at: usize = p[i];
+                g.cells[at] = w[i / 8] >> 7 - (i % 8) as u32 & 1;
+            }
+        }
+    }
+
+    #[summary("The text as a code of the smallest version that has room for it at the level, or none when none has; the level is raised as far as the version allows")]
+    #[effects(alloc)]
+    #[uses(is_code, qr_code_table::is_kind)]
+    fn encode(t: &[u8], level: usize) -> (r: Option<Code>)
+        requires level < 4,
+        ensures match r { None => true, Some(c) => is_code(&c, t, level), },
+    {
+        if t.len() > 10000 {
+            return None;
+        }
+        let m: u8 = qr_code_text::kind(t);
+        for v in 1..41 {
+            let n: usize = v as usize;
+            if holds(t, m, n, level) {
+                let mut best: usize = level;
+                while best < 3 && holds(t, m, n, best + 1)
+                    invariant level <= best, best < 4,
+                    decreases 3 - best,
+                {
+                    best = best + 1;
+                }
+                return made(t, n, best);
+            }
+        }
+        None
+    }
+
+    #[summary("Whether the text of the kind has room in the version at the level")]
+    #[effects(pure)]
+    fn holds(t: &[u8], kind: u8, version: usize, level: usize) -> bool
+        requires qr_code_table::is_kind(version, level), t.len() <= 10000,
+    {
+        let n: usize = qr_code_text::wide(kind, version);
+        if n < 16 && t.len() >= 1 << n as u32 {
+            return false;
+        }
+        let m: usize = if t.len() == 0 {
+            0
+        } else {
+            4 + n + qr_code_text::cost(kind, t.len())
+        };
+        m <= qr_code_table::room(version, level) * 8
+    }
+
+    spec fn is_code(c: &Code, t: &[u8], level: usize) -> bool {
+        1 <= c.version && c.version <= 40 && level <= c.level && c.level < 4 && c.mask < 8 && c.grid.size == 4 * c.version + 17 && is_read(&c.grid, t)
+    }
+
+    #[summary("The squares are read as the text")]
+    spec fn is_read(g: &qr_code_grid::Grid, t: &[u8]) -> bool {
+        match qr_code_read::text(g) {
+            None => false,
+            Some(w) => is_same(w.as_slice(), t),
+        }
+    }
+
+    spec fn is_same(a: &[u8], b: &[u8]) -> bool {
+        a.len() == b.len() && std::bytes::prefix(a, b)
+    }
+
+    #[effects(alloc)]
+    #[uses(qr_code_grid::is_grid, qr_code_table::is_kind)]
+    fn made(t: &[u8], version: usize, level: usize) -> (r: Option<Code>)
+        requires qr_code_table::is_kind(version, level), t.len() <= 10000,
+        ensures match r { None => true, Some(c) => c.version == version && c.level == level && c.mask < 8 && c.grid.size == 4 * version + 17 && is_read(&c.grid, t), },
+    {
+        match written(t, version, level) {
+            None => None,
+            Some(w) => { let mut g: qr_code_grid::Grid = qr_code_grid::empty(version); draw(&mut g, w.as_slice()); let m: usize = mask(&mut g, level); if read(&g, t) { Some(Code { version: version, level: level, mask: m, grid: g }) } else { None } },
+        }
+    }
+
+    #[summary("The mask that leaves the squares the easiest to read, the first of them when there are several; the squares have it then, and say so")]
+    #[effects(alloc)]
+    #[uses(qr_code_grid::is_grid)]
+    fn mask(g: &mut qr_code_grid::Grid, level: usize) -> (r: usize)
+        requires qr_code_grid::is_grid(g), g.size >= 21, level < 4,
+        ensures g.size == old(g).size, r < 8,
+    {
+        let mut best: usize = 0;
+        let mut least: u64 = 18446744073709551615;
+        for k in 0..8
+            invariant g.size == old(g).size, best < 8,
+        {
+            let m: usize = k as usize;
+            show(g, level, m);
+            let s: u64 = qr_code_score::score(g);
+            if s < least {
+                least = s;
+                best = m;
+            }
+            qr_code_grid::turn(g, m);
+        }
+        show(g, level, best);
+        best
+    }
+
+    #[effects(alloc)]
+    #[uses(is_read, is_same, std::bytes::eq_result, std::bytes::prefix, std::bytes::same, std::bytes::same_upto)]
+    fn read(g: &qr_code_grid::Grid, t: &[u8]) -> (r: bool)
+        ensures r ==> is_read(g, t),
+    {
+        match qr_code_read::text(g) {
+            None => false,
+            Some(w) => std::bytes::eq(w.as_slice(), t),
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(qr_code_grid::is_grid)]
+    fn show(g: &mut qr_code_grid::Grid, level: usize, mask: usize) -> ()
+        requires qr_code_grid::is_grid(g), g.size >= 21, level < 4, mask < 8,
+        ensures g.size == old(g).size,
+    {
+        qr_code_grid::turn(g, mask);
+        qr_code_grid::put_format(g, qr_code_grid::format(level, mask));
+    }
+
+    #[effects(alloc)]
+    fn written(t: &[u8], version: usize, level: usize) -> Option<Vec<u8>>
+        requires qr_code_table::is_kind(version, level), t.len() <= 10000,
+    {
+        let w: Vec<u8> = qr_code_text::words(t, version, qr_code_table::room(version, level));
+        if w.len() > 3706 {
+            return None;
+        }
+        match qr_code_words::plan(version, level) {
+            None => None,
+            Some(p) => match qr_code_words::cut(w.as_slice(), &p) { None => None, Some(b) => Some(qr_code_words::woven(b.as_slice(), &p)), },
+        }
+    }
+}

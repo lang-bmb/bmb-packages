@@ -1,0 +1,63 @@
+#[summary("The squares of a QR code as pixels or as text, with four light squares around them")]
+mod qr_picture {
+    #[summary("Whether the square x, y is dark, counted from the edge that is four squares wide")]
+    #[effects(pure)]
+    fn dark(g: &qr_code_grid::Grid, x: usize, y: usize) -> bool
+        requires qr_code_grid::is_grid(g),
+    {
+        x >= 4 && y >= 4 && qr_code_grid::dark(g, x - 4, y - 4)
+    }
+
+    #[summary("d is a picture of lines of w pixels, in which a square is k pixels wide and high and each pixel has the shade of its square")]
+    spec fn is_painted(g: &qr_code_grid::Grid, w: usize, k: usize, d: &[u8]) -> bool {
+        forall|i: usize| i < d.len() ==> #[trigger] d[i] == shade(g, i % w / k, i / w / k)
+    }
+
+    #[effects(alloc)]
+    #[uses(is_painted, qr_code_grid::is_grid)]
+    fn paint(g: &qr_code_grid::Grid, k: usize) -> (r: Vec<u8>)
+        requires qr_code_grid::is_grid(g), 1 <= k, k <= 16,
+        ensures is_painted(g, (g.size + 8) * k, k, r.as_slice()), r.len() == (g.size + 8) * k * ((g.size + 8) * k),
+    {
+        let w: usize = (g.size + 8) * k;
+        let mut v: Vec<u8> = Vec::new();
+        let n: usize = w * w;
+        while v.len() < n
+            invariant v.len() <= n, is_painted(g, w, k, v.as_slice()),
+            decreases n - v.len(),
+        {
+            let i: usize = v.len();
+            v.push(shade(g, i % w / k, i / w / k));
+        }
+        v
+    }
+
+    #[summary("Two lines of squares as one line of text, light where the terminal writes")]
+    #[effects(alloc)]
+    fn print(g: &qr_code_grid::Grid) -> String
+        requires qr_code_grid::is_grid(g),
+    {
+        let mut s: String = String::new();
+        for j in 0..(g.size + 9) / 2 {
+            for x in 0..g.size + 8 {
+                let a: bool = dark(g, x, 2 * j);
+                let b: bool = dark(g, x, 2 * j + 1) || 2 * j + 1 >= g.size + 8;
+                s.push(if a { if b { ' ' } else { '▄' } } else if b { '▀' } else { '█' });
+            }
+            s.push('\n');
+        }
+        s
+    }
+
+    #[summary("0 for a dark square, 255 for a light one")]
+    #[effects(pure)]
+    fn shade(g: &qr_code_grid::Grid, x: usize, y: usize) -> u8
+        requires qr_code_grid::is_grid(g),
+    {
+        if dark(g, x, y) {
+            0
+        } else {
+            255
+        }
+    }
+}

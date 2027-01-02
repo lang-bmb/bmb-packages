@@ -1,0 +1,172 @@
+#[summary("The words that mend a QR code: the code of Reed and Solomon over the field of 256 numbers (ISO/IEC 18004 §7.5)")]
+mod qr_code_mend {
+    #[summary("The polynomial that is 0 at the first e powers of 2, without its first word, which is 1")]
+    #[effects(alloc)]
+    fn divisor(e: usize) -> (r: Vec<u8>)
+        ensures r.len() == e,
+    {
+        let mut v: Vec<u8> = Vec::new();
+        v.resize(e, 0);
+        if e > 0 {
+            v[e - 1] = 1;
+        }
+        let mut root: u8 = 1;
+        let mut i: usize = 0;
+        while i < e
+            invariant v.len() == e,
+            decreases e - i,
+        {
+            let mut k: usize = 0;
+            while k < e
+                invariant v.len() == e,
+                decreases e - k,
+            {
+                let n: u8 = if k + 1 < e {
+                    v[k + 1]
+                } else {
+                    0
+                };
+                v[k] = times(v[k], root) ^ n;
+                k = k + 1;
+            }
+            root = times(root, 2);
+            i = i + 1;
+        }
+        v
+    }
+
+    #[summary("The words are 0 at each of the first e powers of 2")]
+    spec fn is_whole(w: &[u8], e: usize) -> bool {
+        forall|k: usize| k < e ==> worth(w, w.len(), #[trigger] power(k)) == 0
+    }
+
+    #[summary("The words with e more behind them that mend them, or none when they would not")]
+    #[effects(alloc)]
+    fn mended(w: &[u8], d: &[u8]) -> (r: Option<Vec<u8>>)
+        requires w.len() <= 1000000, d.len() <= 255,
+        ensures match r { None => true, Some(v) => v.len() == w.len() + d.len() && std::bytes::prefix(w, v.as_slice()) && is_whole(v.as_slice(), d.len()), },
+    {
+        let e: Vec<u8> = rest(w, d);
+        let mut v: Vec<u8> = Vec::new();
+        v.extend_from_slice(w);
+        v.extend_from_slice(e.as_slice());
+        if whole(v.as_slice(), d.len()) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+
+    #[summary("2 to the power n in the field")]
+    spec fn power(n: usize) -> u8
+        decreases n,
+    {
+        if n == 0 {
+            1
+        } else {
+            times(power(n - 1), 2)
+        }
+    }
+
+    #[summary("What is left of the words when they are divided by the divisor d")]
+    #[effects(alloc)]
+    fn rest(w: &[u8], d: &[u8]) -> (r: Vec<u8>)
+        ensures r.len() == d.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        v.resize(d.len(), 0);
+        if d.len() == 0 {
+            return v;
+        }
+        for i in 0..w.len()
+            invariant v.len() == d.len(),
+        {
+            let f: u8 = w[i] ^ v[0];
+            for k in 0..d.len()
+                invariant v.len() == d.len(),
+            {
+                let n: u8 = if k + 1 < d.len() {
+                    v[k + 1]
+                } else {
+                    0
+                };
+                v[k] = n ^ times(d[k], f);
+            }
+        }
+        v
+    }
+
+    #[summary("x times y in the field: as polynomials over the bits, less multiples of x^8 + x^4 + x^3 + x^2 + 1")]
+    #[effects(pure)]
+    fn times(x: u8, y: u8) -> u8 {
+        let mut z: u32 = 0;
+        let mut b: u32 = y as u32;
+        let mut k: usize = 0;
+        while k < 8
+            invariant z < 256, b < 256,
+            decreases 8 - k,
+        {
+            z = z * 2;
+            if z >= 256 {
+                z = z - 256 ^ 29;
+            }
+            if b >= 128 {
+                z = (z ^ x as u32) % 256;
+                b = b - 128;
+            }
+            b = b * 2 % 256;
+            z = z % 256;
+            k = k + 1;
+        }
+        z as u8
+    }
+
+    #[summary("Whether the words, of which the last e are there to mend the others, are as they were made")]
+    #[effects(pure)]
+    #[uses(is_whole, power)]
+    fn whole(w: &[u8], e: usize) -> (r: bool)
+        ensures r ==> is_whole(w, e),
+    {
+        let mut p: u8 = 1;
+        let mut i: usize = 0;
+        while i < e
+            invariant i <= e, p == power(i), forall|k: usize| k < i ==> worth(w, w.len(), #[trigger] power(k)) == 0,
+            decreases e - i,
+        {
+            if worth_of(w, p) != 0 {
+                return false;
+            }
+            p = times(p, 2);
+            i = i + 1;
+        }
+        true
+    }
+
+    #[summary("The first n of the words as a polynomial, the first word with the highest power, at r")]
+    spec fn worth(w: &[u8], n: usize, r: u8) -> u8
+        decreases n,
+    {
+        if n == 0 {
+            0
+        } else {
+            times(worth(w, n - 1, r), r) ^ w[n - 1]
+        }
+    }
+
+    #[effects(pure)]
+    #[uses(worth)]
+    fn worth_of(w: &[u8], x: u8) -> (r: u8)
+        ensures r == worth(w, w.len(), x),
+    {
+        let mut v: u8 = 0;
+        let mut k: usize = 0;
+        while k < w.len()
+            invariant k <= w.len(), v == worth(w, k, x),
+            decreases w.len() - k,
+        {
+            v = times(v, x) ^ w[k];
+            k = k + 1;
+        }
+        v
+    }
+}

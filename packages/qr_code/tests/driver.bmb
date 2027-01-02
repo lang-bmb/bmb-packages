@@ -1,0 +1,106 @@
+#[summary("The argument is a level from 0 to 3, the input a text in hexadecimal; prints the version, the level, the mask and the squares in hexadecimal, or none")]
+mod driver {
+    #[effects(alloc)]
+    #[uses(qr_code::is_code, qr_code_grid::is_grid)]
+    fn answer(t: &[u8], level: usize) -> String
+        requires level < 4,
+    {
+        let mut out: String = String::new();
+        match qr_code::encode(t, level) {
+            None => out.push_str("none"),
+            Some(c) => { std::num::push_u64(&mut out, c.version as u64); out.push(' '); std::num::push_u64(&mut out, c.level as u64); out.push(' '); std::num::push_u64(&mut out, c.mask as u64); out.push(' '); let s: Vec<u8> = squares(&c.grid); hex(&mut out, s.as_slice()); },
+        }
+        out
+    }
+
+    #[summary("The bytes that the digits from a to b state")]
+    #[effects(alloc)]
+    fn bytes(x: &[u8], a: usize, b: usize) -> Vec<u8>
+        requires a <= b, b <= x.len(),
+    {
+        let mut v: Vec<u8> = Vec::new();
+        let mut i: usize = a;
+        while b - i >= 2
+            invariant a <= i, i <= b, b <= x.len(),
+            decreases b - i,
+        {
+            v.push(digit(x[i]) * 16 + digit(x[i + 1]));
+            i = i + 2;
+        }
+        v
+    }
+
+    #[effects(pure)]
+    fn digit(c: u8) -> (r: u8)
+        ensures r < 16,
+    {
+        if 48 <= c && c <= 57 {
+            c - 48
+        } else if 97 <= c && c <= 102 {
+            c - 87
+        } else {
+            0
+        }
+    }
+
+    #[effects(alloc)]
+    fn hex(out: &mut String, d: &[u8]) -> () {
+        let mut t: Vec<u8> = Vec::new();
+        for i in 0..d.len() {
+            t.push(nibble(d[i] / 16));
+            t.push(nibble(d[i] % 16));
+        }
+        match String::from_utf8(t) {
+            Ok(h) => out.push_str(h.as_str()),
+            Err(e) => out.push_str("?"),
+        }
+    }
+
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let args: Vec<String> = std::env::args();
+        let mut x: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut x) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
+        }
+        let d: Vec<u8> = bytes(x.as_slice(), 0, x.len());
+        let level: usize = if args.len() > 1 && args[1].len() > 0 && args[1].as_bytes()[0] >= 48 && args[1].as_bytes()[0] <= 51 {
+            (args[1].as_bytes()[0] - 48) as usize
+        } else {
+            0
+        };
+        let out: String = answer(d.as_slice(), level);
+        print_str(out.as_str());
+    }
+
+    #[effects(pure)]
+    fn nibble(d: u8) -> u8
+        requires d < 16,
+    {
+        if d < 10 {
+            48 + d
+        } else {
+            87 + d
+        }
+    }
+
+    #[effects(alloc)]
+    fn squares(g: &qr_code_grid::Grid) -> Vec<u8>
+        requires qr_code_grid::is_grid(g),
+    {
+        let mut b: Vec<bool> = Vec::new();
+        for y in 0..g.size {
+            for x in 0..g.size {
+                b.push(qr_code_grid::dark(g, x, y));
+            }
+        }
+        let mut v: Vec<u8> = Vec::new();
+        for i in 0..b.len() {
+            if i % 8 == 0 && i <= 100000 {
+                v.push(qr_code_text::eight(b.as_slice(), i));
+            }
+        }
+        v
+    }
+}
