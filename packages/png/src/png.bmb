@@ -196,4 +196,11 @@ mod png {
             Err(e) => Err(Reason::Data(e.status)),
         }
     }
+
+    #[summary("A line and a pixel of a head have a byte or more, and not too many")]
+    #[uses(is_depth, is_head, samples, step, stride)]
+    proof fn widths(h: &Head)
+        requires is_head(h),
+        ensures 1 <= stride(h), stride(h) <= 20000000000, 1 <= step(h), step(h) <= 8,
+    {}
 }

@@ -1,0 +1,383 @@
+#[summary("Interlaced pictures (ISO/IEC 15948 §8.2): seven smaller pictures, each with every so many pixels of every so many lines")]
+mod png_lace {
+    #[summary("It has one pixel of so many")]
+    const ACROSS: [u8; 7] = [8, 8, 4, 4, 2, 2, 1];
+    #[summary("and one line of so many")]
+    const DOWN: [u8; 7] = [8, 8, 8, 4, 4, 2, 2];
+    #[summary("Each pass begins at this pixel of a line")]
+    const LEFT: [u8; 7] = [0, 4, 0, 2, 0, 1, 0];
+    #[summary("and at this line")]
+    const TOP: [u8; 7] = [0, 0, 4, 0, 2, 0, 1];
+
+    struct Laced { lines: Vec<u8>, parts: Vec<Part>, data: Vec<u8> }
+
+    #[summary("The lines of a pass are those of the packed data from `from` to `to`; its picture is `data`")]
+    struct Part { from: usize, to: usize, data: Vec<u8> }
+
+    #[effects(alloc)]
+    #[uses(are_passes, is_before, is_kth, is_pass, kth)]
+    fn add(h: &png::Head, lines: &[u8], v: &mut Vec<Part>, to: usize) -> (r: Result<usize, png::Reason>)
+        requires png::is_head(h), v.len() < 7, to <= lines.len(), are_passes(h, lines, v.as_slice(), v.len(), to),
+        ensures match r { Ok(n) => v.len() == old(v).len() + 1 && n <= lines.len() && are_passes(h, lines, v.as_slice(), v.len(), n), Err(w) => true, },
+    {
+        let p: Part = read_pass(&small(h, v.len()), lines, to)?;
+        let n: usize = p.to;
+        v.push(p);
+        proof {
+            passes_kept(h, lines, old(v).as_slice(), v.as_slice(), old(v).len(), to);
+        }
+        Ok(n)
+    }
+
+    #[summary("The first n passes, one behind the other")]
+    spec fn are_passes(h: &png::Head, lines: &[u8], v: &[Part], n: usize, to: usize) -> bool
+        decreases n,
+    {
+        if n == 0 {
+            to == 0
+        } else {
+            v[n - 1].to == to && is_kth(h, lines, n - 1, &v[n - 1]) && are_passes(h, lines, v, n - 1, v[n - 1].from)
+        }
+    }
+
+    #[summary("The byte at i of v, 0 behind the end")]
+    #[effects(pure)]
+    fn byte(v: &[u8], i: usize) -> u8 {
+        if i < v.len() {
+            v[i]
+        } else {
+            0
+        }
+    }
+
+    #[summary("How many of the n pixels or lines a pass has that begins at a and takes one of k")]
+    #[effects(pure)]
+    fn count(n: usize, a: u8, k: u8) -> (r: usize)
+        requires n <= 2147483647, 1 <= k, k <= 8, a <= 8,
+        ensures r <= n,
+    {
+        if n <= a as usize {
+            0
+        } else {
+            (n - a as usize - 1) / k as usize + 1
+        }
+    }
+
+    #[summary("The bits of the pixel x, y, of which a byte holds several, each b bits")]
+    #[effects(pure)]
+    #[uses(png::is_head)]
+    fn few(h: &png::Head, v: &[Part], x: usize, y: usize, b: usize) -> (r: u8)
+        requires png::is_head(h), x <= 2147483647, y <= 2147483647, b == 1 || b == 2 || b == 4,
+        ensures r < 16,
+    {
+        let k: usize = pass(x, y);
+        let s: png::Head = small(h, k);
+        if k >= v.len() || x >= h.width || s.width == 0 || s.height == 0 || x < LEFT[k] as usize || y < TOP[k] as usize {
+            return 0;
+        }
+        let i: usize = (x - LEFT[k] as usize) / ACROSS[k] as usize;
+        let j: usize = (y - TOP[k] as usize) / DOWN[k] as usize;
+        let t: u8 = byte(v[k].data.as_slice(), place(j, png::stride_of(&s), i * b / 8));
+        let m: u32 = (8 - b - i * b % 8) as u32;
+        if b == 1 {
+            t >> m & 1
+        } else if b == 2 {
+            t >> m & 3
+        } else {
+            t >> m & 15
+        }
+    }
+
+    #[summary("b begins with what a has")]
+    spec fn is_before(a: &[Part], b: &[Part]) -> bool {
+        a.len() <= b.len() && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
+    }
+
+    spec fn is_kth(h: &png::Head, lines: &[u8], k: usize, p: &Part) -> bool {
+        is_pass(&kth(h, k), lines, p)
+    }
+
+    spec fn is_laced(h: &png::Head, packed: &[u8], p: &Laced) -> bool {
+        png::is_unpacked(packed, p.lines.as_slice(), p.lines.len()) && p.parts.len() == 7 && are_passes(h, p.lines.as_slice(), p.parts.as_slice(), 7, p.lines.len()) && p.data.len() == h.height * png::stride(h) && is_woven(h, p.parts.as_slice(), p.data.as_slice())
+    }
+
+    #[summary("The pass stands for its lines as a picture of its own, or has no pixel")]
+    spec fn is_pass(h: &png::Head, lines: &[u8], p: &Part) -> bool {
+        p.from <= p.to && p.to <= lines.len() && (if h.width == 0 || h.height == 0 { p.from == p.to && p.data.len() == 0 } else { png::is_head(h) && png::is_shown(h, &lines[p.from..p.to], p.data.as_slice()) })
+    }
+
+    #[summary("Each byte of d comes from the pass that has its pixel")]
+    spec fn is_woven(h: &png::Head, v: &[Part], d: &[u8]) -> bool {
+        forall|i: usize| i < d.len() ==> #[trigger] d[i] == whole(h, v, i)
+    }
+
+    spec fn kth(h: &png::Head, k: usize) -> png::Head {
+        small(h, k)
+    }
+
+    #[uses(is_kth, kth)]
+    proof fn kth_kept(h: &png::Head, lines: &[u8], k: usize, a: &[Part], b: &[Part])
+        requires is_kth(h, lines, k, &a[k]), is_before(a, b), k < a.len(),
+        ensures is_kth(h, lines, k, &b[k]), b[k].to == a[k].to, b[k].from == a[k].from,
+    {
+        part_same(a, b, k);
+        pass_same(&kth(h, k), lines, &a[k], &b[k]);
+    }
+
+    #[uses(is_before)]
+    proof fn part_same(a: &[Part], b: &[Part], k: usize)
+        requires is_before(a, b), k < a.len(),
+        ensures b[k] == a[k],
+    {}
+
+    #[summary("The pass that has the pixel x, y")]
+    #[effects(pure)]
+    fn pass(x: usize, y: usize) -> (r: usize)
+        ensures r <= 6,
+    {
+        if y % 2 == 1 {
+            6
+        } else if x % 2 == 1 {
+            5
+        } else if y % 4 == 2 {
+            4
+        } else if x % 4 == 2 {
+            3
+        } else if y % 8 == 4 {
+            2
+        } else if x % 8 == 4 {
+            1
+        } else {
+            0
+        }
+    }
+
+    #[uses(is_pass, png_filter::is_before)]
+    proof fn pass_same(h: &png::Head, lines: &[u8], p: &Part, q: &Part)
+        requires is_pass(h, lines, p), *p == *q,
+        ensures is_pass(h, lines, q),
+    {
+        if h.width > 0 && h.height > 0 {
+            shown_same(h, &lines[p.from..p.to], p.data.as_slice(), q.data.as_slice());
+        }
+    }
+
+    #[uses(are_passes, is_before)]
+    proof fn passes_kept(h: &png::Head, lines: &[u8], a: &[Part], b: &[Part], n: usize, to: usize)
+        requires are_passes(h, lines, a, n, to), is_before(a, b), n <= a.len(),
+        ensures are_passes(h, lines, b, n, to),
+        decreases n,
+    {
+        if n > 0 {
+            kth_kept(h, lines, n - 1, a, b);
+            passes_kept(h, lines, a, b, n - 1, a[n - 1].from);
+        }
+    }
+
+    #[summary("The picture of a file whose head says that it is interlaced")]
+    #[effects(alloc)]
+    #[uses(is_laced, png::is_head)]
+    fn picture(h: &png::Head, packed: &[u8]) -> (r: Result<Laced, png::Reason>)
+        requires png::is_head(h),
+        ensures match r { Ok(p) => is_laced(h, packed, &p), Err(w) => true, },
+    {
+        let size: usize = match product(h.height, png::stride_of(h)) {
+            None => { return Err(png::Reason::Size); },
+            Some(u) => u,
+        };
+        match room(h) {
+            None => Err(png::Reason::Size),
+            Some(n) => { let lines: Vec<u8> = png::unpack(packed, n)?; if lines.len() != n { return Err(png::Reason::Size); } let v: Vec<Part> = read(h, lines.as_slice())?; let d: Vec<u8> = weave(h, v.as_slice(), size); Ok(Laced { lines: lines, parts: v, data: d }) },
+        }
+    }
+
+    #[summary("Where byte i of line j is, each line w bytes")]
+    #[effects(pure)]
+    fn place(j: usize, w: usize, i: usize) -> usize
+        requires 1 <= w, i <= 1000000000000,
+    {
+        match product(j, w) {
+            None => 18446744073709551615,
+            Some(n) => n + i,
+        }
+    }
+
+    #[summary("a times b, or none when it is more than 10^18")]
+    #[effects(pure)]
+    fn product(a: usize, b: usize) -> (r: Option<usize>)
+        requires 1 <= b,
+        ensures match r { None => true, Some(n) => n == a * b && n <= 1000000000000000000, },
+    {
+        if a > 1000000000000000000 / b {
+            return None;
+        }
+        Some(a * b)
+    }
+
+    #[summary("The seven passes that the lines are")]
+    #[effects(alloc)]
+    #[uses(are_passes)]
+    fn read(h: &png::Head, lines: &[u8]) -> (r: Result<Vec<Part>, png::Reason>)
+        requires png::is_head(h),
+        ensures match r { Ok(v) => v.len() == 7 && are_passes(h, lines, v.as_slice(), 7, lines.len()), Err(w) => true, },
+    {
+        let mut v: Vec<Part> = Vec::new();
+        let mut to: usize = 0;
+        while v.len() < 7
+            invariant v.len() <= 7, to <= lines.len(), are_passes(h, lines, v.as_slice(), v.len(), to),
+            decreases 7 - v.len(),
+        {
+            to = add(h, lines, &mut v, to)?;
+        }
+        if to != lines.len() {
+            return Err(png::Reason::Size);
+        }
+        Ok(v)
+    }
+
+    #[effects(alloc)]
+    #[uses(is_pass, png::is_shown, png::room, png_filter::is_picture)]
+    fn read_pass(h: &png::Head, lines: &[u8], from: usize) -> (r: Result<Part, png::Reason>)
+        requires h.width == 0 || h.height == 0 || png::is_head(h), from <= lines.len(),
+        ensures match r { Ok(p) => is_pass(h, lines, &p) && p.from == from, Err(w) => true, },
+    {
+        if h.width == 0 || h.height == 0 {
+            return Ok(Part { from: from, to: from, data: Vec::new() });
+        }
+        match png::room_of(h) {
+            None => Err(png::Reason::Size),
+            Some(n) => { if lines.len() - from < n { return Err(png::Reason::Size); } match png_filter::unfilter(&lines[from..from + n], h.height, png::stride_of(h), png::step_of(h)) { None => Err(png::Reason::Filter), Some(d) => Ok(Part { from: from, to: from + n, data: d }), } },
+        }
+    }
+
+    #[summary("How many bytes the lines of all passes take")]
+    #[effects(pure)]
+    #[uses(png::is_head)]
+    fn room(h: &png::Head) -> (r: Option<usize>)
+        requires png::is_head(h),
+        ensures match r { None => true, Some(n) => n <= 1000000000000000000, },
+    {
+        let mut n: usize = 0;
+        for k in 0..7
+            invariant n <= 1000000000000000000,
+        {
+            let s: png::Head = small(h, k as usize);
+            if s.width > 0 && s.height > 0 {
+                match png::room_of(&s) {
+                    None => { return None; },
+                    Some(m) => { n = n + m; },
+                }
+                if n > 1000000000000000000 {
+                    return None;
+                }
+            }
+        }
+        Some(n)
+    }
+
+    #[summary("The byte at c of what pass k has of the pixel x, y, each pixel n bytes")]
+    #[effects(pure)]
+    #[uses(png::is_head)]
+    fn sample(h: &png::Head, v: &[Part], x: usize, y: usize, n: usize, c: usize) -> u8
+        requires png::is_head(h), x <= 2147483647, y <= 2147483647, n <= 8, c < 8,
+    {
+        let k: usize = pass(x, y);
+        let s: png::Head = small(h, k);
+        if k >= v.len() || s.width == 0 || s.height == 0 || x < LEFT[k] as usize || y < TOP[k] as usize {
+            return 0;
+        }
+        let i: usize = (x - LEFT[k] as usize) / ACROSS[k] as usize;
+        let j: usize = (y - TOP[k] as usize) / DOWN[k] as usize;
+        byte(v[k].data.as_slice(), place(j, png::stride_of(&s), i * n + c))
+    }
+
+    #[summary("The samples of a picture, interlaced or not; `picture` here and in `png` say what they are of the file")]
+    #[effects(alloc)]
+    #[uses(is_laced, png::is_picture, png::is_shown, png::room)]
+    fn samples(h: &png::Head, packed: &[u8]) -> (r: Result<Vec<u8>, png::Reason>)
+        requires png::is_head(h),
+        ensures match r { Ok(d) => d.len() == h.height * png::stride(h), Err(e) => true, },
+    {
+        if h.laced {
+            let p: Laced = picture(h, packed)?;
+            return Ok(p.data);
+        }
+        let w: usize = png::stride_of(h);
+        proof {
+            png_filter::total_is(h.height, w + 1);
+        }
+        let q: png::Picture = png::picture(h, packed)?;
+        Ok(q.data)
+    }
+
+    #[uses(png::is_shown)]
+    proof fn shown_same(h: &png::Head, lines: &[u8], a: &[u8], b: &[u8])
+        requires png::is_shown(h, lines, a), png::is_head(h), a.len() == b.len(), png_filter::is_before(a, b),
+        ensures png::is_shown(h, lines, b),
+    {
+        png::widths(h);
+        png_filter::lines_kept(lines, lines.len(), a, b, a.len(), png::stride(h), png::step(h));
+    }
+
+    #[summary("What pass k of the picture is by itself")]
+    #[effects(pure)]
+    #[uses(png::is_head)]
+    fn small(h: &png::Head, k: usize) -> (r: png::Head)
+        requires png::is_head(h), k < 7,
+        ensures 1 <= r.width && 1 <= r.height ==> png::is_head(&r),
+    {
+        png::Head { width: count(h.width, LEFT[k], ACROSS[k]), height: count(h.height, TOP[k], DOWN[k]), depth: h.depth, colour: h.colour, laced: false }
+    }
+
+    #[effects(alloc)]
+    #[uses(is_woven)]
+    fn weave(h: &png::Head, v: &[Part], n: usize) -> (r: Vec<u8>)
+        requires png::is_head(h), n <= 1000000000000000000,
+        ensures r.len() == n, is_woven(h, v, r.as_slice()),
+    {
+        let mut d: Vec<u8> = Vec::new();
+        while d.len() < n
+            invariant d.len() <= n, is_woven(h, v, d.as_slice()),
+            decreases n - d.len(),
+        {
+            let i: usize = d.len();
+            d.push(whole(h, v, i));
+        }
+        d
+    }
+
+    #[summary("The byte at i of the whole picture")]
+    #[effects(pure)]
+    #[uses(png::is_depth, png::is_head)]
+    fn whole(h: &png::Head, v: &[Part], i: usize) -> u8
+        requires png::is_head(h), i <= 1000000000000000000,
+    {
+        let w: usize = png::stride_of(h);
+        let b: usize = png::samples_of(h.colour) * h.depth as usize;
+        let y: usize = i / w;
+        let r: usize = i % w;
+        if y > 2147483647 || b == 0 {
+            return 0;
+        }
+        if b >= 8 {
+            let n: usize = png::step_of(h);
+            if r / n > 2147483647 {
+                return 0;
+            }
+            return sample(h, v, r / n, y, n, r % n);
+        }
+        if r > 200000000 || b != 1 && b != 2 && b != 4 {
+            return 0;
+        }
+        let mut t: u32 = 0;
+        let mut q: usize = 0;
+        while q < 8
+            invariant q <= 8 + b, t < 65536,
+            decreases 8 - q,
+        {
+            t = (t << b as u32) % 256 + few(h, v, (r * 8 + q) / b, y, b) as u32;
+            q = q + b;
+        }
+        (t % 256) as u8
+    }
+}

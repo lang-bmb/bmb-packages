@@ -121,8 +121,8 @@ mod driver {
     fn shown(out: &mut String, f: &png::File) -> ()
         requires png::is_head(&f.head),
     {
-        match picture(f) {
-            Ok(p) => { std::num::push_u64(out, f.head.width as u64); out.push(' '); std::num::push_u64(out, f.head.height as u64); out.push(' '); std::num::push_u64(out, f.head.depth as u64); out.push(' '); std::num::push_u64(out, f.head.colour as u64); out.push(' '); hex(out, p.data.as_slice()); },
+        match png_lace::samples(&f.head, f.packed.as_slice()) {
+            Ok(p) => { std::num::push_u64(out, f.head.width as u64); out.push(' '); std::num::push_u64(out, f.head.height as u64); out.push(' '); std::num::push_u64(out, f.head.depth as u64); out.push(' '); std::num::push_u64(out, f.head.colour as u64); out.push(' '); hex(out, p.as_slice()); },
             Err(e) => out.push_str("none"),
         }
     }

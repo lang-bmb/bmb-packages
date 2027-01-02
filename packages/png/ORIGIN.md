@@ -14,7 +14,8 @@ The compressed data is read by the package [`inflate`](../inflate) and made by [
 | Origin (Rust) | Port (BMB) |
 | --- | --- |
 | `Decoder::read_info` | `png::open(file)`: where the parts are, what the file says of its picture, and the packed data |
-| `Reader::next_frame`, without transformations | `png::picture(head, packed)`: the filtered lines and the picture |
+| `Reader::next_frame`, without transformations | `png::picture(head, packed)`: the filtered lines and the picture, of a file that is not interlaced |
+| the same of an interlaced file (`Adam7Info`, `expand_interlaced_row`) | `png_lace::picture(head, packed)`: the lines, the seven passes and the picture; `png_lace::samples` gives the picture of either kind |
 | `Encoder::write_header`, `Writer::write_image_data` | `png_write::encode(head, palette, picture)` |
 | `Filter::Adaptive` | `png_filter::best`: the same filter for each line |
 | the chunks that the origin names | `png_chunks::find` and `png_chunks::body`: the first part with a name, and its bytes |
@@ -24,6 +25,7 @@ The compressed data is read by the package [`inflate`](../inflate) and made by [
 - **Which parts a file has** (`png_chunks::is_file`): the eight bytes of the signature, then parts one behind the other, each with the CRC-32 of its name and bytes, the last and no other named `IEND`. `chunks` refuses a file exactly when there is no such row (`is_told`).
 - **What the picture is** (`png::is_picture`): the parts named `IDAT` put together are zlib data that gives the lines by the specification in `inflate`, and each byte of the picture is the filtered byte plus what the filter of its line guesses from the bytes around it (`png_filter::is_lines`, §9 of the standard).
 - **There is one such picture.** The lemma `png_filter::lines_one`: two pictures that the same lines stand for are the same.
+- **An interlaced picture** (`png_lace::is_laced`): the lines are those of seven pictures one behind the other with nothing left over, each of them what its lines stand for (`are_passes`), and each byte of the whole picture is put together from the pass that has its pixels (`is_woven`, which names the function `whole` that reads one byte; where a pixel lies in its pass is the table of §8.2 of the standard, written there once and not proved against another statement).
 - **What is written is read back** (`png_write::is_read`): `open` and `picture` give the head and the picture that were put in. `encode` reads the file that it made before it gives it, so it takes the time of both; it gives none when what it reads is not the same. No picture is known for which this happens.
 - `png_zlib::compress` gives zlib data that `inflate` reads as what was put in (`is_zlib`); this is proved without reading it.
 
@@ -39,10 +41,10 @@ The compressed data is read by the package [`inflate`](../inflate) and made by [
 
 ## Comparison with the origin
 
-`tests/cases.txt` holds 300 questions and the origin's answers, made by `tests/reference`: files of all 15 kinds of samples and six ways to filter, a quarter of them with one bit changed, and the filtered lines that the origin's encoder writes for a picture. Beyond these, 4,500 more were asked and all answers are the same, and the origin reads 1,500 files written here as the pictures that were put in.
+`tests/cases.txt` holds 450 questions and the origin's answers, made by `tests/reference`: files of all 15 kinds of samples and six ways to filter, a quarter of them with one bit changed, and the filtered lines that the origin's encoder writes for a picture; 150 are interlaced files of all 15 kinds, put together by the reference program because the origin writes none. Beyond these, 4,500 more and 4,000 interlaced ones were asked and all answers are the same, and the origin reads 1,500 files written here as the pictures that were put in.
 
 **Speed.** A picture of 1600 by 1200 pixels (8 bits, red, green, blue and alpha, every filter; 2.0 MB) is read in 0.05 s, the origin takes 0.03 s. Two thirds of the work is taking the filters off, byte by byte.
 
 ## What was left out
 
-Interlaced pictures (refused, `Reason::Laced`), animations, the transformations of samples, and a meaning for the parts other than `IHDR`, `IDAT` and `IEND`.
+Writing interlaced pictures (the origin has none either; `png::picture` refuses to read one with `Reason::Laced`, `png_lace` reads it), animations, the transformations of samples, and a meaning for the parts other than `IHDR`, `IDAT` and `IEND`.
