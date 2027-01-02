@@ -19,7 +19,7 @@ def main():
             # Where the crate and the package differ: see ORIGIN.md.
             rest = first
             cut = 0 if first else cut
-        sys.stdout.write(f"{width} {cut} {r.randrange(2)}|{first}|{rest}\n{text}\x1e")
+        sys.stdout.write(f"{width} {cut} {r.randrange(2)} {r.randrange(2)}|{first}|{rest}\n{text}\x1e")
 
 
 main()

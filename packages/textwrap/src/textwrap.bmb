@@ -1,7 +1,7 @@
 #[summary("Breaks a text into lines of so many columns of a terminal: no byte but spaces is left out, and no other way of breaking needs fewer lines (the Rust crate textwrap)")]
 mod textwrap {
-    #[summary("How to break a text: the columns of a line, what the first line and the others start with, whether a word wider than a line is broken, and whether one is broken after a hyphen")]
-    struct Options { width: usize, initial: Vec<u8>, subsequent: Vec<u8>, break_words: bool, hyphens: bool }
+    #[summary("How to break a text: the columns of a line, what the first line and the others start with, whether a word wider than a line is broken, and whether one is broken after a hyphen, and whether the lines come out even instead of each as full as it can be")]
+    struct Options { width: usize, initial: Vec<u8>, subsequent: Vec<u8>, break_words: bool, hyphens: bool, even: bool }
 
     #[summary("The pieces of a line of text, and the piece after the last of each line")]
     struct Broken { words: Vec<textwrap_fit::Word>, ends: Vec<usize> }
@@ -24,26 +24,57 @@ mod textwrap {
         }
     }
 
-    #[summary("Breaks one line of text: the first line has `first` columns, the others `rest`. With `lead`, the first may stay empty when its first word does not fit")]
+    #[summary("Breaks one line of text: the first line has `first` columns, the others `rest`, and each takes as many words as fit")]
     #[effects(alloc)]
-    #[uses(breaks, textwrap_fit::is_small, textwrap_words::are_words, textwrap_words::is_gap, textwrap_words::is_word)]
-    fn break_line(s: &[u8], first: usize, rest: usize, lead: bool, break_words: bool, hyphens: bool) -> (r: Broken)
+    #[uses(breaks, textwrap_fit::is_small, textwrap_words::are_words)]
+    fn break_line(s: &[u8], first: usize, rest: usize, lead: bool, o: &Options) -> (r: Broken)
         requires 0 < s.len(), s.len() <= 288230376151711744, first <= 1152921504606846976, rest <= 1152921504606846976,
         ensures breaks(&r, s, first, rest),
     {
+        let w: Vec<textwrap_fit::Word> = pieces(s, rest, lead, o);
+        proof { are_small(w.as_slice(), s, w.len()); }
+        let ends: Vec<usize> = textwrap_fit::first_fit(w.as_slice(), first, rest);
+        Broken { words: w, ends: ends }
+    }
+
+    #[summary("The pieces make up `s`, and no way of breaking them into lines costs less")]
+    spec fn breaks_evenly(b: &Broken, s: &[u8], first: usize, rest: usize) -> bool {
+        textwrap_words::are_words(b.words.as_slice(), s, s.len()) && textwrap_even::is_split(b.ends.as_slice(), b.words.len()) && textwrap_even::cost(b.ends.as_slice(), b.words.as_slice(), first, rest, b.ends.len()) == textwrap_even::least(b.words.as_slice(), first, rest, b.words.len())
+    }
+
+    #[summary("Breaks one line of text so that the lines come out even; None past a million words or columns")]
+    #[effects(alloc)]
+    #[uses(breaks_evenly, textwrap_even::are_narrow, textwrap_words::are_words)]
+    fn break_evenly(s: &[u8], first: usize, rest: usize, lead: bool, o: &Options) -> (r: Option<Broken>)
+        requires 0 < s.len(), s.len() <= 288230376151711744, first <= 1152921504606846976, rest <= 1152921504606846976,
+        ensures match r { None => true, Some(b) => breaks_evenly(&b, s, first, rest), },
+    {
+        let w: Vec<textwrap_fit::Word> = pieces(s, rest, lead, o);
+        if first > 1048576 || rest > 1048576 || !textwrap_even::can_plan(w.as_slice()) {
+            return None;
+        }
+        let ends: Vec<usize> = textwrap_even::even_fit(w.as_slice(), first, rest);
+        Some(Broken { words: w, ends: ends })
+    }
+
+    #[summary("The pieces that a line of text may be broken between. With `lead`, an empty one comes first: the first line may then stay empty when its first word does not fit")]
+    #[effects(alloc)]
+    #[uses(textwrap_words::are_words)]
+    fn pieces(s: &[u8], rest: usize, lead: bool, o: &Options) -> (r: Vec<textwrap_fit::Word>)
+        requires 0 < s.len(), s.len() <= 288230376151711744,
+        ensures textwrap_words::are_words(r.as_slice(), s, s.len()),
+    {
         let mut w: Vec<textwrap_fit::Word> = textwrap_words::words(s);
-        if hyphens {
+        if o.hyphens {
             w = textwrap_words::at_hyphens(w.as_slice(), s);
         }
-        if break_words {
+        if o.break_words {
             w = textwrap_words::broken(w.as_slice(), s, rest);
         }
         if lead {
             w = textwrap_words::led(w.as_slice(), s);
         }
-        proof { are_small(w.as_slice(), s, w.len()); }
-        let ends: Vec<usize> = textwrap_fit::first_fit(w.as_slice(), first, rest);
-        Broken { words: w, ends: ends }
+        w
     }
 
     #[summary("The text with its lines broken and the indents before them")]
@@ -63,7 +94,13 @@ mod textwrap {
                     out.push(10);
                 }
                 if a < i {
-                    let b: Broken = break_line(&s[a..i], if a == 0 { first } else { rest }, rest, a == 0 && 0 < o.initial.len() && o.break_words, o.break_words, o.hyphens);
+                    let room: usize = if a == 0 { first } else { rest };
+                    let lead: bool = a == 0 && 0 < o.initial.len() && o.break_words;
+                    let even: Option<Broken> = if o.even { break_evenly(&s[a..i], room, rest, lead, o) } else { None };
+                    let b: Broken = match even {
+                        None => break_line(&s[a..i], room, rest, lead, o),
+                        Some(x) => x,
+                    };
                     write_lines(&mut out, &s[a..i], &b, o, a == 0);
                 }
                 a = i + 1;

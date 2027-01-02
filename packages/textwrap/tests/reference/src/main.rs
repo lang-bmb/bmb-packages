@@ -16,7 +16,7 @@ fn main() {
             .break_words(numbers.next() == Some("1"))
             .word_splitter(if numbers.next() == Some("1") { WordSplitter::HyphenSplitter } else { WordSplitter::NoHyphenation })
             .word_separator(WordSeparator::AsciiSpace)
-            .wrap_algorithm(WrapAlgorithm::FirstFit)
+            .wrap_algorithm(if numbers.next() == Some("1") { WrapAlgorithm::new_optimal_fit() } else { WrapAlgorithm::FirstFit })
             .line_ending(LineEnding::LF)
             .initial_indent(parts.next().unwrap())
             .subsequent_indent(parts.next().unwrap());

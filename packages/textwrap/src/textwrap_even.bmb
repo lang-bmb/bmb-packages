@@ -1,0 +1,386 @@
+#[summary("The way of breaking words into lines that costs least: short lines cost the square of what is left, so that the lines come out even")]
+mod textwrap_even {
+    #[summary("The cost of the first `m` lines that end at `ends`")]
+    spec fn cost(ends: &[usize], w: &[textwrap_fit::Word], first: usize, rest: usize, m: usize) -> usize
+        decreases m,
+    {
+        if m <= 0 { 0 } else { cost(ends, w, first, rest, m - 1) + line(w, textwrap_fit::from(ends, m - 1), ends[m - 1], first, rest) }
+    }
+
+    #[summary("The lines hold the words up to `n`, each at least one")]
+    spec fn is_split(ends: &[usize], n: usize) -> bool {
+        0 < ends.len() && ends[ends.len() - 1] == n && split_to(ends, n, ends.len())
+    }
+
+    #[summary("Line `k` holds at least one word, and none from word `n` on")]
+    spec fn holds_some(ends: &[usize], n: usize, k: usize) -> bool {
+        textwrap_fit::from(ends, k) < ends[k] && ends[k] <= n
+    }
+
+    #[summary("The first `m` lines hold at least one word each")]
+    spec fn split_to(ends: &[usize], n: usize, m: usize) -> bool {
+        forall|k: usize| k < m ==> #[trigger] holds_some(ends, n, k)
+    }
+
+    #[summary("The cost of a line that holds the words `a..b`")]
+    spec fn line(w: &[textwrap_fit::Word], a: usize, b: usize, first: usize, rest: usize) -> usize {
+        toll(wide(w, a, b), target(a, first, rest), b == w.len(), a + 1 == b)
+    }
+
+    #[summary("The least cost of the words before `b` when their last line starts at word `a` or before it")]
+    spec fn low(w: &[textwrap_fit::Word], first: usize, rest: usize, b: usize, a: usize) -> usize
+        decreases b + a,
+    {
+        if b <= 0 {
+            0
+        } else if a <= 0 || b <= a {
+            line(w, 0, b, first, rest)
+        } else if low(w, first, rest, b, a - 1) <= low(w, first, rest, a, a - 1) + line(w, a, b, first, rest) {
+            low(w, first, rest, b, a - 1)
+        } else {
+            low(w, first, rest, a, a - 1) + line(w, a, b, first, rest)
+        }
+    }
+
+    #[summary("The least cost of the words before `b`")]
+    spec fn least(w: &[textwrap_fit::Word], first: usize, rest: usize, b: usize) -> usize {
+        if b <= 0 { 0 } else { low(w, first, rest, b, b - 1) }
+    }
+
+    #[summary("The columns of the line that starts with word `a`, at least one")]
+    spec fn target(a: usize, first: usize, rest: usize) -> usize {
+        if a == 0 {
+            if first == 0 { 1 } else { first }
+        } else {
+            if rest == 0 { 1 } else { rest }
+        }
+    }
+
+    #[summary("The cost of a line: 1000, and 2500 for each column too many, or the square of the columns left; on the last line only 25, for one short word alone")]
+    spec fn toll(width: usize, room: usize, last: bool, alone: bool) -> usize {
+        if room < width {
+            1000 + 2500 * (width - room)
+        } else if !last {
+            1000 + (room - width) * (room - width)
+        } else if alone && 4 * width < room {
+            1025
+        } else {
+            1000
+        }
+    }
+
+    #[summary("The columns of the words `a..b`, without the spaces after the last")]
+    spec fn wide(w: &[textwrap_fit::Word], a: usize, b: usize) -> usize {
+        textwrap_fit::taken(w, a, b - 1) + w[b - 1].width
+    }
+
+    #[effects(pure)]
+    #[uses(toll)]
+    fn charge(width: usize, room: usize, last: bool, alone: bool) -> (r: usize)
+        requires width <= 4503599627370496, room <= 1048576,
+        ensures r == toll(width, room, last, alone), 1000 <= r, r <= 1000 + 1099511627776 + 2500 * width,
+    {
+        if room < width {
+            1000 + 2500 * (width - room)
+        } else if !last {
+            let d: usize = room - width;
+            assert(d * d <= 1048576 * 1048576);
+            1000 + d * d
+        } else if alone && 4 * width < room {
+            1025
+        } else {
+            1000
+        }
+    }
+
+    #[summary("No other way of breaking the words costs less than `low`")]
+    #[uses(cost, holds_some, is_split, least, low, split_to, textwrap_fit::from)]
+    proof fn none_cheaper(v: &[usize], w: &[textwrap_fit::Word], first: usize, rest: usize, n: usize, m: usize)
+        requires is_split(v, n), n <= w.len(), 0 < m, m <= v.len(),
+        ensures least(w, first, rest, v[m - 1]) <= cost(v, w, first, rest, m),
+        decreases m,
+    {
+        assert(holds_some(v, n, m - 1));
+        if 1 < m {
+            none_cheaper(v, w, first, rest, n, m - 1);
+        }
+        reaches(w, first, rest, v[m - 1], v[m - 1] - 1, textwrap_fit::from(v, m - 1));
+    }
+
+    #[summary("`low` is at most the cost by way of any word")]
+    #[uses(least, low)]
+    proof fn reaches(w: &[textwrap_fit::Word], first: usize, rest: usize, b: usize, a: usize, c: usize)
+        requires c <= a, a < b,
+        ensures low(w, first, rest, b, a) <= least(w, first, rest, c) + line(w, c, b, first, rest),
+        decreases a,
+    {
+        if c < a {
+            reaches(w, first, rest, b, a - 1, c);
+        }
+    }
+
+    #[summary("How the words before `cost.len()` are best broken: what that costs, where the last line starts, and how many lines there are")]
+    struct Plan { cost: Vec<usize>, start: Vec<usize>, lines: Vec<usize> }
+
+    #[summary("The cost of the best line before a word, and where it starts")]
+    struct Choice { cost: usize, start: usize }
+
+    #[summary("The plan is right for the words before `b`")]
+    spec fn is_planned(p: &Plan, w: &[textwrap_fit::Word], first: usize, rest: usize, b: usize) -> bool {
+        p.cost[b] == least(w, first, rest, b) && p.cost[b] <= 3783866188776 * b && (if b == 0 { p.lines[b] == 0 } else { p.start[b] < b && p.lines[b] == p.lines[p.start[b]] + 1 && p.cost[b] == least(w, first, rest, p.start[b]) + line(w, p.start[b], b, first, rest) })
+    }
+
+    #[summary("The plan is right for each of the first `n` numbers of words")]
+    spec fn are_planned(p: &Plan, w: &[textwrap_fit::Word], first: usize, rest: usize, n: usize) -> bool {
+        p.cost.len() == n && p.start.len() == n && p.lines.len() == n && (forall|b: usize| b < n ==> #[trigger] is_planned(p, w, first, rest, b))
+    }
+
+    #[summary("Word `k` and the spaces after it take few enough columns for a plan")]
+    spec fn is_narrow(w: &[textwrap_fit::Word], k: usize) -> bool {
+        0 <= w[k].width && w[k].width <= 1073741824 && w[k].end <= w[k].next && w[k].next <= 1152921504606846976 && w[k].next - w[k].end <= 1073741824
+    }
+
+    #[summary("The words are few and narrow enough for a plan")]
+    spec fn are_narrow(w: &[textwrap_fit::Word]) -> bool {
+        w.len() <= 1048576 && (forall|k: usize| k < w.len() ==> #[trigger] is_narrow(w, k))
+    }
+
+    #[summary("A line that starts one word sooner is wider by that word and its spaces")]
+    #[uses(textwrap_fit::taken)]
+    proof fn one_sooner(w: &[textwrap_fit::Word], a: usize, i: usize)
+        requires 0 < a, a <= i, i <= w.len(),
+        ensures textwrap_fit::taken(w, a - 1, i) == textwrap_fit::taken(w, a, i) + w[a - 1].width + (w[a - 1].next - w[a - 1].end),
+        decreases i - a,
+    {
+        if a < i {
+            one_sooner(w, a, i - 1);
+        }
+    }
+
+    #[summary("What words that are narrow take is small enough to be added")]
+    #[uses(are_narrow, is_narrow, textwrap_fit::taken)]
+    proof fn takes_little(w: &[textwrap_fit::Word], a: usize, i: usize)
+        requires are_narrow(w), a <= i, i <= w.len(),
+        ensures 0 <= textwrap_fit::taken(w, a, i), textwrap_fit::taken(w, a, i) <= 2147483648 * (i - a),
+        decreases i - a,
+    {
+        if a < i {
+            takes_little(w, a, i - 1);
+            assert(is_narrow(w, i - 1));
+        }
+    }
+
+    #[summary("A line costs something")]
+    #[uses(toll)]
+    proof fn tolls_something(width: usize, room: usize, last: bool, alone: bool)
+        ensures 1000 <= toll(width, room, last, alone),
+    {}
+
+    #[summary("No cost is below zero")]
+    #[uses(are_narrow, is_narrow, line, low, target, wide)]
+    proof fn costs_something(w: &[textwrap_fit::Word], first: usize, rest: usize, b: usize, a: usize)
+        requires are_narrow(w), a < b, b <= w.len(),
+        ensures 1000 <= low(w, first, rest, b, a),
+        decreases b + a,
+    {
+        takes_little(w, a, b - 1);
+        assert(is_narrow(w, b - 1));
+        tolls_something(wide(w, a, b), target(a, first, rest), b == w.len(), a + 1 == b);
+        if 0 < a {
+            costs_something(w, first, rest, b, a - 1);
+            costs_something(w, first, rest, a, a - 1);
+        }
+    }
+
+    #[summary("When the line that starts at `a` is too wide, each that starts sooner costs at least as much as what is too wide")]
+    #[uses(are_narrow, is_narrow, line, low, target, textwrap_fit::taken, toll, wide)]
+    proof fn sooner_costs(w: &[textwrap_fit::Word], first: usize, rest: usize, b: usize, a: usize, width: usize, top: usize)
+        requires are_narrow(w), a < b, b <= w.len(), 0 < top, first <= top, rest <= top, top < width, width <= wide(w, a, b)
+        ensures 1000 + 2500 * (width - top) <= low(w, first, rest, b, a),
+        decreases a,
+    {
+        takes_little(w, a, b - 1);
+        assert(is_narrow(w, b - 1));
+        tolls_something(wide(w, a, b), target(a, first, rest), b == w.len(), a + 1 == b);
+        if 0 < a {
+            costs_something(w, first, rest, a, a - 1);
+            one_sooner(w, a, b - 1);
+            assert(is_narrow(w, a - 1));
+            sooner_costs(w, first, rest, b, a - 1, width, top);
+        }
+    }
+
+    #[summary("The best last line of the words before `b`")]
+    #[effects(pure)]
+    #[uses(are_narrow, are_planned, is_narrow, is_planned, least, line, low, target, textwrap_fit::taken, wide)]
+    fn choose(p: &Plan, w: &[textwrap_fit::Word], first: usize, rest: usize, b: usize) -> (r: Choice)
+        requires are_narrow(w), are_planned(p, w, first, rest, b), 0 < b, b <= w.len(), first <= 1048576, rest <= 1048576,
+        ensures r.start < b, r.cost == least(w, first, rest, b), r.cost == least(w, first, rest, r.start) + line(w, r.start, b, first, rest), r.cost <= 3783866188776 * b,
+    {
+        let head: usize = if first == 0 { 1 } else { first };
+        let room: usize = if rest == 0 { 1 } else { rest };
+        let top: usize = if head < room { room } else { head };
+        let mut a: usize = b - 1;
+        assert(is_narrow(w, a));
+        assert(is_planned(p, w, first, rest, a));
+        let mut width: usize = w[a].width;
+        let mut best: usize = a;
+        let mut cost: usize = p.cost[a] + charge(width, if a == 0 { head } else { room }, b == w.len(), true);
+        while 0 < a && (width <= top || 1000 + 2500 * (width - top) <= cost)
+            invariant
+                are_narrow(w), are_planned(p, w, first, rest, b), b <= w.len(), first <= 1048576, rest <= 1048576,
+                head == target(0, first, rest), room == target(1, first, rest), head <= top, room <= top, top <= 1048576,
+                a <= best, best < b, width == wide(w, a, b), width <= 2000000000000000, cost <= 3783866188776 * b,
+                cost == least(w, first, rest, best) + line(w, best, b, first, rest),
+                least(w, first, rest, b) == (if a == 0 { cost } else if low(w, first, rest, b, a - 1) <= cost { low(w, first, rest, b, a - 1) } else { cost }),
+            decreases a,
+        {
+            proof { one_sooner(w, a, b - 1); }
+            a = a - 1;
+            assert(is_narrow(w, a));
+            assert(is_planned(p, w, first, rest, a));
+            width = width + w[a].width + (w[a].next - w[a].end);
+            let c: usize = p.cost[a] + charge(width, if a == 0 { head } else { room }, b == w.len(), false);
+            if c <= cost {
+                cost = c;
+                best = a;
+            }
+        }
+        proof {
+            if 0 < a {
+                one_sooner(w, a, b - 1);
+                assert(is_narrow(w, a - 1));
+                sooner_costs(w, first, rest, b, a - 1, width, top);
+            }
+        }
+        Choice { cost: cost, start: best }
+    }
+
+    #[summary("The best way of breaking the words before each word")]
+    #[effects(alloc)]
+    #[uses(are_planned, is_planned, least)]
+    fn plan(w: &[textwrap_fit::Word], first: usize, rest: usize) -> (r: Plan)
+        requires are_narrow(w), first <= 1048576, rest <= 1048576, w.len() <= 1048576,
+        ensures are_planned(&r, w, first, rest, w.len() + 1),
+    {
+        let mut p: Plan = Plan { cost: Vec::new(), start: Vec::new(), lines: Vec::new() };
+        p.cost.push(0);
+        p.start.push(0);
+        p.lines.push(0);
+        for i in 0..w.len()
+            invariant are_narrow(w), first <= 1048576, rest <= 1048576, w.len() <= 1048576, are_planned(&p, w, first, rest, i + 1), lines_few(p.lines.as_slice()),
+        {
+            let c: Choice = choose(&p, w, first, rest, i + 1);
+            assert(is_few(p.lines.as_slice(), c.start));
+            let n: usize = p.lines[c.start] + 1;
+            p.cost.push(c.cost);
+            p.start.push(c.start);
+            p.lines.push(n);
+        }
+        p
+    }
+
+    #[summary("There are no more lines than words")]
+    spec fn is_few(v: &[usize], b: usize) -> bool {
+        v[b] <= b
+    }
+
+    #[summary("There are no more lines than words, for each number of words")]
+    spec fn lines_few(v: &[usize]) -> bool {
+        forall|b: usize| b < v.len() ==> #[trigger] is_few(v, b)
+    }
+
+    #[summary("Line `k` starts where the plan says, when the lines before line `from` are still to be found and end at `b`")]
+    spec fn is_found(ends: &[usize], p: &Plan, from: usize, b: usize, k: usize) -> bool {
+        0 < ends[k] && ends[k] < p.start.len() && p.start[ends[k]] == (if k == from { b } else { ends[k - 1] })
+    }
+
+    #[summary("The lines from `from` on are found")]
+    spec fn are_found(ends: &[usize], p: &Plan, from: usize, b: usize) -> bool {
+        forall|k: usize| from <= k && k < ends.len() ==> #[trigger] is_found(ends, p, from, b, k)
+    }
+
+    #[summary("Lines that follow the plan cost what the plan says")]
+    #[uses(are_found, are_planned, cost, is_found, is_planned, least, textwrap_fit::from)]
+    proof fn costs_as_planned(ends: &[usize], p: &Plan, w: &[textwrap_fit::Word], first: usize, rest: usize, m: usize)
+        requires are_planned(p, w, first, rest, w.len() + 1), are_found(ends, p, 0, 0), 0 < m, m <= ends.len(),
+        ensures cost(ends, w, first, rest, m) == least(w, first, rest, ends[m - 1]),
+        decreases m,
+    {
+        assert(is_found(ends, p, 0, 0, m - 1));
+        assert(is_planned(p, w, first, rest, ends[m - 1]));
+        if 1 < m {
+            costs_as_planned(ends, p, w, first, rest, m - 1);
+        }
+    }
+
+    #[summary("Lines that follow the plan hold at least one word each")]
+    #[uses(are_found, are_planned, holds_some, is_found, is_planned, split_to, textwrap_fit::from)]
+    proof fn split_as_planned(ends: &[usize], p: &Plan, w: &[textwrap_fit::Word], first: usize, rest: usize, m: usize)
+        requires are_planned(p, w, first, rest, w.len() + 1), are_found(ends, p, 0, 0), m <= ends.len(),
+        ensures split_to(ends, w.len(), m),
+        decreases m,
+    {
+        if 0 < m {
+            assert(is_found(ends, p, 0, 0, m - 1));
+            assert(is_planned(p, w, first, rest, ends[m - 1]));
+            split_as_planned(ends, p, w, first, rest, m - 1);
+        }
+    }
+
+    #[summary("The ends of the lines that cost least")]
+    #[effects(alloc)]
+    #[uses(are_found, are_planned, is_few, is_found, is_planned, is_split, lines_few, textwrap_fit::from)]
+    fn even_fit(w: &[textwrap_fit::Word], first: usize, rest: usize) -> (r: Vec<usize>)
+        requires 0 < w.len(), are_narrow(w), first <= 1048576, rest <= 1048576, w.len() <= 1048576,
+        ensures is_split(r.as_slice(), w.len()), cost(r.as_slice(), w, first, rest, r.len()) == least(w, first, rest, w.len()),
+    {
+        let p: Plan = plan(w, first, rest);
+        assert(is_planned(&p, w, first, rest, w.len()));
+        let mut ends: Vec<usize> = Vec::new();
+        for i in 0..p.lines[w.len()]
+            invariant ends.len() == i,
+        {
+            ends.push(0);
+        }
+        let mut b: usize = w.len();
+        let mut from: usize = ends.len();
+        while 0 < b
+            invariant
+                are_planned(&p, w, first, rest, w.len() + 1), b <= w.len(), from == p.lines[b], from <= ends.len(), 0 < ends.len(),
+                if from == ends.len() { b == w.len() } else { ends[ends.len() - 1] == w.len() },
+                are_found(ends.as_slice(), &p, from, b),
+            decreases b,
+        {
+            assert(is_planned(&p, w, first, rest, b));
+            from = from - 1;
+            ends[from] = b;
+            b = p.start[b];
+        }
+        assert(is_planned(&p, w, first, rest, 0));
+        proof {
+            split_as_planned(ends.as_slice(), &p, w, first, rest, ends.len());
+            costs_as_planned(ends.as_slice(), &p, w, first, rest, ends.len());
+        }
+        ends
+    }
+
+    #[summary("Whether the words are few and narrow enough for a plan")]
+    #[effects(pure)]
+    #[uses(are_narrow, is_narrow)]
+    fn can_plan(w: &[textwrap_fit::Word]) -> (r: bool)
+        ensures !r || are_narrow(w),
+    {
+        if w.len() > 1048576 {
+            return false;
+        }
+        for i in 0..w.len()
+            invariant forall|k: usize| k < i ==> #[trigger] is_narrow(w, k),
+        {
+            if w[i].width > 1073741824 || w[i].end > w[i].next || w[i].next > 1152921504606846976 || w[i].next - w[i].end > 1073741824 {
+                return false;
+            }
+        }
+        true
+    }
+}

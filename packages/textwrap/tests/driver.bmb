@@ -1,4 +1,4 @@
-#[summary("Reads texts, each ended by a byte 30, whose first line is `WIDTH BREAK HYPHENS|INITIAL|SUBSEQUENT`, and writes each broken, ended by a byte 30")]
+#[summary("Reads texts, each ended by a byte 30, whose first line is `WIDTH BREAK HYPHENS EVEN|INITIAL|SUBSEQUENT`, and writes each broken, ended by a byte 30")]
 mod driver {
     #[summary("Where the byte `c` next stands in `s` from `a` on, or `b`")]
     #[effects(pure)]
@@ -22,7 +22,7 @@ mod driver {
     {
         let n: usize = seek(s, a, b, 10);
         let p: usize = seek(s, a, n, 124);
-        if p + 1 > n || p < a + 4 {
+        if p + 1 > n || p < a + 6 {
             return Vec::new();
         }
         let q: usize = seek(s, p + 1, n, 124);
@@ -30,7 +30,7 @@ mod driver {
             return Vec::new();
         }
         let mut width: usize = 0;
-        for i in a..p - 4
+        for i in a..p - 6
             invariant width <= 100000, b <= s.len(), p <= b,
         {
             let d: usize = s[i] as usize;
@@ -42,7 +42,7 @@ mod driver {
         x.extend_from_slice(&s[p + 1..q]);
         let mut y: Vec<u8> = Vec::new();
         y.extend_from_slice(&s[q + 1..n]);
-        let o: textwrap::Options = textwrap::Options { width: width, initial: x, subsequent: y, break_words: s[p - 3] == 49, hyphens: s[p - 1] == 49 };
+        let o: textwrap::Options = textwrap::Options { width: width, initial: x, subsequent: y, break_words: s[p - 5] == 49, hyphens: s[p - 3] == 49, even: s[p - 1] == 49 };
         if s.len() > 288230376151711744 {
             return Vec::new();
         }
