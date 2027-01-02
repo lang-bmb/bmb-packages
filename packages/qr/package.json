@@ -5,7 +5,7 @@
   "licence": "MIT",
   "units": ["main", "qr_picture"],
   "deps": {
-    "std": ["bytes", "str"],
+    "std": ["bytes", "str", "utf8"],
     "packages": {
       "png": { "path": "../png", "version": "0.1.0" },
       "qr_code": { "path": "../qr_code", "version": "0.1.0" }
