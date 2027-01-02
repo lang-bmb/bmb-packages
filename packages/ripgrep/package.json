@@ -9,7 +9,7 @@
     "packages": {
       "aho_corasick": { "path": "../aho_corasick", "version": "0.1.0" },
       "glob": { "path": "../glob", "version": "0.2.0" },
-      "ignore": { "path": "../ignore", "version": "0.1.0" },
+      "ignore": { "path": "../ignore", "version": "0.2.0" },
       "lexopt": { "path": "../lexopt", "version": "0.1.0" },
       "memchr": { "path": "../memchr", "version": "0.1.0" },
       "regex_lite": { "path": "../regex_lite", "version": "0.6.0" }

@@ -11,7 +11,7 @@
       "github_slugger": { "path": "../github_slugger", "version": "0.1.0" },
       "glob": { "path": "../glob", "version": "0.2.0" },
       "html_escape": { "path": "../html_escape", "version": "0.1.0" },
-      "ignore": { "path": "../ignore", "version": "0.1.0" },
+      "ignore": { "path": "../ignore", "version": "0.2.0" },
       "percent_encoding": { "path": "../percent_encoding", "version": "0.2.0" }
     }
   },

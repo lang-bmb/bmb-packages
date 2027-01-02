@@ -1,4 +1,4 @@
-#[summary("Which files a .gitignore leaves out, proved to be what its last line that matches says, and that nothing below a directory left out is kept")]
+#[summary("Which files a .gitignore leaves out, proved to be what its last line that matches says, with each line meaning what gitignore(5) says, and that nothing below a directory left out is kept")]
 mod ignore {
     #[summary("A line of the file: its pattern, whether it began with ! and so keeps what it matches, and whether only directories are meant")]
     struct Line { glob: ignore_glob::Glob, keep: bool, dirs: bool }
