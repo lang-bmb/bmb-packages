@@ -1,19 +1,26 @@
 #[summary("Reads texts, each ended by a byte 30, whose first line is `WIDTH BREAK HYPHENS EVEN|INITIAL|SUBSEQUENT`, and writes each broken, ended by a byte 30")]
 mod driver {
-    #[summary("Where the byte `c` next stands in `s` from `a` on, or `b`")]
-    #[effects(pure)]
-    fn seek(s: &[u8], a: usize, b: usize, c: u8) -> (r: usize)
-        requires a <= b && b <= s.len(),
-        ensures a <= r && r <= b,
-    {
-        let mut i: usize = a;
-        while i < b && s[i] != c
-            invariant a <= i && i <= b && b <= s.len(),
-            decreases b - i,
-        {
-            i = i + 1;
+    #[effects(alloc, io, nondet)]
+    fn main() -> () {
+        let mut s: Vec<u8> = Vec::new();
+        match std::io::read_to_end(&mut s) {
+            Ok(n) => {},
+            Err(e) => { std::process::exit(2); },
         }
-        i
+        let mut v: Vec<u8> = Vec::new();
+        let mut a: usize = 0;
+        for i in 0..s.len()
+            invariant a <= i,
+        {
+            if s[i] == 30 {
+                let w: Vec<u8> = one(s.as_slice(), a, i);
+                v.extend_from_slice(w.as_slice());
+                v.push(30);
+                a = i + 1;
+            }
+        }
+        let t: String = std::utf8::from_utf8_lossy(v.as_slice());
+        print_str(t.as_str());
     }
 
     #[effects(alloc)]
@@ -49,26 +56,19 @@ mod driver {
         textwrap::fill(&s[n + 1..b], &o)
     }
 
-    #[effects(alloc, io, nondet)]
-    fn main() -> () {
-        let mut s: Vec<u8> = Vec::new();
-        match std::io::read_to_end(&mut s) {
-            Ok(n) => {},
-            Err(e) => { std::process::exit(2); },
-        }
-        let mut v: Vec<u8> = Vec::new();
-        let mut a: usize = 0;
-        for i in 0..s.len()
-            invariant a <= i,
+    #[summary("Where the byte `c` next stands in `s` from `a` on, or `b`")]
+    #[effects(pure)]
+    fn seek(s: &[u8], a: usize, b: usize, c: u8) -> (r: usize)
+        requires a <= b && b <= s.len(),
+        ensures a <= r && r <= b,
+    {
+        let mut i: usize = a;
+        while i < b && s[i] != c
+            invariant a <= i && i <= b && b <= s.len(),
+            decreases b - i,
         {
-            if s[i] == 30 {
-                let w: Vec<u8> = one(s.as_slice(), a, i);
-                v.extend_from_slice(w.as_slice());
-                v.push(30);
-                a = i + 1;
-            }
+            i = i + 1;
         }
-        let t: String = std::utf8::from_utf8_lossy(v.as_slice());
-        print_str(t.as_str());
+        i
     }
 }

@@ -3,92 +3,9 @@ mod textwrap_fit {
     #[summary("A word of a line of text: its bytes `start..end`, the spaces after it `end..next`, and the columns it takes")]
     struct Word { start: usize, end: usize, next: usize, width: usize }
 
-    #[summary("The words `a..b` fit in `room` columns, without the spaces after the last")]
-    spec fn fits(w: &[Word], a: usize, b: usize, room: usize) -> bool {
-        taken(w, a, b - 1) + w[b - 1].width <= room
-    }
-
     #[summary("The first `m` lines of `ends` are full")]
     spec fn all_full(ends: &[usize], w: &[Word], first: usize, rest: usize, m: usize) -> bool {
         forall|n: usize| n < m ==> #[trigger] is_full(ends, w, first, rest, n)
-    }
-
-    #[summary("Where line `n` starts, when the lines end at `ends`")]
-    spec fn from(ends: &[usize], n: usize) -> usize {
-        if n == 0 { 0 } else { ends[n - 1] }
-    }
-
-    #[summary("The words `a..b` may stand on one line: they fit, or there is only one")]
-    spec fn may_stand(w: &[Word], a: usize, b: usize, room: usize) -> bool {
-        a < b && b <= w.len() && (b == a + 1 || fits(w, a, b, room))
-    }
-
-    #[summary("Line `n` may stand, and its next word would not have fitted")]
-    spec fn is_full(ends: &[usize], w: &[Word], first: usize, rest: usize, n: usize) -> bool {
-        may_stand(w, from(ends, n), ends[n], room_of(n, first, rest)) && (ends[n] == w.len() || !fits(w, from(ends, n), ends[n] + 1, room_of(n, first, rest)))
-    }
-
-    #[summary("`ends` breaks all of `w` into lines that may stand")]
-    spec fn is_way(ends: &[usize], w: &[Word], first: usize, rest: usize) -> bool {
-        0 < ends.len() && ends[ends.len() - 1] == w.len() && (forall|n: usize| n < ends.len() ==> #[trigger] stands(ends, w, first, rest, n))
-    }
-
-    #[summary("The columns that line `n` has")]
-    spec fn room_of(n: usize, first: usize, rest: usize) -> usize {
-        if n == 0 { first } else { rest }
-    }
-
-    #[summary("Line `n` may stand")]
-    spec fn stands(ends: &[usize], w: &[Word], first: usize, rest: usize, n: usize) -> bool {
-        may_stand(w, from(ends, n), ends[n], room_of(n, first, rest))
-    }
-
-    #[summary("The columns of the words `a..i`, with the spaces after each")]
-    spec fn taken(w: &[Word], a: usize, i: usize) -> usize
-        decreases i - a,
-    {
-        if i <= a { 0 } else { taken(w, a, i - 1) + w[i - 1].width + (w[i - 1].next - w[i - 1].end) }
-    }
-
-    #[summary("The widths are small enough to be added, and no word ends after the next begins")]
-    spec fn is_small(w: &[Word]) -> bool {
-        small_to(w, w.len())
-    }
-
-    #[summary("The first `n` words are small enough to be added")]
-    spec fn small_to(w: &[Word], n: usize) -> bool {
-        forall|k: usize| k < n ==> #[trigger] w[k].width <= 1152921504606846976 && w[k].end <= w[k].next && w[k].next <= 1152921504606846976
-    }
-
-    #[summary("The ends of the lines when each line takes as many words as fit: a line has `first` columns or, after the first, `rest`")]
-    #[effects(alloc)]
-    #[uses(all_full, fits, from, is_full, is_small, small_to, is_way, may_stand, room_of, stands, taken)]
-    fn first_fit(w: &[Word], first: usize, rest: usize) -> (r: Vec<usize>)
-        requires 0 < w.len(), is_small(w), first <= 1152921504606846976, rest <= 1152921504606846976,
-        ensures is_way(r.as_slice(), w, first, rest), all_full(r.as_slice(), w, first, rest, r.len()),
-    {
-        let mut ends: Vec<usize> = Vec::new();
-        let mut a: usize = 0;
-        let mut width: usize = 0;
-        let mut room: usize = first;
-        for i in 0..w.len()
-            invariant
-                is_small(w), first <= 1152921504606846976, rest <= 1152921504606846976,
-                a <= i, i == 0 || a < i, a == from(ends.as_slice(), ends.len()), room == room_of(ends.len(), first, rest),
-                width == taken(w, a, i), width <= 2305843009213693952,
-                i <= a + 1 || fits(w, a, i, room),
-                all_full(ends.as_slice(), w, first, rest, ends.len()),
-        {
-            if a < i && width + w[i].width > room {
-                ends.push(i);
-                a = i;
-                width = 0;
-                room = rest;
-            }
-            width = width + w[i].width + (w[i].next - w[i].end);
-        }
-        ends.push(w.len());
-        ends
     }
 
     #[summary("Words that fit still fit when some are left out at either end")]
@@ -107,8 +24,48 @@ mod textwrap_fit {
         }
     }
 
+    #[summary("The ends of the lines when each line takes as many words as fit: a line has `first` columns or, after the first, `rest`")]
+    #[effects(alloc)]
+    #[uses(all_full, fits, from, is_full, is_small, is_way, may_stand, room_of, small_to, stands, taken)]
+    fn first_fit(w: &[Word], first: usize, rest: usize) -> (r: Vec<usize>)
+        requires 0 < w.len(), is_small(w), first <= 1152921504606846976, rest <= 1152921504606846976,
+        ensures is_way(r.as_slice(), w, first, rest), all_full(r.as_slice(), w, first, rest, r.len()),
+    {
+        let mut ends: Vec<usize> = Vec::new();
+        let mut a: usize = 0;
+        let mut width: usize = 0;
+        let mut room: usize = first;
+        for i in 0..w.len()
+            invariant is_small(w), first <= 1152921504606846976, rest <= 1152921504606846976, a <= i, i == 0 || a < i, a == from(ends.as_slice(), ends.len()), room == room_of(ends.len(), first, rest), width == taken(w, a, i), width <= 2305843009213693952, i <= a + 1 || fits(w, a, i, room), all_full(ends.as_slice(), w, first, rest, ends.len()),
+        {
+            if a < i && width + w[i].width > room {
+                ends.push(i);
+                a = i;
+                width = 0;
+                room = rest;
+            }
+            width = width + w[i].width + (w[i].next - w[i].end);
+        }
+        ends.push(w.len());
+        ends
+    }
+
+    #[summary("The words `a..b` fit in `room` columns, without the spaces after the last")]
+    spec fn fits(w: &[Word], a: usize, b: usize, room: usize) -> bool {
+        taken(w, a, b - 1) + w[b - 1].width <= room
+    }
+
+    #[summary("Where line `n` starts, when the lines end at `ends`")]
+    spec fn from(ends: &[usize], n: usize) -> usize {
+        if n == 0 {
+            0
+        } else {
+            ends[n - 1]
+        }
+    }
+
     #[summary("Line for line, lines filled in order reach at least as far as any other way")]
-    #[uses(all_full, fits, from, is_full, is_small, small_to, is_way, may_stand, room_of, stands)]
+    #[uses(all_full, fits, from, is_full, is_small, is_way, may_stand, room_of, small_to, stands)]
     proof fn goes_farther(ends: &[usize], v: &[usize], w: &[Word], first: usize, rest: usize, n: usize)
         requires is_small(w), is_way(ends, w, first, rest), all_full(ends, w, first, rest, ends.len()), is_way(v, w, first, rest), n < ends.len(), n < v.len(),
         ensures v[n] <= ends[n],
@@ -122,6 +79,21 @@ mod textwrap_fit {
         if ends[n] < v[n] {
             fewer_fit(w, from(v, n), from(ends, n), ends[n] + 1, v[n], room_of(n, first, rest));
         }
+    }
+
+    #[summary("Line `n` may stand, and its next word would not have fitted")]
+    spec fn is_full(ends: &[usize], w: &[Word], first: usize, rest: usize, n: usize) -> bool {
+        may_stand(w, from(ends, n), ends[n], room_of(n, first, rest)) && (ends[n] == w.len() || !fits(w, from(ends, n), ends[n] + 1, room_of(n, first, rest)))
+    }
+
+    #[summary("The widths are small enough to be added, and no word ends after the next begins")]
+    spec fn is_small(w: &[Word]) -> bool {
+        small_to(w, w.len())
+    }
+
+    #[summary("`ends` breaks all of `w` into lines that may stand")]
+    spec fn is_way(ends: &[usize], w: &[Word], first: usize, rest: usize) -> bool {
+        0 < ends.len() && ends[ends.len() - 1] == w.len() && (forall|n: usize| n < ends.len() ==> #[trigger] stands(ends, w, first, rest, n))
     }
 
     #[summary("A later start takes no more columns")]
@@ -142,6 +114,11 @@ mod textwrap_fit {
         }
     }
 
+    #[summary("The words `a..b` may stand on one line: they fit, or there is only one")]
+    spec fn may_stand(w: &[Word], a: usize, b: usize, room: usize) -> bool {
+        a < b && b <= w.len() && (b == a + 1 || fits(w, a, b, room))
+    }
+
     #[summary("No other way of breaking the words into lines needs fewer lines than `first_fit`")]
     #[uses(all_full, from, is_full, is_way, may_stand, room_of, stands)]
     proof fn needs_fewest(ends: &[usize], v: &[usize], w: &[Word], first: usize, rest: usize)
@@ -152,6 +129,36 @@ mod textwrap_fit {
             goes_farther(ends, v, w, first, rest, v.len() - 1);
             assert(is_full(ends, w, first, rest, v.len() - 1));
             assert(is_full(ends, w, first, rest, v.len()));
+        }
+    }
+
+    #[summary("The columns that line `n` has")]
+    spec fn room_of(n: usize, first: usize, rest: usize) -> usize {
+        if n == 0 {
+            first
+        } else {
+            rest
+        }
+    }
+
+    #[summary("The first `n` words are small enough to be added")]
+    spec fn small_to(w: &[Word], n: usize) -> bool {
+        forall|k: usize| k < n ==> #[trigger] w[k].width <= 1152921504606846976 && w[k].end <= w[k].next && w[k].next <= 1152921504606846976
+    }
+
+    #[summary("Line `n` may stand")]
+    spec fn stands(ends: &[usize], w: &[Word], first: usize, rest: usize, n: usize) -> bool {
+        may_stand(w, from(ends, n), ends[n], room_of(n, first, rest))
+    }
+
+    #[summary("The columns of the words `a..i`, with the spaces after each")]
+    spec fn taken(w: &[Word], a: usize, i: usize) -> usize
+        decreases i - a,
+    {
+        if i <= a {
+            0
+        } else {
+            taken(w, a, i - 1) + w[i - 1].width + (w[i - 1].next - w[i - 1].end)
         }
     }
 }

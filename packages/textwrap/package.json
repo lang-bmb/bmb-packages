@@ -1,7 +1,7 @@
 {
   "name": "textwrap",
   "version": "0.1.0",
-  "summary": "Breaks a text into lines of at most so many columns",
+  "summary": "Breaks a text into lines of so many columns: no byte but spaces is left out, no way needs fewer lines, and the even way has no cheaper one",
   "licence": "MIT",
   "units": ["textwrap", "textwrap_even", "textwrap_fit", "textwrap_words"],
   "deps": {
@@ -10,5 +10,14 @@
       "unicode_segmentation": { "path": "../unicode_segmentation", "version": "0.1.0" },
       "unicode_width": { "path": "../unicode_width", "version": "0.1.0" }
     }
-  }
+  },
+  "origin": {
+    "crate": "textwrap",
+    "version": "0.16.2",
+    "repository": "https://github.com/mgeisler/textwrap",
+    "licence": "MIT"
+  },
+  "tests": [
+    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+  ]
 }

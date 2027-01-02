@@ -1,20 +1,5 @@
 #[summary("The words of a line of text, and the pieces that a word may be broken into")]
 mod textwrap_words {
-    #[summary("The words stand one after another from byte 0 to `to`, each measured, with spaces only between them")]
-    spec fn are_words(w: &[textwrap_fit::Word], s: &[u8], to: usize) -> bool {
-        to <= s.len() && (w.len() == 0 && to == 0 || 0 < w.len() && w[0].start == 0 && w[w.len() - 1].next == to) && (forall|k: usize| k < w.len() ==> #[trigger] is_word(w, s, k))
-    }
-
-    #[summary("Bytes `a..b` are spaces")]
-    spec fn is_gap(s: &[u8], a: usize, b: usize) -> bool {
-        forall|i: usize| a <= i && i < b ==> #[trigger] s[i] == 32
-    }
-
-    #[summary("Word `k` is measured, spaces follow it, and the next word starts after them")]
-    spec fn is_word(w: &[textwrap_fit::Word], s: &[u8], k: usize) -> bool {
-        w[k].start <= w[k].end && w[k].end <= w[k].next && w[k].next <= s.len() && is_gap(s, w[k].end, w[k].next) && w[k].width <= 3 * s.len() && w[k].width == display_width(&s[w[k].start..w[k].end]) && (k + 1 == w.len() || w[k + 1].start == w[k].next)
-    }
-
     #[summary("The position after the letter or the escape sequence of a terminal that starts at `i`")]
     #[effects(pure)]
     #[uses(std::utf8::at, std::utf8::seq_len, std::utf8::width_result)]
@@ -49,85 +34,16 @@ mod textwrap_words {
             let m: usize = std::utf8::width(s, i + 1);
             return if m == 0 { i + 1 + std::utf8::bad_width(s, i + 1) } else { i + 1 + m };
         }
-        if j < s.len() { j + 1 } else { j }
-    }
-
-    #[summary("The columns of the letter that starts at `i`: none for a control character or an escape sequence")]
-    #[effects(pure)]
-    #[uses(std::utf8::at, std::utf8::width_result)]
-    fn columns(s: &[u8], i: usize) -> (r: usize)
-        requires i < s.len(),
-        ensures r <= 3,
-    {
-        let n: usize = std::utf8::width(s, i);
-        if n == 0 {
-            return 1;
-        }
-        match unicode_width::of(u32::from(std::utf8::code(s, i, n)), false) {
-            None => 0,
-            Some(w) => w,
+        if j < s.len() {
+            j + 1
+        } else {
+            j
         }
     }
 
-    #[summary("The columns of a text in a terminal, letter by letter; an escape sequence takes none")]
-    #[effects(pure)]
-    fn display_width(s: &[u8]) -> (r: usize)
-        requires s.len() <= 288230376151711744,
-        ensures r <= 3 * s.len(),
-    {
-        let mut i: usize = 0;
-        let mut sum: usize = 0;
-        while i < s.len()
-            invariant i <= s.len(), sum <= 3 * i, s.len() <= 288230376151711744,
-            decreases s.len() - i,
-        {
-            sum = sum + columns(s, i);
-            i = after(s, i);
-        }
-        sum
-    }
-
-    #[summary("Adds the word `a..b` with the spaces up to `c`")]
-    #[effects(alloc)]
-    #[uses(are_words, is_word)]
-    fn push(w: &mut Vec<textwrap_fit::Word>, s: &[u8], a: usize, b: usize, c: usize) -> ()
-        requires s.len() <= 288230376151711744, are_words(w.as_slice(), s, a), a <= b, b <= c, c <= s.len(), is_gap(s, b, c),
-        ensures are_words(w.as_slice(), s, c), w.len() == old(w).len() + 1,
-    {
-        w.push(textwrap_fit::Word { start: a, end: b, next: c, width: display_width(&s[a..b]) });
-    }
-
-    #[summary("The words of a line: what stands between spaces, each with the spaces after it")]
-    #[effects(alloc)]
-    #[uses(are_words, is_gap, is_word)]
-    fn words(s: &[u8]) -> (r: Vec<textwrap_fit::Word>)
-        requires s.len() <= 288230376151711744,
-        ensures are_words(r.as_slice(), s, s.len()),
-    {
-        let mut w: Vec<textwrap_fit::Word> = Vec::new();
-        let mut a: usize = 0;
-        while a < s.len()
-            invariant s.len() <= 288230376151711744, are_words(w.as_slice(), s, a),
-            decreases s.len() - a,
-        {
-            let mut b: usize = a;
-            while b < s.len() && s[b] != 32
-                invariant a <= b && b <= s.len(),
-                decreases s.len() - b,
-            {
-                b = b + 1;
-            }
-            let mut c: usize = b;
-            while c < s.len() && s[c] == 32
-                invariant b <= c && c <= s.len(), is_gap(s, b, c),
-                decreases s.len() - c,
-            {
-                c = c + 1;
-            }
-            push(&mut w, s, a, b, c);
-            a = c;
-        }
-        w
+    #[summary("The words stand one after another from byte 0 to `to`, each measured, with spaces only between them")]
+    spec fn are_words(w: &[textwrap_fit::Word], s: &[u8], to: usize) -> bool {
+        to <= s.len() && (w.len() == 0 && to == 0 || 0 < w.len() && w[0].start == 0 && w[w.len() - 1].next == to) && (forall|k: usize| k < w.len() ==> #[trigger] is_word(w, s, k))
     }
 
     #[summary("The words cut after each hyphen that stands between two letters or digits")]
@@ -195,6 +111,41 @@ mod textwrap_words {
         v
     }
 
+    #[summary("The columns of the letter that starts at `i`: none for a control character or an escape sequence")]
+    #[effects(pure)]
+    #[uses(std::utf8::at, std::utf8::width_result)]
+    fn columns(s: &[u8], i: usize) -> (r: usize)
+        requires i < s.len(),
+        ensures r <= 3,
+    {
+        let n: usize = std::utf8::width(s, i);
+        if n == 0 {
+            return 1;
+        }
+        match unicode_width::of(u32::from(std::utf8::code(s, i, n)), false) {
+            None => 0,
+            Some(w) => w,
+        }
+    }
+
+    #[summary("The columns of a text in a terminal, letter by letter; an escape sequence takes none")]
+    #[effects(pure)]
+    fn display_width(s: &[u8]) -> (r: usize)
+        requires s.len() <= 288230376151711744,
+        ensures r <= 3 * s.len(),
+    {
+        let mut i: usize = 0;
+        let mut sum: usize = 0;
+        while i < s.len()
+            invariant i <= s.len(), sum <= 3 * i, s.len() <= 288230376151711744,
+            decreases s.len() - i,
+        {
+            sum = sum + columns(s, i);
+            i = after(s, i);
+        }
+        sum
+    }
+
     #[summary("Whether the letter that starts at `i` is a letter of a script or a digit")]
     #[effects(pure)]
     fn is_alnum(s: &[u8], i: usize) -> bool
@@ -205,6 +156,16 @@ mod textwrap_words {
             return 48 <= c && c <= 57 || 65 <= c && c <= 90 || 97 <= c && c <= 122;
         }
         unicode_segmentation::is_word(s, i, i + 1)
+    }
+
+    #[summary("Bytes `a..b` are spaces")]
+    spec fn is_gap(s: &[u8], a: usize, b: usize) -> bool {
+        forall|i: usize| a <= i && i < b ==> #[trigger] s[i] == 32
+    }
+
+    #[summary("Word `k` is measured, spaces follow it, and the next word starts after them")]
+    spec fn is_word(w: &[textwrap_fit::Word], s: &[u8], k: usize) -> bool {
+        w[k].start <= w[k].end && w[k].end <= w[k].next && w[k].next <= s.len() && is_gap(s, w[k].end, w[k].next) && w[k].width <= 3 * s.len() && w[k].width == display_width(&s[w[k].start..w[k].end]) && (k + 1 == w.len() || w[k + 1].start == w[k].next)
     }
 
     #[summary("Where the last letter of `a..b` starts")]
@@ -240,5 +201,48 @@ mod textwrap_words {
             push(&mut v, s, w[k].start, w[k].end, w[k].next);
         }
         v
+    }
+
+    #[summary("Adds the word `a..b` with the spaces up to `c`")]
+    #[effects(alloc)]
+    #[uses(are_words, is_word)]
+    fn push(w: &mut Vec<textwrap_fit::Word>, s: &[u8], a: usize, b: usize, c: usize) -> ()
+        requires s.len() <= 288230376151711744, are_words(w.as_slice(), s, a), a <= b, b <= c, c <= s.len(), is_gap(s, b, c),
+        ensures are_words(w.as_slice(), s, c), w.len() == old(w).len() + 1,
+    {
+        w.push(textwrap_fit::Word { start: a, end: b, next: c, width: display_width(&s[a..b]) });
+    }
+
+    #[summary("The words of a line: what stands between spaces, each with the spaces after it")]
+    #[effects(alloc)]
+    #[uses(are_words, is_gap, is_word)]
+    fn words(s: &[u8]) -> (r: Vec<textwrap_fit::Word>)
+        requires s.len() <= 288230376151711744,
+        ensures are_words(r.as_slice(), s, s.len()),
+    {
+        let mut w: Vec<textwrap_fit::Word> = Vec::new();
+        let mut a: usize = 0;
+        while a < s.len()
+            invariant s.len() <= 288230376151711744, are_words(w.as_slice(), s, a),
+            decreases s.len() - a,
+        {
+            let mut b: usize = a;
+            while b < s.len() && s[b] != 32
+                invariant a <= b && b <= s.len(),
+                decreases s.len() - b,
+            {
+                b = b + 1;
+            }
+            let mut c: usize = b;
+            while c < s.len() && s[c] == 32
+                invariant b <= c && c <= s.len(), is_gap(s, b, c),
+                decreases s.len() - c,
+            {
+                c = c + 1;
+            }
+            push(&mut w, s, a, b, c);
+            a = c;
+        }
+        w
     }
 }

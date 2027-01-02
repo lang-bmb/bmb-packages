@@ -1,15 +1,10 @@
 #[summary("Breaks a text into lines of so many columns of a terminal: no byte but spaces is left out, and no other way of breaking needs fewer lines (the Rust crate textwrap)")]
 mod textwrap {
-    #[summary("How to break a text: the columns of a line, what the first line and the others start with, whether a word wider than a line is broken, and whether one is broken after a hyphen, and whether the lines come out even instead of each as full as it can be")]
-    struct Options { width: usize, initial: Vec<u8>, subsequent: Vec<u8>, break_words: bool, hyphens: bool, even: bool }
-
     #[summary("The pieces of a line of text, and the piece after the last of each line")]
     struct Broken { words: Vec<textwrap_fit::Word>, ends: Vec<usize> }
 
-    #[summary("The pieces make up `s`, and the lines hold them all in order, each as full as it can be")]
-    spec fn breaks(b: &Broken, s: &[u8], first: usize, rest: usize) -> bool {
-        textwrap_words::are_words(b.words.as_slice(), s, s.len()) && textwrap_fit::is_small(b.words.as_slice()) && textwrap_fit::is_way(b.ends.as_slice(), b.words.as_slice(), first, rest) && textwrap_fit::all_full(b.ends.as_slice(), b.words.as_slice(), first, rest, b.ends.len())
-    }
+    #[summary("How to break a text: the columns of a line, what the first line and the others start with, whether a word wider than a line is broken, and whether one is broken after a hyphen, and whether the lines come out even instead of each as full as it can be")]
+    struct Options { width: usize, initial: Vec<u8>, subsequent: Vec<u8>, break_words: bool, hyphens: bool, even: bool }
 
     #[summary("The first `n` words of a text that is broken are small enough to be added")]
     #[uses(textwrap_fit::small_to, textwrap_words::are_words, textwrap_words::is_word)]
@@ -24,22 +19,14 @@ mod textwrap {
         }
     }
 
-    #[summary("Breaks one line of text: the first line has `first` columns, the others `rest`, and each takes as many words as fit")]
-    #[effects(alloc)]
-    #[uses(breaks, textwrap_fit::is_small, textwrap_words::are_words)]
-    fn break_line(s: &[u8], first: usize, rest: usize, lead: bool, o: &Options) -> (r: Broken)
-        requires 0 < s.len(), s.len() <= 288230376151711744, first <= 1152921504606846976, rest <= 1152921504606846976,
-        ensures breaks(&r, s, first, rest),
-    {
-        let w: Vec<textwrap_fit::Word> = pieces(s, rest, lead, o);
-        proof { are_small(w.as_slice(), s, w.len()); }
-        let ends: Vec<usize> = textwrap_fit::first_fit(w.as_slice(), first, rest);
-        Broken { words: w, ends: ends }
+    #[summary("The first `m` lines hold words of `s`")]
+    spec fn are_sound(b: &Broken, s: &[u8], m: usize) -> bool {
+        forall|n: usize| n < m ==> #[trigger] is_sound(b, s, n)
     }
 
-    #[summary("The pieces make up `s`, and no way of breaking them into lines costs less")]
-    spec fn breaks_evenly(b: &Broken, s: &[u8], first: usize, rest: usize) -> bool {
-        textwrap_words::are_words(b.words.as_slice(), s, s.len()) && textwrap_even::is_split(b.ends.as_slice(), b.words.len()) && textwrap_even::cost(b.ends.as_slice(), b.words.as_slice(), first, rest, b.ends.len()) == textwrap_even::least(b.words.as_slice(), first, rest, b.words.len())
+    #[summary("The first `m` lines stand in `v`, and nothing else from `at` on")]
+    spec fn are_written(v: &[u8], at: usize, s: &[u8], b: &Broken, o: &Options, head: bool, m: usize) -> bool {
+        v.len() == at + place(b, o, head, m) && written_to(v, at, s, b, o, head, m)
     }
 
     #[summary("Breaks one line of text so that the lines come out even; None past a million words or columns")]
@@ -55,6 +42,162 @@ mod textwrap {
         }
         let ends: Vec<usize> = textwrap_even::even_fit(w.as_slice(), first, rest);
         Some(Broken { words: w, ends: ends })
+    }
+
+    #[summary("Breaks one line of text: the first line has `first` columns, the others `rest`, and each takes as many words as fit")]
+    #[effects(alloc)]
+    #[uses(breaks, textwrap_fit::is_small, textwrap_words::are_words)]
+    fn break_line(s: &[u8], first: usize, rest: usize, lead: bool, o: &Options) -> (r: Broken)
+        requires 0 < s.len(), s.len() <= 288230376151711744, first <= 1152921504606846976, rest <= 1152921504606846976,
+        ensures breaks(&r, s, first, rest),
+    {
+        let w: Vec<textwrap_fit::Word> = pieces(s, rest, lead, o);
+        proof {
+            are_small(w.as_slice(), s, w.len());
+        }
+        let ends: Vec<usize> = textwrap_fit::first_fit(w.as_slice(), first, rest);
+        Broken { words: w, ends: ends }
+    }
+
+    #[summary("The pieces make up `s`, and the lines hold them all in order, each as full as it can be")]
+    spec fn breaks(b: &Broken, s: &[u8], first: usize, rest: usize) -> bool {
+        textwrap_words::are_words(b.words.as_slice(), s, s.len()) && textwrap_fit::is_small(b.words.as_slice()) && textwrap_fit::is_way(b.ends.as_slice(), b.words.as_slice(), first, rest) && textwrap_fit::all_full(b.ends.as_slice(), b.words.as_slice(), first, rest, b.ends.len())
+    }
+
+    #[summary("The pieces make up `s`, and no way of breaking them into lines costs less")]
+    spec fn breaks_evenly(b: &Broken, s: &[u8], first: usize, rest: usize) -> bool {
+        textwrap_words::are_words(b.words.as_slice(), s, s.len()) && textwrap_even::is_split(b.ends.as_slice(), b.words.len()) && textwrap_even::cost(b.ends.as_slice(), b.words.as_slice(), first, rest, b.ends.len()) == textwrap_even::least(b.words.as_slice(), first, rest, b.words.len())
+    }
+
+    #[summary("Lines that come out even hold words of `s`")]
+    #[uses(are_sound, breaks_evenly, is_sound, start, textwrap_even::holds_some, textwrap_even::is_split, textwrap_even::split_to, to)]
+    proof fn even_sound(b: &Broken, s: &[u8], first: usize, rest: usize, m: usize)
+        requires breaks_evenly(b, s, first, rest), m <= b.ends.len(),
+        ensures are_sound(b, s, m),
+        decreases m,
+    {
+        if 0 < m {
+            even_sound(b, s, first, rest, m - 1);
+            assert(textwrap_even::holds_some(b.ends.as_slice(), b.words.len(), m - 1));
+            in_order(b.words.as_slice(), s, textwrap_fit::from(b.ends.as_slice(), m - 1), b.ends[m - 1] - 1);
+            assert(is_sound(b, s, m - 1));
+        }
+    }
+
+    #[summary("The text with its lines broken and the indents before them")]
+    #[effects(alloc)]
+    fn fill(s: &[u8], o: &Options) -> Vec<u8>
+        requires s.len() <= 288230376151711744, o.width <= 1152921504606846976, o.initial.len() <= 288230376151711744, o.subsequent.len() <= 288230376151711744,
+    {
+        let mut out: Vec<u8> = Vec::new();
+        let first: usize = left(o.width, o.initial.as_slice());
+        let rest: usize = left(o.width, o.subsequent.as_slice());
+        let mut a: usize = 0;
+        for i in 0..s.len() + 1
+            invariant a <= i, s.len() <= 288230376151711744, first <= 1152921504606846976, rest <= 1152921504606846976,
+        {
+            if i == s.len() || s[i] == 10 {
+                if 0 < a {
+                    out.push(10);
+                }
+                if a < i {
+                    let room: usize = if a == 0 {
+                        first
+                    } else {
+                        rest
+                    };
+                    let lead: bool = a == 0 && 0 < o.initial.len() && o.break_words;
+                    let even: Option<Broken> = if o.even {
+                        break_evenly(&s[a..i], room, rest, lead, o)
+                    } else {
+                        None
+                    };
+                    let b: Broken = match even {
+                        None => { let x: Broken = break_line(&s[a..i], room, rest, lead, o); proof { full_sound(&x, &s[a..i], room, rest, x.ends.len()); } x },
+                        Some(y) => { proof { even_sound(&y, &s[a..i], room, rest, y.ends.len()); } y },
+                    };
+                    write_lines(&mut out, &s[a..i], &b, o, a == 0);
+                }
+                a = i + 1;
+            }
+        }
+        out
+    }
+
+    #[summary("Lines that are as full as they can be hold words of `s`")]
+    #[uses(are_sound, breaks, is_sound, start, textwrap_fit::is_way, textwrap_fit::may_stand, textwrap_fit::room_of, textwrap_fit::stands, to)]
+    proof fn full_sound(b: &Broken, s: &[u8], first: usize, rest: usize, m: usize)
+        requires breaks(b, s, first, rest), m <= b.ends.len(),
+        ensures are_sound(b, s, m),
+        decreases m,
+    {
+        if 0 < m {
+            full_sound(b, s, first, rest, m - 1);
+            assert(textwrap_fit::stands(b.ends.as_slice(), b.words.as_slice(), first, rest, m - 1));
+            in_order(b.words.as_slice(), s, textwrap_fit::from(b.ends.as_slice(), m - 1), b.ends[m - 1] - 1);
+            assert(is_sound(b, s, m - 1));
+        }
+    }
+
+    #[summary("The indent of line `n` stands in `v` at `at`")]
+    spec fn has_indent(v: &[u8], at: usize, o: &Options, head: bool, n: usize) -> bool {
+        if head && n == 0 {
+            is_at(v, at, o.initial.as_slice(), 0, o.initial.len())
+        } else {
+            is_at(v, at, o.subsequent.as_slice(), 0, o.subsequent.len())
+        }
+    }
+
+    #[summary("A word does not end before one that stands sooner starts")]
+    #[uses(textwrap_words::are_words, textwrap_words::is_word)]
+    proof fn in_order(w: &[textwrap_fit::Word], s: &[u8], a: usize, b: usize)
+        requires textwrap_words::are_words(w, s, s.len()), a <= b, b < w.len(),
+        ensures 0 <= w[a].start, w[a].start <= w[b].start, w[b].start <= w[b].end, w[b].end <= s.len(),
+        decreases b - a,
+    {
+        assert(textwrap_words::is_word(w, s, b));
+        if a < b {
+            in_order(w, s, a, b - 1);
+            assert(textwrap_words::is_word(w, s, b - 1));
+        }
+    }
+
+    #[summary("How many bytes the indent of line `n` has")]
+    spec fn indent_len(o: &Options, head: bool, n: usize) -> usize {
+        if head && n == 0 {
+            o.initial.len()
+        } else {
+            o.subsequent.len()
+        }
+    }
+
+    #[summary("Bytes `a..b` of `t` stand in `v` at `at`")]
+    spec fn is_at(v: &[u8], at: usize, t: &[u8], a: usize, b: usize) -> bool {
+        0 <= at && at + (b - a) <= v.len() && (forall|i: usize| at <= i && i < at + (b - a) ==> #[trigger] v[i] == t[a + (i - at)])
+    }
+
+    #[summary("Line `n` holds words of `s`")]
+    spec fn is_sound(b: &Broken, s: &[u8], n: usize) -> bool {
+        textwrap_fit::from(b.ends.as_slice(), n) < b.ends[n] && b.ends[n] <= b.words.len() && 0 <= start(b, n) && start(b, n) <= to(b, n) && to(b, n) <= s.len()
+    }
+
+    #[summary("Line `n` stands in `v`, whose lines start at `at`: a line feed unless it is the first, its indent, and the bytes of `s` from its first word to its last")]
+    spec fn is_written(v: &[u8], at: usize, s: &[u8], b: &Broken, o: &Options, head: bool, n: usize) -> bool {
+        (n == 0 || v[at + place(b, o, head, n)] == 10) && has_indent(v, at + place(b, o, head, n) + (if 0 < n { 1 } else { 0 }), o, head, n) && is_at(v, at + place(b, o, head, n + 1) - (to(b, n) - start(b, n)), s, start(b, n), to(b, n))
+    }
+
+    #[summary("The columns that an indent leaves")]
+    #[effects(pure)]
+    fn left(width: usize, indent: &[u8]) -> (r: usize)
+        requires indent.len() <= 288230376151711744,
+        ensures r <= width,
+    {
+        let n: usize = textwrap_words::display_width(indent);
+        if n < width {
+            width - n
+        } else {
+            0
+        }
     }
 
     #[summary("The pieces that a line of text may be broken between. With `lead`, an empty one comes first: the first line may then stay empty when its first word does not fit")]
@@ -77,67 +220,109 @@ mod textwrap {
         w
     }
 
-    #[summary("The text with its lines broken and the indents before them")]
-    #[effects(alloc)]
-    fn fill(s: &[u8], o: &Options) -> Vec<u8>
-        requires s.len() <= 288230376151711744, o.width <= 1152921504606846976, o.initial.len() <= 288230376151711744, o.subsequent.len() <= 288230376151711744,
+    #[summary("How many bytes the first `n` lines take, each but the first after a line feed")]
+    spec fn place(b: &Broken, o: &Options, head: bool, n: usize) -> usize
+        decreases n,
     {
-        let mut out: Vec<u8> = Vec::new();
-        let first: usize = left(o.width, o.initial.as_slice());
-        let rest: usize = left(o.width, o.subsequent.as_slice());
-        let mut a: usize = 0;
-        for i in 0..s.len() + 1
-            invariant a <= i, s.len() <= 288230376151711744, first <= 1152921504606846976, rest <= 1152921504606846976,
-        {
-            if i == s.len() || s[i] == 10 {
-                if 0 < a {
-                    out.push(10);
-                }
-                if a < i {
-                    let room: usize = if a == 0 { first } else { rest };
-                    let lead: bool = a == 0 && 0 < o.initial.len() && o.break_words;
-                    let even: Option<Broken> = if o.even { break_evenly(&s[a..i], room, rest, lead, o) } else { None };
-                    let b: Broken = match even {
-                        None => break_line(&s[a..i], room, rest, lead, o),
-                        Some(x) => x,
-                    };
-                    write_lines(&mut out, &s[a..i], &b, o, a == 0);
-                }
-                a = i + 1;
-            }
+        if n <= 0 {
+            0
+        } else {
+            place(b, o, head, n - 1) + (if 1 < n { 1 } else { 0 }) + indent_len(o, head, n - 1) + (to(b, n - 1) - start(b, n - 1))
         }
-        out
     }
 
-    #[summary("The columns that an indent leaves")]
-    #[effects(pure)]
-    fn left(width: usize, indent: &[u8]) -> (r: usize)
-        requires indent.len() <= 288230376151711744,
-        ensures r <= width,
+    #[summary("The first byte of line `n`")]
+    spec fn start(b: &Broken, n: usize) -> usize {
+        b.words[textwrap_fit::from(b.ends.as_slice(), n)].start
+    }
+
+    #[summary("Bytes that stand in a text stand in it when more follows")]
+    #[uses(is_at, std::bytes::prefix)]
+    proof fn stays_at(v: &[u8], t: &[u8], at: usize, x: &[u8], a: usize, b: usize)
+        requires std::bytes::prefix(v, t), is_at(v, at, x, a, b),
+        ensures is_at(t, at, x, a, b),
+    {}
+
+    #[summary("An indent that stands in a text stands in it when more follows")]
+    #[uses(has_indent)]
+    proof fn stays_indent(v: &[u8], t: &[u8], at: usize, o: &Options, head: bool, n: usize)
+        requires std::bytes::prefix(v, t), has_indent(v, at, o, head, n),
+        ensures has_indent(t, at, o, head, n),
     {
-        let n: usize = textwrap_words::display_width(indent);
-        if n < width { width - n } else { 0 }
+        if head && n == 0 {
+            stays_at(v, t, at, o.initial.as_slice(), 0, o.initial.len());
+        } else {
+            stays_at(v, t, at, o.subsequent.as_slice(), 0, o.subsequent.len());
+        }
+    }
+
+    #[summary("Lines that stand in a text stand in it when more follows")]
+    #[uses(are_sound, indent_len, is_sound, is_written, place, std::bytes::prefix, written_to)]
+    proof fn stays_written(v: &[u8], t: &[u8], at: usize, s: &[u8], b: &Broken, o: &Options, head: bool, m: usize)
+        requires std::bytes::prefix(v, t), are_sound(b, s, m), m <= b.ends.len(), at + place(b, o, head, m) <= v.len(), written_to(v, at, s, b, o, head, m),
+        ensures written_to(t, at, s, b, o, head, m), 0 <= place(b, o, head, m),
+        decreases m,
+    {
+        if 0 < m {
+            assert(is_sound(b, s, m - 1));
+            assert(is_written(v, at, s, b, o, head, m - 1));
+            stays_written(v, t, at, s, b, o, head, m - 1);
+            stays_indent(v, t, at + place(b, o, head, m - 1) + (if 1 < m { 1 } else { 0 }), o, head, m - 1);
+            stays_at(v, t, at + place(b, o, head, m) - (to(b, m - 1) - start(b, m - 1)), s, start(b, m - 1), to(b, m - 1));
+            assert(is_written(t, at, s, b, o, head, m - 1));
+        }
+    }
+
+    #[summary("The byte after the last word of line `n`")]
+    spec fn to(b: &Broken, n: usize) -> usize {
+        b.words[b.ends[n] - 1].end
+    }
+
+    #[summary("Writes line `n` after the lines before it")]
+    #[effects(alloc)]
+    #[uses(are_sound, are_written, has_indent, indent_len, is_at, is_sound, is_written, place, start, std::bytes::prefix, textwrap_fit::from, to, written_to)]
+    fn write_line(out: &mut Vec<u8>, at: usize, s: &[u8], b: &Broken, o: &Options, head: bool, n: usize) -> ()
+        requires are_sound(b, s, b.ends.len()), n < b.ends.len(), are_written(out.as_slice(), at, s, b, o, head, n),
+        ensures are_written(out.as_slice(), at, s, b, o, head, n + 1), std::bytes::prefix(old(out).as_slice(), out.as_slice()),
+    {
+        assert(is_sound(b, s, n));
+        if 0 < n {
+            out.push(10);
+        }
+        if head && n == 0 {
+            out.extend_from_slice(o.initial.as_slice());
+        } else {
+            out.extend_from_slice(o.subsequent.as_slice());
+        }
+        let a: usize = if n == 0 {
+            0
+        } else {
+            b.ends[n - 1]
+        };
+        out.extend_from_slice(&s[b.words[a].start..b.words[b.ends[n] - 1].end]);
+        proof {
+            stays_written(old(out).as_slice(), out.as_slice(), at, s, b, o, head, n);
+        }
+        assert(is_written(out.as_slice(), at, s, b, o, head, n));
     }
 
     #[summary("Writes the lines of one line of text, each after its indent")]
     #[effects(alloc)]
+    #[uses(are_sound, are_written, place, std::bytes::prefix, written_to)]
     fn write_lines(out: &mut Vec<u8>, s: &[u8], b: &Broken, o: &Options, head: bool) -> ()
+        requires are_sound(b, s, b.ends.len()),
+        ensures are_written(out.as_slice(), old(out).len(), s, b, o, head, b.ends.len()), std::bytes::prefix(old(out).as_slice(), out.as_slice()),
     {
-        let mut a: usize = 0;
-        for n in 0..b.ends.len() {
-            if 0 < n {
-                out.push(10);
-            }
-            if head && n == 0 {
-                out.extend_from_slice(o.initial.as_slice());
-            } else {
-                out.extend_from_slice(o.subsequent.as_slice());
-            }
-            let e: usize = b.ends[n];
-            if a < e && e <= b.words.len() && b.words[a].start <= b.words[e - 1].end && b.words[e - 1].end <= s.len() {
-                out.extend_from_slice(&s[b.words[a].start..b.words[e - 1].end]);
-            }
-            a = e;
+        let at: usize = out.len();
+        for n in 0..b.ends.len()
+            invariant at == old(out).len(), at <= out.len(), are_sound(b, s, b.ends.len()), are_written(out.as_slice(), at, s, b, o, head, n), std::bytes::prefix(old(out).as_slice(), out.as_slice()),
+        {
+            write_line(out, at, s, b, o, head, n);
         }
+    }
+
+    #[summary("The first `m` lines stand in `v` from `at` on")]
+    spec fn written_to(v: &[u8], at: usize, s: &[u8], b: &Broken, o: &Options, head: bool, m: usize) -> bool {
+        forall|n: usize| n < m ==> #[trigger] is_written(v, at, s, b, o, head, n)
     }
 }
