@@ -15,7 +15,7 @@
     }
   },
   "tests": [
-    { "units": ["driver"], "cases": ["cases.txt"], "format": "args|stdin|stdout" }
+    { "units": ["driver"], "cases": ["cases.txt", "xml.txt"], "format": "args|stdin|stdout" }
   ],
   "bin": {
     "md2docx": "main"

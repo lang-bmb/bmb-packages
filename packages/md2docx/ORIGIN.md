@@ -23,5 +23,6 @@ Nothing was ported. The program stands on `commonmark`, which reads the Markdown
 ## Tests
 
 - `tests/cases.txt`: 717 texts, the examples of CommonMark 0.31.2 and drawn texts with GitHub's tables, strikes and tasks, and the text of the HTML that belongs to each. They are the cases of `commonmark` but for those with HTML of their own. `tests/reference/cases.py` makes them.
-- The same script runs the program on them and reads the files with Python: all parts are XML, and the 717 texts are the same.
+- The same script runs the program on them, reads the files with Python, and holds them against the HTML: each paragraph with its style, list, number, depth and side, and each letter with what it is. The 717 are the same. What is not compared is the emphasis in the description of an image, which HTML does not have.
+- `tests/xml.txt`: the XML of 119 of these files, and of seven texts for what HTML does not show: signs that XML does not have, deep lists and quotes, and addresses that run a program.
 - LibreOffice and pandoc open what the program writes; a page with each kind of block was looked at in LibreOffice, and pandoc reads the lists, the numbers they begin with, the links and the tables of it. 150 documents of this project are written, the largest of 0.5 MB in 0.06 s.

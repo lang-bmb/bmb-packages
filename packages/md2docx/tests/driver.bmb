@@ -1,7 +1,8 @@
-#[summary("Prints the text of the document that the Markdown text at the input becomes, without white space, or none")]
+#[summary("Prints the text of the document that the Markdown text at the input becomes, without white space, or its XML with an argument; none when there is none")]
 mod driver {
     #[effects(alloc, io, nondet)]
     fn main() -> () {
+        let a: Vec<String> = std::env::args();
         let mut x: Vec<u8> = Vec::new();
         match std::io::read_to_end(&mut x) {
             Ok(n) => {},
@@ -13,7 +14,7 @@ mod driver {
         let mut o: Vec<u8> = Vec::new();
         match md2docx_write::document(&d) {
             None => o.extend_from_slice(b"none"),
-            Some(w) => squeeze(&mut o, w.text.as_slice()),
+            Some(w) => { if a.len() > 1 { o.extend_from_slice(w.xml.as_slice()); } else { squeeze(&mut o, w.text.as_slice()); } },
         }
         print_str(std::utf8::from_utf8_lossy(o.as_slice()).as_str());
     }
