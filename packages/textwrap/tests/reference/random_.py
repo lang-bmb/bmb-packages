@@ -3,8 +3,10 @@ import random
 import sys
 
 ATOMS = ["a", "b", "foo", "word", "longer", "x1", "-", "-", "--", ",", ".", "한", "日本", "é", "e\u0301", "🎉", "ß", "٣", "²", "\u00a0", "\t",
-         "\x1b[31m", "\x1b[0m", "\x1b]8;;u\x1b\\", "\x1bé", "\u200b"]
-INDENTS = ["", "", "", "  ", "* ", "> ", "한", "      "]
+         "\x1b[31m", "\x1b[0m", "\x1b]8;;u\x1b\\", "\x1bé", "\u200b",
+         # The first and the last of each run of letters, what stands beside them, and the ends of a sequence.
+         *"09azAZ/:@[`{", *(f"{c}-{d}" for c in "09azAZ/:@[`{" for d in "b9:"), "\x1b[1\x7fm", "\x1b[@", "\x1b[1~", "\x1b[?;"]
+INDENTS = ["", "", "", "  ", "* ", "> ", ">", "한", "      "]
 
 
 def main():
