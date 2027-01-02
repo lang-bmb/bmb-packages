@@ -279,7 +279,7 @@ mod ignore_set {
     spec fn found(r: &Option<Found>, c: &[char], from: usize) -> bool {
         match r {
             None => end_at(c, from, from, None) == None,
-            Some(f) => end_at(c, from, from, None) == Some(f.end) && from < f.end && f.end < c.len() && neat(&f.set) && !none_yet(&f.set) && all_said(&f.set, c, from),
+            Some(f) => end_at(c, from, from, None) == Some(f.end) && from < f.end && f.end < c.len() && c[f.end] == ']' && neat(&f.set) && !none_yet(&f.set) && all_said(&f.set, c, from),
         }
     }
 
@@ -353,7 +353,7 @@ mod ignore_set {
     spec fn is_put(r: Option<usize>, c: &[char], k: usize, p: &[char], o: &[char]) -> bool {
         match r {
             None => end_at(c, inner(c, k), inner(c, k), None) == None,
-            Some(e) => end_at(c, inner(c, k), inner(c, k), None) == Some(e - 1) && k < e && e <= c.len() && o.len() < p.len() && begins(p, o, o.len()) && shaped(p, o.len(), is_not(c, k)) && same_said(p, o.len(), c, inner(c, k)),
+            Some(e) => end_at(c, inner(c, k), inner(c, k), None) == Some(e - 1) && k < e && e <= c.len() && c[e - 1] == ']' && o.len() < p.len() && begins(p, o, o.len()) && shaped(p, o.len(), is_not(c, k)) && same_said(p, o.len(), c, inner(c, k)),
         }
     }
 

@@ -1,7 +1,7 @@
 #[summary("Which files a .gitignore leaves out, proved to be what its last line that matches says, and that nothing below a directory left out is kept")]
 mod ignore {
-    #[summary("A line of the file: its pattern for the whole path, whether it began with ! and so keeps what it matches, and whether only directories are meant")]
-    struct Line { pattern: glob::Pattern, keep: bool, dirs: bool }
+    #[summary("A line of the file: its pattern, whether it began with ! and so keeps what it matches, and whether only directories are meant")]
+    struct Line { glob: ignore_glob::Glob, keep: bool, dirs: bool }
 
     #[summary("The lines of a file, in order; a path is taken from the directory that the file is in")]
     struct Rules { lines: Vec<Line> }
@@ -9,6 +9,19 @@ mod ignore {
     #[summary("Some directory above the path, whose name ends before place n, is left out")]
     spec fn above(r: &Rules, s: &[u8], n: usize) -> bool {
         exists|k: usize| k < n && k < s.len() && #[trigger] cut(s, k) && out(r, &s[0..k], true)
+    }
+
+    #[effects(alloc)]
+    #[uses(all_good)]
+    fn add(v: &mut Vec<Line>, l: Line) -> ()
+        requires all_good(v.as_slice()), ignore_glob::good(&l.glob),
+        ensures all_good(v.as_slice()),
+    {
+        v.push(l);
+    }
+
+    spec fn all_good(v: &[Line]) -> bool {
+        forall|k: usize| k < v.len() ==> #[trigger] ignore_glob::good(&v[k].glob)
     }
 
     #[summary("A name ends before the / at k")]
@@ -20,19 +33,24 @@ mod ignore {
     spec fn decides(r: &Rules, s: &[u8], dir: bool, v: Option<usize>) -> bool {
         match v {
             None => quiet(r, s, dir, 0),
-            Some(k) => k < r.lines.len() && hits(&r.lines[k], s, dir) && quiet(r, s, dir, k + 1),
+            Some(k) => k < r.lines.len() && hits_at(r, k, s, dir) && quiet(r, s, dir, k + 1),
         }
     }
 
     #[summary("The line speaks of the path s, which is a directory or not")]
     spec fn hits(l: &Line, s: &[u8], dir: bool) -> bool {
-        (dir || !l.dirs) && glob::fits(l.pattern.text.as_slice(), l.pattern.tokens.as_slice(), 0, std::str::char_vec(std::utf8::from_utf8_lossy(s).as_str()).as_slice(), 0, &manner())
+        (dir || !l.dirs) && ignore_glob::means(l.glob.source.as_slice(), l.glob.whole, std::str::char_vec(std::utf8::from_utf8_lossy(s).as_str()).as_slice())
+    }
+
+    #[summary("Line k speaks of the path")]
+    spec fn hits_at(r: &Rules, k: usize, s: &[u8], dir: bool) -> bool {
+        hits(&r.lines[k], s, dir)
     }
 
     #[summary("How names are matched: a / only by a /, and a . that begins a name like any other character")]
     #[effects(pure)]
     fn how() -> (o: glob::Options)
-        ensures o == manner(),
+        ensures o == ignore_glob::manner(),
     {
         glob::Options { case_sensitive: true, require_literal_separator: true, require_literal_leading_dot: false }
     }
@@ -52,12 +70,13 @@ mod ignore {
 
     #[summary("The last line that hits the path")]
     #[effects(alloc)]
-    #[uses(decides, hits, quiet, ready)]
+    #[uses(decides, hits, hits_at, ignore_glob::good, ignore_glob::partly, quiet, ready)]
     fn last(r: &Rules, s: &[u8], dir: bool) -> (v: Option<usize>)
         requires ready(r),
         ensures decides(r, s, dir, v),
     {
         let t: String = std::utf8::from_utf8_lossy(s);
+        let c: Vec<char> = std::str::char_vec(t.as_str());
         let o: glob::Options = how();
         let mut k: usize = r.lines.len();
         while k > 0
@@ -65,8 +84,11 @@ mod ignore {
             decreases k,
         {
             k = k - 1;
-            assert(glob::good(&r.lines[k].pattern));
-            if (dir || !r.lines[k].dirs) && glob::matches_with(&r.lines[k].pattern, t.as_str(), &o) {
+            proof {
+                assert(ignore_glob::good(&r.lines[k].glob));
+                ignore_glob::same(&r.lines[k].glob, c.as_slice());
+            }
+            if (dir || !r.lines[k].dirs) && glob::matches_of(r.lines[k].glob.pattern.text.as_slice(), r.lines[k].glob.pattern.tokens.as_slice(), c.as_slice(), &o) {
                 return Some(k);
             }
         }
@@ -91,10 +113,6 @@ mod ignore {
         is_out(r, s, dir)
     }
 
-    spec fn manner() -> glob::Options {
-        glob::Options { case_sensitive: true, require_literal_separator: true, require_literal_leading_dot: false }
-    }
-
     #[uses(decides, out, quiet)]
     proof fn none_out(r: &Rules, s: &[u8], dir: bool)
         requires quiet(r, s, dir, 0),
@@ -103,36 +121,36 @@ mod ignore {
 
     #[uses(out, quiet)]
     proof fn one_out(r: &Rules, s: &[u8], dir: bool, k: usize)
-        requires k < r.lines.len(), hits(&r.lines[k], s, dir), quiet(r, s, dir, k + 1),
+        requires k < r.lines.len(), hits_at(r, k, s, dir), quiet(r, s, dir, k + 1),
         ensures out(r, s, dir) == !r.lines[k].keep,
     {}
 
     #[summary("A path is left out when the last line that hits it does not keep it")]
     spec fn out(r: &Rules, s: &[u8], dir: bool) -> bool {
-        exists|k: usize| k < r.lines.len() && #[trigger] hits(&r.lines[k], s, dir) && !r.lines[k].keep && quiet(r, s, dir, k + 1)
+        exists|k: usize| k < r.lines.len() && #[trigger] hits_at(r, k, s, dir) && !r.lines[k].keep && quiet(r, s, dir, k + 1)
     }
 
     #[summary("No line from a on hits the path")]
     spec fn quiet(r: &Rules, s: &[u8], dir: bool, a: usize) -> bool {
-        forall|k: usize| a <= k && k < r.lines.len() ==> !#[trigger] hits(&r.lines[k], s, dir)
+        forall|k: usize| a <= k && k < r.lines.len() ==> !#[trigger] hits_at(r, k, s, dir)
     }
 
     #[summary("Reads the text of a .gitignore. A line that can match nothing is passed over, as git does")]
     #[effects(alloc)]
-    #[uses(glob::good, ignore_line::read_well, ready)]
+    #[uses(all_good, ignore_line::is_good, ready)]
     fn read(t: &[u8]) -> (r: Rules)
         ensures ready(&r),
     {
         let mut v: Vec<Line> = Vec::new();
         let mut a: usize = ignore_line::begin(t);
         while a < t.len()
-            invariant a <= t.len(), forall|k: usize| k < v.len() ==> #[trigger] glob::good(&v[k].pattern),
+            invariant a <= t.len(), all_good(v.as_slice()),
             decreases t.len() - a,
         {
             let b: usize = ignore_line::stop(t, a);
             match ignore_line::line(&t[a..b]) {
                 None => {},
-                Some(l) => { v.push(l); },
+                Some(l) => { add(&mut v, l); },
             }
             if b == t.len() {
                 break;
@@ -143,6 +161,6 @@ mod ignore {
     }
 
     spec fn ready(r: &Rules) -> bool {
-        forall|k: usize| k < r.lines.len() ==> #[trigger] glob::good(&r.lines[k].pattern)
+        forall|k: usize| k < r.lines.len() ==> #[trigger] ignore_glob::good(&r.lines[k].glob)
     }
 }

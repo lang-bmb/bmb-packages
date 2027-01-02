@@ -1,0 +1,634 @@
+#[summary("What the pattern of a line of a .gitignore means to git, and a pattern of the package glob proved to mean the same")]
+mod ignore_glob {
+    #[summary("The pattern of a line as it stands there, whether it speaks of the whole path, the pattern made of it, and for each token of that the place in source that it stands for (and at last the end)")]
+    struct Glob { source: Vec<char>, whole: bool, pattern: glob::Pattern, at: Vec<usize> }
+
+    spec fn all_linked(c: &[char], whole: bool, p: &[char], t: &[glob::Token], at: &[usize]) -> bool {
+        forall|m: usize| first(whole) <= m && m < t.len() ==> linked(c, whole, p, t, at, m) && 0 <= #[trigger] at[m]
+    }
+
+    #[uses(fits)]
+    proof fn at_end(c: &[char], whole: bool, s: &[char], j: usize)
+        requires j <= s.len(),
+        ensures fits(c, c.len(), whole, s, j) == (j == s.len()),
+    {}
+
+    #[summary("Nothing is written yet, or only the **/ for any directories above")]
+    #[uses(all_linked, first, glob::begins, glob::bounded, glob::placed, glob::read, glob::star, glob::start, glob::token_at, glob::whole, made_to, partly, ready, rising)]
+    proof fn begun(c: &[char], whole: bool, p: &[char], t: &[glob::Token], at: &[usize])
+        requires if whole { p.len() == 0 && t.len() == 0 && at.len() == 1 && at[0] == 0 } else { p.len() == 3 && p[0] == '*' && p[1] == '*' && p[2] == '/' && t.len() == 1 && t[0] == glob::Token { kind: glob::Kind::Deep, next: 3 } && at.len() == 2 && at[1] == 0 },
+        ensures made_to(c, 0, whole, p, t, at),
+    {
+        if !whole {
+            assert(glob::token_at(p, 0) == Ok(t[0]));
+        }
+    }
+
+    #[summary("The place behind the part of the pattern at k. Stars for directories take the / behind them along; when they end the pattern the place is past the end, where any name fits")]
+    spec fn behind(c: &[char], k: usize, whole: bool) -> usize {
+        if c[k] == '*' {
+            if !is_deep(c, k, whole) {
+                stars(c, k)
+            } else {
+                stars(c, k) + 1
+            }
+        } else if c[k] == '\\' {
+            k + 2
+        } else if c[k] == '[' {
+            match ignore_set::end_at(c, ignore_set::inner(c, k), ignore_set::inner(c, k), None) {
+                None => k + 1,
+                Some(e) => e + 1,
+            }
+        } else {
+            k + 1
+        }
+    }
+
+    #[summary("Some part of the pattern from k on is broken")]
+    spec fn breaks(c: &[char], k: usize, whole: bool) -> bool
+        decreases c.len() - k,
+    {
+        if k >= c.len() {
+            false
+        } else {
+            is_broken(c, k) || k < next(c, k, whole) && breaks(c, next(c, k, whole), whole)
+        }
+    }
+
+    #[uses(breaks)]
+    proof fn breaks_here(c: &[char], k: usize, whole: bool)
+        requires k < c.len(), is_broken(c, k),
+        ensures breaks(c, k, whole),
+    {}
+
+    #[uses(breaks)]
+    proof fn breaks_on(c: &[char], k: usize, whole: bool)
+        requires k < c.len(), !is_broken(c, k), k < next(c, k, whole),
+        ensures breaks(c, k, whole) == breaks(c, next(c, k, whole), whole),
+    {}
+
+    #[summary("The token at i lets the part at n be written behind it")]
+    spec fn ends_well(c: &[char], n: usize, p: &[char], i: usize) -> bool {
+        match glob::token_at(p, i) {
+            Ok(t) => (t.kind == glob::Kind::Star ==> n == c.len() || n < c.len() && c[n] != '*') && (t.kind == glob::Kind::Deep ==> p.len() == i + 3),
+            Err(e) => false,
+        }
+    }
+
+    #[uses(good, made_to)]
+    proof fn finished(g: &Glob)
+        requires made_to(g.source.as_slice(), g.source.len(), g.whole, g.pattern.text.as_slice(), g.pattern.tokens.as_slice(), g.at.as_slice()),
+        ensures good(g),
+    {}
+
+    spec fn first(whole: bool) -> usize {
+        if whole {
+            0
+        } else {
+            1
+        }
+    }
+
+    #[summary("The pattern from k on fits the path from j on, as gitignore(5) says: a * any characters but a /, a ** that is a whole name any directories, or at the end anything inside")]
+    spec fn fits(c: &[char], k: usize, whole: bool, s: &[char], j: usize) -> bool
+        decreases c.len() + 1 - k + (s.len() - j),
+    {
+        if j > s.len() || k > c.len() + 1 {
+            false
+        } else if k > c.len() {
+            j == s.len() || s[j] != '/' && fits(c, k, whole, s, j + 1)
+        } else if k == c.len() {
+            j == s.len()
+        } else if behind(c, k, whole) <= k || behind(c, k, whole) > c.len() + 1 {
+            false
+        } else if c[k] == '*' && is_deep(c, k, whole) {
+            (j == s.len() || glob::begins(s, j)) && fits(c, behind(c, k, whole), whole, s, j) || j < s.len() && fits(c, k, whole, s, j + 1)
+        } else if c[k] == '*' {
+            fits(c, behind(c, k, whole), whole, s, j) || j < s.len() && s[j] != '/' && fits(c, k, whole, s, j + 1)
+        } else {
+            j < s.len() && takes(c, k, s[j]) && fits(c, behind(c, k, whole), whole, s, j + 1)
+        }
+    }
+
+    #[summary("The pattern fits the path from the place of some name of it on")]
+    spec fn fits_below(c: &[char], s: &[char], j: usize) -> bool
+        decreases s.len() - j,
+    {
+        if j > s.len() {
+            false
+        } else {
+            (j == s.len() || glob::begins(s, j)) && fits(c, 0, false, s, j) || j < s.len() && fits_below(c, s, j + 1)
+        }
+    }
+
+    #[uses(first, grew, one_more, one_place_more, partly)]
+    proof fn go_on(c: &[char], whole: bool, p: &[char], q: &[char], t: &[glob::Token], u: &[glob::Token], a: &[usize], b: &[usize])
+        requires partly(c, whole, p, t, a), grew(c, whole, p, q, t, u, a, b), rising(p, t),
+        ensures partly(c, whole, q, u, b), rising(q, u),
+    {
+        reads_on(c, whole, p, q, t, u, a, b);
+        assert(b[first(whole)] == a[first(whole)]);
+        assert(whole || u[0] == t[0]);
+    }
+
+    #[summary("What a pattern is: made from all of its source")]
+    spec fn good(g: &Glob) -> bool {
+        partly(g.source.as_slice(), g.whole, g.pattern.text.as_slice(), g.pattern.tokens.as_slice(), g.at.as_slice()) && g.at[g.pattern.tokens.len()] == g.source.len()
+    }
+
+    #[summary("What holds of the tokens of p holds of them when p has gone on as q by one token more, u's last, for the part at a's last place")]
+    spec fn grew(c: &[char], whole: bool, p: &[char], q: &[char], t: &[glob::Token], u: &[glob::Token], a: &[usize], b: &[usize]) -> bool {
+        p.len() < q.len() && ignore_set::begins(q, p, p.len()) && settled(p, q, t) && one_more(u, t) && one_place_more(b, a) && glob::token_at(q, p.len()) == Ok(u[t.len()]) && u[t.len()].next == q.len() && glob::bounded(q, u[t.len()]) && linked(c, whole, q, u, b, t.len())
+    }
+
+    #[summary("git can read nothing in the part at k: a \\ that ends the pattern, or a set without its end or with a class that is not there")]
+    spec fn is_broken(c: &[char], k: usize) -> bool {
+        c[k] == '\\' && k + 1 >= c.len() || c[k] == '[' && ignore_set::end_at(c, ignore_set::inner(c, k), ignore_set::inner(c, k), None) == None
+    }
+
+    #[summary("The stars at k stand for any directories: two or more, a whole name of a pattern that speaks of the whole path")]
+    spec fn is_deep(c: &[char], k: usize, whole: bool) -> bool {
+        whole && stars(c, k) >= k + 2 && glob::begins(c, k) && (stars(c, k) >= c.len() || c[stars(c, k)] == '/')
+    }
+
+    #[summary("The token stands for the set at k")]
+    spec fn is_set(p: &[char], t: glob::Token, c: &[char], k: usize) -> bool {
+        match t.kind {
+            glob::Kind::Any => false,
+            glob::Kind::Class(not, from, to) => not == ignore_set::is_not(c, k) && same_set(p, from, to, c, ignore_set::inner(c, k)),
+            glob::Kind::Deep => false,
+            glob::Kind::One(d) => d == '!' && !ignore_set::is_not(c, k) && says_bang(c, ignore_set::inner(c, k)),
+            glob::Kind::Star => false,
+        }
+    }
+
+    #[summary("Writes the character so that it stands for itself")]
+    #[effects(alloc)]
+    #[uses(glob::alone, glob::closing, glob::meta, glob::set_from, glob::token_at, ignore_set::begins)]
+    fn letter(p: &mut Vec<char>, c: char) -> ()
+        ensures old(p).len() < p.len(), ignore_set::begins(p.as_slice(), old(p).as_slice(), old(p).len()), glob::only(p.as_slice(), glob::token_at(p.as_slice(), old(p).len()), c, p.len()), p[old(p).len()] != '*', c == '/' ==> p[p.len() - 1] == '/',
+    {
+        if c == '?' || c == '*' || c == '[' {
+            p.push('[');
+            p.push(c);
+            p.push(']');
+        } else {
+            p.push(c);
+        }
+    }
+
+    #[uses(all_linked, glob::placed, grew, linked, linked_to, one_more, one_place_more, placed_to)]
+    proof fn link_on(c: &[char], whole: bool, p: &[char], q: &[char], t: &[glob::Token], u: &[glob::Token], a: &[usize], b: &[usize], n: usize)
+        requires partly(c, whole, p, t, a), grew(c, whole, p, q, t, u, a, b), n <= t.len(),
+        ensures linked_to(c, whole, q, u, b, n), placed_to(q, u, n),
+        decreases n,
+    {
+        if n > 0 {
+            link_on(c, whole, p, q, t, u, a, b, n - 1);
+            if n - 1 >= first(whole) {
+                assert(0 <= a[n - 1]);
+                assert(linked(c, whole, p, t, a, n - 1));
+                same_stands(p, q, t[n - 1], c, a[n - 1], whole);
+            } else {
+                still_bounded(p, q, t[n - 1]);
+            }
+        }
+    }
+
+    #[summary("Token m stands for the part at at[m], and the next one for what is behind it")]
+    spec fn linked(c: &[char], whole: bool, p: &[char], t: &[glob::Token], at: &[usize], m: usize) -> bool {
+        stands(p, t[m], c, at[m], whole) && at[m + 1] == next(c, at[m], whole) && (at[m] == c.len() + 1 || at[m] < at[m + 1] && at[m + 1] <= c.len() + 1)
+    }
+
+    spec fn linked_to(c: &[char], whole: bool, q: &[char], u: &[glob::Token], b: &[usize], n: usize) -> bool {
+        forall|m: usize| first(whole) <= m && m < n ==> linked(c, whole, q, u, b, m) && 0 <= #[trigger] b[m]
+    }
+
+    #[summary("What make gives: a pattern that is good for the source, or none when some part of that is broken")]
+    spec fn made(r: &Option<Glob>, c: &[char], whole: bool) -> bool {
+        match r {
+            None => breaks(c, 0, whole),
+            Some(g) => good(g) && g.whole == whole && glob::alike(g.source.as_slice(), c),
+        }
+    }
+
+    #[summary("The text made of the source up to k, with its tokens and their places")]
+    spec fn made_to(c: &[char], k: usize, whole: bool, p: &[char], t: &[glob::Token], at: &[usize]) -> bool {
+        partly(c, whole, p, t, at) && rising(p, t) && at[t.len()] == k && ready(c, k, whole, p, t)
+    }
+
+    #[summary("The pattern of a line, as one of the package glob; none when git can match nothing with it, for a part of it is broken")]
+    #[effects(alloc)]
+    #[uses(glob::alike, made)]
+    fn make(source: Vec<char>, whole: bool) -> (r: Option<Glob>)
+        ensures made(&r, source.as_slice(), whole),
+    {
+        let mut p: Vec<char> = Vec::with_capacity(8);
+        let mut t: Vec<glob::Token> = Vec::new();
+        let mut at: Vec<usize> = Vec::new();
+        at.push(0);
+        if !whole {
+            p.push('*');
+            p.push('*');
+            p.push('/');
+            t.push(glob::Token { kind: glob::Kind::Deep, next: 3 });
+            at.push(0);
+        }
+        proof {
+            begun(source.as_slice(), whole, p.as_slice(), t.as_slice(), at.as_slice());
+        }
+        let mut k: usize = 0;
+        while k < source.len()
+            invariant k <= source.len() + 1, made_to(source.as_slice(), k, whole, p.as_slice(), t.as_slice(), at.as_slice()), breaks(source.as_slice(), 0, whole) == breaks(source.as_slice(), k, whole),
+            decreases source.len() + 1 - k,
+        {
+            match step(source.as_slice(), k, whole, &mut p, &mut t, &mut at) {
+                None => { proof { breaks_here(source.as_slice(), k, whole); } return None; },
+                Some(n) => { proof { breaks_on(source.as_slice(), k, whole); } k = n; },
+            }
+        }
+        if k > source.len() {
+            match step(source.as_slice(), k, whole, &mut p, &mut t, &mut at) {
+                None => { return None; },
+                Some(n) => { k = n; },
+            }
+        }
+        let g: Glob = Glob { source: source, whole: whole, pattern: glob::Pattern { text: p, tokens: t }, at: at };
+        proof {
+            finished(&g);
+        }
+        Some(g)
+    }
+
+    #[summary("How names are matched: a / only by a /, and a . that begins a name like any other character")]
+    spec fn manner() -> glob::Options {
+        glob::Options { case_sensitive: true, require_literal_separator: true, require_literal_leading_dot: false }
+    }
+
+    #[summary("The pattern of a line takes the path: the whole of it, or only its name when the line has no / before its end")]
+    spec fn means(c: &[char], whole: bool, s: &[char]) -> bool {
+        if whole {
+            fits(c, 0, whole, s, 0)
+        } else {
+            fits_below(c, s, 0)
+        }
+    }
+
+    spec fn next(c: &[char], k: usize, whole: bool) -> usize {
+        if k > c.len() {
+            c.len()
+        } else {
+            behind(c, k, whole)
+        }
+    }
+
+    #[summary("u is t and one more")]
+    spec fn one_more(u: &[glob::Token], t: &[glob::Token]) -> bool {
+        u.len() == t.len() + 1 && (forall|k: usize| k < t.len() ==> #[trigger] u[k] == t[k])
+    }
+
+    spec fn one_place_more(b: &[usize], a: &[usize]) -> bool {
+        b.len() == a.len() + 1 && (forall|k: usize| k < a.len() ==> #[trigger] b[k] == a[k])
+    }
+
+    #[summary("The pattern up to the place that at ends with is made into tokens")]
+    spec fn partly(c: &[char], whole: bool, p: &[char], t: &[glob::Token], at: &[usize]) -> bool {
+        glob::whole(p, t) && glob::placed(p, t) && at.len() == t.len() + 1 && first(whole) <= t.len() && at[first(whole)] == 0 && (whole || t[0].kind == glob::Kind::Deep) && all_linked(c, whole, p, t, at)
+    }
+
+    #[effects(pure)]
+    fn past_stars(c: &[char], k: usize) -> (r: usize)
+        requires k <= c.len(),
+        ensures r == stars(c, k), k <= r, r <= c.len(), r < c.len() ==> c[r] != '*', k < r ==> c[r - 1] == '*',
+    {
+        let mut i: usize = k;
+        while i < c.len() && c[i] == '*'
+            invariant k <= i, i <= c.len(), stars(c, k) == stars(c, i), k < i ==> c[i - 1] == '*',
+            decreases c.len() - i,
+        {
+            i = i + 1;
+        }
+        i
+    }
+
+    spec fn placed_to(q: &[char], u: &[glob::Token], n: usize) -> bool {
+        forall|k: usize| k < n ==> glob::bounded(q, #[trigger] u[k])
+    }
+
+    spec fn read_alike(p: &[char], q: &[char], i: usize, to: usize) -> bool {
+        forall|x: u32| ignore_set::reads(p, i, to, x) == #[trigger] ignore_set::reads(q, i, to, x)
+    }
+
+    #[uses(glob::bounded, glob::placed, glob::read, glob::start, glob::whole, grew, one_more, settled)]
+    proof fn read_on(c: &[char], whole: bool, p: &[char], q: &[char], t: &[glob::Token], u: &[glob::Token], a: &[usize], b: &[usize], n: usize)
+        requires glob::whole(p, t), glob::placed(p, t), grew(c, whole, p, q, t, u, a, b), n <= t.len(), rising(p, t),
+        ensures glob::read(q, u, n),
+        decreases n,
+    {
+        if n > 0 {
+            read_on(c, whole, p, q, t, u, a, b, n - 1);
+            starts(p, t, n - 1);
+            assert(glob::token_at(p, glob::start(t, n - 1)) == Ok(t[n - 1]));
+            assert(t[n - 1].next <= p.len());
+            same_token(p, q, glob::start(t, n - 1), t[n - 1]);
+            assert(glob::start(u, n - 1) == glob::start(t, n - 1));
+        }
+    }
+
+    #[summary("What glob reads in p at i is one token that ends where p does and stands for the part at k")]
+    spec fn reads_as(p: &[char], i: usize, c: &[char], k: usize, whole: bool) -> bool {
+        match glob::token_at(p, i) {
+            Ok(t) => t.next == p.len() && stands(p, t, c, k, whole),
+            Err(e) => false,
+        }
+    }
+
+    #[uses(all_linked, glob::placed, glob::read, glob::start, glob::whole, grew, linked_to, one_more, one_place_more, partly, placed_to, rising)]
+    proof fn reads_on(c: &[char], whole: bool, p: &[char], q: &[char], t: &[glob::Token], u: &[glob::Token], a: &[usize], b: &[usize])
+        requires partly(c, whole, p, t, a), grew(c, whole, p, q, t, u, a, b), rising(p, t),
+        ensures glob::whole(q, u), glob::placed(q, u), all_linked(c, whole, q, u, b), rising(q, u),
+    {
+        read_on(c, whole, p, q, t, u, a, b, t.len());
+        link_on(c, whole, p, q, t, u, a, b, t.len());
+        assert(u[t.len()].next == q.len());
+        starts(p, t, t.len());
+        assert(glob::start(u, t.len()) == glob::start(t, t.len()));
+        assert(glob::read(q, u, u.len()));
+        assert(glob::whole(q, u));
+        assert(glob::placed(q, u));
+        assert(all_linked(c, whole, q, u, b));
+    }
+
+    #[summary("What is written of the source up to k lets the part at k be written next")]
+    spec fn ready(c: &[char], k: usize, whole: bool, p: &[char], t: &[glob::Token]) -> bool {
+        (forall|m: usize| m < t.len() ==> (#[trigger] t[m].kind == glob::Kind::Star && t[m].next == p.len() ==> k == c.len() || k < c.len() && c[k] != '*') && (t[m].kind == glob::Kind::Deep ==> t[m].next == glob::start(t, m) + 3)) && (whole && k == 0 && k < c.len() ==> p.len() == 0) && (0 < k && k < c.len() && c[k - 1] == '/' ==> p.len() > 0 && p[p.len() - 1] == '/')
+    }
+
+    #[uses(ends_well, glob::start, glob::whole, one_more, ready, rising)]
+    proof fn ready_on(c: &[char], k: usize, n: usize, whole: bool, p: &[char], q: &[char], t: &[glob::Token], u: &[glob::Token])
+        requires ready(c, k, whole, p, t), rising(p, t), glob::whole(p, t), p.len() < q.len(), one_more(u, t), u[t.len()].next == q.len(), glob::token_at(q, p.len()) == Ok(u[t.len()]), ends_well(c, n, q, p.len()), 0 < n || n == c.len(), 0 < n && n < c.len() && c[n - 1] == '/' ==> q[q.len() - 1] == '/',
+        ensures ready(c, n, whole, q, u),
+    {
+        assert(glob::start(u, t.len()) == glob::start(t, t.len()));
+    }
+
+    #[summary("No token ends behind the text")]
+    spec fn rising(p: &[char], t: &[glob::Token]) -> bool {
+        forall|k: usize| k < t.len() ==> (#[trigger] t[k]).next <= p.len()
+    }
+
+    #[summary("The pattern that was made fits a path just when the line means it")]
+    #[uses(good, means, partly)]
+    proof fn same(g: &Glob, s: &[char])
+        requires good(g),
+        ensures glob::fits(g.pattern.text.as_slice(), g.pattern.tokens.as_slice(), 0, s, 0, &manner()) == means(g.source.as_slice(), g.whole, s),
+    {
+        if g.whole {
+            same_fits(g, 0, s, 0);
+        } else {
+            same_below(g, s, 0);
+        }
+    }
+
+    #[uses(fits_below, glob::dotted, glob::fits, good, manner, partly)]
+    proof fn same_below(g: &Glob, s: &[char], j: usize)
+        requires good(g), !g.whole, j <= s.len(),
+        ensures glob::fits(g.pattern.text.as_slice(), g.pattern.tokens.as_slice(), 0, s, j, &manner()) == fits_below(g.source.as_slice(), s, j),
+        decreases s.len() - j,
+    {
+        same_fits(g, 1, s, j);
+        if j < s.len() {
+            same_below(g, s, j + 1);
+        }
+    }
+
+    #[uses(glob::closing, ignore_set::begins)]
+    proof fn same_close(p: &[char], q: &[char], i: usize)
+        requires p.len() <= q.len(), ignore_set::begins(q, p, p.len()), glob::closing(p, i) < p.len(),
+        ensures glob::closing(q, i) == glob::closing(p, i),
+        decreases p.len() - i,
+    {
+        if i < p.len() && p[i] != ']' {
+            same_close(p, q, i + 1);
+        }
+    }
+
+    #[summary("The tokens from m on fit what the source from the place of m on does")]
+    #[uses(all_linked, fits, glob::alone, glob::dotted, glob::fits, glob::held, good, is_set, linked, manner, next, partly, stands)]
+    proof fn same_fits(g: &Glob, m: usize, s: &[char], j: usize)
+        requires good(g), first(g.whole) <= m, m <= g.pattern.tokens.len(), j <= s.len(),
+        ensures glob::fits(g.pattern.text.as_slice(), g.pattern.tokens.as_slice(), m, s, j, &manner()) == fits(g.source.as_slice(), g.at[m], g.whole, s, j),
+        decreases g.pattern.tokens.len() - m + (s.len() - j),
+    {
+        if m < g.pattern.tokens.len() {
+            assert(linked(g.source.as_slice(), g.whole, g.pattern.text.as_slice(), g.pattern.tokens.as_slice(), g.at.as_slice(), m));
+            at_end(g.source.as_slice(), g.whole, s, j);
+            same_fits(g, m + 1, s, j);
+            if j < s.len() {
+                same_fits(g, m, s, j + 1);
+                same_fits(g, m + 1, s, j + 1);
+                if g.at[m] < g.source.len() && g.source[g.at[m]] != '*' {
+                    same_takes(g.pattern.text.as_slice(), &g.pattern.tokens[m], g.source.as_slice(), g.at[m], g.whole, s, j);
+                }
+            }
+        }
+    }
+
+    #[uses(ignore_set::begins, ignore_set::reads)]
+    proof fn same_reads(p: &[char], q: &[char], i: usize, to: usize)
+        requires to <= p.len(), p.len() <= q.len(), ignore_set::begins(q, p, p.len()),
+        ensures read_alike(p, q, i, to),
+        decreases to - i,
+    {
+        if i < to {
+            if i + 3 <= to && p[i + 1] == '-' {
+                same_reads(p, q, i + 3, to);
+            } else {
+                same_reads(p, q, i + 1, to);
+            }
+        }
+    }
+
+    spec fn same_set(p: &[char], from: usize, to: usize, c: &[char], a: usize) -> bool {
+        forall|x: u32| #[trigger] ignore_set::says(c, a, a, None, x) == ignore_set::reads(p, from, to, x)
+    }
+
+    #[uses(glob::alone, glob::bounded, ignore_set::begins, ignore_set::inner, ignore_set::is_not, is_set, read_alike, same_set, stands)]
+    proof fn same_stands(p: &[char], q: &[char], t: glob::Token, c: &[char], k: usize, whole: bool)
+        requires p.len() <= q.len(), ignore_set::begins(q, p, p.len()), glob::bounded(p, t), stands(p, t, c, k, whole),
+        ensures stands(q, t, c, k, whole), glob::bounded(q, t),
+    {
+        match t.kind {
+            glob::Kind::Any => {},
+            glob::Kind::Class(not, from, to) => { same_reads(p, q, from, to); },
+            glob::Kind::Deep => {},
+            glob::Kind::One(d) => {},
+            glob::Kind::Star => {},
+        }
+    }
+
+    #[summary("A token that stands for a part takes the characters that the part does")]
+    #[uses(glob::alone, glob::dotted, glob::held, glob::in_set, glob::meta, glob::same, glob::takes, is_set, manner, same_set, says_bang, stands, takes)]
+    proof fn same_takes(p: &[char], t: &glob::Token, c: &[char], k: usize, whole: bool, s: &[char], j: usize)
+        requires k < c.len(), c[k] != '*', stands(p, *t, c, k, whole), j < s.len(),
+        ensures glob::takes(p, t, s, j, &manner()) == takes(c, k, s[j]),
+    {
+        match t.kind {
+            glob::Kind::Any => {},
+            glob::Kind::Class(not, from, to) => { ignore_set::same_set(p, from, to, s[j]); if c[k] == '\\' { glob::takes_one(p, t, c[k + 1], s, j, &manner()); } else if c[k] != '[' && c[k] != '?' { glob::takes_one(p, t, c[k], s, j, &manner()); } },
+            glob::Kind::Deep => {},
+            glob::Kind::One(d) => { if c[k] == '[' { assert(ignore_set::says(c, ignore_set::inner(c, k), ignore_set::inner(c, k), None, u32::from(s[j])) == (u32::from(s[j]) == 33)); } },
+            glob::Kind::Star => {},
+        }
+    }
+
+    #[summary("A token read from p is read from a longer text that begins with p too")]
+    #[uses(glob::begins, glob::set_from, glob::star, glob::token_at, ignore_set::begins)]
+    proof fn same_token(p: &[char], q: &[char], i: usize, t: glob::Token)
+        requires p.len() <= q.len(), ignore_set::begins(q, p, p.len()), i < p.len(), glob::token_at(p, i) == Ok(t), t.next <= p.len(), t.kind == glob::Kind::Star && t.next == p.len() && p.len() < q.len() ==> q[p.len()] != '*', t.kind == glob::Kind::Deep ==> t.next == i + 3,
+        ensures glob::token_at(q, i) == Ok(t),
+    {
+        if p[i] == '[' {
+            same_close(p, q, glob::set_from(p, i) + 1);
+        }
+    }
+
+    spec fn says_bang(c: &[char], a: usize) -> bool {
+        forall|x: u32| #[trigger] ignore_set::says(c, a, a, None, x) == (x == 33)
+    }
+
+    #[uses(glob::set_from, glob::token_at, ignore_set::inner, ignore_set::is_not, ignore_set::same_said, ignore_set::shaped, is_set, reads_as, same_set, says_bang, stands)]
+    proof fn set_token(p: &[char], i: usize, c: &[char], k: usize, whole: bool)
+        requires k < c.len(), c[k] == '[', i < p.len(), ignore_set::shaped(p, i, ignore_set::is_not(c, k)), ignore_set::same_said(p, i, c, ignore_set::inner(c, k)),
+        ensures reads_as(p, i, c, k, whole),
+    {}
+
+    #[summary("The tokens of p are still what glob reads when p goes on as q: no * comes behind a * at the end, and each ** has its / already")]
+    spec fn settled(p: &[char], q: &[char], t: &[glob::Token]) -> bool {
+        forall|k: usize| k < t.len() ==> (#[trigger] t[k].kind == glob::Kind::Star && t[k].next == p.len() && p.len() < q.len() ==> q[p.len()] != '*') && (t[k].kind == glob::Kind::Deep ==> t[k].next == glob::start(t, k) + 3)
+    }
+
+    #[summary("The token stands for the part at k")]
+    spec fn stands(p: &[char], t: glob::Token, c: &[char], k: usize, whole: bool) -> bool {
+        if k > c.len() {
+            t.kind == glob::Kind::Star
+        } else if k == c.len() {
+            false
+        } else if c[k] == '*' {
+            if is_deep(c, k, whole) {
+                t.kind == glob::Kind::Deep
+            } else {
+                t.kind == glob::Kind::Star
+            }
+        } else if c[k] == '\\' {
+            k + 1 < c.len() && glob::alone(p, t, c[k + 1])
+        } else if c[k] == '?' {
+            t.kind == glob::Kind::Any
+        } else if c[k] == '[' {
+            is_set(p, t, c, k)
+        } else {
+            glob::alone(p, t, c[k])
+        }
+    }
+
+    #[summary("The place behind the stars that begin at k")]
+    spec fn stars(c: &[char], k: usize) -> usize
+        decreases c.len() - k,
+    {
+        if k < c.len() && c[k] == '*' {
+            stars(c, k + 1)
+        } else {
+            k
+        }
+    }
+
+    #[uses(glob::start, rising)]
+    proof fn starts(p: &[char], t: &[glob::Token], k: usize)
+        requires rising(p, t), k <= t.len(),
+        ensures 0 <= glob::start(t, k), glob::start(t, k) <= p.len(),
+    {
+        if k > 0 {
+            assert(0 <= t[k - 1].next);
+        }
+    }
+
+    #[summary("Writes the part at k and keeps what holds of what was made; gives the place behind it, or none when it is broken")]
+    #[effects(alloc)]
+    #[uses(ends_well, glob::advances, glob::start, glob::whole, grew, linked, made_to, next, one_more, one_place_more, partly, reads_as, ready, settled)]
+    fn step(c: &[char], k: usize, whole: bool, p: &mut Vec<char>, t: &mut Vec<glob::Token>, at: &mut Vec<usize>) -> (r: Option<usize>)
+        requires k != c.len(), k <= c.len() + 1, made_to(c, k, whole, p.as_slice(), t.as_slice(), at.as_slice()),
+        ensures match r { None => k < c.len() && is_broken(c, k), Some(n) => n == next(c, k, whole) && (k > c.len() || k < n) && n <= c.len() + 1 && made_to(c, n, whole, p.as_slice(), t.as_slice(), at.as_slice()) && (k < c.len() ==> !is_broken(c, k)), },
+    {
+        let i: usize = p.len();
+        match write(c, k, whole, p) {
+            None => None,
+            Some(n) => { match glob::read_token(p.as_slice(), i) { Ok(x) => { t.push(x); at.push(n); proof { go_on(c, whole, old(p).as_slice(), p.as_slice(), old(t).as_slice(), t.as_slice(), old(at).as_slice(), at.as_slice()); ready_on(c, k, n, whole, old(p).as_slice(), p.as_slice(), old(t).as_slice(), t.as_slice()); } Some(n) }, Err(e) => None, } },
+        }
+    }
+
+    #[uses(glob::bounded)]
+    proof fn still_bounded(p: &[char], q: &[char], t: glob::Token)
+        requires glob::bounded(p, t), p.len() <= q.len(),
+        ensures glob::bounded(q, t),
+    {}
+
+    #[summary("The part at k, which is not a *, takes the character x")]
+    spec fn takes(c: &[char], k: usize, x: char) -> bool {
+        if c[k] == '\\' {
+            k + 1 < c.len() && x == c[k + 1]
+        } else if c[k] == '?' {
+            x != '/'
+        } else if c[k] == '[' {
+            x != '/' && ignore_set::says(c, ignore_set::inner(c, k), ignore_set::inner(c, k), None, u32::from(x)) != ignore_set::is_not(c, k)
+        } else {
+            x == c[k]
+        }
+    }
+
+    #[summary("Writes the part at k as glob reads it, and gives the place behind the part; none when it is broken")]
+    #[effects(alloc)]
+    #[uses(behind, ends_well, glob::alone, glob::begins, glob::only, glob::star, glob::token_at, ignore_set::begins, ignore_set::inner, ignore_set::is_not, ignore_set::is_put, ignore_set::shaped, is_broken, is_deep, is_set, next, reads_as, stands)]
+    fn write(c: &[char], k: usize, whole: bool, p: &mut Vec<char>) -> (r: Option<usize>)
+        requires k <= c.len() + 1, k != c.len(), whole && k == 0 && k < c.len() ==> p.len() == 0, 0 < k && k < c.len() && c[k - 1] == '/' ==> p.len() > 0 && p[p.len() - 1] == '/',
+        ensures match r { None => k < c.len() && is_broken(c, k), Some(n) => n == next(c, k, whole) && (k > c.len() || k < n) && n <= c.len() + 1 && old(p).len() < p.len() && ignore_set::begins(p.as_slice(), old(p).as_slice(), old(p).len()) && reads_as(p.as_slice(), old(p).len(), c, k, whole) && (p[old(p).len()] == '*' ==> k > c.len() || c[k] == '*') && (0 < n && n <= c.len() && c[n - 1] == '/' && k < c.len() ==> p[p.len() - 1] == '/') && ends_well(c, n, p.as_slice(), old(p).len()) && (k < c.len() ==> !is_broken(c, k)), },
+    {
+        let i: usize = p.len();
+        if k > c.len() {
+            p.push('*');
+            return Some(c.len());
+        }
+        let x: char = c[k];
+        if x == '\\' {
+            if k + 1 >= c.len() {
+                return None;
+            }
+            letter(p, c[k + 1]);
+            return Some(k + 2);
+        }
+        if x == '[' {
+            let end: Option<usize> = ignore_set::put(c, k, p);
+            match end {
+                None => {},
+                Some(e) => { proof { set_token(p.as_slice(), i, c, k, whole); } },
+            }
+            return end;
+        }
+        if x == '?' {
+            p.push('?');
+            return Some(k + 1);
+        }
+        if x != '*' {
+            letter(p, x);
+            return Some(k + 1);
+        }
+        let e: usize = past_stars(c, k);
+        if whole && e >= k + 2 && (k == 0 || c[k - 1] == '/') && (e >= c.len() || c[e] == '/') {
+            p.push('*');
+            p.push('*');
+            p.push('/');
+            return Some(e + 1);
+        }
+        p.push('*');
+        Some(e)
+    }
+}

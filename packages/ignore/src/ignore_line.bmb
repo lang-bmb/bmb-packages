@@ -1,14 +1,38 @@
 #[summary("A line of a .gitignore made a pattern of the package glob")]
 mod ignore_line {
+    #[summary("The line without the CR at its end")]
+    spec fn bare(t: &[u8]) -> usize {
+        if t.len() > 0 && t[t.len() - 1] == b'\r' {
+            t.len() - 1
+        } else {
+            t.len()
+        }
+    }
+
     #[summary("Where the first line begins: behind the mark of UTF-8, if there is one")]
     #[effects(pure)]
     fn begin(t: &[u8]) -> (r: usize)
-        ensures r <= t.len(),
+        ensures r <= t.len(), r == (if has_mark(t) { 3 } else { 0 }),
     {
         if t.len() >= 3 && t[0] == 239 && t[1] == 187 && t[2] == 191 {
             3
         } else {
             0
+        }
+    }
+
+    #[summary("How much of the line up to n counts, read from k on, when r of it does so far: all but the blanks at its end, and a blank behind a \\ is none")]
+    spec fn counts(t: &[u8], n: usize, k: usize, r: usize) -> usize
+        decreases n - k,
+    {
+        if k >= n {
+            r
+        } else if t[k] == b'\\' && k + 1 < n {
+            counts(t, n, k + 2, k + 2)
+        } else if t[k] == b' ' {
+            counts(t, n, k + 1, r)
+        } else {
+            counts(t, n, k + 1, k + 1)
         }
     }
 
@@ -28,37 +52,81 @@ mod ignore_line {
         v
     }
 
+    #[summary("Where the pattern of the line begins, behind the ! and one /")]
+    spec fn from(c: &[char]) -> usize {
+        if head(c) < to(c) && c[head(c)] == '/' {
+            head(c) + 1
+        } else {
+            head(c)
+        }
+    }
+
+    spec fn has_mark(t: &[u8]) -> bool {
+        t.len() >= 3 && t[0] == 239 && t[1] == 187 && t[2] == 191
+    }
+
     #[effects(pure)]
-    fn has(c: &[char], a: usize, b: usize) -> bool {
-        for k in a..b {
-            if k < c.len() && c[k] == '/' {
+    #[uses(no_slash)]
+    fn has_slash(c: &[char], a: usize, b: usize) -> (r: bool)
+        requires b <= c.len(),
+        ensures r == !no_slash(c, a, b),
+    {
+        for k in a..b
+            invariant b <= c.len(), no_slash(c, a, k),
+        {
+            if c[k] == '/' {
                 return true;
             }
         }
         false
     }
 
+    spec fn head(c: &[char]) -> usize {
+        if keeps(c) {
+            1
+        } else {
+            0
+        }
+    }
+
     spec fn is_cut(r: &[char], c: &[char], a: usize) -> bool {
         forall|k: usize| k < r.len() ==> #[trigger] r[k] == c[a + k]
     }
 
-    #[summary("Writes the character so that it stands for itself")]
-    #[effects(alloc)]
-    fn letter(g: &mut Vec<char>, c: char) -> () {
-        if c == '?' || c == '*' || c == '[' {
-            g.push('[');
-            g.push(c);
-            g.push(']');
-        } else {
-            g.push(c);
+    spec fn is_good(r: &Option<ignore::Line>) -> bool {
+        match r {
+            None => true,
+            Some(l) => ignore_glob::good(&l.glob),
         }
     }
 
-    #[summary("The line as a pattern of the whole path, or none when it says nothing or can match nothing")]
+    #[summary("What the line says: none when it is empty or begins with #")]
+    spec fn is_line(r: &Option<ignore::Line>, t: &[u8]) -> bool {
+        if trim(t) == 0 || t[0] == b'#' {
+            *r == None
+        } else {
+            is_read(r, std::str::char_vec(std::utf8::from_utf8_lossy(&t[0..trim(t)]).as_str()).as_slice())
+        }
+    }
+
+    #[summary("What the characters of a line say, as gitignore(5) has it; none when they can match nothing: nothing is left of them, the pattern ends with a /, or a part of it is broken")]
+    spec fn is_read(r: &Option<ignore::Line>, c: &[char]) -> bool {
+        match r {
+            None => from(c) >= to(c) || c[to(c) - 1] == '/' || ignore_glob::breaks(cut(c, from(c), to(c)).as_slice(), 0, of_whole(c)),
+            Some(l) => from(c) < to(c) && c[to(c) - 1] != '/' && l.keep == keeps(c) && l.dirs == of_dirs(c) && l.glob.whole == of_whole(c) && glob::alike(l.glob.source.as_slice(), cut(c, from(c), to(c)).as_slice()),
+        }
+    }
+
+    #[summary("The line keeps what it matches: it begins with !")]
+    spec fn keeps(c: &[char]) -> bool {
+        c.len() > 0 && c[0] == '!'
+    }
+
+    #[summary("The line as a pattern of paths, or none when it says nothing or can match nothing")]
     #[effects(alloc)]
-    #[uses(glob::made, read_well)]
+    #[uses(from, head, ignore_glob::made, is_good, is_line, is_read, keeps, of_dirs, of_whole, to)]
     fn line(t: &[u8]) -> (r: Option<ignore::Line>)
-        ensures read_well(&r),
+        ensures is_line(&r, t), is_good(&r),
     {
         let n: usize = trim(t);
         if n == 0 || t[0] == b'#' {
@@ -77,95 +145,47 @@ mod ignore_line {
         if dirs {
             b = b - 1;
         }
-        let whole: bool = has(c.as_slice(), a, b);
+        let whole: bool = has_slash(c.as_slice(), a, b);
         if a < b && c[a] == '/' {
             a = a + 1;
         }
         if a >= b || c[b - 1] == '/' {
             return None;
         }
-        let d: Vec<char> = cut(c.as_slice(), a, b);
-        match pattern(d.as_slice(), whole) {
+        match ignore_glob::make(cut(c.as_slice(), a, b), whole) {
             None => None,
-            Some(g) => match glob::new(name(g.as_slice()).as_str()) { Ok(p) => Some(ignore::Line { pattern: p, keep: keep, dirs: dirs }), Err(e) => None, },
+            Some(g) => Some(ignore::Line { glob: g, keep: keep, dirs: dirs }),
         }
     }
 
-    #[effects(alloc)]
-    fn name(c: &[char]) -> String {
-        let mut s: String = String::with_capacity(c.len());
-        for k in 0..c.len() {
-            s.push(c[k]);
-        }
-        s
+    spec fn no_end(t: &[u8], a: usize, b: usize) -> bool {
+        forall|k: usize| a <= k && k < b ==> #[trigger] t[k] != b'\n'
     }
 
-    #[summary("The pattern in the words of glob. `whole`: it speaks of the whole path; otherwise of a name in any directory, where ** is nothing but *")]
-    #[effects(alloc)]
-    fn pattern(c: &[char], whole: bool) -> Option<Vec<char>> {
-        let mut g: Vec<char> = Vec::new();
-        if !whole {
-            g.push('*');
-            g.push('*');
-            g.push('/');
-        }
-        let mut k: usize = 0;
-        while k < c.len()
-            decreases c.len() - k,
-        {
-            if c[k] == '\\' {
-                if k + 1 >= c.len() {
-                    return None;
-                }
-                letter(&mut g, c[k + 1]);
-                k = k + 2;
-            } else if c[k] == '*' {
-                let a: usize = k;
-                while k < c.len() && c[k] == '*'
-                    invariant a <= k, k <= c.len(), k == a ==> a < c.len() && c[a] == '*',
-                    decreases c.len() - k,
-                {
-                    k = k + 1;
-                }
-                if whole && k >= a + 2 && (a == 0 || c[a - 1] == '/') && (k >= c.len() || c[k] == '/') {
-                    g.push('*');
-                    g.push('*');
-                    if k >= c.len() {
-                        g.push('/');
-                        g.push('*');
-                    }
-                } else {
-                    g.push('*');
-                }
-            } else if c[k] == '[' {
-                match ignore_set::put(c, k, &mut g) {
-                    None => { return None; },
-                    Some(e) => { k = e; },
-                }
-            } else {
-                g.push(c[k]);
-                k = k + 1;
-            }
-        }
-        Some(g)
+    spec fn no_slash(c: &[char], a: usize, b: usize) -> bool {
+        forall|k: usize| a <= k && k < b ==> #[trigger] c[k] != '/'
     }
 
-    spec fn read_well(r: &Option<ignore::Line>) -> bool {
-        match r {
-            None => true,
-            Some(l) => glob::good(&l.pattern),
-        }
+    #[summary("The line speaks of directories only: it ends with /")]
+    spec fn of_dirs(c: &[char]) -> bool {
+        head(c) < c.len() && c[c.len() - 1] == '/'
+    }
+
+    #[summary("The line speaks of the whole path: a / is before its end")]
+    spec fn of_whole(c: &[char]) -> bool {
+        !no_slash(c, head(c), to(c))
     }
 
     #[summary("Where the line that begins at a ends")]
     #[effects(pure)]
+    #[uses(no_end)]
     fn stop(t: &[u8], a: usize) -> (r: usize)
         requires a <= t.len(),
-        ensures a <= r, r <= t.len(),
+        ensures a <= r, r <= t.len(), no_end(t, a, r), r < t.len() ==> t[r] == b'\n',
     {
         let mut k: usize = a;
         while k < t.len() && t[k] != b'\n'
-            invariant a <= k, k <= t.len(),
+            invariant a <= k, k <= t.len(), no_end(t, a, k),
             decreases t.len() - k,
         {
             k = k + 1;
@@ -173,10 +193,19 @@ mod ignore_line {
         k
     }
 
+    #[summary("Where the pattern of the line ends, which the / of a directory is not of")]
+    spec fn to(c: &[char]) -> usize {
+        if of_dirs(c) {
+            c.len() - 1
+        } else {
+            c.len()
+        }
+    }
+
     #[summary("How long the line is without the CR and the blanks at its end; a blank behind a \\ stays")]
     #[effects(pure)]
     fn trim(t: &[u8]) -> (h: usize)
-        ensures h <= t.len(),
+        ensures h <= t.len(), h == counts(t, bare(t), 0, 0),
     {
         let n: usize = if t.len() > 0 && t[t.len() - 1] == b'\r' {
             t.len() - 1
@@ -186,7 +215,7 @@ mod ignore_line {
         let mut k: usize = 0;
         let mut r: usize = 0;
         while k < n
-            invariant n <= t.len(), r <= n,
+            invariant n <= t.len(), n == bare(t), r <= n, k <= n, counts(t, n, 0, 0) == counts(t, n, k, r),
             decreases n - k,
         {
             if t[k] == b'\\' && k + 1 < n {
