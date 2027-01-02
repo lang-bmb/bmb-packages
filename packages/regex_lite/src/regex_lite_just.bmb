@@ -218,12 +218,11 @@ mod regex_lite_just {
 
     #[summary("A text in which a way of the pattern stands has a match")]
     #[uses(regex_lite::hit, regex_lite::matches, regex_lite_need::stands)]
-    proof fn there(r: &regex_lite::Regex, w: &[u8], f: bool, s: &[u8], i: usize)
-        requires given(r.prog.ranges.as_slice(), &r.re, w, f), s.len() < 4294967296, regex_lite_need::stands(s, i, w, f, 0, w.len()),
-        ensures regex_lite::hit(r, s, true),
+    proof fn there(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], f: bool, s: &[u8], i: usize)
+        requires given(g, e, w, f), s.len() < 4294967296, regex_lite_need::stands(s, i, w, f, 0, w.len()),
+        ensures regex_lite::begins_of(g, e, s, i, i),
     {
-        given_there(r.prog.ranges.as_slice(), &r.re, w, f, s, i);
-        regex_lite::longer(r, s, i, i, i + w.len());
-        assert(regex_lite::begins(r, s, i, i));
+        given_there(g, e, w, f, s, i);
+        regex_lite::longer(g, e, s, i, i, i + w.len());
     }
 }

@@ -289,40 +289,40 @@ mod regex_lite_need {
         ensures reads(g, z, w, f, 0), long(g, z) == 0,
     {}
 
-    #[uses(regex_lite::free)]
-    proof fn no_begin(r: &regex_lite::Regex, w: &[u8], f: bool, s: &[u8], m: usize)
-        requires needs(r.prog.ranges.as_slice(), &r.re, w, f), s.len() < 4294967296, !has(s, 0, s.len(), w, f), m <= s.len() + 1,
-        ensures regex_lite::free(r, s, 0, m),
+    #[uses(regex_lite::free_of)]
+    proof fn no_begin(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], f: bool, s: &[u8], m: usize)
+        requires needs(g, e, w, f), s.len() < 4294967296, !has(s, 0, s.len(), w, f), m <= s.len() + 1,
+        ensures regex_lite::free_of(g, e, s, 0, m),
         decreases m,
     {
         if m > 0 {
-            no_begin(r, w, f, s, m - 1);
-            no_match(r, w, f, s, m - 1, m - 1);
+            no_begin(g, e, w, f, s, m - 1);
+            no_match(g, e, w, f, s, m - 1, m - 1);
         }
     }
 
-    #[uses(regex_lite::begins, regex_lite::matches)]
-    proof fn no_match(r: &regex_lite::Regex, w: &[u8], f: bool, s: &[u8], i: usize, k: usize)
-        requires needs(r.prog.ranges.as_slice(), &r.re, w, f), s.len() < 4294967296, !has(s, 0, s.len(), w, f), i <= k, k <= s.len(),
-        ensures !regex_lite::begins(r, s, i, k),
+    #[uses(regex_lite::begins_of)]
+    proof fn no_match(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], f: bool, s: &[u8], i: usize, k: usize)
+        requires needs(g, e, w, f), s.len() < 4294967296, !has(s, 0, s.len(), w, f), i <= k, k <= s.len(),
+        ensures !regex_lite::begins_of(g, e, s, i, k),
         decreases s.len() - k,
     {
         if k < s.len() {
-            no_match(r, w, f, s, i, k + 1);
+            no_match(g, e, w, f, s, i, k + 1);
         }
-        if regex_lite::matches(r, s, i, k) {
-            kept(r.prog.ranges.as_slice(), &r.re, w, f, s, i, k);
+        if regex_lite_re::m(g, e, s, i, k) {
+            kept(g, e, w, f, s, i, k);
             wider(s, i, k, 0, s.len(), w, f);
         }
     }
 
     #[summary("Nothing of a pattern that needs w matches in a text without it")]
     #[uses(has)]
-    proof fn nothing(r: &regex_lite::Regex, w: &[u8], f: bool, s: &[u8])
-        requires needs(r.prog.ranges.as_slice(), &r.re, w, f), s.len() < 4294967296, !has(s, 0, s.len(), w, f),
-        ensures regex_lite::free(r, s, 0, s.len() + 1),
+    proof fn nothing(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], f: bool, s: &[u8])
+        requires needs(g, e, w, f), s.len() < 4294967296, !has(s, 0, s.len(), w, f),
+        ensures regex_lite::free_of(g, e, s, 0, s.len() + 1),
     {
-        no_begin(r, w, f, s, s.len() + 1);
+        no_begin(g, e, w, f, s, s.len() + 1);
     }
 
     #[summary("A character that stands whole in v is there in what goes on from v")]

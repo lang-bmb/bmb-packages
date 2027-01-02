@@ -1,0 +1,204 @@
+#[summary("A text with which every match of a pattern begins: a search goes from one place where it stands to the next")]
+mod regex_lite_lead {
+    #[summary("The text made ready to be looked for; whole says that the pattern is that text and nothing more")]
+    struct Lead { whole: bool, finder: memchr_text::Finder }
+
+    #[uses(memchr_text::at, memchr_text::here, regex_lite_need::alike, regex_lite_need::stands)]
+    proof fn exactly(s: &[u8], w: &[u8], i: usize)
+        requires 0 <= i,
+        ensures memchr_text::at(s, w, i) == regex_lite_need::stands(s, i, w, false, 0, w.len()),
+    {}
+
+    spec fn fits(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, l: &Option<Lead>) -> bool {
+        match l {
+            None => true,
+            Some(x) => good(g, e, x),
+        }
+    }
+
+    #[summary("Reads what e spells from a on in w, and gives where it ends; none when e is not that alone. A look at the place takes no letter")]
+    #[effects(pure)]
+    #[uses(regex_lite_char::code_or, regex_lite_need::broad, regex_lite_need::is, regex_lite_need::long, regex_lite_need::one, regex_lite_need::reads)]
+    fn follow(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], a: usize) -> (r: Option<usize>)
+        requires a <= w.len(), w.len() < 4294967296,
+        ensures match r { None => true, Some(z) => regex_lite_need::reads(g, e, w, false, a) && z == a + regex_lite_need::long(g, e) && a <= z && z <= w.len(), },
+        decreases e,
+    {
+        match e {
+            regex_lite_re::Re::Empty => Some(a),
+            regex_lite_re::Re::Set(x, y) => regex_lite_just::spelling(g, e, w, false, a),
+            regex_lite_re::Re::Look(k) => Some(a),
+            regex_lite_re::Re::Cat(u, v) => match follow(g, &**u, w, a) { None => None, Some(z) => follow(g, &**v, w, z), },
+            regex_lite_re::Re::Alt(u, v) => None,
+            regex_lite_re::Re::Plus(x2, r2) => None,
+            regex_lite_re::Re::Star(x2, r2) => None,
+        }
+    }
+
+    #[summary("Writes behind w the letters with which e begins, at most 64 bytes or so; yes when e is no more than that. What is written is looked at by `is_open`")]
+    #[effects(alloc)]
+    fn gather(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &mut Vec<u8>) -> bool
+        decreases e,
+    {
+        if w.len() >= 64 {
+            return false;
+        }
+        match e {
+            regex_lite_re::Re::Empty => true,
+            regex_lite_re::Re::Set(x, y) => regex_lite_need::add(g, *x, *y, w, false),
+            regex_lite_re::Re::Look(k) => true,
+            regex_lite_re::Re::Cat(u, v) => gather(g, &**u, w) && gather(g, &**v, w),
+            regex_lite_re::Re::Alt(u2, v2) => false,
+            regex_lite_re::Re::Plus(x2, r2) => false,
+            regex_lite_re::Re::Star(x2, r2) => false,
+        }
+    }
+
+    #[uses(regex_lite_need::stands)]
+    proof fn glue(s: &[u8], i: usize, w: &[u8], a: usize, n: usize, k: usize)
+        requires 0 <= n, 0 <= k, regex_lite_need::stands(s, i, w, false, a, n), regex_lite_need::stands(s, i + n, w, false, a + n, k),
+        ensures regex_lite_need::stands(s, i, w, false, a, n + k),
+    {}
+
+    spec fn good(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, l: &Lead) -> bool {
+        memchr_text::ready(&l.finder) && 0 < l.finder.text.len() && l.finder.text.len() <= 1048576 && opens(g, e, l.finder.text.as_slice(), 0) && (l.whole ==> regex_lite_just::spells(g, e, l.finder.text.as_slice(), false))
+    }
+
+    #[effects(pure)]
+    #[uses(opens)]
+    fn is_open(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], a: usize) -> (r: bool)
+        requires a <= w.len(), w.len() < 4294967296,
+        ensures r ==> opens(g, e, w, a),
+        decreases e,
+    {
+        if a == w.len() {
+            return true;
+        }
+        match e {
+            regex_lite_re::Re::Empty => false,
+            regex_lite_re::Re::Set(x, y) => match follow(g, e, w, a) { None => false, Some(z) => z == w.len(), },
+            regex_lite_re::Re::Look(k) => false,
+            regex_lite_re::Re::Cat(u, v) => if is_open(g, &**u, w, a) { true } else { match follow(g, &**u, w, a) { None => false, Some(z1) => is_open(g, &**v, w, z1), } },
+            regex_lite_re::Re::Alt(u2, v2) => false,
+            regex_lite_re::Re::Plus(x2, r2) => false,
+            regex_lite_re::Re::Star(x2, r2) => false,
+        }
+    }
+
+    spec fn led(r: &regex_lite::Regex, l: &Lead, s: &[u8], lo: usize, p: Option<usize>) -> bool {
+        match p {
+            None => regex_lite::free(r, s, lo, s.len() + 1),
+            Some(k) => lo <= k && k <= s.len() && regex_lite::free(r, s, lo, k) && (l.whole ==> k + l.finder.text.len() <= s.len() && regex_lite::matches(r, s, k, k + l.finder.text.len())),
+        }
+    }
+
+    #[summary("The text with which the matches of e begin, none when there is none to tell")]
+    #[effects(alloc)]
+    #[uses(fits, good, regex_lite_just::spells)]
+    fn made(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re) -> (l: Option<Lead>)
+        ensures fits(g, e, &l),
+    {
+        let mut w: Vec<u8> = Vec::new();
+        let all: bool = gather(g, e, &mut w);
+        if w.len() == 0 || w.len() > 1048576 {
+            return None;
+        }
+        let f: memchr_text::Finder = memchr_text::finder(w.as_slice());
+        if f.text.len() == 0 || f.text.len() > 1048576 || !is_open(g, e, f.text.as_slice(), 0) {
+            return None;
+        }
+        let whole: bool = all && (match regex_lite_just::spelling(g, e, f.text.as_slice(), false, 0) { None => false, Some(z) => z == f.text.len(), });
+        Some(Lead { whole: whole, finder: f })
+    }
+
+    #[summary("The first place from lo on where the text stands: no match begins before it, and when the pattern is that text it matches there")]
+    #[effects(pure)]
+    #[uses(good, led, memchr_text::found, regex_lite::matches, regex_lite_just::spells, regex_lite_need::stands)]
+    fn next(r: &regex_lite::Regex, l: &Lead, s: &[u8], lo: usize) -> (p: Option<usize>)
+        requires good(r.prog.ranges.as_slice(), &r.re, l), lo <= s.len(), s.len() < 4294967296,
+        ensures led(r, l, s, lo, p),
+    {
+        let k: Option<usize> = memchr_text::next(&l.finder, s, lo);
+        match k {
+            None => { proof { unled(r, l.finder.text.as_slice(), s, lo, s.len() + 1); } },
+            Some(q) => { proof { unled(r, l.finder.text.as_slice(), s, lo, q); exactly(s, l.finder.text.as_slice(), q); if l.whole { regex_lite_just::meets(r.prog.ranges.as_slice(), &r.re, l.finder.text.as_slice(), false, 0, s, q); } } },
+        }
+        k
+    }
+
+    #[uses(opens, regex_lite_need::stands, regex_lite_re::deep, regex_lite_re::m)]
+    proof fn opened(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], a: usize, s: &[u8], i: usize, j: usize)
+        requires 0 <= a, a <= w.len(), opens(g, e, w, a), regex_lite_re::m(g, e, s, i, j),
+        ensures i + (w.len() - a) <= j, regex_lite_need::stands(s, i, w, false, a, w.len() - a),
+        decreases regex_lite_re::deep(e) * 8589934592,
+    {
+        if a < w.len() {
+            match e {
+                regex_lite_re::Re::Empty => {},
+                regex_lite_re::Re::Set(x, y) => { regex_lite_need::exact(g, e, w, false, a, s, i, j); },
+                regex_lite_re::Re::Look(k) => {},
+                regex_lite_re::Re::Cat(u, v) => { opened_cat(g, &**u, &**v, w, a, s, i, i, j); },
+                regex_lite_re::Re::Alt(u, v) => {},
+                regex_lite_re::Re::Plus(x2, r) => {},
+                regex_lite_re::Re::Star(x2, r) => {},
+            }
+        }
+    }
+
+    #[uses(regex_lite_need::stands, regex_lite_re::cats, regex_lite_re::m)]
+    proof fn opened_cat(g: &[regex_lite_vm::Range], u: &regex_lite_re::Re, v: &regex_lite_re::Re, w: &[u8], a: usize, s: &[u8], i: usize, k: usize, j: usize)
+        requires 0 <= a, a < w.len(), opens(g, u, w, a) || regex_lite_need::reads(g, u, w, false, a) && a + regex_lite_need::long(g, u) <= w.len() && opens(g, v, w, a + regex_lite_need::long(g, u)), 0 <= i, j < 4294967296, regex_lite_re::cats(g, u, v, s, i, k, j),
+        ensures i + (w.len() - a) <= j, regex_lite_need::stands(s, i, w, false, a, w.len() - a),
+        decreases (regex_lite_re::deep(u) + regex_lite_re::deep(v)) * 8589934592 + (j - k) + 1,
+    {
+        if regex_lite_re::m(g, u, s, i, k) && regex_lite_re::m(g, v, s, k, j) {
+            if opens(g, u, w, a) {
+                opened(g, u, w, a, s, i, k);
+            } else {
+                regex_lite_need::long_is(g, u);
+                regex_lite_need::exact(g, u, w, false, a, s, i, k);
+                opened(g, v, w, a + regex_lite_need::long(g, u), s, k, j);
+                glue(s, i, w, a, regex_lite_need::long(g, u), w.len() - a - regex_lite_need::long(g, u));
+            }
+        } else {
+            opened_cat(g, u, v, w, a, s, i, k + 1, j);
+        }
+    }
+
+    #[summary("Everything that e matches begins with the bytes of w from a on")]
+    spec fn opens(g: &[regex_lite_vm::Range], e: &regex_lite_re::Re, w: &[u8], a: usize) -> bool
+        decreases e,
+    {
+        a == w.len() || (match e { regex_lite_re::Re::Empty => false, regex_lite_re::Re::Set(x, y) => regex_lite_need::reads(g, e, w, false, a) && a + regex_lite_need::long(g, e) == w.len(), regex_lite_re::Re::Look(k) => false, regex_lite_re::Re::Cat(u, v) => opens(g, &**u, w, a) || regex_lite_need::reads(g, &**u, w, false, a) && a + regex_lite_need::long(g, &**u) <= w.len() && opens(g, &**v, w, a + regex_lite_need::long(g, &**u)), regex_lite_re::Re::Alt(u, v) => false, regex_lite_re::Re::Plus(x2, r) => false, regex_lite_re::Re::Star(x2, r) => false, })
+    }
+
+    #[uses(memchr_text::at, memchr_text::clear, memchr_text::here, regex_lite::begins, regex_lite::begins_of, regex_lite::matches, regex_lite_need::alike, regex_lite_need::stands)]
+    proof fn unbegun(r: &regex_lite::Regex, w: &[u8], s: &[u8], i: usize, k: usize)
+        requires 0 <= i, i <= k, opens(r.prog.ranges.as_slice(), &r.re, w, 0), !memchr_text::at(s, w, i),
+        ensures !regex_lite::begins(r, s, i, k),
+        decreases s.len() - k,
+    {
+        if k <= s.len() {
+            if k < s.len() {
+                unbegun(r, w, s, i, k + 1);
+            }
+            if regex_lite::matches(r, s, i, k) {
+                opened(r.prog.ranges.as_slice(), &r.re, w, 0, s, i, k);
+                exactly(s, w, i);
+            }
+        }
+    }
+
+    #[summary("No match begins where the text does not stand")]
+    #[uses(memchr_text::clear, regex_lite::free, regex_lite::free_of)]
+    proof fn unled(r: &regex_lite::Regex, w: &[u8], s: &[u8], lo: usize, m: usize)
+        requires 0 <= lo, opens(r.prog.ranges.as_slice(), &r.re, w, 0), memchr_text::clear(s, w, lo, m),
+        ensures regex_lite::free(r, s, lo, m),
+        decreases m,
+    {
+        if m > lo {
+            unled(r, w, s, lo, m - 1);
+            unbegun(r, w, s, m - 1, m - 1);
+        }
+    }
+}

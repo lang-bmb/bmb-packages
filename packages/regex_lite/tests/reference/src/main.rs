@@ -41,6 +41,9 @@ const OPENS: &[&str] = &["(", "(?:", "(?i:", "(?s:", "(?m:", "(?U:", "(?x: ", "(
 const TIMES: &[&str] =
     &["*", "+", "?", "*?", "+?", "??", "{2}", "{1,2}", "{0,2}?", "{1,}", "{0}", "{0,1}", "{2,}?", "{ 1 , 2 }"];
 const LETTERS: &[&str] = &["a", "a", "b", "b", "c", "A", "B", "_", "1", " ", "-", "\n", "\r", "é", "한"];
+/// Letters of one to four bytes, next to each other and far apart, and classes that part them.
+const SCRIPTS: &[&str] = &["a", "b", "1", " ", "é", "ê", "ë", "가", "각", "한", "힣", "글", "中", "😀", "😁", "\u{7f}", "\u{80}", "\u{7ff}", "\u{800}", "\u{ffff}", "\u{10000}", "\u{10ffff}"];
+const SORTS: &[&str] = &["[가-힣]", "[^가-힣]", "[é-ê]", "[^é]", "[가각]", "[a-é]", "[각-中]", "[中-힣]", ".", "\\w", "\\W", "[😀-😁]", "[^a😀]", "[\\x{80}-\\x{7ff}]", "[\\x{800}-\\x{10ffff}]", "[ab가]"];
 const WRONG: &[&str] = &[
     "(((", "(", "(?", "(a", ")", "a)", "(?=a)", "(?<!a)", "(?)", "(?P<", "(?P<a", "(?P<1>a)", "(?P<>a)", "(?P<a>a)(?P<a>b)",
     "(?z)", "(?i-i-s)", "(?ii)", "(?i", "(?i-)", "a{}", "a{4294967296}", "\\x{g}", "\\x{41", "\\x{}", "\\x{D800}",
@@ -130,6 +133,28 @@ fn groups(pattern: &str, text: &str, by: &str) {
     println!("replace|{p}\\x01{t}\\x01{}|{}", escaped(by.as_bytes()), escaped(swapped.as_bytes()));
 }
 
+/// A pattern of letters and classes of many scripts that looks at no place, often with a text before it.
+fn lettered(r: &mut Lcg, depth: usize) -> String {
+    let mut o = String::new();
+    if depth == 0 && r.below(3) == 0 {
+        for _ in 0..1 + r.below(3) {
+            o += r.pick(SCRIPTS);
+        }
+    }
+    for _ in 0..1 + r.below(3) {
+        match r.below(if depth > 2 { 4 } else { 6 }) {
+            0 | 1 => o += r.pick(SCRIPTS),
+            2 | 3 => o += r.pick(SORTS),
+            4 => o += &format!("({}|{})", lettered(r, depth + 1), lettered(r, depth + 1)),
+            _ => o += &format!("({})", lettered(r, depth + 1)),
+        }
+        if r.below(2) == 0 {
+            o += r.pick(&["*", "+", "?", "*?", "+?", "{2}", "{1,2}"]);
+        }
+    }
+    o
+}
+
 /// A pattern with groups, some of them named.
 fn grouped(r: &mut Lcg, depth: usize, names: &mut Vec<&str>) -> String {
     let inner = |r: &mut Lcg, names: &mut Vec<&str>| grouped(r, depth + 1, names);
@@ -206,5 +231,11 @@ fn main() {
     }
     for by in ["$15", "$16", "$17"] {
         groups("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)", "abcdefghijklmnop", by);
+    }
+    for _ in 0..500 {
+        let p = lettered(&mut r, 0);
+        let few: Vec<&str> = (0..2 + r.below(5)).map(|_| r.pick(SCRIPTS)).collect();
+        let text: String = (0..r.below(30)).map(|_| if r.below(8) == 0 { r.pick(SCRIPTS) } else { r.pick(&few) }).collect();
+        groups(&p, &text, "<$1|$2>");
     }
 }
